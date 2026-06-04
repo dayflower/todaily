@@ -1,0 +1,192 @@
+import type {
+  DraggableAttributes,
+  DraggableSyntheticListeners,
+} from "@dnd-kit/core";
+import {
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  GripVertical,
+} from "lucide-react";
+import { type CSSProperties, useState } from "react";
+import type { Horizon, Item, Size, Status } from "../mock/types";
+import { ageLabel, daysSince } from "../mock/visuals";
+import { HorizonPill } from "./HorizonPill";
+import { SizePill } from "./SizePill";
+import { StarButton } from "./StarButton";
+import { StatusPill } from "./StatusPill";
+import { TagChips } from "./TagChips";
+
+export interface DragProps {
+  setNodeRef: (el: HTMLElement | null) => void;
+  setActivatorNodeRef: (el: HTMLElement | null) => void;
+  attributes: DraggableAttributes;
+  listeners: DraggableSyntheticListeners;
+  style: CSSProperties;
+  isDragging: boolean;
+}
+
+interface Props {
+  item: Item;
+  isChild: boolean;
+  expandable: boolean;
+  expanded: boolean;
+  onToggleExpand: () => void;
+  onOpen: (id: string) => void;
+  onRename: (id: string, title: string) => void;
+  onToggleDone: (id: string) => void;
+  onChangeStatus: (id: string, s: Status) => void;
+  onChangeHorizon: (id: string, h: Horizon) => void;
+  onChangeSize: (id: string, s: Size) => void;
+  onToggleStar: (id: string) => void;
+  drag?: DragProps;
+}
+
+export function ItemRow({
+  item,
+  isChild,
+  expandable,
+  expanded,
+  onToggleExpand,
+  onOpen,
+  onRename,
+  onToggleDone,
+  onChangeStatus,
+  onChangeHorizon,
+  onChangeSize,
+  onToggleStar,
+  drag,
+}: Props) {
+  const done = item.status === "done";
+  const waitingDays = item.status === "waiting" ? daysSince(item.updatedAt) : 0;
+
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(item.title);
+
+  const startEdit = () => {
+    setDraft(item.title);
+    setEditing(true);
+  };
+  const commit = () => {
+    const t = draft.trim();
+    if (t && t !== item.title) onRename(item.id, t);
+    setEditing(false);
+  };
+
+  return (
+    <div
+      ref={drag?.setNodeRef}
+      style={drag?.style}
+      className={[
+        "group flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50",
+        isChild ? "ml-7" : "",
+        drag?.isDragging ? "opacity-50" : "",
+      ].join(" ")}
+    >
+      {/* drag handle (top-level only) */}
+      {drag ? (
+        <span
+          ref={drag.setActivatorNodeRef}
+          {...drag.attributes}
+          {...drag.listeners}
+          className="cursor-grab text-slate-300 group-hover:text-slate-400"
+        >
+          <GripVertical size={16} />
+        </span>
+      ) : (
+        <span className="w-4" />
+      )}
+
+      {/* expand / collapse */}
+      {expandable ? (
+        <button
+          type="button"
+          onClick={onToggleExpand}
+          className="cursor-pointer text-slate-400 hover:text-slate-600"
+          aria-label="toggle expand"
+        >
+          {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+        </button>
+      ) : (
+        <span className="w-4" />
+      )}
+
+      <StarButton on={item.starred} onToggle={() => onToggleStar(item.id)} />
+
+      {/* checkbox: quick done toggle */}
+      <button
+        type="button"
+        onClick={() => onToggleDone(item.id)}
+        className={[
+          "size-5 shrink-0 cursor-pointer rounded border-2 grid place-items-center",
+          done
+            ? "bg-emerald-500 border-emerald-500 text-white"
+            : "border-slate-300 hover:border-slate-400",
+        ].join(" ")}
+        aria-label="toggle done"
+      >
+        {done && <Check size={14} strokeWidth={3} />}
+      </button>
+
+      <StatusPill
+        status={item.status}
+        onChange={(s) => onChangeStatus(item.id, s)}
+      />
+
+      {/* title — click to rename in place */}
+      {editing ? (
+        <input
+          // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
+          autoFocus
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
+            if (e.key === "Escape") setEditing(false);
+          }}
+          className="flex-1 rounded border border-blue-300 px-1 py-0.5 text-slate-800 focus:outline-none"
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={startEdit}
+          className={[
+            "flex-1 cursor-text truncate text-left",
+            done ? "line-through text-slate-400" : "text-slate-800",
+          ].join(" ")}
+        >
+          {item.title}
+        </button>
+      )}
+
+      {/* meta: waiting → tags → size → horizon → age */}
+      <div className="flex items-center gap-2 text-xs text-slate-400">
+        {item.status === "waiting" && (
+          <span className="shrink-0 text-amber-600">
+            {waitingDays}d waiting
+          </span>
+        )}
+        <TagChips tags={item.tags} />
+        <SizePill size={item.size} onChange={(s) => onChangeSize(item.id, s)} />
+        <HorizonPill
+          horizon={item.horizon}
+          onChange={(h) => onChangeHorizon(item.id, h)}
+          align="right"
+        />
+        <span className="w-12 text-right">{ageLabel(item.updatedAt)}</span>
+      </div>
+
+      {/* open the full detail page */}
+      <button
+        type="button"
+        onClick={() => onOpen(item.id)}
+        className="cursor-pointer text-slate-300 opacity-0 transition-opacity hover:text-slate-600 group-hover:opacity-100"
+        aria-label="open detail"
+      >
+        <ArrowUpRight size={16} />
+      </button>
+    </div>
+  );
+}

@@ -1,0 +1,56 @@
+import type { Size, Status } from "./types";
+
+// Tailwind class fragments per status, kept in one place so the list and
+// kanban views stay visually consistent.
+export const STATUS_STYLE: Record<
+  Status,
+  { dot: string; chip: string; column: string }
+> = {
+  inbox: {
+    dot: "bg-slate-400",
+    chip: "bg-slate-100 text-slate-600",
+    column: "border-slate-300",
+  },
+  doing: {
+    dot: "bg-sky-500",
+    chip: "bg-sky-100 text-sky-700",
+    column: "border-sky-400",
+  },
+  now: {
+    dot: "bg-violet-500",
+    chip: "bg-violet-100 text-violet-700",
+    column: "border-violet-500",
+  },
+  waiting: {
+    dot: "bg-amber-500",
+    chip: "bg-amber-100 text-amber-700",
+    column: "border-amber-400",
+  },
+  done: {
+    dot: "bg-emerald-500",
+    chip: "bg-emerald-100 text-emerald-700",
+    column: "border-emerald-400",
+  },
+};
+
+export const SIZE_LABEL: Record<NonNullable<Size>, string> = {
+  S: "S",
+  M: "M",
+  L: "L",
+};
+
+// The mock pretends "now" is the IDEA's reference date so the relative ages of
+// the seed data stay stable regardless of when you run it.
+const NOW = new Date("2026-06-04T12:00:00+09:00");
+
+export function daysSince(iso: string): number {
+  const then = new Date(iso);
+  const diffMs = NOW.getTime() - then.getTime();
+  return Math.floor(diffMs / (1000 * 60 * 60 * 24));
+}
+
+export function ageLabel(iso: string): string {
+  const d = daysSince(iso);
+  if (d <= 0) return "today";
+  return `${d}d ago`;
+}

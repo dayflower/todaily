@@ -1,0 +1,26 @@
+import { Star } from "lucide-react";
+
+interface Props {
+  on: boolean;
+  onToggle: () => void;
+}
+
+// Star toggle living at the head of every row/card. Click to flip importance.
+export function StarButton({ on, onToggle }: Props) {
+  return (
+    <button
+      type="button"
+      aria-label="toggle star"
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+      className={[
+        "shrink-0 cursor-pointer leading-none",
+        on ? "text-amber-400" : "text-slate-300 hover:text-amber-300",
+      ].join(" ")}
+    >
+      <Star size={16} fill={on ? "currentColor" : "none"} />
+    </button>
+  );
+}
