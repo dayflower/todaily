@@ -1,13 +1,25 @@
 import type { Item } from "./types";
 
+// Seed rows may omit wiki/comments; defaults are filled in below.
+type Seed = Omit<Item, "wiki" | "comments"> &
+  Partial<Pick<Item, "wiki" | "comments">>;
+
 // Hand-authored dummy data spread across horizons and statuses so both the
 // list and kanban views look "lived-in" when you open them.
-export const seedItems: Item[] = [
+const raw: Seed[] = [
   {
     id: "1",
     title: "Send back the manuscript review",
     detail:
-      "## Done when\n\n- Comments on every chapter\n- Typo pass\n- Pinged the author on Slack",
+      "## Done when\n\n- [x] Comments on every chapter\n- [ ] Typo pass\n- [ ] Pinged the author on Slack",
+    wiki: "Notes\n\n- Author prefers inline comments over a summary doc.\n- See the [style guide](https://example.com).",
+    comments: [
+      {
+        id: "c1",
+        body: "Started on chapter 3 — looks solid so far.",
+        createdAt: "2026-06-04T09:30:00+09:00",
+      },
+    ],
     status: "now",
     horizon: "today",
     starred: true,
@@ -151,3 +163,9 @@ export const seedItems: Item[] = [
     updatedAt: "2026-06-02T09:00:00+09:00",
   },
 ];
+
+export const seedItems: Item[] = raw.map((r) => ({
+  wiki: "",
+  comments: [],
+  ...r,
+}));

@@ -8,10 +8,18 @@ export type Horizon = "today" | "week" | "someday";
 export type Size = "S" | "M" | "L" | null;
 export type View = "list" | "kanban";
 
+export interface Comment {
+  id: string;
+  body: string; // Markdown
+  createdAt: string; // ISO
+}
+
 export interface Item {
   id: string;
   title: string;
-  detail: string;
+  detail: string; // Markdown (Lexical-edited)
+  wiki: string; // Markdown (Lexical-edited)
+  comments: Comment[];
   status: Status;
   horizon: Horizon;
   starred: boolean;

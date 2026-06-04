@@ -66,6 +66,8 @@ equal first-class views.
 | `id`         | string (hqid7)                         | Generated client-side via `client/lib/hqid7.ts` `newString()` — UUIDv7 as a 23-char sortable Base58 string. |
 | `title`      | string                                 | Required, non-empty.                                         |
 | `detail`     | string (Markdown)                      | Free-form; holds "done when" / acceptance criteria, etc. Edited via a **Lexical** (markdown) editor — see §5.5. |
+| `wiki`       | string (Markdown)                      | Long-form notes. Lexical (markdown) editor.                  |
+| `comments`   | `Comment[]`                            | Threaded notes; each body is Markdown (Lexical). See §3.6.   |
 | `status`     | `Status`                               | See §3.2. Default `inbox`.                                   |
 | `horizon`    | `Horizon`                              | See §3.3. Default `today`.                                   |
 | `starred`    | boolean                                | Importance flag.                                             |
@@ -76,9 +78,18 @@ equal first-class views.
 | `createdAt`  | ISO 8601 string                        |                                                              |
 | `updatedAt`  | ISO 8601 string                        | Touched on every field change.                               |
 
-`Wiki` and `Comments` (see §5.5) are **separate** from `detail` and are
-specified as future Lexical-backed areas; their persistence is sketched in §6.6
-but not required for the first cut.
+`wiki` and `comments` are **separate** from `detail`. All three are edited with
+the same Lexical Markdown editor (§5.5); persistence in §6.6.
+
+### 3.6 `Comment`
+
+| Field       | Type            | Notes                          |
+| ----------- | --------------- | ------------------------------ |
+| `id`        | string (hqid7)  | `newString()`.                 |
+| `body`      | string (Markdown) | Lexical-edited.              |
+| `createdAt` | ISO 8601 string |                                |
+
+Comments are append + delete in the prototype (no editing yet).
 
 ### 3.2 `Status`
 
@@ -292,13 +303,19 @@ Row anatomy, left → right:
 - Shows & edits: star, title, **Status** pill, **Horizon** selector, **Size**
   pill, **Tags** (add via Enter, remove via ×), **Details**, and **Sub-todos**
   (each navigable, with its own status pill).
-- **Details, Wiki, Comments all use a Lexical editor** (§6.6, the author's
-  `etude-lexical-markdown` — markdown round-trip). Detail is stored as a Markdown
-  string. The list/kanban rows themselves do **not** use Lexical (plain
-  React/CSS); only these rich-text areas do.
-- Status of the prototype: Details currently renders read-only text and
-  Wiki/Comments are dashed placeholders. Wiring real Lexical (all three areas) is
-  a dedicated follow-up task.
+- **Details, Wiki, Comments all use a real Lexical editor** —
+  `components/MarkdownEditor.tsx`, a controlled-on-mount Markdown editor
+  (markdown round-trip via `@lexical/markdown` TRANSFORMERS + `CHECK_LIST`,
+  with history, lists, checklists, links; markdown shortcut typing). Follows the
+  approach of the author's `etude-lexical-markdown`, built on the official
+  `@lexical/*` packages. The list/kanban rows themselves do **not** use Lexical
+  (plain React/CSS); only these rich-text areas do.
+- `MarkdownEditor` is not re-controlled from `value` after mount; callers pass a
+  `key` (item id + field) so navigating between items remounts it. The comment
+  composer remounts (bumped key) to clear after posting.
+- Comments: read-only `MarkdownEditor` per comment + a composer; add & delete.
+- Known gaps: edits persist per keystroke (no debounce yet — matters once a real
+  store records audit events); code-block syntax highlighting (Prism) not wired.
 
 ### 5.6 Pills (`MenuPill`)
 
@@ -335,7 +352,8 @@ file via `bun:sqlite`.
 CREATE TABLE items (
   id          TEXT PRIMARY KEY,
   title       TEXT NOT NULL,
-  detail      TEXT NOT NULL DEFAULT '',
+  detail      TEXT NOT NULL DEFAULT '',        -- Markdown
+  wiki        TEXT NOT NULL DEFAULT '',        -- Markdown
   status      TEXT NOT NULL DEFAULT 'inbox',   -- inbox|doing|now|waiting|done
   horizon     TEXT NOT NULL DEFAULT 'today',   -- today|week|someday
   starred     INTEGER NOT NULL DEFAULT 0,      -- 0|1
@@ -351,6 +369,14 @@ CREATE TABLE item_tags (
   tag     TEXT NOT NULL,
   PRIMARY KEY (item_id, tag)
 );
+
+CREATE TABLE comments (
+  id         TEXT PRIMARY KEY,
+  item_id    TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  body       TEXT NOT NULL,   -- Markdown
+  created_at TEXT NOT NULL
+);
+CREATE INDEX idx_comments_item ON comments(item_id, created_at);
 
 CREATE TABLE item_events (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -411,12 +437,14 @@ One namespaced, versioned blob:
   for a server-backed client build). Hash routing means no SPA-rewrite config
   needed. (A base/`publicPath` for the Pages sub-path may still need setting.)
 
-### 6.6 Future: Wiki / Comments (Lexical)
+### 6.6 Lexical rich text (implemented)
 
-- `detail` stays plain (Markdown string).
-- Wiki: one Lexical document per item (`item_wiki(item_id, doc_json, updated_at)`).
-- Comments: `comments(id, item_id, body_json, created_at)`.
-- Editor: `etude-lexical-markdown`. Not part of the first cut.
+- `detail` and `wiki` are **Markdown strings** edited with `MarkdownEditor`
+  (Lexical round-trips Markdown, so storage stays plain text — no Lexical JSON).
+- Comments: stored as rows (`comments(id, item_id, body, created_at)`), each
+  `body` a Markdown string.
+- The editor is built on the official `@lexical/*` packages following
+  `etude-lexical-markdown`; no external editor dependency to vendor.
 
 ---
 
@@ -429,6 +457,7 @@ client/
   domain/           # types.ts, selectors.ts, status/horizon constants
                     #   (promoted from client/mock/)
   components/       # existing UI (unchanged in spirit)
+                    #   incl. MarkdownEditor.tsx (Lexical, used by DetailPage)
   App.tsx           # talks only to `store`
 server/
   index.ts          # serve client + REST
@@ -451,7 +480,9 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   with `hqid7.newString()`).
 - Whether `now` should be limited to one item.
 - Sub-todo reorder & inline add (children aren't sortable yet).
-- Real Lexical wiring for Details / Wiki / Comments (see §5.5).
+- **Debounce** `MarkdownEditor` `onChange` before persisting (it currently fires
+  per keystroke — fine for the mock, noisy once a store records audit events).
+- Code-block syntax highlighting (Prism) in the editor; comment editing.
 - Empty/zero states, loading states, error handling for `ApiStore`.
 - GitHub Pages base path / asset `publicPath`.
 

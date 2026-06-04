@@ -4,6 +4,7 @@ import { DetailPage } from "./components/DetailPage";
 import { KanbanView } from "./components/KanbanView";
 import { ListView } from "./components/ListView";
 import { Toolbar } from "./components/Toolbar";
+import { newString } from "./lib/hqid7";
 import { seedItems } from "./mock/data";
 import {
   applyFilters,
@@ -83,6 +84,35 @@ export function App() {
     (id: string, tag: string) => {
       const it = items.find((x) => x.id === id);
       if (it) patch(id, { tags: it.tags.filter((t) => t !== tag) });
+    },
+    [items, patch],
+  );
+
+  const changeDetail = useCallback(
+    (id: string, detail: string) => patch(id, { detail }),
+    [patch],
+  );
+
+  const changeWiki = useCallback(
+    (id: string, wiki: string) => patch(id, { wiki }),
+    [patch],
+  );
+
+  const addComment = useCallback(
+    (id: string, body: string) => {
+      const it = items.find((x) => x.id === id);
+      if (!it) return;
+      const comment = { id: newString(), body, createdAt: NOW_ISO };
+      patch(id, { comments: [...it.comments, comment] });
+    },
+    [items, patch],
+  );
+
+  const removeComment = useCallback(
+    (id: string, commentId: string) => {
+      const it = items.find((x) => x.id === id);
+      if (it)
+        patch(id, { comments: it.comments.filter((c) => c.id !== commentId) });
     },
     [items, patch],
   );
@@ -174,6 +204,10 @@ export function App() {
           onToggleStar={toggleStar}
           onAddTag={addTag}
           onRemoveTag={removeTag}
+          onChangeDetail={changeDetail}
+          onChangeWiki={changeWiki}
+          onAddComment={addComment}
+          onRemoveComment={removeComment}
         />
       </div>
     );

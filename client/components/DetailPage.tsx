@@ -9,6 +9,7 @@ import {
   type Status,
 } from "../mock/types";
 import { ageLabel } from "../mock/visuals";
+import { MarkdownEditor } from "./MarkdownEditor";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
@@ -24,10 +25,14 @@ interface Props {
   onToggleStar: (id: string) => void;
   onAddTag: (id: string, tag: string) => void;
   onRemoveTag: (id: string, tag: string) => void;
+  onChangeDetail: (id: string, md: string) => void;
+  onChangeWiki: (id: string, md: string) => void;
+  onAddComment: (id: string, body: string) => void;
+  onRemoveComment: (id: string, commentId: string) => void;
 }
 
-// Full-page detail view. The detail / wiki / comments areas are static
-// placeholders where Lexical will live later.
+// Full-page detail view. Details / Wiki / Comments are real Lexical editors
+// (Markdown round-trip) via MarkdownEditor.
 export function DetailPage({
   item,
   subItems,
@@ -39,8 +44,15 @@ export function DetailPage({
   onToggleStar,
   onAddTag,
   onRemoveTag,
+  onChangeDetail,
+  onChangeWiki,
+  onAddComment,
+  onRemoveComment,
 }: Props) {
   const [tagDraft, setTagDraft] = useState("");
+  const [commentDraft, setCommentDraft] = useState("");
+  // Bumped after posting to remount the composer editor empty.
+  const [composerKey, setComposerKey] = useState(0);
 
   const commitTag = () => {
     const t = tagDraft.trim();
@@ -48,12 +60,20 @@ export function DetailPage({
     setTagDraft("");
   };
 
+  const postComment = () => {
+    const body = commentDraft.trim();
+    if (!body) return;
+    onAddComment(item.id, body);
+    setCommentDraft("");
+    setComposerKey((k) => k + 1);
+  };
+
   return (
     <div className="mx-auto max-w-2xl px-6 py-6 space-y-6">
       <button
         type="button"
         onClick={onBack}
-        className="flex items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
+        className="flex cursor-pointer items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
       >
         <ArrowLeft size={16} /> Back to list
       </button>
@@ -89,7 +109,7 @@ export function DetailPage({
                 type="button"
                 onClick={() => onChangeHorizon(item.id, h)}
                 className={[
-                  "rounded-md px-2 py-0.5",
+                  "cursor-pointer rounded-md px-2 py-0.5",
                   item.horizon === h
                     ? "bg-white shadow text-slate-700"
                     : "text-slate-500",
@@ -125,7 +145,7 @@ export function DetailPage({
               <button
                 type="button"
                 onClick={() => onRemoveTag(item.id, t)}
-                className="text-slate-400 hover:text-slate-600"
+                className="cursor-pointer text-slate-400 hover:text-slate-600"
                 aria-label={`remove ${t}`}
               >
                 <X size={12} />
@@ -149,9 +169,12 @@ export function DetailPage({
         <h2 className="text-xs font-semibold uppercase text-slate-400 mb-1">
           Details
         </h2>
-        <pre className="whitespace-pre-wrap rounded bg-slate-50 p-3 text-sm text-slate-700 font-sans">
-          {item.detail || "(empty)"}
-        </pre>
+        <MarkdownEditor
+          key={`detail-${item.id}`}
+          value={item.detail}
+          onChange={(md) => onChangeDetail(item.id, md)}
+          placeholder="Write details…"
+        />
       </section>
 
       <section>
@@ -167,7 +190,7 @@ export function DetailPage({
                 <button
                   type="button"
                   onClick={() => onOpen(c.id)}
-                  className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm text-slate-700 hover:bg-slate-50"
+                  className="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left text-sm text-slate-700 hover:bg-slate-50"
                 >
                   <StatusPill
                     status={c.status}
@@ -185,17 +208,59 @@ export function DetailPage({
         <h2 className="text-xs font-semibold uppercase text-slate-400 mb-1">
           Wiki
         </h2>
-        <div className="rounded border border-dashed border-slate-200 p-3 text-sm text-slate-400">
-          Lexical editor goes here
-        </div>
+        <MarkdownEditor
+          key={`wiki-${item.id}`}
+          value={item.wiki}
+          onChange={(md) => onChangeWiki(item.id, md)}
+          placeholder="Write wiki…"
+          minHeight="8rem"
+        />
       </section>
 
       <section>
-        <h2 className="text-xs font-semibold uppercase text-slate-400 mb-1">
+        <h2 className="text-xs font-semibold uppercase text-slate-400 mb-2">
           Comments
         </h2>
-        <div className="rounded border border-dashed border-slate-200 p-3 text-sm text-slate-400">
-          Comments (Lexical)
+        <ul className="space-y-3">
+          {item.comments.map((c) => (
+            <li key={c.id} className="rounded-lg bg-slate-50 p-3">
+              <div className="mb-1 flex items-center justify-between text-xs text-slate-400">
+                <span>{ageLabel(c.createdAt)}</span>
+                <button
+                  type="button"
+                  onClick={() => onRemoveComment(item.id, c.id)}
+                  className="cursor-pointer hover:text-slate-600"
+                  aria-label="remove comment"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+              <MarkdownEditor
+                key={`comment-${c.id}`}
+                value={c.body}
+                editable={false}
+                minHeight="1rem"
+              />
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-3 space-y-2">
+          <MarkdownEditor
+            key={`comment-new-${item.id}-${composerKey}`}
+            value=""
+            onChange={setCommentDraft}
+            placeholder="Add a comment…"
+            minHeight="3rem"
+          />
+          <button
+            type="button"
+            onClick={postComment}
+            disabled={!commentDraft.trim()}
+            className="cursor-pointer rounded-lg bg-slate-800 px-3 py-1 text-sm text-white disabled:cursor-default disabled:bg-slate-300"
+          >
+            Comment
+          </button>
         </div>
       </section>
 
