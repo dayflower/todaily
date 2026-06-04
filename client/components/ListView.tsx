@@ -11,7 +11,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { listTree } from "../mock/selectors";
+import { listTree, type SubStat } from "../mock/selectors";
 import type { Horizon, Item, Size, Status } from "../mock/types";
 import { ItemRow } from "./ItemRow";
 
@@ -28,6 +28,7 @@ interface RowHandlers {
 interface Props extends RowHandlers {
   items: Item[];
   expanded: Set<string>;
+  subStats: Map<string, SubStat>;
   onToggleExpand: (id: string) => void;
   onReorder: (dragId: string, targetId: string) => void;
 }
@@ -38,12 +39,14 @@ function SortableRow({
   expandable,
   expanded,
   onToggleExpand,
+  subStats,
   handlers,
 }: {
   item: Item;
   expandable: boolean;
   expanded: boolean;
   onToggleExpand: () => void;
+  subStats?: SubStat;
   handlers: RowHandlers;
 }) {
   const {
@@ -63,6 +66,7 @@ function SortableRow({
       expandable={expandable}
       expanded={expanded}
       onToggleExpand={onToggleExpand}
+      subStats={subStats}
       drag={{
         setNodeRef,
         setActivatorNodeRef,
@@ -79,6 +83,7 @@ function SortableRow({
 export function ListView({
   items,
   expanded,
+  subStats,
   onToggleExpand,
   onReorder,
   ...handlers
@@ -113,6 +118,7 @@ export function ListView({
                     expandable={expandable}
                     expanded={isExpanded}
                     onToggleExpand={() => onToggleExpand(node.item.id)}
+                    subStats={subStats.get(node.item.id)}
                     handlers={handlers}
                   />
 

@@ -18,6 +18,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useState } from "react";
+import type { SubStat } from "../mock/selectors";
 import {
   type Horizon,
   type Item,
@@ -41,6 +42,7 @@ interface Handlers {
 
 interface Props extends Handlers {
   items: Item[];
+  subStats: Map<string, SubStat>;
   // Move a card to `toStatus`, positioned before `beforeId` (or after
   // `afterId` when it's last in the column). One minimal move.
   onMoveCard: (
@@ -58,7 +60,15 @@ function buildCols(items: Item[]): Cols {
   return cols;
 }
 
-function SortableCard({ item, handlers }: { item: Item; handlers: Handlers }) {
+function SortableCard({
+  item,
+  subStats,
+  handlers,
+}: {
+  item: Item;
+  subStats?: SubStat;
+  handlers: Handlers;
+}) {
   const {
     setNodeRef,
     attributes,
@@ -70,6 +80,7 @@ function SortableCard({ item, handlers }: { item: Item; handlers: Handlers }) {
   return (
     <ItemCard
       item={item}
+      subStats={subStats}
       drag={{
         setNodeRef,
         attributes,
@@ -86,11 +97,13 @@ function Column({
   status,
   ids,
   byId,
+  subStats,
   handlers,
 }: {
   status: Status;
   ids: string[];
   byId: Map<string, Item>;
+  subStats: Map<string, SubStat>;
   handlers: Handlers;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
@@ -115,7 +128,12 @@ function Column({
           {ids.map((id) => {
             const item = byId.get(id);
             return item ? (
-              <SortableCard key={id} item={item} handlers={handlers} />
+              <SortableCard
+                key={id}
+                item={item}
+                subStats={subStats.get(id)}
+                handlers={handlers}
+              />
             ) : null;
           })}
         </SortableContext>
@@ -127,7 +145,12 @@ function Column({
   );
 }
 
-export function KanbanView({ items, onMoveCard, ...handlers }: Props) {
+export function KanbanView({
+  items,
+  subStats,
+  onMoveCard,
+  ...handlers
+}: Props) {
   const byId = new Map(items.map((it) => [it.id, it]));
   const [cols, setCols] = useState<Cols>(() => buildCols(items));
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -223,6 +246,7 @@ export function KanbanView({ items, onMoveCard, ...handlers }: Props) {
               status={status}
               ids={cols[status]}
               byId={byId}
+              subStats={subStats}
               handlers={handlers}
             />
           ))}
@@ -231,6 +255,7 @@ export function KanbanView({ items, onMoveCard, ...handlers }: Props) {
           {activeItem ? (
             <ItemCard
               item={activeItem}
+              subStats={subStats.get(activeItem.id)}
               onOpen={() => {}}
               onChangeStatus={() => {}}
               onChangeHorizon={() => {}}

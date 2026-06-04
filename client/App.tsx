@@ -9,6 +9,7 @@ import { seedItems } from "./mock/data";
 import {
   applyFilters,
   byHorizon,
+  childStats,
   type Filters,
   moveTopLevel,
 } from "./mock/selectors";
@@ -187,6 +188,9 @@ export function App() {
     [items, horizon, filters],
   );
 
+  // Sub-todo counts from the full item set (filters shouldn't skew them).
+  const subStats = useMemo(() => childStats(items), [items]);
+
   const detailItem = items.find((x) => x.id === detailId) ?? null;
 
   // Detail page --------------------------------------------------------------
@@ -230,6 +234,7 @@ export function App() {
           <ListView
             items={boardItems}
             expanded={expanded}
+            subStats={subStats}
             onToggleExpand={toggleExpand}
             onOpen={openDetail}
             onRename={renameItem}
@@ -243,6 +248,7 @@ export function App() {
         ) : (
           <KanbanView
             items={boardItems}
+            subStats={subStats}
             onOpen={openDetail}
             onChangeStatus={changeStatus}
             onChangeHorizon={changeHorizon}

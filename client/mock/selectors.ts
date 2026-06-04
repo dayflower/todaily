@@ -87,6 +87,25 @@ export function moveTopLevel(
   return out;
 }
 
+export interface SubStat {
+  total: number;
+  done: number;
+}
+
+// Per-parent child counts (done / total), computed from the full item set so
+// filters like "hide done" don't skew the numbers.
+export function childStats(items: Item[]): Map<string, SubStat> {
+  const m = new Map<string, SubStat>();
+  for (const it of items) {
+    if (!it.parentId) continue;
+    const s = m.get(it.parentId) ?? { total: 0, done: 0 };
+    s.total++;
+    if (it.status === "done") s.done++;
+    m.set(it.parentId, s);
+  }
+  return m;
+}
+
 export interface KanbanColumn {
   status: Status;
   items: Item[];

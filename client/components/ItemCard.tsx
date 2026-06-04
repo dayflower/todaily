@@ -2,7 +2,9 @@ import type {
   DraggableAttributes,
   DraggableSyntheticListeners,
 } from "@dnd-kit/core";
+import { AlignLeft, ListChecks } from "lucide-react";
 import type { CSSProperties } from "react";
+import type { SubStat } from "../mock/selectors";
 import type { Horizon, Item, Size, Status } from "../mock/types";
 import { ageLabel, daysSince } from "../mock/visuals";
 import { HorizonPill } from "./HorizonPill";
@@ -26,6 +28,7 @@ interface Props {
   onChangeHorizon: (id: string, h: Horizon) => void;
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
+  subStats?: SubStat;
   drag?: CardDragProps;
 }
 
@@ -36,10 +39,12 @@ export function ItemCard({
   onChangeHorizon,
   onChangeSize,
   onToggleStar,
+  subStats,
   drag,
 }: Props) {
   const done = item.status === "done";
   const waitingDays = item.status === "waiting" ? daysSince(item.updatedAt) : 0;
+  const hasDetail = item.detail.trim() !== "";
 
   return (
     <div
@@ -82,8 +87,22 @@ export function ItemCard({
         />
       </div>
 
-      {/* line 2: tags + age */}
+      {/* line 2: indicators + tags + age */}
       <div className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-400">
+        {hasDetail && (
+          <AlignLeft size={12} className="shrink-0" aria-label="has details" />
+        )}
+        {subStats && subStats.total > 0 && (
+          <span
+            className={[
+              "flex shrink-0 items-center gap-0.5",
+              subStats.done === subStats.total ? "text-emerald-600" : "",
+            ].join(" ")}
+          >
+            <ListChecks size={12} />
+            {subStats.done}/{subStats.total}
+          </span>
+        )}
         <TagChips tags={item.tags} />
         <span className="ml-auto">{ageLabel(item.updatedAt)}</span>
       </div>

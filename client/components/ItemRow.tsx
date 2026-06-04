@@ -3,13 +3,16 @@ import type {
   DraggableSyntheticListeners,
 } from "@dnd-kit/core";
 import {
+  AlignLeft,
   ArrowUpRight,
   Check,
   ChevronDown,
   ChevronRight,
   GripVertical,
+  ListChecks,
 } from "lucide-react";
 import { type CSSProperties, useState } from "react";
+import type { SubStat } from "../mock/selectors";
 import type { Horizon, Item, Size, Status } from "../mock/types";
 import { ageLabel, daysSince } from "../mock/visuals";
 import { HorizonPill } from "./HorizonPill";
@@ -40,6 +43,7 @@ interface Props {
   onChangeHorizon: (id: string, h: Horizon) => void;
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
+  subStats?: SubStat;
   drag?: DragProps;
 }
 
@@ -56,10 +60,12 @@ export function ItemRow({
   onChangeHorizon,
   onChangeSize,
   onToggleStar,
+  subStats,
   drag,
 }: Props) {
   const done = item.status === "done";
   const waitingDays = item.status === "waiting" ? daysSince(item.updatedAt) : 0;
+  const hasDetail = item.detail.trim() !== "";
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(item.title);
@@ -161,8 +167,22 @@ export function ItemRow({
         </button>
       )}
 
-      {/* meta: waiting → tags → size → horizon → age */}
+      {/* meta: indicators → waiting → tags → size → horizon → age */}
       <div className="flex items-center gap-2 text-xs text-slate-400">
+        {hasDetail && (
+          <AlignLeft size={13} className="shrink-0" aria-label="has details" />
+        )}
+        {subStats && subStats.total > 0 && (
+          <span
+            className={[
+              "flex shrink-0 items-center gap-0.5",
+              subStats.done === subStats.total ? "text-emerald-600" : "",
+            ].join(" ")}
+          >
+            <ListChecks size={13} />
+            {subStats.done}/{subStats.total}
+          </span>
+        )}
         {item.status === "waiting" && (
           <span className="shrink-0 text-amber-600">
             {waitingDays}d waiting
