@@ -329,19 +329,25 @@ Row anatomy, left → right:
 - Shows & edits: star, title, **Status** pill, **Horizon** selector, **Size**
   pill, **Tags** (add via Enter, remove via ×), **Details**, and **Sub-todos**
   (each navigable, with its own status pill).
-- **Details, Wiki, Comments all use a real Lexical editor** —
-  `components/MarkdownEditor.tsx`, a controlled-on-mount Markdown editor
-  (markdown round-trip via `@lexical/markdown` TRANSFORMERS + `CHECK_LIST`,
-  with history, lists, checklists, links; markdown shortcut typing). Follows the
-  approach of the author's `etude-lexical-markdown`, built on the official
-  `@lexical/*` packages. The list/kanban rows themselves do **not** use Lexical
-  (plain React/CSS); only these rich-text areas do.
-- `MarkdownEditor` is not re-controlled from `value` after mount; callers pass a
-  `key` (item id + field) so navigating between items remounts it. The comment
-  composer remounts (bumped key) to clear after posting.
+- **Details, Wiki, Comments all use a real Lexical editor.** The author's
+  `etude-lexical-markdown` is **vendored** under
+  `client/lib/lexical-markdown/` (its `src/`, tests omitted; MIT — see that
+  dir's `LICENSE` / `VENDOR.md`), built on the official `@lexical/*` packages.
+  It round-trips Markdown (headings, lists, checklists, links, blockquotes,
+  horizontal rules, Prism-highlighted code blocks) with history and markdown
+  shortcut typing. `components/MarkdownEditor.tsx` is a **thin adapter** over the
+  vendored `LexicalMarkdownEditor` that fixes Todaily's prop surface
+  (`value` / `onChange` / `editable` / `placeholder` / `minHeight`) and supplies
+  the Tailwind `classNames` and Prism languages. The list/kanban rows themselves
+  do **not** use Lexical (plain React/CSS); only these rich-text areas do.
+- The editor re-controls from `value` (its `ControlledValuePlugin`); callers
+  still pass a `key` (item id + field) so navigating between items remounts
+  cleanly. The comment composer remounts (bumped key) to clear after posting.
+- The vendored editor was extended locally with an `editable` prop for
+  read-only rendering (comments, the Archived view).
 - Comments: read-only `MarkdownEditor` per comment + a composer; add & delete.
-- Known gaps: edits persist per keystroke (no debounce yet — matters once a real
-  store records audit events); code-block syntax highlighting (Prism) not wired.
+- `onChange` is debounced (the editor's `onChangeDebounceMs`, default 100ms), so
+  edits no longer persist on every keystroke.
 
 ### 5.6 Pills (`MenuPill`)
 
@@ -487,8 +493,11 @@ One namespaced, versioned blob:
   (Lexical round-trips Markdown, so storage stays plain text — no Lexical JSON).
 - Comments: stored as rows (`comments(id, item_id, body, created_at)`), each
   `body` a Markdown string.
-- The editor is built on the official `@lexical/*` packages following
-  `etude-lexical-markdown`; no external editor dependency to vendor.
+- The editor is the author's `etude-lexical-markdown`, **vendored** under
+  `client/lib/lexical-markdown/` (built on the official `@lexical/*` packages;
+  Prism for code highlighting). It is not pulled as an npm dependency — the
+  `src/` is copied in so it can be patched in place (see §5.5 and the dir's
+  `VENDOR.md`).
 
 ---
 
@@ -524,9 +533,7 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   with `hqid7.newString()`).
 - Whether `now` should be limited to one item.
 - Sub-todo reorder & inline add (children aren't sortable yet).
-- **Debounce** `MarkdownEditor` `onChange` before persisting (it currently fires
-  per keystroke — fine for the mock, noisy once a store records audit events).
-- Code-block syntax highlighting (Prism) in the editor; comment editing.
+- Comment **editing** (currently append + delete only).
 - Empty/zero states, loading states, error handling for `ApiStore`.
 - GitHub Pages base path / asset `publicPath`.
 - **Auto-archive at end of day:** the intended behavior is that `done` items move

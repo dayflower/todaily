@@ -1,47 +1,116 @@
 @import "tailwindcss";
+@import "prismjs/themes/prism.css";
 
-/* Lexical checklist items (used by MarkdownEditor). Tailwind can't express the
-   ::before checkbox, so it lives here. */
-.ed-checklist-item {
+/*
+ * Styling for the vendored Markdown editor (client/lib/lexical-markdown).
+ * Typography, inline formats, lists, and the task-list checkbox are supplied
+ * inline via the editor's `classNames` prop (see components/MarkdownEditor.tsx).
+ * Only the rules that read more clearly as CSS than as stacked Tailwind
+ * variants live here: the link node (with its external-link icon), the
+ * code-block backdrop, and the horizontal rule.
+ */
+
+/* ---------- markdown link ---------- */
+.md-link {
+  color: #2563eb;
+  cursor: text;
+}
+
+.md-link[data-focused] .md-link-url {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* Out of focus, collapse the raw [label](url) to just the label + icon. */
+.md-link:not([data-focused]) {
+  font-size: 0;
+  line-height: 0;
+}
+
+.md-link:not([data-focused]) .md-link-label {
+  color: #2563eb;
+  cursor: pointer;
+  text-decoration: underline;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.md-link::after {
+  content: "";
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-left: 2px;
+  vertical-align: middle;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6'/><path d='m21 3-9 9'/><path d='M15 3h6v6'/></svg>");
+}
+
+.md-link:not([data-focused])::after {
+  opacity: 0.8;
+}
+
+.md-link[data-focused]::after {
+  opacity: 0.5;
+}
+
+/* ---------- markdown code block ---------- */
+.md-code-fence {
+  color: #94a3b8;
+}
+
+.md-code-block {
+  display: block;
   position: relative;
-  margin-left: 0;
-  padding-left: 1.5rem;
-  list-style: none;
-  outline: none;
-}
-
-.ed-checklist-item::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0.15em;
-  width: 1rem;
-  height: 1rem;
-  border: 1px solid var(--color-slate-300, #cbd5e1);
+  isolation: isolate;
   border-radius: 0.25rem;
-  background-color: #fff;
-  cursor: pointer;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.5rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow: auto;
 }
 
-.ed-checklist-checked::before {
-  background-color: var(--color-emerald-500, #10b981);
-  border-color: var(--color-emerald-500, #10b981);
-}
-
-.ed-checklist-checked::after {
+.md-code-block::before {
   content: "";
   position: absolute;
-  left: 0.34rem;
-  top: 0.3em;
-  width: 0.3rem;
-  height: 0.55rem;
-  border: solid #fff;
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-  cursor: pointer;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: #f1f5f9;
 }
 
-.ed-checklist-checked {
-  color: var(--color-slate-400, #94a3b8);
-  text-decoration: line-through;
+/* Out of focus, shrink the backdrop past the (hidden) fence lines. */
+.md-code-block:not([data-focused])::before {
+  top: 1.3125em;
+  bottom: 1.3125em;
+}
+
+.md-code-block:not([data-focused]) .md-code-fence {
+  color: transparent;
+}
+
+/* ---------- content-scoped overrides ---------- */
+.lexical-md__content .md-code-block code,
+.lexical-md__content .md-code-block span {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+
+/* Code blocks inside a blockquote keep normal text colour, not the muted quote
+   tone. */
+.lexical-md__content blockquote .md-code-block {
+  margin: 0.5rem 0;
+  color: #1e293b;
+}
+
+.lexical-md__content hr {
+  border: 0;
+  border-top: 1px solid #cbd5e1;
+  margin: 1em 0;
 }

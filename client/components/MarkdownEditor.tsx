@@ -1,53 +1,60 @@
-import { CodeHighlightNode, CodeNode } from "@lexical/code";
-import { LinkNode } from "@lexical/link";
-import { ListItemNode, ListNode } from "@lexical/list";
-import {
-  $convertFromMarkdownString,
-  $convertToMarkdownString,
-  CHECK_LIST,
-  TRANSFORMERS as MD_TRANSFORMERS,
-} from "@lexical/markdown";
-import { CheckListPlugin } from "@lexical/react/LexicalCheckListPlugin";
-import { LexicalComposer } from "@lexical/react/LexicalComposer";
-import { ContentEditable } from "@lexical/react/LexicalContentEditable";
-import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
-import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
-import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin";
-import { ListPlugin } from "@lexical/react/LexicalListPlugin";
-import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin";
-import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
-import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
-import { HeadingNode, QuoteNode } from "@lexical/rich-text";
-import { useRef } from "react";
+import { useMemo } from "react";
+import type { MarkdownClassNames } from "../lib/lexical-markdown/config/editorConfig";
+import LexicalMarkdownEditor from "../lib/lexical-markdown/LexicalMarkdownEditor";
+import { PRISM_LANGUAGES } from "../lib/prism";
 
-// Checklist transformer must precede the bullet-list one so "- [ ]" wins.
-const TRANSFORMERS = [CHECK_LIST, ...MD_TRANSFORMERS];
+// Task-list checkbox utilities, kept as consts so the checked/unchecked
+// variants stay readable. The `md-nested` variants suppress the checkbox on a
+// wrapper <li> that only hosts a nested list, so nested children render a
+// single checkbox each. (Mirrors etude-lexical-markdown's tailwind example.)
+const TASK_BASE =
+  "relative list-none pl-[1.5em] -ml-[1.5em] outline-none " +
+  "[&.md-nested]:pl-0 [&.md-nested]:ml-0 [&.md-nested]:no-underline [&.md-nested]:text-inherit";
+const TASK_BOX =
+  "before:content-[''] before:absolute before:left-0 before:top-[0.2em] before:size-[1em] " +
+  "before:rounded-sm before:border before:border-slate-300 before:bg-white before:cursor-pointer " +
+  "[&.md-nested]:before:content-none";
+const TASK_CHECK =
+  "after:content-[''] after:absolute after:left-[0.32em] after:top-[0.28em] after:w-[0.34em] after:h-[0.58em] " +
+  "after:rotate-45 after:cursor-pointer after:border-solid after:border-emerald-600 after:border-0 after:border-r-[0.16em] after:border-b-[0.16em] " +
+  "[&.md-nested]:after:content-none";
 
-const theme = {
+// Curated Tailwind class names for the Markdown nodes. Typography, inline
+// formats, lists, and the task-list checkbox are all expressed here; the link
+// and code-block nodes opt into the `md-*` hooks that index.css targets.
+const CLASS_NAMES: MarkdownClassNames = {
   paragraph: "mb-2 last:mb-0",
+  quote: "border-l-2 border-slate-300 pl-3 text-slate-500 my-2",
   heading: {
     h1: "text-xl font-bold mb-2",
     h2: "text-lg font-bold mb-2",
     h3: "text-base font-semibold mb-1",
+    h4: "font-semibold mb-1",
+    h5: "font-semibold mb-1",
+    h6: "font-semibold mb-1",
   },
-  quote: "border-l-2 border-slate-300 pl-3 text-slate-500 my-2",
+  text: {
+    bold: "font-bold",
+    italic: "italic",
+    strikethrough: "line-through md-strike",
+    code: "rounded bg-slate-100 px-1 font-mono text-[0.85em]",
+  },
   list: {
     ul: "list-disc ml-5 my-1",
     ol: "list-decimal ml-5 my-1",
     listitem: "mb-0.5",
-    listitemChecked: "ed-checklist-item ed-checklist-checked",
-    listitemUnchecked: "ed-checklist-item",
-    nested: { listitem: "list-none" },
+    listitemUnchecked: `${TASK_BASE} ${TASK_BOX}`,
+    listitemChecked: `${TASK_BASE} line-through text-slate-400 ${TASK_BOX} ${TASK_CHECK}`,
+    nested: { listitem: "list-none md-nested" },
   },
-  link: "text-blue-600 underline",
-  text: {
-    bold: "font-bold",
-    italic: "italic",
-    strikethrough: "line-through",
-    code: "rounded bg-slate-100 px-1 font-mono text-[0.85em]",
-  },
-  code: "block rounded bg-slate-100 p-2 my-2 font-mono text-sm overflow-x-auto",
+  link: "md-link",
+  linkUrl: "md-link-url",
+  linkLabel: "md-link-label",
+  codeBlock: "md-code-block",
+  codeFence: "md-code-fence",
 };
+
+const noop = () => {};
 
 interface Props {
   value: string;
@@ -57,14 +64,14 @@ interface Props {
   minHeight?: string;
 }
 
-// Controlled-on-mount Markdown editor backed by Lexical. Initializes from
-// `value` once; emits Markdown via `onChange` on edits. Follows the approach of
-// dayflower/etude-lexical-markdown (markdown round-trip + checklists), built on
-// the official @lexical packages.
+// Thin adapter over the vendored etude-lexical-markdown editor
+// (client/lib/lexical-markdown). Keeps Todaily's small prop surface
+// (value/onChange/editable/placeholder/minHeight) stable for DetailPage while
+// delegating the actual Markdown round-trip, checklists, links, code blocks
+// (Prism-highlighted), and debounced onChange to the library.
 //
-// Note: it is NOT re-controlled from `value` after mount, so callers should give
-// it a stable `key` (e.g. item id + field) to force a fresh editor when the
-// underlying entity changes.
+// The library re-controls from `value`, but callers still pass a stable `key`
+// (item id + field) so navigating between items remounts cleanly.
 export function MarkdownEditor({
   value,
   onChange,
@@ -72,67 +79,31 @@ export function MarkdownEditor({
   placeholder = "",
   minHeight = "6rem",
 }: Props) {
-  // Remember the last serialized markdown so we don't echo the initial state
-  // back through onChange (OnChangePlugin fires once on mount).
-  const lastEmitted = useRef(value);
-
-  const initialConfig = {
-    namespace: "todaily-md",
-    editable,
-    theme,
-    nodes: [
-      HeadingNode,
-      QuoteNode,
-      ListNode,
-      ListItemNode,
-      CodeNode,
-      CodeHighlightNode,
-      LinkNode,
-    ],
-    editorState: () => $convertFromMarkdownString(value, TRANSFORMERS),
-    onError: (error: Error) => {
-      throw error;
-    },
-  };
+  const contentEditableProps = useMemo(
+    () => ({ style: { minHeight } }),
+    [minHeight],
+  );
 
   return (
     <div className="relative rounded border border-slate-200 px-3 py-2 text-sm text-slate-700 focus-within:border-blue-300">
-      <LexicalComposer initialConfig={initialConfig}>
-        <RichTextPlugin
-          contentEditable={
-            <ContentEditable
-              className="outline-none"
-              style={{ minHeight }}
-              aria-placeholder={placeholder}
-              placeholder={
-                <div className="pointer-events-none absolute left-3 top-2 select-none text-slate-300">
-                  {placeholder}
-                </div>
-              }
-            />
-          }
-          ErrorBoundary={LexicalErrorBoundary}
-        />
-        <HistoryPlugin />
-        <ListPlugin />
-        <CheckListPlugin />
-        <LinkPlugin />
-        <MarkdownShortcutPlugin transformers={TRANSFORMERS} />
-        {editable && onChange && (
-          <OnChangePlugin
-            ignoreSelectionChange
-            onChange={(editorState) => {
-              editorState.read(() => {
-                const md = $convertToMarkdownString(TRANSFORMERS);
-                if (md !== lastEmitted.current) {
-                  lastEmitted.current = md;
-                  onChange(md);
-                }
-              });
-            }}
-          />
-        )}
-      </LexicalComposer>
+      <LexicalMarkdownEditor
+        value={value}
+        onChange={onChange ?? noop}
+        editable={editable}
+        namespace="todaily-md"
+        classNames={CLASS_NAMES}
+        prismLanguages={PRISM_LANGUAGES}
+        className="outline-none lexical-md__content"
+        contentEditableProps={contentEditableProps}
+        ariaPlaceholder={placeholder}
+        placeholder={
+          placeholder ? (
+            <span className="pointer-events-none absolute left-3 top-2 select-none text-slate-300">
+              {placeholder}
+            </span>
+          ) : undefined
+        }
+      />
     </div>
   );
 }

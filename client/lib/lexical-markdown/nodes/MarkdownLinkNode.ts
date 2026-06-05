@@ -1,0 +1,180 @@
+import {
+  type EditorConfig,
+  ElementNode,
+  type LexicalNode,
+  type NodeKey,
+  type SerializedElementNode,
+  type SerializedTextNode,
+  type Spread,
+  TextNode,
+} from "lexical";
+import type { MarkdownTheme } from "../config/editorConfig";
+import { DATA_ATTR, NODE_TYPES } from "../constants";
+import { $restoreTextNodeProps } from "./textNodeSerialization";
+
+export type SerializedMarkdownLinkNode = Spread<
+  { url: string; label: string },
+  SerializedElementNode
+>;
+
+export class MarkdownLinkNode extends ElementNode {
+  __url: string;
+  __label: string;
+
+  static getType(): string {
+    return NODE_TYPES.LINK;
+  }
+
+  static clone(node: MarkdownLinkNode): MarkdownLinkNode {
+    return new MarkdownLinkNode(node.__label, node.__url, node.__key);
+  }
+
+  constructor(label: string, url: string, key?: NodeKey) {
+    super(key);
+    this.__label = label;
+    this.__url = url;
+  }
+
+  createDOM(config: EditorConfig): HTMLElement {
+    const dom = document.createElement("span");
+    dom.setAttribute(DATA_ATTR.LINK, "");
+    dom.setAttribute("data-url", this.__url);
+    dom.setAttribute("data-label", this.__label);
+    const className = (config.theme as MarkdownTheme).link;
+    if (className) dom.className = className;
+    return dom;
+  }
+
+  updateDOM(prevNode: MarkdownLinkNode, dom: HTMLElement): boolean {
+    if (prevNode.__url !== this.__url) {
+      dom.setAttribute("data-url", this.__url);
+    }
+    if (prevNode.__label !== this.__label) {
+      dom.setAttribute("data-label", this.__label);
+    }
+    return false;
+  }
+
+  static importJSON(
+    serializedNode: SerializedMarkdownLinkNode,
+  ): MarkdownLinkNode {
+    return new MarkdownLinkNode(serializedNode.label, serializedNode.url);
+  }
+
+  exportJSON(): SerializedMarkdownLinkNode {
+    return {
+      ...super.exportJSON(),
+      type: NODE_TYPES.LINK,
+      url: this.__url,
+      label: this.__label,
+      version: 1,
+    };
+  }
+
+  getUrl(): string {
+    return this.getLatest().__url;
+  }
+
+  getLabel(): string {
+    return this.getLatest().__label;
+  }
+
+  canBeEmpty(): false {
+    return false;
+  }
+
+  isInline(): true {
+    return true;
+  }
+}
+
+export function $createMarkdownLinkNode(
+  label: string,
+  url: string,
+): MarkdownLinkNode {
+  return new MarkdownLinkNode(label, url);
+}
+
+export function $isMarkdownLinkNode(
+  node: LexicalNode | null | undefined,
+): node is MarkdownLinkNode {
+  return node instanceof MarkdownLinkNode;
+}
+
+function createMarkdownLinkTextNodeClass(
+  typeString: string,
+  dataAttr: string,
+  themeKey: "linkUrl" | "linkLabel",
+) {
+  class MarkdownLinkTextNode extends TextNode {
+    static getType(): string {
+      return typeString;
+    }
+
+    static clone(node: MarkdownLinkTextNode): MarkdownLinkTextNode {
+      return new MarkdownLinkTextNode(node.__text, node.__key);
+    }
+
+    createDOM(config: EditorConfig): HTMLElement {
+      const dom = super.createDOM(config);
+      dom.setAttribute(dataAttr, "");
+      const className = (config.theme as MarkdownTheme)[themeKey];
+      if (className) dom.classList.add(className);
+      return dom;
+    }
+
+    static importJSON(
+      serializedNode: SerializedTextNode,
+    ): MarkdownLinkTextNode {
+      return $restoreTextNodeProps(
+        new MarkdownLinkTextNode(serializedNode.text),
+        serializedNode,
+      );
+    }
+
+    exportJSON(): SerializedTextNode {
+      return {
+        ...super.exportJSON(),
+        type: typeString,
+        version: 1,
+      };
+    }
+  }
+  return MarkdownLinkTextNode;
+}
+
+export const MarkdownLinkUrlNode = createMarkdownLinkTextNodeClass(
+  NODE_TYPES.LINK_URL,
+  DATA_ATTR.LINK_URL,
+  "linkUrl",
+);
+export type MarkdownLinkUrlNode = InstanceType<typeof MarkdownLinkUrlNode>;
+
+export function $createMarkdownLinkUrlNode(text: string): MarkdownLinkUrlNode {
+  return new MarkdownLinkUrlNode(text);
+}
+
+export function $isMarkdownLinkUrlNode(
+  node: LexicalNode | null | undefined,
+): node is MarkdownLinkUrlNode {
+  return node instanceof MarkdownLinkUrlNode;
+}
+
+export const MarkdownLinkLabelNode = createMarkdownLinkTextNodeClass(
+  NODE_TYPES.LINK_LABEL,
+  DATA_ATTR.LINK_LABEL,
+  "linkLabel",
+);
+export type MarkdownLinkLabelNode = InstanceType<typeof MarkdownLinkLabelNode>;
+
+export function $createMarkdownLinkLabelNode(
+  text: string,
+): MarkdownLinkLabelNode {
+  return new MarkdownLinkLabelNode(text);
+}
+
+export function $isMarkdownLinkLabelNode(
+  node: LexicalNode | null | undefined,
+): node is MarkdownLinkLabelNode {
+  return node instanceof MarkdownLinkLabelNode;
+}
