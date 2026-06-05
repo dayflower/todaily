@@ -30,6 +30,7 @@ interface Props extends RowHandlers {
   items: Item[];
   expanded: Set<string>;
   subStats: Map<string, SubStat>;
+  subItems: Map<string, Item[]>;
   onToggleExpand: (id: string) => void;
   onReorder: (dragId: string, targetId: string) => void;
 }
@@ -41,6 +42,7 @@ function SortableRow({
   expanded,
   onToggleExpand,
   subStats,
+  subItems,
   handlers,
 }: {
   item: Item;
@@ -48,6 +50,7 @@ function SortableRow({
   expanded: boolean;
   onToggleExpand: () => void;
   subStats?: SubStat;
+  subItems?: Item[];
   handlers: RowHandlers;
 }) {
   const {
@@ -68,6 +71,7 @@ function SortableRow({
       expanded={expanded}
       onToggleExpand={onToggleExpand}
       subStats={subStats}
+      subItems={subItems}
       drag={{
         setNodeRef,
         setActivatorNodeRef,
@@ -85,6 +89,7 @@ export function ListView({
   items,
   expanded,
   subStats,
+  subItems,
   onToggleExpand,
   onReorder,
   ...handlers
@@ -120,6 +125,7 @@ export function ListView({
                     expanded={isExpanded}
                     onToggleExpand={() => onToggleExpand(node.item.id)}
                     subStats={subStats.get(node.item.id)}
+                    subItems={subItems.get(node.item.id)}
                     handlers={handlers}
                   />
 

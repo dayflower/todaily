@@ -24,6 +24,7 @@ import {
   type Status,
 } from "../mock/types";
 import { ageLabel, daysSince } from "../mock/visuals";
+import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
 import { KebabMenu } from "./KebabMenu";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
@@ -54,6 +55,7 @@ interface Props {
   onToggleStar: (id: string) => void;
   onDelete: (id: string) => void;
   subStats?: SubStat;
+  subItems?: Item[];
   drag?: DragProps;
 }
 
@@ -72,6 +74,7 @@ export function ItemRow({
   onToggleStar,
   onDelete,
   subStats,
+  subItems,
   drag,
 }: Props) {
   const done = item.status === "done";
@@ -80,6 +83,10 @@ export function ItemRow({
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(item.title);
+
+  const titleHover = useHoverPopover(item.title, { whenTruncated: true });
+  const detailHover = useHoverPopover(<DetailPreview text={item.detail} />);
+  const subHover = useHoverPopover(<SubItemList items={subItems ?? []} />);
 
   const startEdit = () => {
     setDraft(item.title);
@@ -167,6 +174,7 @@ export function ItemRow({
         />
       ) : (
         <button
+          {...titleHover.triggerProps}
           type="button"
           onClick={startEdit}
           className={[
@@ -177,14 +185,19 @@ export function ItemRow({
           {item.title}
         </button>
       )}
+      {titleHover.popover}
 
       {/* meta: indicators → waiting → tags → size → horizon → age */}
       <div className="flex items-center gap-2 text-xs text-slate-400">
         {hasDetail && (
-          <AlignLeft size={13} className="shrink-0" aria-label="has details" />
+          <span {...detailHover.triggerProps} className="shrink-0">
+            <AlignLeft size={13} aria-label="has details" />
+            {detailHover.popover}
+          </span>
         )}
         {subStats && subStats.total > 0 && (
           <span
+            {...subHover.triggerProps}
             className={[
               "flex shrink-0 items-center gap-0.5",
               subStats.done === subStats.total ? "text-emerald-600" : "",
@@ -192,6 +205,7 @@ export function ItemRow({
           >
             <ListChecks size={13} />
             {subStats.done}/{subStats.total}
+            {subHover.popover}
           </span>
         )}
         {item.status === "waiting" && (

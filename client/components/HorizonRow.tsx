@@ -1,0 +1,139 @@
+import type {
+  DraggableAttributes,
+  DraggableSyntheticListeners,
+} from "@dnd-kit/core";
+import { AlignLeft, Check, ListChecks } from "lucide-react";
+import type { CSSProperties } from "react";
+import type { SubStat } from "../mock/selectors";
+import type { Item, Size, Status } from "../mock/types";
+import { ageLabel, daysSince } from "../mock/visuals";
+import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
+import { SizePill } from "./SizePill";
+import { StarButton } from "./StarButton";
+import { StatusPill } from "./StatusPill";
+import { TagChips } from "./TagChips";
+
+export interface RowDragProps {
+  setNodeRef: (el: HTMLElement | null) => void;
+  attributes: DraggableAttributes;
+  listeners: DraggableSyntheticListeners;
+  style: CSSProperties;
+  isDragging: boolean;
+}
+
+interface Props {
+  item: Item;
+  onOpen: (id: string) => void;
+  onChangeStatus: (id: string, s: Status) => void;
+  onChangeSize: (id: string, s: Size) => void;
+  onToggleStar: (id: string) => void;
+  onToggleDone: (id: string) => void;
+  subStats?: SubStat;
+  subItems?: Item[];
+  drag?: RowDragProps;
+}
+
+// A compact list-style row for the horizon board. The whole row is the drag
+// source (no grip) so it can be flung between columns; embedded controls
+// (star / checkbox / pills) stop propagation, and a plain click opens detail.
+// Sub-todos are intentionally not rendered here.
+export function HorizonRow({
+  item,
+  onOpen,
+  onChangeStatus,
+  onChangeSize,
+  onToggleStar,
+  onToggleDone,
+  subStats,
+  subItems,
+  drag,
+}: Props) {
+  const done = item.status === "done";
+  const waitingDays = item.status === "waiting" ? daysSince(item.updatedAt) : 0;
+  const hasDetail = item.detail.trim() !== "";
+
+  const titleHover = useHoverPopover(item.title, { whenTruncated: true });
+  const detailHover = useHoverPopover(<DetailPreview text={item.detail} />);
+  const subHover = useHoverPopover(<SubItemList items={subItems ?? []} />);
+
+  return (
+    <div
+      ref={drag?.setNodeRef}
+      style={drag?.style}
+      {...drag?.attributes}
+      {...drag?.listeners}
+      onClick={() => onOpen(item.id)}
+      className={[
+        "flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 shadow-sm hover:border-slate-300",
+        drag ? "cursor-grab active:cursor-grabbing" : "",
+        drag?.isDragging ? "opacity-50" : "",
+      ].join(" ")}
+    >
+      <StarButton on={item.starred} onToggle={() => onToggleStar(item.id)} />
+
+      {/* checkbox: quick done toggle */}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleDone(item.id);
+        }}
+        className={[
+          "size-5 shrink-0 cursor-pointer rounded border-2 grid place-items-center",
+          done
+            ? "bg-emerald-500 border-emerald-500 text-white"
+            : "border-slate-300 hover:border-slate-400",
+        ].join(" ")}
+        aria-label="toggle done"
+      >
+        {done && <Check size={14} strokeWidth={3} />}
+      </button>
+
+      <StatusPill
+        status={item.status}
+        onChange={(s) => onChangeStatus(item.id, s)}
+        dotOnly
+      />
+
+      <span
+        {...titleHover.triggerProps}
+        className={[
+          "min-w-0 flex-1 truncate text-sm",
+          done ? "line-through text-slate-400" : "text-slate-800",
+        ].join(" ")}
+      >
+        {item.title}
+      </span>
+      {titleHover.popover}
+
+      {/* meta: indicators → waiting → tags → size → age */}
+      <div className="flex shrink-0 items-center gap-2 text-[11px] text-slate-400">
+        {hasDetail && (
+          <span {...detailHover.triggerProps} className="shrink-0">
+            <AlignLeft size={12} aria-label="has details" />
+            {detailHover.popover}
+          </span>
+        )}
+        {subStats && subStats.total > 0 && (
+          <span
+            {...subHover.triggerProps}
+            className={[
+              "flex shrink-0 items-center gap-0.5",
+              subStats.done === subStats.total ? "text-emerald-600" : "",
+            ].join(" ")}
+          >
+            <ListChecks size={12} />
+            {subStats.done}/{subStats.total}
+            {subHover.popover}
+          </span>
+        )}
+        {item.status === "waiting" && (
+          <span className="shrink-0 text-amber-600">{waitingDays}d</span>
+        )}
+        <TagChips tags={item.tags} />
+        <SizePill size={item.size} onChange={(s) => onChangeSize(item.id, s)} />
+        <span className="w-12 text-right">{ageLabel(item.updatedAt)}</span>
+      </div>
+    </div>
+  );
+}

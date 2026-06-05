@@ -7,6 +7,7 @@ import type { CSSProperties } from "react";
 import type { SubStat } from "../mock/selectors";
 import type { Item, Size, Status } from "../mock/types";
 import { ageLabel, daysSince } from "../mock/visuals";
+import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
@@ -27,6 +28,7 @@ interface Props {
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
   subStats?: SubStat;
+  subItems?: Item[];
   drag?: CardDragProps;
 }
 
@@ -37,11 +39,15 @@ export function ItemCard({
   onChangeSize,
   onToggleStar,
   subStats,
+  subItems,
   drag,
 }: Props) {
   const done = item.status === "done";
   const waitingDays = item.status === "waiting" ? daysSince(item.updatedAt) : 0;
   const hasDetail = item.detail.trim() !== "";
+
+  const detailHover = useHoverPopover(<DetailPreview text={item.detail} />);
+  const subHover = useHoverPopover(<SubItemList items={subItems ?? []} />);
 
   return (
     <div
@@ -83,10 +89,14 @@ export function ItemCard({
       {/* line 2: indicators + tags + age */}
       <div className="mt-1.5 flex items-center gap-2 text-[11px] text-slate-400">
         {hasDetail && (
-          <AlignLeft size={12} className="shrink-0" aria-label="has details" />
+          <span {...detailHover.triggerProps} className="shrink-0">
+            <AlignLeft size={12} aria-label="has details" />
+            {detailHover.popover}
+          </span>
         )}
         {subStats && subStats.total > 0 && (
           <span
+            {...subHover.triggerProps}
             className={[
               "flex shrink-0 items-center gap-0.5",
               subStats.done === subStats.total ? "text-emerald-600" : "",
@@ -94,6 +104,7 @@ export function ItemCard({
           >
             <ListChecks size={12} />
             {subStats.done}/{subStats.total}
+            {subHover.popover}
           </span>
         )}
         <TagChips tags={item.tags} />

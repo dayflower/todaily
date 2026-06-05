@@ -6,6 +6,12 @@ import {
   type View,
 } from "../mock/types";
 
+const VIEW_LABEL: Record<View, string> = {
+  list: "List",
+  kanban: "Kanban",
+  horizon: "Horizon",
+};
+
 interface Props {
   horizon: Horizon;
   onHorizon: (h: Horizon) => void;
@@ -27,7 +33,8 @@ export function Toolbar({
     <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-2 backdrop-blur">
       <span className="font-bold text-slate-800">Todaily</span>
 
-      {/* horizon tabs — which time-horizon to show */}
+      {/* horizon selector — pick a single horizon (list/kanban) or the
+          all-horizons board. Picking a horizon tab leaves the board mode. */}
       <nav className="flex gap-1 text-sm">
         {HORIZON_ORDER.map((h) => (
           <button
@@ -36,7 +43,7 @@ export function Toolbar({
             onClick={() => onHorizon(h)}
             className={[
               "rounded-lg px-3 py-1",
-              horizon === h
+              view !== "horizon" && horizon === h
                 ? "bg-slate-800 text-white"
                 : "text-slate-500 hover:bg-slate-100",
             ].join(" ")}
@@ -44,23 +51,43 @@ export function Toolbar({
             {HORIZON_LABEL[h]}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => onView("horizon")}
+          className={[
+            "rounded-lg border px-3 py-1",
+            view === "horizon"
+              ? "border-slate-800 bg-white text-slate-800"
+              : "border-transparent text-slate-500 hover:bg-slate-100",
+          ].join(" ")}
+        >
+          {VIEW_LABEL.horizon}
+        </button>
       </nav>
 
+      {/* list / kanban toggle — disabled on the all-horizons board, which has
+          no single horizon to lay out as a list or kanban. */}
       <span className="h-5 w-px bg-slate-200" />
 
-      {/* list / kanban toggle */}
-      <div className="flex rounded-lg bg-slate-100 p-0.5 text-sm">
+      <div
+        className={[
+          "flex rounded-lg bg-slate-100 p-0.5 text-sm",
+          view === "horizon" ? "opacity-50" : "",
+        ].join(" ")}
+      >
         {(["list", "kanban"] as View[]).map((v) => (
           <button
             key={v}
             type="button"
+            disabled={view === "horizon"}
             onClick={() => onView(v)}
             className={[
               "rounded-md px-3 py-1",
               view === v ? "bg-white shadow text-slate-800" : "text-slate-500",
+              view === "horizon" ? "cursor-not-allowed" : "",
             ].join(" ")}
           >
-            {v === "list" ? "List" : "Kanban"}
+            {VIEW_LABEL[v]}
           </button>
         ))}
       </div>

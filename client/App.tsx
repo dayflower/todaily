@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./index.css";
 import { DetailPage } from "./components/DetailPage";
+import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
 import { ListView } from "./components/ListView";
 import { Toolbar } from "./components/Toolbar";
@@ -9,6 +10,7 @@ import { seedItems } from "./mock/data";
 import {
   applyFilters,
   byHorizon,
+  childMap,
   childStats,
   type Filters,
   moveTopLevel,
@@ -43,6 +45,21 @@ export function App() {
     hideDone: false,
   });
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  // Remember the last list/kanban view so leaving the all-horizons board
+  // returns to whichever board the user was last on.
+  const lastBoardView = useRef<View>("list");
+  const changeView = useCallback((v: View) => {
+    if (v !== "horizon") lastBoardView.current = v;
+    setView(v);
+  }, []);
+
+  // Picking a horizon also drops out of the all-horizons board back to the
+  // last list/kanban view, so the tabs double as an exit from horizon mode.
+  const selectHorizon = useCallback((h: Horizon) => {
+    setHorizon(h);
+    setView((v) => (v === "horizon" ? lastBoardView.current : v));
+  }, []);
 
   const hash = useHashRoute();
   const detailId = hash.startsWith("#/item/")
@@ -144,18 +161,19 @@ export function App() {
     setItems((prev) => prev.filter((x) => x.id !== id && x.parentId !== id));
   }, []);
 
-  // Move a card to a new status, positioned next to its new neighbors.
-  const moveCard = useCallback(
+  // Reposition an item next to its new neighbors, optionally changing a field
+  // (status for kanban, horizon for the horizon board). One minimal move.
+  const repositionItem = useCallback(
     (
       id: string,
-      toStatus: Status,
+      change: Partial<Item>,
       beforeId: string | null,
       afterId: string | null,
     ) => {
       setItems((prev) => {
         const dragged = prev.find((x) => x.id === id);
         if (!dragged) return prev;
-        const moved = { ...dragged, status: toStatus, updatedAt: NOW_ISO };
+        const moved = { ...dragged, ...change, updatedAt: NOW_ISO };
         const rest = prev.filter((x) => x.id !== id);
         let at: number;
         if (beforeId) at = rest.findIndex((x) => x.id === beforeId);
@@ -169,6 +187,29 @@ export function App() {
       });
     },
     [],
+  );
+
+  // Move a card to a new status, positioned next to its new neighbors.
+  const moveCard = useCallback(
+    (
+      id: string,
+      toStatus: Status,
+      beforeId: string | null,
+      afterId: string | null,
+    ) => repositionItem(id, { status: toStatus }, beforeId, afterId),
+    [repositionItem],
+  );
+
+  // Move a row to a new horizon (horizon board), positioned next to its
+  // new neighbors.
+  const moveHorizon = useCallback(
+    (
+      id: string,
+      toHorizon: Horizon,
+      beforeId: string | null,
+      afterId: string | null,
+    ) => repositionItem(id, { horizon: toHorizon }, beforeId, afterId),
+    [repositionItem],
   );
 
   const toggleExpand = useCallback((id: string) => {
@@ -188,13 +229,24 @@ export function App() {
   const backToBoard = useCallback(() => navigate("#/"), []);
 
   // Board data ---------------------------------------------------------------
+  // The horizon board spans all horizons (that's the point — it's where you
+  // move items between them) and shows only top-level rows. List / Kanban stay
+  // scoped to the horizon picked in the toolbar.
   const boardItems = useMemo(
-    () => applyFilters(byHorizon(items, horizon), filters),
-    [items, horizon, filters],
+    () =>
+      view === "horizon"
+        ? applyFilters(
+            items.filter((it) => !it.parentId),
+            filters,
+          )
+        : applyFilters(byHorizon(items, horizon), filters),
+    [items, horizon, filters, view],
   );
 
-  // Sub-todo counts from the full item set (filters shouldn't skew them).
+  // Sub-todo counts (badge) and the children themselves (hover popover), both
+  // from the full item set so filters don't skew them.
   const subStats = useMemo(() => childStats(items), [items]);
+  const subItems = useMemo(() => childMap(items), [items]);
 
   const detailItem = items.find((x) => x.id === detailId) ?? null;
 
@@ -227,9 +279,9 @@ export function App() {
     <div className="flex h-screen flex-col bg-white text-slate-800">
       <Toolbar
         horizon={horizon}
-        onHorizon={setHorizon}
+        onHorizon={selectHorizon}
         view={view}
-        onView={setView}
+        onView={changeView}
         filters={filters}
         onFilters={setFilters}
       />
@@ -240,6 +292,7 @@ export function App() {
             items={boardItems}
             expanded={expanded}
             subStats={subStats}
+            subItems={subItems}
             onToggleExpand={toggleExpand}
             onOpen={openDetail}
             onRename={renameItem}
@@ -251,15 +304,28 @@ export function App() {
             onDelete={deleteItem}
             onReorder={reorder}
           />
-        ) : (
+        ) : view === "kanban" ? (
           <KanbanView
             items={boardItems}
             subStats={subStats}
+            subItems={subItems}
             onOpen={openDetail}
             onChangeStatus={changeStatus}
             onChangeSize={changeSize}
             onToggleStar={toggleStar}
             onMoveCard={moveCard}
+          />
+        ) : (
+          <HorizonView
+            items={boardItems}
+            subStats={subStats}
+            subItems={subItems}
+            onOpen={openDetail}
+            onChangeStatus={changeStatus}
+            onChangeSize={changeSize}
+            onToggleStar={toggleStar}
+            onToggleDone={toggleDone}
+            onMoveHorizon={moveHorizon}
           />
         )}
       </main>

@@ -41,6 +41,7 @@ interface Handlers {
 interface Props extends Handlers {
   items: Item[];
   subStats: Map<string, SubStat>;
+  subItems: Map<string, Item[]>;
   // Move a card to `toStatus`, positioned before `beforeId` (or after
   // `afterId` when it's last in the column). One minimal move.
   onMoveCard: (
@@ -61,10 +62,12 @@ function buildCols(items: Item[]): Cols {
 function SortableCard({
   item,
   subStats,
+  subItems,
   handlers,
 }: {
   item: Item;
   subStats?: SubStat;
+  subItems?: Item[];
   handlers: Handlers;
 }) {
   const {
@@ -79,6 +82,7 @@ function SortableCard({
     <ItemCard
       item={item}
       subStats={subStats}
+      subItems={subItems}
       drag={{
         setNodeRef,
         attributes,
@@ -96,12 +100,14 @@ function Column({
   ids,
   byId,
   subStats,
+  subItems,
   handlers,
 }: {
   status: Status;
   ids: string[];
   byId: Map<string, Item>;
   subStats: Map<string, SubStat>;
+  subItems: Map<string, Item[]>;
   handlers: Handlers;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
@@ -130,6 +136,7 @@ function Column({
                 key={id}
                 item={item}
                 subStats={subStats.get(id)}
+                subItems={subItems.get(id)}
                 handlers={handlers}
               />
             ) : null;
@@ -146,6 +153,7 @@ function Column({
 export function KanbanView({
   items,
   subStats,
+  subItems,
   onMoveCard,
   ...handlers
 }: Props) {
@@ -245,6 +253,7 @@ export function KanbanView({
               ids={cols[status]}
               byId={byId}
               subStats={subStats}
+              subItems={subItems}
               handlers={handlers}
             />
           ))}
@@ -254,6 +263,7 @@ export function KanbanView({
             <ItemCard
               item={activeItem}
               subStats={subStats.get(activeItem.id)}
+              subItems={subItems.get(activeItem.id)}
               onOpen={() => {}}
               onChangeStatus={() => {}}
               onChangeSize={() => {}}

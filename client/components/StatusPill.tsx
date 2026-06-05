@@ -5,10 +5,12 @@ import { MenuPill } from "./MenuPill";
 interface Props {
   status: Status;
   onChange: (s: Status) => void;
+  /** Show only a colored dot instead of the labeled pill (compact rows). */
+  dotOnly?: boolean;
 }
 
 // Logseq-style inline status marker with a uniform width so titles line up.
-export function StatusPill({ status, onChange }: Props) {
+export function StatusPill({ status, onChange, dotOnly = false }: Props) {
   return (
     <MenuPill
       current={status}
@@ -20,6 +22,7 @@ export function StatusPill({ status, onChange }: Props) {
       onSelect={(v) => onChange(v as Status)}
       buttonClass={STATUS_STYLE[status].chip}
       widthClass="w-20"
+      dotOnly={dotOnly}
     />
   );
 }

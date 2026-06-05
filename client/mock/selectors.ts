@@ -27,7 +27,7 @@ export function byHorizon(items: Item[], horizon: Horizon): Item[] {
   return items.filter((it) => it.horizon === horizon);
 }
 
-function childMap(items: Item[]): Map<string, Item[]> {
+export function childMap(items: Item[]): Map<string, Item[]> {
   const map = new Map<string, Item[]>();
   for (const it of items) {
     if (!it.parentId) continue;

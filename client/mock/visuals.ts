@@ -1,4 +1,4 @@
-import type { Size, Status } from "./types";
+import type { Horizon, Size, Status } from "./types";
 
 // Tailwind class fragments per status, kept in one place so the list and
 // kanban views stay visually consistent.
@@ -31,6 +31,15 @@ export const STATUS_STYLE: Record<
     chip: "bg-emerald-100 text-emerald-700",
     column: "border-emerald-400",
   },
+};
+
+// Column accents for the horizon board — a monochrome urgency ramp (closest
+// horizon darkest) so they read as one axis and don't clash with the colored
+// status pills sitting inside each row.
+export const HORIZON_STYLE: Record<Horizon, { column: string }> = {
+  today: { column: "border-slate-700" },
+  week: { column: "border-slate-400" },
+  someday: { column: "border-slate-200" },
 };
 
 export const SIZE_LABEL: Record<NonNullable<Size>, string> = {

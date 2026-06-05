@@ -6,7 +6,7 @@
 export type Status = "inbox" | "doing" | "now" | "waiting" | "done";
 export type Horizon = "today" | "week" | "someday";
 export type Size = "S" | "M" | "L" | null;
-export type View = "list" | "kanban";
+export type View = "list" | "kanban" | "horizon";
 
 export interface Comment {
   id: string;

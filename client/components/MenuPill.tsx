@@ -15,6 +15,9 @@ interface Props {
   /** Fixed width so pills line up regardless of label length. */
   widthClass?: string;
   align?: "left" | "right";
+  /** Render the trigger as a bare colored dot (from the current option's
+   * `dot`) instead of a labeled pill — for space-constrained rows. */
+  dotOnly?: boolean;
 }
 
 // A small click-to-open picker rendered as a pill. Used for both status and
@@ -26,6 +29,7 @@ export function MenuPill({
   buttonClass,
   widthClass = "",
   align = "left",
+  dotOnly = false,
 }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -41,8 +45,8 @@ export function MenuPill({
     return () => document.removeEventListener("mousedown", onDoc);
   }, [open]);
 
-  const currentLabel =
-    options.find((o) => o.value === current)?.label ?? current;
+  const currentOption = options.find((o) => o.value === current);
+  const currentLabel = currentOption?.label ?? current;
 
   return (
     <div
@@ -50,13 +54,27 @@ export function MenuPill({
       className="relative shrink-0"
       onClick={(e) => e.stopPropagation()}
     >
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className={`block cursor-pointer rounded px-2 py-0.5 text-center text-xs font-medium ${widthClass} ${buttonClass}`}
-      >
-        {currentLabel}
-      </button>
+      {dotOnly ? (
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-label={currentLabel}
+          title={currentLabel}
+          className="grid size-5 cursor-pointer place-items-center"
+        >
+          <span
+            className={`size-2.5 rounded-full ${currentOption?.dot ?? "bg-slate-300"}`}
+          />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className={`block cursor-pointer rounded px-2 py-0.5 text-center text-xs font-medium ${widthClass} ${buttonClass}`}
+        >
+          {currentLabel}
+        </button>
+      )}
 
       {open && (
         <div
