@@ -6,7 +6,7 @@ import { AlignLeft, ListChecks } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { SubStat } from "../mock/selectors";
 import type { Item, Size, Status } from "../mock/types";
-import { ageLabel, daysSince } from "../mock/visuals";
+import { ageLabel, daysSince, formatDate } from "../mock/visuals";
 import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
@@ -115,7 +115,7 @@ export function ItemCard({
             e.stopPropagation();
             onOpen(item.id);
           }}
-          title="Open detail"
+          title={formatDate(item.updatedAt)}
           className="ml-auto cursor-pointer rounded hover:text-slate-600 hover:underline"
         >
           {ageLabel(item.updatedAt)}

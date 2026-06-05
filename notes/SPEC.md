@@ -45,7 +45,7 @@ The model has **two orthogonal axes**:
 | Axis        | Values                                   | Meaning                       |
 | ----------- | ---------------------------------------- | ----------------------------- |
 | **Status**  | Inbox → Doing → Now → Waiting → Done     | Workflow state of the item    |
-| **Horizon** | Today / Week / Someday                   | When the user intends to act  |
+| **Horizon** | Today / Week / Someday / Archived        | When the user intends to act (Archived = retired, terminal — §3.3) |
 
 The **List** and **Kanban** views are two lenses over the same data:
 
@@ -70,6 +70,7 @@ equal first-class views.
 | `comments`   | `Comment[]`                            | Threaded notes; each body is Markdown (Lexical). See §3.6.   |
 | `status`     | `Status`                               | See §3.2. Default `inbox`.                                   |
 | `horizon`    | `Horizon`                              | See §3.3. Default `today`.                                   |
+| `archivedAt` | ISO 8601 string \| null                | Set when `horizon` becomes `archived`; `null` otherwise. Orders the Archived list. See §3.3. |
 | `starred`    | boolean                                | Importance flag.                                             |
 | `size`       | `'S' \| 'M' \| 'L' \| null`            | Optional effort estimate.                                    |
 | `tags`       | string[]                               | Free-form labels, unique per item.                          |
@@ -118,10 +119,26 @@ done    "Done"      completed
 today    "Today"
 week     "Week"
 someday  "Someday"
+archived "Archived"    terminal — retired from the active board
 ```
 
 The board shows exactly one horizon at a time. Moving an item to another horizon
 removes it from the current board view (expected).
+
+`archived` is a **terminal, mutually-exclusive** horizon — not a separate axis.
+An item is in exactly one of Today / Week / Someday / Archived, so "Today *and*
+archived" cannot exist; an archived item simply has no active horizon to remember.
+Archiving is therefore an ordinary horizon move (it reuses the horizon-change
+mutation, and an item leaving the board is the same §3.3 semantics as any other
+move). In practice only `done` items are archived.
+
+- Setting `horizon = archived` SHALL stamp `archivedAt` (§3.1) with the current
+  time; restoring SHALL reset `archivedAt = null`.
+- While archived, `status` is **frozen** (the item is read-only — §5.9), and the
+  Archived list orders by `archivedAt` newest-first, independent of `sortOrder`.
+- **Restore** returns an item to the active board as `status = inbox`,
+  `horizon = today`, `archivedAt = null`. The pre-archive horizon is intentionally
+  not preserved.
 
 ### 3.4 Sub-todos (single level)
 
@@ -152,6 +169,9 @@ Every change to an item is recorded.
   `starred`, `size`, `parentId`.
 - Tags emit granular events: `tag_added` / `tag_removed` (one per tag).
 - `created` is emitted on insert; `deleted` on delete.
+- Archiving / restoring is captured by the normal `horizon` event
+  (`today → archived` / `archived → today`); `archivedAt` is a derived stamp and
+  is **not** separately logged.
 - Diffing+writing MUST be atomic with the item write (one SQL transaction in the
   API store; one synchronous block in the localStorage store).
 
@@ -241,6 +261,12 @@ reference. Summary of required behavior:
 - App name; **horizon tabs** (Today / Week / Someday); **List/Kanban** toggle.
 - **Search** box (matches title + detail), **★ starred-only** filter,
   **Hide done** filter. Filters apply within the selected horizon.
+- **Archived toggle:** an archive-box icon in the right-hand filter cluster, next
+  to ★. It is deliberately **not** a 4th horizon tab — Archived behaves
+  differently (read-only, list-only, no kanban), so it sits apart from the
+  Today/Week/Someday tabs rather than implying the same interactions. Activating
+  it enters the Archived view (§5.9); the horizon tabs and List/Kanban toggle are
+  dimmed/disabled while it is active (same treatment as the all-horizons board).
 
 ### 5.2 List view
 
@@ -337,6 +363,23 @@ Mouse-first for the first build. Intended bindings to add later: `j/k` move,
 `Tab` switch view, `?` help. (A previous prototype had these; they were removed
 to keep the first cut mouse-only.)
 
+### 5.9 Archived view
+
+Reached via the Archived toggle in the toolbar (§5.1), not the horizon tabs.
+
+- **List only.** No kanban (status is frozen, so columns are meaningless). The
+  horizon tabs and List/Kanban toggle are disabled while active.
+- **Read-only rows.** No inline rename, no status/size/horizon pills, no drag
+  reorder. Ordered by `archivedAt`, newest first.
+- **Detail is reachable but read-only.** The `open ↗` affordance still navigates
+  to `#/item/:id`; the detail page renders read-only (view title / details /
+  wiki / comments / sub-todos, no editing) so the user can review an archived
+  item's notes without un-archiving it.
+- **Restore** is the one mutation available: a control per row (and on the
+  read-only detail page) returns the item to the active board as `status = inbox`,
+  `horizon = today`, `archivedAt = null` (§3.3). Once restored it is fully
+  editable again.
+
 ---
 
 ## 6. Backend (SQLite mode)
@@ -355,7 +398,8 @@ CREATE TABLE items (
   detail      TEXT NOT NULL DEFAULT '',        -- Markdown
   wiki        TEXT NOT NULL DEFAULT '',        -- Markdown
   status      TEXT NOT NULL DEFAULT 'inbox',   -- inbox|doing|now|waiting|done
-  horizon     TEXT NOT NULL DEFAULT 'today',   -- today|week|someday
+  horizon     TEXT NOT NULL DEFAULT 'today',   -- today|week|someday|archived
+  archived_at TEXT,                            -- ISO ts when horizon='archived', else NULL
   starred     INTEGER NOT NULL DEFAULT 0,      -- 0|1
   size        TEXT,                            -- 'S'|'M'|'L'|NULL
   parent_id   TEXT REFERENCES items(id) ON DELETE CASCADE,
@@ -485,6 +529,10 @@ The current prototype is intentionally rough in spots. Known areas to revisit
 - Code-block syntax highlighting (Prism) in the editor; comment editing.
 - Empty/zero states, loading states, error handling for `ApiStore`.
 - GitHub Pages base path / asset `publicPath`.
+- **Auto-archive at end of day:** the intended behavior is that `done` items move
+  to `archived` at day's end. "End of day" is currently undefined, so for the
+  first cut archiving is **manual** (move `horizon → Archived`). Revisit once a
+  day boundary is defined; the `archivedAt` stamp (§3.1) already supports it.
 
 > TODO(user): list any remaining specific dissatisfactions so they can be folded
 > into the spec before implementation.

@@ -20,6 +20,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useState } from "react";
 import type { SubStat } from "../mock/selectors";
 import {
+  type ActiveHorizon,
   HORIZON_LABEL,
   HORIZON_ORDER,
   type Horizon,
@@ -57,7 +58,9 @@ interface Props extends Handlers {
 function buildCols(items: Item[]): Cols {
   const cols = {} as Cols;
   for (const h of HORIZON_ORDER) cols[h] = [];
-  for (const it of items) cols[it.horizon].push(it.id);
+  // Archived items never appear on the board; skip defensively.
+  for (const it of items)
+    if (it.horizon !== "archived") cols[it.horizon].push(it.id);
   return cols;
 }
 
@@ -105,7 +108,7 @@ function Column({
   subItems,
   handlers,
 }: {
-  horizon: Horizon;
+  horizon: ActiveHorizon;
   ids: string[];
   byId: Map<string, Item>;
   subStats: Map<string, SubStat>;

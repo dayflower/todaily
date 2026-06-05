@@ -1,8 +1,8 @@
 import type { Item } from "./types";
 
-// Seed rows may omit wiki/comments; defaults are filled in below.
-type Seed = Omit<Item, "wiki" | "comments"> &
-  Partial<Pick<Item, "wiki" | "comments">>;
+// Seed rows may omit wiki/comments/archivedAt/createdAt; defaults filled below.
+type Seed = Omit<Item, "wiki" | "comments" | "archivedAt" | "createdAt"> &
+  Partial<Pick<Item, "wiki" | "comments" | "archivedAt" | "createdAt">>;
 
 // Hand-authored dummy data spread across horizons and statuses so both the
 // list and kanban views look "lived-in" when you open them.
@@ -162,10 +162,42 @@ const raw: Seed[] = [
     parentId: null,
     updatedAt: "2026-06-02T09:00:00+09:00",
   },
+  // Already-archived rows so the Archived view isn't empty in the demo.
+  {
+    id: "11",
+    title: "Renew the SSL certificate",
+    detail: "Done — archived after wrapping up.",
+    status: "done",
+    horizon: "archived",
+    archivedAt: "2026-06-02T18:00:00+09:00",
+    starred: false,
+    size: "S",
+    tags: ["ops"],
+    parentId: null,
+    createdAt: "2026-05-26T09:00:00+09:00",
+    updatedAt: "2026-06-02T17:55:00+09:00",
+  },
+  {
+    id: "12",
+    title: "Submit Q1 tax documents",
+    detail: "Filed and confirmed. Kept for the record.",
+    status: "done",
+    horizon: "archived",
+    archivedAt: "2026-05-28T11:00:00+09:00",
+    starred: true,
+    size: "M",
+    tags: ["admin", "finance"],
+    parentId: null,
+    createdAt: "2026-04-15T08:30:00+09:00",
+    updatedAt: "2026-05-28T10:40:00+09:00",
+  },
 ];
 
 export const seedItems: Item[] = raw.map((r) => ({
   wiki: "",
   comments: [],
+  archivedAt: null,
+  // Default createdAt to updatedAt when a seed doesn't specify one.
+  createdAt: r.updatedAt,
   ...r,
 }));

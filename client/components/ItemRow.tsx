@@ -4,6 +4,7 @@ import type {
 } from "@dnd-kit/core";
 import {
   AlignLeft,
+  Archive,
   ArrowUpRight,
   CalendarRange,
   Check,
@@ -23,7 +24,7 @@ import {
   type Size,
   type Status,
 } from "../mock/types";
-import { ageLabel, daysSince } from "../mock/visuals";
+import { ageLabel, daysSince, formatDate } from "../mock/visuals";
 import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
 import { KebabMenu } from "./KebabMenu";
 import { SizePill } from "./SizePill";
@@ -54,6 +55,7 @@ interface Props {
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
   onDelete: (id: string) => void;
+  onArchive?: (id: string) => void;
   subStats?: SubStat;
   subItems?: Item[];
   drag?: DragProps;
@@ -73,6 +75,7 @@ export function ItemRow({
   onChangeSize,
   onToggleStar,
   onDelete,
+  onArchive,
   subStats,
   subItems,
   drag,
@@ -219,7 +222,7 @@ export function ItemRow({
         <button
           type="button"
           onClick={() => onOpen(item.id)}
-          title="Open detail"
+          title={formatDate(item.updatedAt)}
           className="w-12 cursor-pointer rounded text-right hover:text-slate-600 hover:underline"
         >
           {ageLabel(item.updatedAt)}
@@ -246,6 +249,17 @@ export function ItemRow({
             icon: ArrowUpRight,
             onSelect: () => onOpen(item.id),
           },
+          // Archive is only offered for completed items (SPEC §3.3).
+          ...(onArchive && done
+            ? [
+                {
+                  kind: "action" as const,
+                  label: "Archive",
+                  icon: Archive,
+                  onSelect: () => onArchive(item.id),
+                },
+              ]
+            : []),
           {
             kind: "action",
             label: "Delete",

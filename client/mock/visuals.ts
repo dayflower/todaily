@@ -1,4 +1,4 @@
-import type { Horizon, Size, Status } from "./types";
+import type { ActiveHorizon, Size, Status } from "./types";
 
 // Tailwind class fragments per status, kept in one place so the list and
 // kanban views stay visually consistent.
@@ -36,7 +36,8 @@ export const STATUS_STYLE: Record<
 // Column accents for the horizon board — a monochrome urgency ramp (closest
 // horizon darkest) so they read as one axis and don't clash with the colored
 // status pills sitting inside each row.
-export const HORIZON_STYLE: Record<Horizon, { column: string }> = {
+// Active horizons only — `archived` has no board column (it's a read-only view).
+export const HORIZON_STYLE: Record<ActiveHorizon, { column: string }> = {
   today: { column: "border-slate-700" },
   week: { column: "border-slate-400" },
   someday: { column: "border-slate-200" },
@@ -62,4 +63,10 @@ export function ageLabel(iso: string): string {
   const d = daysSince(iso);
   if (d <= 0) return "today";
   return `${d}d ago`;
+}
+
+// Absolute timestamp to the minute, e.g. "2026-02-23 12:22". Uses the authored
+// ISO prefix directly so it stays timezone-stable (no Date() conversion drift).
+export function formatDate(iso: string): string {
+  return iso.slice(0, 16).replace("T", " ");
 }

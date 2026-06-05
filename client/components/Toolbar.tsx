@@ -1,3 +1,4 @@
+import { Archive } from "lucide-react";
 import type { Filters } from "../mock/selectors";
 import {
   HORIZON_LABEL,
@@ -19,6 +20,9 @@ interface Props {
   onView: (v: View) => void;
   filters: Filters;
   onFilters: (f: Filters) => void;
+  /** Whether the read-only Archived view is active. */
+  archived: boolean;
+  onToggleArchived: () => void;
 }
 
 export function Toolbar({
@@ -28,13 +32,16 @@ export function Toolbar({
   onView,
   filters,
   onFilters,
+  archived,
+  onToggleArchived,
 }: Props) {
   return (
     <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-2 backdrop-blur">
       <span className="font-bold text-slate-800">Todaily</span>
 
-      {/* horizon selector — pick a single horizon (list/kanban) or the
-          all-horizons board. Picking a horizon tab leaves the board mode. */}
+      {/* horizon selector — Today / Week / Someday and Archived form one
+          mutually-exclusive selection (the Archived toggle lives in the right
+          cluster). Picking a horizon here leaves Archived. */}
       <nav className="flex gap-1 text-sm">
         {HORIZON_ORDER.map((h) => (
           <button
@@ -43,7 +50,7 @@ export function Toolbar({
             onClick={() => onHorizon(h)}
             className={[
               "rounded-lg px-3 py-1",
-              view !== "horizon" && horizon === h
+              !archived && view !== "horizon" && horizon === h
                 ? "bg-slate-800 text-white"
                 : "text-slate-500 hover:bg-slate-100",
             ].join(" ")}
@@ -56,7 +63,7 @@ export function Toolbar({
           onClick={() => onView("horizon")}
           className={[
             "rounded-lg border px-3 py-1",
-            view === "horizon"
+            !archived && view === "horizon"
               ? "border-slate-800 bg-white text-slate-800"
               : "border-transparent text-slate-500 hover:bg-slate-100",
           ].join(" ")}
@@ -72,19 +79,21 @@ export function Toolbar({
       <div
         className={[
           "flex rounded-lg bg-slate-100 p-0.5 text-sm",
-          view === "horizon" ? "opacity-50" : "",
+          view === "horizon" || archived ? "opacity-50" : "",
         ].join(" ")}
       >
         {(["list", "kanban"] as View[]).map((v) => (
           <button
             key={v}
             type="button"
-            disabled={view === "horizon"}
+            disabled={view === "horizon" || archived}
             onClick={() => onView(v)}
             className={[
               "rounded-md px-3 py-1",
-              view === v ? "bg-white shadow text-slate-800" : "text-slate-500",
-              view === "horizon" ? "cursor-not-allowed" : "",
+              !archived && view === v
+                ? "bg-white shadow text-slate-800"
+                : "text-slate-500",
+              view === "horizon" || archived ? "cursor-not-allowed" : "",
             ].join(" ")}
           >
             {VIEW_LABEL[v]}
@@ -99,6 +108,23 @@ export function Toolbar({
           placeholder="Search…"
           className="w-40 rounded-lg border border-slate-200 px-3 py-1 text-sm focus:border-blue-300 focus:outline-none"
         />
+        {/* Archived view — a selection peer of the horizon tabs (not a filter),
+            placed left of the star. Click again to return. See SPEC §5.1. */}
+        <button
+          type="button"
+          onClick={onToggleArchived}
+          aria-label="Archived"
+          title="Archived"
+          aria-pressed={archived}
+          className={[
+            "grid size-8 place-items-center rounded-lg",
+            archived
+              ? "bg-slate-700 text-white"
+              : "text-slate-400 hover:bg-slate-100",
+          ].join(" ")}
+        >
+          <Archive size={16} />
+        </button>
         <button
           type="button"
           onClick={() =>

@@ -24,6 +24,7 @@ interface RowHandlers {
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
   onDelete: (id: string) => void;
+  onArchive: (id: string) => void;
 }
 
 interface Props extends RowHandlers {

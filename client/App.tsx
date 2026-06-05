@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./index.css";
+import { ArchivedView } from "./components/ArchivedView";
 import { DetailPage } from "./components/DetailPage";
 import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
@@ -9,6 +10,7 @@ import { newString } from "./lib/hqid7";
 import { seedItems } from "./mock/data";
 import {
   applyFilters,
+  archivedItems,
   byHorizon,
   childMap,
   childStats,
@@ -44,6 +46,8 @@ export function App() {
     starredOnly: false,
     hideDone: false,
   });
+  // The read-only Archived view is a separate lens, orthogonal to list/kanban.
+  const [archived, setArchived] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   // Remember the last list/kanban view so leaving the all-horizons board
@@ -52,13 +56,16 @@ export function App() {
   const changeView = useCallback((v: View) => {
     if (v !== "horizon") lastBoardView.current = v;
     setView(v);
+    setArchived(false); // picking a view leaves the Archived selection
   }, []);
 
   // Picking a horizon also drops out of the all-horizons board back to the
   // last list/kanban view, so the tabs double as an exit from horizon mode.
+  // It also leaves Archived — horizons and Archived are one selection group.
   const selectHorizon = useCallback((h: Horizon) => {
     setHorizon(h);
     setView((v) => (v === "horizon" ? lastBoardView.current : v));
+    setArchived(false);
   }, []);
 
   const hash = useHashRoute();
@@ -82,6 +89,19 @@ export function App() {
 
   const changeHorizon = useCallback(
     (id: string, h: Horizon) => patch(id, { horizon: h }),
+    [patch],
+  );
+
+  // Archiving is a horizon move to the terminal `archived` horizon, stamping
+  // `archivedAt`. Restoring brings it back to the active board (SPEC §3.3).
+  const archiveItem = useCallback(
+    (id: string) => patch(id, { horizon: "archived", archivedAt: NOW_ISO }),
+    [patch],
+  );
+
+  const restoreItem = useCallback(
+    (id: string) =>
+      patch(id, { status: "inbox", horizon: "today", archivedAt: null }),
     [patch],
   );
 
@@ -236,11 +256,19 @@ export function App() {
     () =>
       view === "horizon"
         ? applyFilters(
-            items.filter((it) => !it.parentId),
+            // The all-horizons board spans active horizons only — archived
+            // items live in their own view, never on a board.
+            items.filter((it) => !it.parentId && it.horizon !== "archived"),
             filters,
           )
         : applyFilters(byHorizon(items, horizon), filters),
     [items, horizon, filters, view],
+  );
+
+  // Archived items (read-only view), filtered + newest-archived first.
+  const archivedList = useMemo(
+    () => applyFilters(archivedItems(items), filters),
+    [items, filters],
   );
 
   // Sub-todo counts (badge) and the children themselves (hover popover), both
@@ -276,6 +304,9 @@ export function App() {
           onChangeWiki={changeWiki}
           onAddComment={addComment}
           onRemoveComment={removeComment}
+          onArchive={archiveItem}
+          onRestore={restoreItem}
+          readOnly={detailItem.horizon === "archived"}
         />
       </div>
     );
@@ -291,10 +322,18 @@ export function App() {
         onView={changeView}
         filters={filters}
         onFilters={setFilters}
+        archived={archived}
+        onToggleArchived={() => setArchived((a) => !a)}
       />
 
       <main className="flex-1 overflow-y-auto">
-        {view === "list" ? (
+        {archived ? (
+          <ArchivedView
+            items={archivedList}
+            onOpen={openDetail}
+            onRestore={restoreItem}
+          />
+        ) : view === "list" ? (
           <ListView
             items={boardItems}
             expanded={expanded}
@@ -309,6 +348,7 @@ export function App() {
             onChangeSize={changeSize}
             onToggleStar={toggleStar}
             onDelete={deleteItem}
+            onArchive={archiveItem}
             onReorder={reorder}
           />
         ) : view === "kanban" ? (
