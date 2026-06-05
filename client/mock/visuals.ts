@@ -73,3 +73,18 @@ export function ageLabel(iso: string): string {
 export function formatDate(iso: string): string {
   return iso.slice(0, 16).replace("T", " ");
 }
+
+// First line of a task's detail, plus whether any further non-blank lines
+// follow. List previews surface only this one line (collapsing the rest to an
+// ellipsis), nudging the user to keep detail short and move long content to the
+// full detail page.
+export function detailFirstLine(text: string): {
+  firstLine: string;
+  hasMore: boolean;
+} {
+  const lines = text.split("\n");
+  return {
+    firstLine: lines[0],
+    hasMore: lines.slice(1).some((line) => line.trim() !== ""),
+  };
+}

@@ -13,6 +13,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { listTree, type SubStat } from "../mock/selectors";
 import type { Horizon, Item, Size, Status } from "../mock/types";
+import { detailFirstLine } from "../mock/visuals";
 import { ItemRow } from "./ItemRow";
 
 interface RowHandlers {
@@ -132,11 +133,23 @@ export function ListView({
 
                   {isExpanded && (
                     <div className="mb-1">
-                      {node.item.detail && (
-                        <p className="ml-[5.5rem] mr-2 mb-1 whitespace-pre-wrap rounded bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                          {node.item.detail}
-                        </p>
-                      )}
+                      {node.item.detail &&
+                        (() => {
+                          const { firstLine, hasMore } = detailFirstLine(
+                            node.item.detail,
+                          );
+                          return (
+                            <p className="ml-[5.5rem] mr-2 mb-1 whitespace-pre-wrap rounded bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                              {firstLine}
+                              {hasMore && (
+                                <>
+                                  {"\n"}
+                                  <span className="text-slate-400">…</span>
+                                </>
+                              )}
+                            </p>
+                          );
+                        })()}
                       {node.children.map((c) => (
                         <ItemRow
                           key={c.id}

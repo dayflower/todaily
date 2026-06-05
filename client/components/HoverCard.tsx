@@ -8,7 +8,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import type { Item } from "../mock/types";
-import { STATUS_STYLE } from "../mock/visuals";
+import { detailFirstLine, STATUS_STYLE } from "../mock/visuals";
 
 // Roughly Tailwind's max-w-xs (20rem) — used to keep the popover on screen.
 const POPOVER_MAX = 320;
@@ -147,10 +147,20 @@ export function SubItemList({ items }: { items: Item[] }) {
   );
 }
 
-// Raw detail markdown shown in the description hover popover. Detail is
-// Markdown, but the prototype has no plain-text stripper, so show it as-is.
+// Detail preview shown in the description hover popover. Only the first line is
+// surfaced — any further lines collapse to an ellipsis, nudging the user to keep
+// detail short and move long content to the full detail page.
 export function DetailPreview({ text }: { text: string }) {
+  const { firstLine, hasMore } = detailFirstLine(text);
   return (
-    <div className="max-h-48 overflow-hidden whitespace-pre-wrap">{text}</div>
+    <div className="max-h-48 overflow-hidden whitespace-pre-wrap">
+      {firstLine}
+      {hasMore && (
+        <>
+          {"\n"}
+          <span className="text-slate-400">…</span>
+        </>
+      )}
+    </div>
   );
 }
