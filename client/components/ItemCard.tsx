@@ -108,7 +108,18 @@ export function ItemCard({
           </span>
         )}
         <TagChips tags={item.tags} />
-        <span className="ml-auto">{ageLabel(item.updatedAt)}</span>
+        {/* age doubles as a link to the full detail page */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen(item.id);
+          }}
+          title="Open detail"
+          className="ml-auto cursor-pointer rounded hover:text-slate-600 hover:underline"
+        >
+          {ageLabel(item.updatedAt)}
+        </button>
       </div>
     </div>
   );

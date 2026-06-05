@@ -215,7 +215,15 @@ export function ItemRow({
         )}
         <TagChips tags={item.tags} />
         <SizePill size={item.size} onChange={(s) => onChangeSize(item.id, s)} />
-        <span className="w-12 text-right">{ageLabel(item.updatedAt)}</span>
+        {/* age doubles as a link to the full detail page */}
+        <button
+          type="button"
+          onClick={() => onOpen(item.id)}
+          title="Open detail"
+          className="w-12 cursor-pointer rounded text-right hover:text-slate-600 hover:underline"
+        >
+          {ageLabel(item.updatedAt)}
+        </button>
       </div>
 
       {/* overflow menu: horizon + open detail */}
