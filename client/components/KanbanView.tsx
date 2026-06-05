@@ -20,7 +20,6 @@ import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useState } from "react";
 import type { SubStat } from "../mock/selectors";
 import {
-  type Horizon,
   type Item,
   type Size,
   STATUS_LABEL,
@@ -35,7 +34,6 @@ type Cols = Record<Status, string[]>;
 interface Handlers {
   onOpen: (id: string) => void;
   onChangeStatus: (id: string, s: Status) => void;
-  onChangeHorizon: (id: string, h: Horizon) => void;
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
 }
@@ -258,7 +256,6 @@ export function KanbanView({
               subStats={subStats.get(activeItem.id)}
               onOpen={() => {}}
               onChangeStatus={() => {}}
-              onChangeHorizon={() => {}}
               onChangeSize={() => {}}
               onToggleStar={() => {}}
             />

@@ -23,6 +23,7 @@ interface RowHandlers {
   onChangeHorizon: (id: string, h: Horizon) => void;
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
+  onDelete: (id: string) => void;
 }
 
 interface Props extends RowHandlers {

@@ -139,6 +139,11 @@ export function App() {
     [patch],
   );
 
+  // Remove an item and any of its sub-todos.
+  const deleteItem = useCallback((id: string) => {
+    setItems((prev) => prev.filter((x) => x.id !== id && x.parentId !== id));
+  }, []);
+
   // Move a card to a new status, positioned next to its new neighbors.
   const moveCard = useCallback(
     (
@@ -243,6 +248,7 @@ export function App() {
             onChangeHorizon={changeHorizon}
             onChangeSize={changeSize}
             onToggleStar={toggleStar}
+            onDelete={deleteItem}
             onReorder={reorder}
           />
         ) : (
@@ -251,7 +257,6 @@ export function App() {
             subStats={subStats}
             onOpen={openDetail}
             onChangeStatus={changeStatus}
-            onChangeHorizon={changeHorizon}
             onChangeSize={changeSize}
             onToggleStar={toggleStar}
             onMoveCard={moveCard}

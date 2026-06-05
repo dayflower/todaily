@@ -5,17 +5,26 @@ import type {
 import {
   AlignLeft,
   ArrowUpRight,
+  CalendarRange,
   Check,
   ChevronDown,
   ChevronRight,
   GripVertical,
   ListChecks,
+  Trash2,
 } from "lucide-react";
 import { type CSSProperties, useState } from "react";
 import type { SubStat } from "../mock/selectors";
-import type { Horizon, Item, Size, Status } from "../mock/types";
+import {
+  HORIZON_LABEL,
+  HORIZON_ORDER,
+  type Horizon,
+  type Item,
+  type Size,
+  type Status,
+} from "../mock/types";
 import { ageLabel, daysSince } from "../mock/visuals";
-import { HorizonPill } from "./HorizonPill";
+import { KebabMenu } from "./KebabMenu";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
@@ -43,6 +52,7 @@ interface Props {
   onChangeHorizon: (id: string, h: Horizon) => void;
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
+  onDelete: (id: string) => void;
   subStats?: SubStat;
   drag?: DragProps;
 }
@@ -60,6 +70,7 @@ export function ItemRow({
   onChangeHorizon,
   onChangeSize,
   onToggleStar,
+  onDelete,
   subStats,
   drag,
 }: Props) {
@@ -190,23 +201,40 @@ export function ItemRow({
         )}
         <TagChips tags={item.tags} />
         <SizePill size={item.size} onChange={(s) => onChangeSize(item.id, s)} />
-        <HorizonPill
-          horizon={item.horizon}
-          onChange={(h) => onChangeHorizon(item.id, h)}
-          align="right"
-        />
         <span className="w-12 text-right">{ageLabel(item.updatedAt)}</span>
       </div>
 
-      {/* open the full detail page */}
-      <button
-        type="button"
-        onClick={() => onOpen(item.id)}
-        className="cursor-pointer text-slate-300 opacity-0 transition-opacity hover:text-slate-600 group-hover:opacity-100"
-        aria-label="open detail"
-      >
-        <ArrowUpRight size={16} />
-      </button>
+      {/* overflow menu: horizon + open detail */}
+      <KebabMenu
+        items={[
+          {
+            kind: "submenu",
+            label: "Horizon",
+            icon: CalendarRange,
+            current: item.horizon,
+            options: HORIZON_ORDER.map((h) => ({
+              value: h,
+              label: HORIZON_LABEL[h],
+            })),
+            onSelect: (v) => onChangeHorizon(item.id, v as Horizon),
+          },
+          {
+            kind: "action",
+            label: "Open detail",
+            icon: ArrowUpRight,
+            onSelect: () => onOpen(item.id),
+          },
+          {
+            kind: "action",
+            label: "Delete",
+            icon: Trash2,
+            danger: true,
+            onSelect: () => {
+              if (window.confirm(`Delete "${item.title}"?`)) onDelete(item.id);
+            },
+          },
+        ]}
+      />
     </div>
   );
 }
