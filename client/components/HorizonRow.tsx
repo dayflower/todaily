@@ -2,7 +2,7 @@ import type {
   DraggableAttributes,
   DraggableSyntheticListeners,
 } from "@dnd-kit/core";
-import { AlignLeft, Check, ListChecks } from "lucide-react";
+import { AlignLeft, Check, Hash, ListChecks } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { SubStat } from "../mock/selectors";
 import type { Item, Size, Status } from "../mock/types";
@@ -11,7 +11,6 @@ import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
-import { TagChips } from "./TagChips";
 
 export interface RowDragProps {
   setNodeRef: (el: HTMLElement | null) => void;
@@ -55,6 +54,15 @@ export function HorizonRow({
   const titleHover = useHoverPopover(item.title, { whenTruncated: true });
   const detailHover = useHoverPopover(<DetailPreview text={item.detail} />);
   const subHover = useHoverPopover(<SubItemList items={subItems ?? []} />);
+  const tagsHover = useHoverPopover(
+    <span className="flex flex-wrap gap-1">
+      {item.tags.map((t) => (
+        <span key={t} className="text-slate-600">
+          #{t}
+        </span>
+      ))}
+    </span>,
+  );
 
   return (
     <div
@@ -106,7 +114,7 @@ export function HorizonRow({
       </span>
       {titleHover.popover}
 
-      {/* meta: indicators → waiting → tags → size → age */}
+      {/* meta: indicators → waiting → tags (icon) → size → age */}
       <div className="flex shrink-0 items-center gap-2 text-[11px] text-slate-400">
         {hasDetail && (
           <span {...detailHover.triggerProps} className="shrink-0">
@@ -130,7 +138,12 @@ export function HorizonRow({
         {item.status === "waiting" && (
           <span className="shrink-0 text-amber-600">{waitingDays}d</span>
         )}
-        <TagChips tags={item.tags} />
+        {item.tags.length > 0 && (
+          <span {...tagsHover.triggerProps} className="shrink-0">
+            <Hash size={12} aria-label="has tags" />
+            {tagsHover.popover}
+          </span>
+        )}
         <SizePill size={item.size} onChange={(s) => onChangeSize(item.id, s)} />
         <span className="w-12 text-right">{ageLabel(item.updatedAt)}</span>
       </div>
