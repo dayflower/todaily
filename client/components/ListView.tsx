@@ -107,7 +107,7 @@ export function ListView({
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-4">
+    <div className="mx-auto max-w-5xl px-4 py-4">
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
         <SortableContext
           items={tree.map((n) => n.item.id)}
