@@ -178,7 +178,7 @@ export function ItemRow({
           type="button"
           onClick={startEdit}
           className={[
-            "flex-1 cursor-text truncate text-left",
+            "flex-1 cursor-text truncate rounded border border-transparent px-1 py-0.5 text-left",
             done ? "line-through text-slate-400" : "text-slate-800",
           ].join(" ")}
         >
