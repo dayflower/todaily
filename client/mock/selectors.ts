@@ -4,13 +4,11 @@ import { STATUS_ORDER } from "./types";
 export interface Filters {
   search: string;
   starredOnly: boolean;
-  hideDone: boolean;
 }
 
 export function applyFilters(items: Item[], f: Filters): Item[] {
   return items.filter((it) => {
     if (f.starredOnly && !it.starred) return false;
-    if (f.hideDone && it.status === "done") return false;
     if (f.search) {
       const q = f.search.toLowerCase();
       if (
@@ -101,7 +99,7 @@ export interface SubStat {
 }
 
 // Per-parent child counts (done / total), computed from the full item set so
-// filters like "hide done" don't skew the numbers.
+// filters like "starred only" don't skew the numbers.
 export function childStats(items: Item[]): Map<string, SubStat> {
   const m = new Map<string, SubStat>();
   for (const it of items) {

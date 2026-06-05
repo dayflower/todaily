@@ -44,7 +44,6 @@ export function App() {
   const [filters, setFilters] = useState<Filters>({
     search: "",
     starredOnly: false,
-    hideDone: false,
   });
   // The read-only Archived view is a separate lens, orthogonal to list/kanban.
   const [archived, setArchived] = useState(false);

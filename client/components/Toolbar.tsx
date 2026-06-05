@@ -139,18 +139,6 @@ export function Toolbar({
         >
           ★
         </button>
-        <button
-          type="button"
-          onClick={() => onFilters({ ...filters, hideDone: !filters.hideDone })}
-          className={[
-            "rounded-lg px-2.5 py-1 text-sm",
-            filters.hideDone
-              ? "bg-slate-700 text-white"
-              : "text-slate-400 hover:bg-slate-100",
-          ].join(" ")}
-        >
-          Hide done
-        </button>
       </div>
     </header>
   );
