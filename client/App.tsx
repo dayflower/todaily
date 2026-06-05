@@ -252,10 +252,14 @@ export function App() {
 
   // Detail page --------------------------------------------------------------
   if (detailId && detailItem) {
+    const parent = detailItem.parentId
+      ? (items.find((x) => x.id === detailItem.parentId) ?? null)
+      : null;
     return (
       <div className="min-h-screen bg-white text-slate-800">
         <DetailPage
           item={detailItem}
+          parent={parent}
           subItems={items.filter((x) => x.parentId === detailItem.id)}
           onBack={backToBoard}
           onOpen={openDetail}

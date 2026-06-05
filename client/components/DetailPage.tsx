@@ -1,4 +1,4 @@
-import { ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, X } from "lucide-react";
 import { useState } from "react";
 import {
   HORIZON_LABEL,
@@ -16,6 +16,7 @@ import { StatusPill } from "./StatusPill";
 
 interface Props {
   item: Item;
+  parent: Item | null;
   subItems: Item[];
   onBack: () => void;
   onOpen: (id: string) => void;
@@ -35,6 +36,7 @@ interface Props {
 // (Markdown round-trip) via MarkdownEditor.
 export function DetailPage({
   item,
+  parent,
   subItems,
   onBack,
   onOpen,
@@ -77,6 +79,20 @@ export function DetailPage({
       >
         <ArrowLeft size={16} /> Back to list
       </button>
+
+      {parent && (
+        <nav className="flex items-center gap-1 text-sm text-slate-400">
+          <button
+            type="button"
+            onClick={() => onOpen(parent.id)}
+            className="cursor-pointer truncate text-slate-500 hover:text-slate-700 hover:underline"
+          >
+            {parent.title}
+          </button>
+          <ChevronRight size={14} className="shrink-0" />
+          <span className="truncate text-slate-400">{item.title}</span>
+        </nav>
+      )}
 
       <div className="flex items-start gap-3">
         <div className="pt-1.5">
