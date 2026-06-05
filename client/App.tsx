@@ -267,6 +267,9 @@ export function App() {
           onChangeHorizon={changeHorizon}
           onChangeSize={changeSize}
           onToggleStar={toggleStar}
+          onRename={renameItem}
+          onToggleDone={toggleDone}
+          onDelete={deleteItem}
           onAddTag={addTag}
           onRemoveTag={removeTag}
           onChangeDetail={changeDetail}

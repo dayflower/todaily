@@ -9,6 +9,7 @@ import {
   type Status,
 } from "../mock/types";
 import { ageLabel } from "../mock/visuals";
+import { ItemRow } from "./ItemRow";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
@@ -24,6 +25,9 @@ interface Props {
   onChangeHorizon: (id: string, h: Horizon) => void;
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
+  onRename: (id: string, title: string) => void;
+  onToggleDone: (id: string) => void;
+  onDelete: (id: string) => void;
   onAddTag: (id: string, tag: string) => void;
   onRemoveTag: (id: string, tag: string) => void;
   onChangeDetail: (id: string, md: string) => void;
@@ -44,6 +48,9 @@ export function DetailPage({
   onChangeHorizon,
   onChangeSize,
   onToggleStar,
+  onRename,
+  onToggleDone,
+  onDelete,
   onAddTag,
   onRemoveTag,
   onChangeDetail,
@@ -200,23 +207,26 @@ export function DetailPage({
         {subItems.length === 0 ? (
           <p className="text-sm text-slate-400">None</p>
         ) : (
-          <ul className="space-y-1">
+          <div className="space-y-0.5">
             {subItems.map((c) => (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  onClick={() => onOpen(c.id)}
-                  className="flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1 text-left text-sm text-slate-700 hover:bg-slate-50"
-                >
-                  <StatusPill
-                    status={c.status}
-                    onChange={(s) => onChangeStatus(c.id, s)}
-                  />
-                  {c.title}
-                </button>
-              </li>
+              <ItemRow
+                key={c.id}
+                item={c}
+                isChild={false}
+                expandable={false}
+                expanded={false}
+                onToggleExpand={() => {}}
+                onOpen={onOpen}
+                onRename={onRename}
+                onToggleDone={onToggleDone}
+                onChangeStatus={onChangeStatus}
+                onChangeHorizon={onChangeHorizon}
+                onChangeSize={onChangeSize}
+                onToggleStar={onToggleStar}
+                onDelete={onDelete}
+              />
             ))}
-          </ul>
+          </div>
         )}
       </section>
 
