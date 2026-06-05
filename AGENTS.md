@@ -5,7 +5,7 @@ Guidance for AI coding agents working in this repository.
 ## Project
 
 **Todaily** — a single-user, local-first personal TODO app. Tasks live on two
-orthogonal axes: **status** (Inbox → Doing → Now → Waiting → Done) and
+orthogonal axes: **status** (Inbox → Active → Focus → Waiting → Done) and
 **horizon** (Today / Week / Someday), shown through two interchangeable board
 views (List / Kanban) plus a full-page detail view.
 

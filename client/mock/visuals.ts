@@ -11,12 +11,12 @@ export const STATUS_STYLE: Record<
     chip: "bg-slate-100 text-slate-600",
     column: "border-slate-300",
   },
-  doing: {
+  active: {
     dot: "bg-sky-500",
     chip: "bg-sky-100 text-sky-700",
     column: "border-sky-400",
   },
-  now: {
+  focus: {
     dot: "bg-violet-500",
     chip: "bg-violet-100 text-violet-700",
     column: "border-violet-500",

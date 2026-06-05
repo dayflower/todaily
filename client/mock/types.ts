@@ -3,7 +3,7 @@
 // promoted to the real model later. No persistence here — everything is in
 // memory so we can feel out the interaction model first.
 
-export type Status = "inbox" | "doing" | "now" | "waiting" | "done";
+export type Status = "inbox" | "active" | "focus" | "waiting" | "done";
 // `archived` is a terminal, mutually-exclusive horizon (an archived item has no
 // active horizon). It is NOT part of HORIZON_ORDER below — the board tabs,
 // kanban columns, and horizon pills only ever offer the three active horizons;
@@ -40,8 +40,8 @@ export interface Item {
 
 export const STATUS_ORDER: Status[] = [
   "inbox",
-  "doing",
-  "now",
+  "active",
+  "focus",
   "waiting",
   "done",
 ];
@@ -51,8 +51,8 @@ export const HORIZON_ORDER: ActiveHorizon[] = ["today", "week", "someday"];
 
 export const STATUS_LABEL: Record<Status, string> = {
   inbox: "Inbox",
-  doing: "Doing",
-  now: "Now",
+  active: "Active",
+  focus: "Focus",
   waiting: "Waiting",
   done: "Done",
 };

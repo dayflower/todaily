@@ -44,7 +44,7 @@ The model has **two orthogonal axes**:
 
 | Axis        | Values                                   | Meaning                       |
 | ----------- | ---------------------------------------- | ----------------------------- |
-| **Status**  | Inbox → Doing → Now → Waiting → Done     | Workflow state of the item    |
+| **Status**  | Inbox → Active → Focus → Waiting → Done     | Workflow state of the item    |
 | **Horizon** | Today / Week / Someday / Archived        | When the user intends to act (Archived = retired, terminal — §3.3) |
 
 The **List** and **Kanban** views are two lenses over the same data:
@@ -98,8 +98,8 @@ Ordered enum (drives kanban column order and the status menu):
 
 ```
 inbox   "Inbox"     workflow: just captured
-doing   "Doing"     started, not actively right now
-now     "Now"       actively working on it right now
+active  "Active"    started/committed, but not pushing on it right now
+focus   "Focus"     currently being worked on (over a broad window, not this exact instant)
 waiting "Waiting"   blocked on someone/something else
 done    "Done"      completed
 ```
@@ -315,7 +315,7 @@ Row anatomy, left → right:
 
 ### 5.4 Kanban view
 
-- One column per status in `STATUS_ORDER` (5 columns). `Now` column accent =
+- One column per status in `STATUS_ORDER` (5 columns). `Focus` column accent =
   violet.
 - Column header shows count.
 - Card layout (fits the narrow column): title row (star + title); then **one
@@ -397,7 +397,7 @@ CREATE TABLE items (
   title       TEXT NOT NULL,
   detail      TEXT NOT NULL DEFAULT '',        -- Markdown
   wiki        TEXT NOT NULL DEFAULT '',        -- Markdown
-  status      TEXT NOT NULL DEFAULT 'inbox',   -- inbox|doing|now|waiting|done
+  status      TEXT NOT NULL DEFAULT 'inbox',   -- inbox|active|focus|waiting|done
   horizon     TEXT NOT NULL DEFAULT 'today',   -- today|week|someday|archived
   archived_at TEXT,                            -- ISO ts when horizon='archived', else NULL
   starred     INTEGER NOT NULL DEFAULT 0,      -- 0|1
