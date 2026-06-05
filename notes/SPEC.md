@@ -72,7 +72,7 @@ equal first-class views.
 | `horizon`    | `Horizon`                              | See §3.3. Default `today`.                                   |
 | `archivedAt` | ISO 8601 string \| null                | Set when `horizon` becomes `archived`; `null` otherwise. Orders the Archived list. See §3.3. |
 | `starred`    | boolean                                | Importance flag.                                             |
-| `size`       | `'S' \| 'M' \| 'L' \| null`            | Optional effort estimate.                                    |
+| `size`       | `'XS' \| 'S' \| 'M' \| 'L' \| 'XL' \| 'XXL' \| null` | Optional effort estimate.                              |
 | `tags`       | string[]                               | Free-form labels, unique per item.                          |
 | `parentId`   | string \| null                         | Single-level only (§3.4).                                    |
 | `sortOrder`  | number (REAL)                          | Ordering among siblings (§5.3).                              |
@@ -401,7 +401,7 @@ CREATE TABLE items (
   horizon     TEXT NOT NULL DEFAULT 'today',   -- today|week|someday|archived
   archived_at TEXT,                            -- ISO ts when horizon='archived', else NULL
   starred     INTEGER NOT NULL DEFAULT 0,      -- 0|1
-  size        TEXT,                            -- 'S'|'M'|'L'|NULL
+  size        TEXT,                            -- 'XS'|'S'|'M'|'L'|'XL'|'XXL'|NULL
   parent_id   TEXT REFERENCES items(id) ON DELETE CASCADE,
   sort_order  REAL NOT NULL DEFAULT 0,
   created_at  TEXT NOT NULL,

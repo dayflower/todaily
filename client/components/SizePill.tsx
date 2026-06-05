@@ -16,13 +16,16 @@ export function SizePill({ size, onChange }: Props) {
       current={size ?? NONE}
       options={[
         { value: NONE, label: "—" },
+        { value: "XS", label: "XS" },
         { value: "S", label: "S" },
         { value: "M", label: "M" },
         { value: "L", label: "L" },
+        { value: "XL", label: "XL" },
+        { value: "XXL", label: "XXL" },
       ]}
       onSelect={(v) => onChange(v === NONE ? null : (v as Size))}
       buttonClass="bg-slate-100 text-slate-500 hover:bg-slate-200"
-      widthClass="w-8"
+      widthClass="w-10"
     />
   );
 }

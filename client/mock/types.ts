@@ -12,7 +12,7 @@ export type Horizon = "today" | "week" | "someday" | "archived";
 // The horizons that appear on the boards (tabs, columns, pickers). `archived`
 // is excluded — archived items live only in the read-only Archived view.
 export type ActiveHorizon = Exclude<Horizon, "archived">;
-export type Size = "S" | "M" | "L" | null;
+export type Size = "XS" | "S" | "M" | "L" | "XL" | "XXL" | null;
 export type View = "list" | "kanban" | "horizon";
 
 export interface Comment {

@@ -44,9 +44,12 @@ export const HORIZON_STYLE: Record<ActiveHorizon, { column: string }> = {
 };
 
 export const SIZE_LABEL: Record<NonNullable<Size>, string> = {
+  XS: "XS",
   S: "S",
   M: "M",
   L: "L",
+  XL: "XL",
+  XXL: "XXL",
 };
 
 // The mock pretends "now" is the IDEA's reference date so the relative ages of

@@ -57,7 +57,7 @@ export function ArchivedView({ items, onOpen, onRestore }: Props) {
             <div className="flex items-center gap-2 text-xs text-slate-400">
               <TagChips tags={item.tags} />
               {/* size as a static, non-editable pill (matches SizePill's look) */}
-              <span className="w-8 rounded bg-slate-100 px-2 py-0.5 text-center text-xs font-medium text-slate-500">
+              <span className="w-10 rounded bg-slate-100 px-2 py-0.5 text-center text-xs font-medium text-slate-500">
                 {item.size ? SIZE_LABEL[item.size] : "—"}
               </span>
               {/* archived age doubles as the link to the (read-only) detail */}
