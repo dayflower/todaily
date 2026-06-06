@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import type { Item, NewItem } from "../domain/types";
 import { MemoryStore } from "./memoryStore";
 

@@ -10,9 +10,10 @@ import type { TodoStore } from "./types";
 
 export type { Item, ItemEvent, NewItem, TodoStore } from "./types";
 
-// `import.meta.env.TODAILY_STORAGE` is a build-time `define` (build.ts). In the
-// Bun dev server there is no define and `import.meta.env` is undefined at
-// runtime, so guard the access before reading the property.
+// `import.meta.env.TODAILY_STORAGE` is a build-time `define`
+// (electron.vite.config.ts). Vite always provides `import.meta.env`, but guard
+// the access anyway so the module stays import-safe under runners where the
+// define isn't applied (e.g. vitest).
 const MODE =
   (typeof import.meta.env !== "undefined"
     ? import.meta.env.TODAILY_STORAGE

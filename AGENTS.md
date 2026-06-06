@@ -36,9 +36,10 @@ non-trivial changes.
 - **Runtime / bundler:** Electron, built with `electron-vite` (three bundles:
   main / preload / renderer; the renderer keeps Vite HMR). Persistence to a JSON
   file in the main process — no SQLite — is planned (Phase 4). See
-  PLAN-ELECTRON.ja.md. [Bun](https://bun.sh) remains the package manager and
-  test runner (`bun install`, `bun test`) but no longer serves or bundles the
-  app.
+  PLAN-ELECTRON.ja.md.
+- **Package manager / tests:** npm (`package-lock.json`) and `vitest`
+  (`npm test`). Bun is no longer used. `.npmrc` sets `legacy-peer-deps=true`
+  because electron-vite@5's peer range doesn't yet list vite@8.
 - **UI:** React 19, Tailwind CSS v4 (`@tailwindcss/vite`), `lucide-react`
   icons.
 - **Drag & drop:** `@dnd-kit/*`.
@@ -53,14 +54,14 @@ non-trivial changes.
 ## Commands
 
 ```sh
-bun install          # install dependencies
-bun run dev          # electron-vite dev: Electron window + renderer HMR
-bun run build        # electron-vite build → out/{main,preload,renderer}
-bun run start        # electron-vite preview (run the built app)
-bun run typecheck    # tsc --noEmit across tsconfig.node.json + tsconfig.web.json
-bun test             # unit tests (bun:test)
-bunx biome check     # lint + format check
-bunx biome check --write   # apply lint/format fixes
+npm install          # install dependencies
+npm run dev          # electron-vite dev: Electron window + renderer HMR
+npm run build        # electron-vite build → out/{main,preload,renderer}
+npm run start        # electron-vite preview (run the built app)
+npm run typecheck    # tsc --noEmit across tsconfig.node.json + tsconfig.web.json
+npm test             # unit tests (vitest)
+npx biome check      # lint + format check
+npx biome check --write    # apply lint/format fixes
 ```
 
 - `TODAILY_STORAGE` selects the renderer store at build time (SPEC §4.3),
@@ -86,6 +87,7 @@ electron/
   main/index.ts        # Electron entry: BrowserWindow loads the renderer
   preload/index.ts     # preload bridge (empty until Phase 5)
 electron.vite.config.ts  # main/preload/renderer build config
+vitest.config.ts       # unit-test config (node env, client/**/*.test.ts)
 notes/SPEC.md          # canonical spec — start here
 ```
 
