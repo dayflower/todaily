@@ -1,12 +1,16 @@
 {
-  "name": "bun-react-template",
+  "name": "todaily",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
+  "main": "out/main/index.js",
   "scripts": {
-    "dev": "bun --hot --no-clear-screen server/index.ts",
-    "start": "NODE_ENV=production bun server/index.ts",
-    "build": "bun run build.ts",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "start": "electron-vite preview",
+    "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
+    "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
+    "typecheck": "bun run typecheck:node && bun run typecheck:web",
     "test": "bun test"
   },
   "dependencies": {
@@ -20,7 +24,6 @@
     "@lexical/markdown": "^0.45.0",
     "@lexical/react": "^0.45.0",
     "@lexical/rich-text": "^0.45.0",
-    "bun-plugin-tailwind": "^0.1.2",
     "lexical": "^0.45.0",
     "lucide-react": "^1.17.0",
     "prismjs": "^1.30.0",
@@ -30,9 +33,16 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.16",
+    "@tailwindcss/vite": "^4.3.0",
     "@types/bun": "latest",
+    "@types/node": "^25.9.2",
     "@types/prismjs": "^1.26.6",
     "@types/react": "^19",
-    "@types/react-dom": "^19"
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6.0.2",
+    "electron": "^42.3.3",
+    "electron-vite": "^5.0.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.16"
   }
 }

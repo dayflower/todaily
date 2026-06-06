@@ -1,8 +1,6 @@
 /**
- * This file is the entry point for the React app, it sets up the root
- * element and renders the App component to the DOM.
- *
- * It is included in `src/index.html`.
+ * Entry point for the React renderer. Mounts <App /> on #root. HMR / Fast
+ * Refresh is handled by @vitejs/plugin-react — no manual import.meta.hot wiring.
  */
 
 import { StrictMode } from "react";
@@ -13,16 +11,9 @@ const elem = document.getElementById("root");
 if (!elem) {
   throw new Error("Root element #root not found");
 }
-const app = (
+
+createRoot(elem).render(
   <StrictMode>
     <App />
-  </StrictMode>
+  </StrictMode>,
 );
-
-if (import.meta.hot) {
-  // https://bun.com/docs/bundler/hot-reloading#import-meta-hot-data
-  import.meta.hot.data.root ??= createRoot(elem);
-  import.meta.hot.data.root.render(app);
-} else {
-  createRoot(elem).render(app);
-}

@@ -22,19 +22,24 @@ non-trivial changes.
 > a REST `api` mode) has been **dropped** in favor of Electron + JSON. See
 > PLAN-ELECTRON.ja.md.
 
-> Current state: the code under [client/](client/) is a **throwaway UX
-> prototype** with in-memory dummy data ([client/mock/](client/mock/)), still
-> served by the old Bun setup. It defines the intended look and interactions.
-> The storage abstraction (`client/store/`, `client/domain/` /`shared/`, and the
-> `electron/main/` service) described in the spec does **not** exist yet.
+> Current state (PLAN-ELECTRON Phases 1–3 done): the pure domain layer
+> ([client/domain/](client/domain/)) and the `TodoStore` abstraction
+> ([client/store/](client/store/)) exist; `App.tsx` talks only to `store`. The
+> build is now **electron-vite** — `electron/main/` opens a `BrowserWindow` that
+> loads the React renderer. The renderer still runs on the in-memory
+> `MemoryStore` (seeded from [client/mock/](client/mock/)); the persisted main
+> `service` + preload IPC bridge (`ipc` mode) are **not** wired up yet (Phases
+> 4–5).
 
 ## Tech stack
 
-- **Runtime / bundler:** [Bun](https://bun.sh) (server, build, and package
-  manager) in the current prototype. **Planned:** Electron app built with
-  `electron-vite` (renderer keeps Vite HMR), persisting to a JSON file in the
-  main process — no SQLite. See PLAN-ELECTRON.ja.md.
-- **UI:** React 19, Tailwind CSS v4 (`bun-plugin-tailwind`), `lucide-react`
+- **Runtime / bundler:** Electron, built with `electron-vite` (three bundles:
+  main / preload / renderer; the renderer keeps Vite HMR). Persistence to a JSON
+  file in the main process — no SQLite — is planned (Phase 4). See
+  PLAN-ELECTRON.ja.md. [Bun](https://bun.sh) remains the package manager and
+  test runner (`bun install`, `bun test`) but no longer serves or bundles the
+  app.
+- **UI:** React 19, Tailwind CSS v4 (`@tailwindcss/vite`), `lucide-react`
   icons.
 - **Drag & drop:** `@dnd-kit/*`.
 - **Rich text:** Lexical (`@lexical/*`) Markdown editor —
@@ -49,29 +54,38 @@ non-trivial changes.
 
 ```sh
 bun install          # install dependencies
-bun run dev          # hot-reloading dev server (server/index.ts)
-bun run start        # production server (NODE_ENV=production)
-bun run build        # static build to dist/ (build.ts)
+bun run dev          # electron-vite dev: Electron window + renderer HMR
+bun run build        # electron-vite build → out/{main,preload,renderer}
+bun run start        # electron-vite preview (run the built app)
+bun run typecheck    # tsc --noEmit across tsconfig.node.json + tsconfig.web.json
+bun test             # unit tests (bun:test)
 bunx biome check     # lint + format check
 bunx biome check --write   # apply lint/format fixes
 ```
 
-- `bun run build` defaults to the server-less demo (`TODAILY_STORAGE=local`).
-  Pass `TODAILY_STORAGE=api` for the server-backed client. (These reflect the
-  current Bun prototype; the `api` mode and bun server are slated for removal in
-  the Electron migration — see PLAN-ELECTRON.ja.md.)
-- TypeScript is `noEmit`; Bun runs/bundles `.ts`/`.tsx` directly.
+- `TODAILY_STORAGE` selects the renderer store at build time (SPEC §4.3),
+  baked in via `define` in `electron.vite.config.ts`. Currently defaults to
+  `memory`; `ipc` (the persisted Electron store) and `local` (localStorage demo)
+  slot in later (Phases 4–5).
+- TypeScript is `noEmit`; the project is split into a Node config
+  (`tsconfig.node.json`, Electron main/preload + the vite config) and a Web
+  config (`tsconfig.web.json`, the renderer), with `tsconfig.json` referencing
+  both.
 
 ## Layout
 
 ```
-client/
+client/                # renderer (Vite root)
   App.tsx              # root: state, mutators, hash routing
   components/          # List/Kanban views, DetailPage, pills, MarkdownEditor
+  domain/              # pure-TS model + selectors + diffItem (events)
+  store/               # TodoStore interface + MemoryStore/LocalStore + selectStore
   lib/hqid7.ts         # id generator: UUIDv7 → 23-char Base58. newString()
-  mock/                # throwaway in-memory model + seed data + selectors
-server/index.ts        # bun serve: static client + /api stub
-build.ts               # static build (globs client/**/*.html → dist/)
+  mock/data.ts         # seed data (in-memory)
+electron/
+  main/index.ts        # Electron entry: BrowserWindow loads the renderer
+  preload/index.ts     # preload bridge (empty until Phase 5)
+electron.vite.config.ts  # main/preload/renderer build config
 notes/SPEC.md          # canonical spec — start here
 ```
 

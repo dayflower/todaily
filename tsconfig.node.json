@@ -1,0 +1,22 @@
+{
+  // Node project: Electron main + preload, and the electron-vite config itself.
+  // No DOM; Node globals (__dirname, process) come from @types/node.
+  "compilerOptions": {
+    "composite": true,
+    "lib": ["ESNext"],
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleDetection": "force",
+    "types": ["node", "electron-vite/node"],
+
+    "moduleResolution": "bundler",
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+
+    "strict": true,
+    "skipLibCheck": true,
+    "noFallthroughCasesInSwitch": true
+  },
+
+  "include": ["electron", "electron.vite.config.ts"]
+}
