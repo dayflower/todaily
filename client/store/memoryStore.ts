@@ -1,0 +1,123 @@
+// In-memory TodoStore — temporary (PLAN-ELECTRON Phase 2).
+//
+// Holds the blob in memory, seeded from client/mock/data.ts, runs the shared
+// `diffItem` on every write, and resolves immediately. This lets App.tsx move
+// onto the async TodoStore interface before any of Electron exists, so the
+// renderer is Electron-ready: swapping this for IpcStore in selectStore() is
+// the only renderer-facing change left (SPEC §4.4). Becomes test-only later.
+
+import { diffItem } from "../domain/events";
+import type { Item } from "../domain/types";
+import { newString } from "../lib/hqid7";
+import { seedItems } from "../mock/data";
+import type { ItemEvent, NewItem, TodoStore } from "./types";
+
+// Defensive copy so callers can never mutate the store's internal records;
+// every read returns a snapshot and every write copies its input.
+function clone<T>(value: T): T {
+  return structuredClone(value);
+}
+
+function now(): string {
+  return new Date().toISOString();
+}
+
+export class MemoryStore implements TodoStore {
+  private items: Item[];
+  private log: ItemEvent[] = [];
+
+  constructor(seed: Item[] = seedItems) {
+    this.items = clone(seed);
+  }
+
+  async list(): Promise<Item[]> {
+    return clone(this.items);
+  }
+
+  async get(id: string): Promise<Item | null> {
+    const it = this.items.find((x) => x.id === id);
+    return it ? clone(it) : null;
+  }
+
+  async events(itemId: string): Promise<ItemEvent[]> {
+    return clone(this.log.filter((e) => e.itemId === itemId));
+  }
+
+  async create(input: NewItem): Promise<Item> {
+    const at = now();
+    const item: Item = {
+      ...clone(input),
+      id: newString(),
+      createdAt: at,
+      updatedAt: at,
+    };
+    this.items.push(item);
+    this.log.push(...diffItem(null, item, at));
+    return clone(item);
+  }
+
+  async update(id: string, patch: Partial<Item>): Promise<Item> {
+    const idx = this.items.findIndex((x) => x.id === id);
+    if (idx < 0) throw new Error(`MemoryStore.update: unknown item ${id}`);
+    const prev = this.items[idx];
+    const at = now();
+    // id/createdAt are store-owned and never patched; updatedAt is stamped here.
+    const next: Item = {
+      ...prev,
+      ...clone(patch),
+      id: prev.id,
+      createdAt: prev.createdAt,
+      updatedAt: at,
+    };
+    // Stamp/clear `archivedAt` on horizon transitions into/out of `archived`,
+    // unless the caller set it explicitly (SPEC §3.3). The Phase 4 main service
+    // mirrors this so behavior matches across modes.
+    if (!("archivedAt" in patch)) {
+      if (next.horizon === "archived" && prev.horizon !== "archived")
+        next.archivedAt = at;
+      else if (next.horizon !== "archived" && prev.horizon === "archived")
+        next.archivedAt = null;
+    }
+    this.items[idx] = next;
+    this.log.push(...diffItem(prev, next, at));
+    return clone(next);
+  }
+
+  // Cascades to sub-todos (single-level), logging a `deleted` event for each.
+  async remove(id: string): Promise<void> {
+    const at = now();
+    const removed = this.items.filter((x) => x.id === id || x.parentId === id);
+    if (removed.length === 0) return;
+    this.items = this.items.filter((x) => x.id !== id && x.parentId !== id);
+    for (const it of removed) this.log.push(...diffItem(it, null, at));
+  }
+
+  // Reorder top-level items to match `orderedIds`, keeping each parent's
+  // children adjacent. Ids absent from `orderedIds` keep their relative order
+  // at the end (Array.sort is stable).
+  async reorder(orderedIds: string[]): Promise<void> {
+    const rank = new Map(orderedIds.map((id, i) => [id, i]));
+    const children = new Map<string, Item[]>();
+    for (const it of this.items) {
+      if (!it.parentId) continue;
+      const arr = children.get(it.parentId) ?? [];
+      arr.push(it);
+      children.set(it.parentId, arr);
+    }
+    const top = this.items
+      .filter((it) => !it.parentId)
+      .sort(
+        (a, b) =>
+          (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+          (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+      );
+    const out: Item[] = [];
+    for (const parent of top) {
+      out.push(parent);
+      for (const c of children.get(parent.id) ?? []) out.push(c);
+    }
+    // Surface any orphaned children (parent missing) so nothing is dropped.
+    for (const it of this.items) if (!out.includes(it)) out.push(it);
+    this.items = out;
+  }
+}

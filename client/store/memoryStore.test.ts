@@ -1,0 +1,117 @@
+import { describe, expect, test } from "bun:test";
+import type { Item, NewItem } from "../domain/types";
+import { MemoryStore } from "./memoryStore";
+
+function makeSeed(): Item[] {
+  const base = (over: Partial<Item>): Item => ({
+    id: "x",
+    title: "T",
+    detail: "",
+    wiki: "",
+    comments: [],
+    status: "inbox",
+    horizon: "today",
+    archivedAt: null,
+    starred: false,
+    size: null,
+    tags: [],
+    parentId: null,
+    createdAt: "2026-01-01T00:00:00Z",
+    updatedAt: "2026-01-01T00:00:00Z",
+    ...over,
+  });
+  return [
+    base({ id: "a" }),
+    base({ id: "b" }),
+    base({ id: "a1", parentId: "a" }),
+    base({ id: "c" }),
+  ];
+}
+
+const newItem = (over: Partial<NewItem> = {}): NewItem => ({
+  title: "New",
+  detail: "",
+  wiki: "",
+  comments: [],
+  status: "inbox",
+  horizon: "today",
+  archivedAt: null,
+  starred: false,
+  size: null,
+  tags: [],
+  parentId: null,
+  ...over,
+});
+
+describe("MemoryStore", () => {
+  test("list returns a defensive copy (callers can't mutate internals)", async () => {
+    const store = new MemoryStore(makeSeed());
+    const first = await store.list();
+    first[0].title = "mutated";
+    const second = await store.list();
+    expect(second[0].title).toBe("T");
+  });
+
+  test("create mints id + timestamps and logs a created event", async () => {
+    const store = new MemoryStore([]);
+    const created = await store.create(newItem({ title: "Hello" }));
+    expect(created.id).toBeTruthy();
+    expect(created.createdAt).toBe(created.updatedAt);
+    expect(await store.list()).toHaveLength(1);
+    const events = await store.events(created.id);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ field: "created" });
+  });
+
+  test("update returns the authoritative item and bumps updatedAt", async () => {
+    const store = new MemoryStore(makeSeed());
+    const updated = await store.update("a", { title: "Renamed" });
+    expect(updated.title).toBe("Renamed");
+    expect(updated.id).toBe("a");
+    expect(updated.createdAt).toBe("2026-01-01T00:00:00Z");
+    expect(updated.updatedAt).not.toBe("2026-01-01T00:00:00Z");
+    const events = await store.events("a");
+    expect(events.map((e) => e.field)).toContain("title");
+  });
+
+  test("update rejects an unknown id (so the renderer can roll back)", async () => {
+    const store = new MemoryStore([]);
+    await expect(store.update("nope", { title: "x" })).rejects.toThrow();
+  });
+
+  test("moving into the archived horizon stamps archivedAt", async () => {
+    const store = new MemoryStore(makeSeed());
+    const archived = await store.update("a", { horizon: "archived" });
+    expect(archived.archivedAt).toBe(archived.updatedAt);
+    const restored = await store.update("a", { horizon: "today" });
+    expect(restored.archivedAt).toBeNull();
+  });
+
+  test("an explicit archivedAt in the patch is respected", async () => {
+    const store = new MemoryStore(makeSeed());
+    const at = "2025-12-31T00:00:00Z";
+    const updated = await store.update("a", {
+      horizon: "archived",
+      archivedAt: at,
+    });
+    expect(updated.archivedAt).toBe(at);
+  });
+
+  test("remove cascades to sub-todos and logs deleted events", async () => {
+    const store = new MemoryStore(makeSeed());
+    await store.remove("a"); // has child a1
+    const ids = (await store.list()).map((i) => i.id);
+    expect(ids).not.toContain("a");
+    expect(ids).not.toContain("a1");
+    expect(await store.events("a")).toHaveLength(1);
+    expect(await store.events("a1")).toHaveLength(1);
+  });
+
+  test("reorder reorders top-level items, keeping children adjacent", async () => {
+    const store = new MemoryStore(makeSeed());
+    await store.reorder(["c", "b", "a"]);
+    const ids = (await store.list()).map((i) => i.id);
+    // a's child a1 stays right after a; ids absent from the order trail behind.
+    expect(ids).toEqual(["c", "b", "a", "a1"]);
+  });
+});

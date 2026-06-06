@@ -8,10 +8,11 @@ await rm(outdir, { recursive: true, force: true });
 // HTML entrypoint lives under client/ (not src/).
 const entrypoints = [...new Bun.Glob("client/**/*.html").scanSync()];
 
-// Storage backend baked into this build. Default "local" so a plain
-// `bun run build` produces the static, server-less demo (GitHub Pages);
-// pass TODAILY_STORAGE=api to build the server-backed client.
-const storage = process.env.TODAILY_STORAGE ?? "local";
+// Storage backend baked into this build. Defaults to the in-memory store
+// (PLAN-ELECTRON Phase 2 — the only working impl right now). The `local`
+// localStorage demo is spec'd out (LocalStore is a stub), and this Bun build is
+// itself slated for removal once Phase 3 swaps in electron-vite.
+const storage = process.env.TODAILY_STORAGE ?? "memory";
 
 const result = await Bun.build({
   entrypoints,

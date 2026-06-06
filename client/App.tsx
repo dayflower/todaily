@@ -17,10 +17,7 @@ import {
 } from "./domain/selectors";
 import type { Horizon, Item, Size, Status, View } from "./domain/types";
 import { newString } from "./lib/hqid7";
-import { seedItems } from "./mock/data";
-
-// The mock treats this as "now" so edits show up as freshly updated.
-const NOW_ISO = "2026-06-04T12:00:00+09:00";
+import { store } from "./store";
 
 // Tiny hash router so the detail view is a real, back-button-able page.
 function useHashRoute(): string {
@@ -38,7 +35,24 @@ function navigate(hash: string) {
 }
 
 export function App() {
-  const [items, setItems] = useState<Item[]>(seedItems);
+  const [items, setItems] = useState<Item[]>([]);
+  // A live mirror of `items` so mutators can read the current record without a
+  // stale closure, and capture a precise snapshot for optimistic rollback.
+  const itemsRef = useRef<Item[]>(items);
+  itemsRef.current = items;
+
+  // Load everything from the store on mount (SPEC §4.4). With the in-memory
+  // store this resolves immediately; with IpcStore it round-trips to main.
+  useEffect(() => {
+    let alive = true;
+    store.list().then((loaded) => {
+      if (alive) setItems(loaded);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const [view, setView] = useState<View>("list");
   const [horizon, setHorizon] = useState<Horizon>("today");
   const [filters, setFilters] = useState<Filters>({
@@ -73,12 +87,26 @@ export function App() {
     : null;
 
   // Mutators -----------------------------------------------------------------
+  // Optimistic write (SPEC §4.4): apply to local state immediately, send the
+  // change to the store, then reconcile with the authoritative Item it returns
+  // (the store owns timestamps). Roll the one record back if the write fails.
   const patch = useCallback((id: string, change: Partial<Item>) => {
+    const prevItem = itemsRef.current.find((x) => x.id === id);
+    if (!prevItem) return;
     setItems((prev) =>
-      prev.map((it) =>
-        it.id === id ? { ...it, ...change, updatedAt: NOW_ISO } : it,
-      ),
+      prev.map((it) => (it.id === id ? { ...it, ...change } : it)),
     );
+    store
+      .update(id, change)
+      .then((authoritative) =>
+        setItems((prev) =>
+          prev.map((it) => (it.id === id ? authoritative : it)),
+        ),
+      )
+      .catch((err) => {
+        console.error("Todaily: update failed — rolling back", err);
+        setItems((prev) => prev.map((it) => (it.id === id ? prevItem : it)));
+      });
   }, []);
 
   const changeStatus = useCallback(
@@ -94,13 +122,14 @@ export function App() {
   // Archiving is a horizon move to the terminal `archived` horizon, stamping
   // `archivedAt`. Restoring brings it back to the active board (SPEC §3.3).
   const archiveItem = useCallback(
-    (id: string) => patch(id, { horizon: "archived", archivedAt: NOW_ISO }),
+    // The store stamps `archivedAt` on the move into the archived horizon.
+    (id: string) => patch(id, { horizon: "archived" }),
     [patch],
   );
 
   const restoreItem = useCallback(
-    (id: string) =>
-      patch(id, { status: "inbox", horizon: "today", archivedAt: null }),
+    // Leaving the archived horizon clears `archivedAt` in the store.
+    (id: string) => patch(id, { status: "inbox", horizon: "today" }),
     [patch],
   );
 
@@ -139,7 +168,13 @@ export function App() {
     (id: string, body: string) => {
       const it = items.find((x) => x.id === id);
       if (!it) return;
-      const comment = { id: newString(), body, createdAt: NOW_ISO };
+      // Comments are embedded objects the store treats opaquely (its diff only
+      // tracks scalar item fields), so the renderer mints their id + timestamp.
+      const comment = {
+        id: newString(),
+        body,
+        createdAt: new Date().toISOString(),
+      };
       patch(id, { comments: [...it.comments, comment] });
     },
     [items, patch],
@@ -177,7 +212,13 @@ export function App() {
 
   // Remove an item and any of its sub-todos.
   const deleteItem = useCallback((id: string) => {
+    const snapshot = itemsRef.current;
     setItems((prev) => prev.filter((x) => x.id !== id && x.parentId !== id));
+    // The store cascades to sub-todos; the snapshot restores all of them.
+    store.remove(id).catch((err) => {
+      console.error("Todaily: remove failed — rolling back", err);
+      setItems(snapshot);
+    });
   }, []);
 
   // Reposition an item next to its new neighbors, optionally changing a field
@@ -189,20 +230,40 @@ export function App() {
       beforeId: string | null,
       afterId: string | null,
     ) => {
-      setItems((prev) => {
-        const dragged = prev.find((x) => x.id === id);
-        if (!dragged) return prev;
-        const moved = { ...dragged, ...change, updatedAt: NOW_ISO };
-        const rest = prev.filter((x) => x.id !== id);
-        let at: number;
-        if (beforeId) at = rest.findIndex((x) => x.id === beforeId);
-        else if (afterId) {
-          const ai = rest.findIndex((x) => x.id === afterId);
-          at = ai >= 0 ? ai + 1 : rest.length;
-        } else at = rest.length;
-        if (at < 0) at = rest.length;
-        rest.splice(at, 0, moved);
-        return rest;
+      const snapshot = itemsRef.current;
+      const dragged = snapshot.find((x) => x.id === id);
+      if (!dragged) return;
+      const moved = { ...dragged, ...change };
+      const rest = snapshot.filter((x) => x.id !== id);
+      let at: number;
+      if (beforeId) at = rest.findIndex((x) => x.id === beforeId);
+      else if (afterId) {
+        const ai = rest.findIndex((x) => x.id === afterId);
+        at = ai >= 0 ? ai + 1 : rest.length;
+      } else at = rest.length;
+      if (at < 0) at = rest.length;
+      rest.splice(at, 0, moved);
+      setItems(rest);
+
+      // Persist as the field change (store.update) plus the new top-level order
+      // (store.reorder); reconcile the moved item, roll everything back on
+      // failure. A full id-order rewrite per drop is fine for one user (§5.3).
+      const orderedIds = rest.filter((it) => !it.parentId).map((it) => it.id);
+      const writes: Promise<unknown>[] = [store.reorder(orderedIds)];
+      if (Object.keys(change).length > 0) {
+        writes.push(
+          store
+            .update(id, change)
+            .then((authoritative) =>
+              setItems((prev) =>
+                prev.map((it) => (it.id === id ? authoritative : it)),
+              ),
+            ),
+        );
+      }
+      Promise.all(writes).catch((err) => {
+        console.error("Todaily: move failed — rolling back", err);
+        setItems(snapshot);
       });
     },
     [],
@@ -241,7 +302,14 @@ export function App() {
   }, []);
 
   const reorder = useCallback((dragId: string, targetId: string) => {
-    setItems((prev) => moveTopLevel(prev, dragId, targetId));
+    const snapshot = itemsRef.current;
+    const next = moveTopLevel(snapshot, dragId, targetId);
+    setItems(next);
+    const orderedIds = next.filter((it) => !it.parentId).map((it) => it.id);
+    store.reorder(orderedIds).catch((err) => {
+      console.error("Todaily: reorder failed — rolling back", err);
+      setItems(snapshot);
+    });
   }, []);
 
   const openDetail = useCallback((id: string) => navigate(`#/item/${id}`), []);

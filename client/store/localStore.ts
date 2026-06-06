@@ -1,0 +1,36 @@
+// LocalStore — localStorage-backed demo store (SPEC §6.4).
+//
+// **Currently spec'd out** (PLAN-ELECTRON Phase 2 / §10): the GitHub Pages demo
+// is not built yet, so this is a compile-only stub that marks the seam. When the
+// demo is revived it becomes the real thing — same shared `diffItem` /
+// event-append logic as the main `service`, persisting the JSON blob to a
+// namespaced localStorage key. Until then selectStore() never returns it.
+
+import type { Item, ItemEvent, NewItem, TodoStore } from "./types";
+
+const SPEC_OUT =
+  "LocalStore is spec'd out (SPEC §6.4) — the localStorage demo is not built yet.";
+
+export class LocalStore implements TodoStore {
+  list(): Promise<Item[]> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  get(_id: string): Promise<Item | null> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  events(_itemId: string): Promise<ItemEvent[]> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  create(_input: NewItem): Promise<Item> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  update(_id: string, _patch: Partial<Item>): Promise<Item> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  remove(_id: string): Promise<void> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  reorder(_orderedIds: string[]): Promise<void> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+}
