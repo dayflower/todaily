@@ -81,4 +81,32 @@ export function registerIpc(service: TodoService): void {
     if (!dir) return null;
     return exportItems(await service.list(), dir);
   });
+
+  // --- Activity log (PLAN-ACTIVITY Phase C, SPEC §3.7 / §5.10) ------------
+  // Thin pass-throughs to the service, like the item channels above. `logs` are
+  // their own stream — append/edit/remove do NOT emit ItemEvents (service docs).
+
+  ipcMain.handle("todaily:timeline", () => service.timeline());
+  ipcMain.handle("todaily:log-append", (_e, body: string) =>
+    service.appendLog(body),
+  );
+  ipcMain.handle("todaily:log-edit", (_e, id: string, body: string) =>
+    service.editLog(id, body),
+  );
+  ipcMain.handle("todaily:log-remove", (_e, id: string) =>
+    service.removeLog(id),
+  );
+
+  // End-of-day (SPEC §3.7 / §5.10) — pick a folder, export the day's timeline to
+  // `YYYY-MM-DD.md`, then clear the day's notes. A main-initiated mutation (it
+  // drops `logs`), so broadcast a store-changed for every renderer to re-sync the
+  // timeline (like archive-done). Cancelling the dialog aborts — nothing cleared.
+  ipcMain.handle("todaily:end-of-day", async () => {
+    const dir = await pickExportDir();
+    if (!dir) return null;
+    const summary = await service.endOfDay(dir);
+    broadcastStoreChanged();
+    notify("Todaily", `Exported the day's log to ${summary.dir}.`);
+    return summary;
+  });
 }

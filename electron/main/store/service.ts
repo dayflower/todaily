@@ -18,7 +18,8 @@ import type {
   TimelineEntry,
 } from "../../../client/domain/types";
 import { newString } from "../../../client/lib/hqid7";
-import type { TodoStore } from "../../../client/store/types";
+import type { ExportSummary, TodoStore } from "../../../client/store/types";
+import { exportDailyLog } from "../export/dailyLog";
 import {
   CURRENT_SCHEMA,
   type FileStore,
@@ -241,12 +242,21 @@ export class TodoService implements TodoStore {
     if (this.logs.length !== before) this.persist();
   }
 
-  // Manual end-of-day (SPEC §3.7 / §5.10): clear the day's notes from the blob,
-  // leaving `items` / `events` untouched. The daily-Markdown export and the
-  // returned `ExportSummary` are wired in Phase C (IPC + dailyLog.ts); here we
-  // only do the in-memory mutation + persist. The blob only ever holds the
-  // current day's logs (this is what clears them), so dropping all of `logs` is
-  // exactly "clear that day's logs".
+  // Manual end-of-day (SPEC §3.7 / §5.10): export today's notes + curated events
+  // to a daily-Markdown file in `dir`, then clear the day's notes from the blob,
+  // leaving `items` / `events` untouched. The blob only ever holds the current
+  // day's logs (this is what clears them), so dropping all of `logs` is exactly
+  // "clear that day's logs". Main-only (it touches the filesystem); the renderer
+  // reaches it via the `todaily:end-of-day` IPC channel (Phase C).
+  async endOfDay(dir: string): Promise<ExportSummary> {
+    const summary = await exportDailyLog(this.logs, this.log, this.items, dir);
+    this.clearLogs();
+    return summary;
+  }
+
+  // Clear the day's notes (pure mutation; the blob only holds the current day's
+  // logs) without touching the filesystem — the in-memory half of `endOfDay`,
+  // kept separate so tests can exercise the mutation without an export dir.
   clearLogs(): void {
     if (this.logs.length === 0) return;
     this.logs = [];
