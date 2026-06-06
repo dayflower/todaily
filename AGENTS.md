@@ -22,21 +22,24 @@ non-trivial changes.
 > a REST `api` mode) has been **dropped** in favor of Electron + JSON. See
 > PLAN-ELECTRON.ja.md.
 
-> Current state (PLAN-ELECTRON Phases 1–3 done): the pure domain layer
+> Current state (PLAN-ELECTRON Phases 1–4 done): the pure domain layer
 > ([client/domain/](client/domain/)) and the `TodoStore` abstraction
 > ([client/store/](client/store/)) exist; `App.tsx` talks only to `store`. The
 > build is now **electron-vite** — `electron/main/` opens a `BrowserWindow` that
-> loads the React renderer. The renderer still runs on the in-memory
-> `MemoryStore` (seeded from [client/mock/](client/mock/)); the persisted main
-> `service` + preload IPC bridge (`ipc` mode) are **not** wired up yet (Phases
-> 4–5).
+> loads the React renderer. The authoritative, persisted `TodoService` +
+> `FileStore` ([electron/main/store/](electron/main/store/)) now boot in the main
+> process and own `userData/data.json` (atomic, debounced writes; shared
+> `diffItem` event log; single-level parent guard; `archiveDone`). The renderer
+> still runs on the in-memory `MemoryStore` (seeded from
+> [client/mock/](client/mock/)); the preload IPC bridge + `IpcStore` that connect
+> the renderer to the service (`ipc` mode) are **not** wired up yet (Phase 5).
 
 ## Tech stack
 
 - **Runtime / bundler:** Electron, built with `electron-vite` (three bundles:
-  main / preload / renderer; the renderer keeps Vite HMR). Persistence to a JSON
-  file in the main process — no SQLite — is planned (Phase 4). See
-  PLAN-ELECTRON.ja.md.
+  main / preload / renderer; the renderer keeps Vite HMR). Persistence is a JSON
+  file in the main process (`userData/data.json`, atomic + debounced) — no
+  SQLite. See PLAN-ELECTRON.ja.md.
 - **Package manager / tests:** npm (`package-lock.json`) and `vitest`
   (`npm test`). Bun is no longer used. `.npmrc` sets `legacy-peer-deps=true`
   because electron-vite@5's peer range doesn't yet list vite@8.
@@ -84,10 +87,11 @@ client/                # renderer (Vite root)
   lib/hqid7.ts         # id generator: UUIDv7 → 23-char Base58. newString()
   mock/data.ts         # seed data (in-memory)
 electron/
-  main/index.ts        # Electron entry: BrowserWindow loads the renderer
+  main/index.ts        # Electron entry: boots TodoService, BrowserWindow loads renderer
+  main/store/          # FileStore (atomic+debounced JSON) + TodoService (authoritative store)
   preload/index.ts     # preload bridge (empty until Phase 5)
 electron.vite.config.ts  # main/preload/renderer build config
-vitest.config.ts       # unit-test config (node env, client/**/*.test.ts)
+vitest.config.ts       # unit-test config (node env, client/** + electron/** *.test.ts)
 notes/SPEC.md          # canonical spec — start here
 ```
 

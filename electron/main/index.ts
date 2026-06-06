@@ -1,13 +1,22 @@
 import { join } from "node:path";
 import { app, BrowserWindow } from "electron";
+import { FileStore } from "./store/fileStore";
+import { TodoService } from "./store/service";
 
-// Minimal Electron shell (PLAN-ELECTRON Phase 3). Creates one BrowserWindow and
-// loads the renderer — the Vite dev server in development, the built index.html
-// otherwise. No store/IPC yet: the renderer runs on the in-memory store inside
-// this window. The preload bridge and service arrive in Phases 4–5.
+// Electron shell. Creates one BrowserWindow and loads the renderer — the Vite
+// dev server in development, the built index.html otherwise.
+//
+// Phase 4 (PLAN-ELECTRON): the authoritative, persisted TodoService now boots in
+// the main process and owns `userData/data.json` (SPEC §6.2). The renderer still
+// runs on its in-memory store inside the window until Phase 5 adds the preload
+// bridge + IpcStore; the seam to connect them is `service` below.
 //
 // Security baseline (SPEC §7, cross-cutting §8): contextIsolation on,
 // nodeIntegration off, sandbox on. The preload is the only renderer↔main seam.
+
+// The persisted store, initialized on app ready (see whenReady). Phase 5's
+// ipc.ts will register `ipcMain.handle` channels that delegate to this.
+let service: TodoService | null = null;
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -34,13 +43,32 @@ function createWindow(): void {
   }
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  // Boot the persisted store before opening the window. `data.json` lives in the
+  // OS app-data dir; absent on first run, the service starts empty (SPEC §6.2).
+  const dataPath = join(app.getPath("userData"), "data.json");
+  const fileStore = new FileStore(dataPath);
+  service = await TodoService.open(fileStore);
+  console.log(
+    `[todaily] store ready at ${dataPath} (${(await service.list()).length} items)`,
+  );
+
   createWindow();
 
   // macOS: re-create a window when the dock icon is clicked and none are open.
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+// Flush any debounced write before exiting so the last edits reach disk.
+app.on("before-quit", async (event) => {
+  if (!service) return;
+  const pending = service;
+  service = null;
+  event.preventDefault();
+  await pending.flush();
+  app.quit();
 });
 
 app.on("window-all-closed", () => {
