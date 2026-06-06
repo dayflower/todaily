@@ -1,0 +1,183 @@
+// Send-time note-vs-task split for the activity-log composer (SPEC §5.10).
+//
+// Operates on **serialized Markdown**, never raw keystrokes: the Lexical editor
+// turns `- [ ]` into a checklist node and emits Markdown, so we parse that. Pure
+// and heavily unit-tested; free of id-minting and timestamps (the renderer maps
+// the returned drafts onto `store.create` / `store.appendLog`). Never throws —
+// pathological input falls back to a plain note.
+
+import type { Status } from "./types";
+
+// Bracket token → status (case-insensitive, exact tokens only — SPEC §5.10).
+// Empty / whitespace (`[ ]`, `[]`) is `inbox`. Anything not listed here (e.g.
+// `[foo]`, `[wait]`) is NOT a task — the line stays prose.
+const STATUS_BY_BRACKET: Record<string, Status> = {
+  "": "inbox",
+  inbox: "inbox",
+  active: "active",
+  focus: "focus",
+  waiting: "waiting",
+  x: "done",
+  done: "done",
+};
+
+export interface ParsedChild {
+  title: string;
+  status: Status;
+  detail: string; // Markdown; deeper-than-one-level lines flattened here (§3.4)
+}
+
+export interface ParsedItem {
+  title: string;
+  status: Status;
+  children: ParsedChild[]; // nested checkbox lines → sub-items
+  wiki: string; // nested non-checkbox lines appended here
+}
+
+export interface ParsedDraft {
+  // One entry per top-level checkbox line. `horizon` is fixed to `today` by the
+  // caller (not here).
+  items: ParsedItem[];
+  // Top-level prose → one LogEntry; null if there is none.
+  note: string | null;
+}
+
+// Indentation width of a leading-whitespace run, tabs counted as 4. Used only
+// for *relative* nesting comparisons within one top-level item's subtree.
+function indentWidth(ws: string): number {
+  let w = 0;
+  for (const ch of ws) w += ch === "\t" ? 4 : 1;
+  return w;
+}
+
+// Map a bracket's inner token to a status, or null when it isn't a task token.
+// `Object.hasOwn` guard so inherited keys (`toString`, …) never match.
+function bracketStatus(inner: string): Status | null {
+  const key = inner.trim().toLowerCase();
+  return Object.hasOwn(STATUS_BY_BRACKET, key) ? STATUS_BY_BRACKET[key] : null;
+}
+
+const LIST_RE = /^(\s*)(?:[-*+]|\d+\.)\s+(.*)$/;
+const CHECKBOX_RE = /^\[([^\]]*)\]\s*(.*)$/;
+const LEADING_WS_RE = /^(\s*)(.*)$/;
+
+type Token =
+  | { kind: "blank" }
+  | { kind: "task"; indent: number; title: string; status: Status }
+  | { kind: "text"; indent: number; text: string };
+
+function classify(line: string): Token {
+  if (line.trim() === "") return { kind: "blank" };
+
+  const list = LIST_RE.exec(line);
+  if (list) {
+    const indent = indentWidth(list[1]);
+    const content = list[2];
+    const box = CHECKBOX_RE.exec(content);
+    if (box) {
+      const status = bracketStatus(box[1]);
+      if (status !== null) {
+        return { kind: "task", indent, title: box[2].trim(), status };
+      }
+    }
+    // A non-task list item ("- foo", "- [bar] baz") is treated as plain text.
+    return { kind: "text", indent, text: content.trim() };
+  }
+
+  const m = LEADING_WS_RE.exec(line) as RegExpExecArray;
+  return { kind: "text", indent: indentWidth(m[1]), text: m[2].trim() };
+}
+
+interface ChildBuilder {
+  title: string;
+  status: Status;
+  detail: string[];
+}
+
+interface ItemBuilder {
+  title: string;
+  status: Status;
+  children: ChildBuilder[];
+  wiki: string[];
+}
+
+export function parseMessage(markdown: string): ParsedDraft {
+  const items: ItemBuilder[] = [];
+  const noteLines: string[] = [];
+
+  let currentItem: ItemBuilder | null = null;
+  let currentChild: ChildBuilder | null = null;
+  // The indent of the first nested line under the current item — its "level 1".
+  // Lines indented deeper than this are flattened into the current child (§3.4).
+  let level1Indent: number | null = null;
+
+  for (const line of markdown.split("\n")) {
+    const tok = classify(line);
+    if (tok.kind === "blank") continue;
+
+    // Top-level checkbox → a new top-level item.
+    if (tok.kind === "task" && tok.indent === 0) {
+      currentItem = {
+        title: tok.title,
+        status: tok.status,
+        children: [],
+        wiki: [],
+      };
+      items.push(currentItem);
+      currentChild = null;
+      level1Indent = null;
+      continue;
+    }
+
+    const text = tok.kind === "task" ? tok.title : tok.text;
+
+    // Top-level prose, or any line with no item to attach to → note.
+    if (!currentItem || tok.indent === 0) {
+      noteLines.push(text);
+      continue;
+    }
+
+    // Indented content under the current item.
+    if (level1Indent === null) level1Indent = tok.indent;
+
+    if (tok.kind === "task" && tok.indent <= level1Indent) {
+      // Level-1 nested checkbox → a sub-item.
+      currentChild = { title: tok.title, status: tok.status, detail: [] };
+      currentItem.children.push(currentChild);
+      continue;
+    }
+
+    // A deeper task, or any non-checkbox nested line. Deeper-than-level-1 lines
+    // flatten into the current sub-item's detail (§3.4); level-1 non-checkbox
+    // prose goes to the item's wiki.
+    if (currentChild && tok.indent > level1Indent) {
+      currentChild.detail.push(text);
+    } else {
+      currentItem.wiki.push(text);
+    }
+  }
+
+  const built: ParsedItem[] = items.map((it) => ({
+    title: it.title,
+    status: it.status,
+    wiki: it.wiki.join("\n"),
+    children: it.children.map((c) => ({
+      title: c.title,
+      status: c.status,
+      detail: c.detail.join("\n"),
+    })),
+  }));
+
+  // No checkbox anywhere → the whole message is one note. Otherwise the
+  // top-level prose (if any) becomes one note alongside the items.
+  let note: string | null;
+  if (built.length === 0) {
+    const whole = markdown.trim();
+    note = whole === "" ? null : whole;
+  } else {
+    const prose = noteLines.join("\n").trim();
+    note = prose === "" ? null : prose;
+  }
+
+  return { items: built, note };
+}

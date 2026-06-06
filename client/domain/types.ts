@@ -4,6 +4,8 @@
 // the Electron main process can import it (see PLAN-ELECTRON §8 "shared-bundle
 // discipline"). Presentation helpers live in client/lib/visuals.ts, not here.
 
+import type { ItemEvent } from "./events";
+
 export type Status = "inbox" | "active" | "focus" | "waiting" | "done";
 // `archived` is a terminal, mutually-exclusive horizon (an archived item has no
 // active horizon). It is NOT part of HORIZON_ORDER below — the board tabs,
@@ -42,6 +44,36 @@ export interface Item {
 // A new item before the store assigns the server-owned fields. The store mints
 // `id` (via hqid7's newString) and stamps `createdAt`/`updatedAt` (SPEC §4.1).
 export type NewItem = Omit<Item, "id" | "createdAt" | "updatedAt">;
+
+// A user-authored note in the activity-log timeline (SPEC §3.7). Distinct from
+// `ItemEvent` (system, immutable) and per-item `Comment` (scoped to one item):
+// a free, global, editable note. Day-scoped — the end-of-day export removes the
+// day's entries from the blob (SPEC §5.10).
+export interface LogEntry {
+  id: string; // hqid7 newString()
+  body: string; // Markdown (Lexical-edited)
+  createdAt: string; // ISO 8601
+  editedAt: string | null; // set when edited; null if never edited
+  // Reserved for a later logical-delete switch (SPEC §8). The first cut deletes
+  // physically (drop from logs[]), so this stays null in practice for now.
+  deletedAt: string | null;
+}
+
+// A merged, time-ordered timeline entry (SPEC §5.10). A tagged union so the UI
+// renders user notes (`log`) differently from curated system messages (`event`).
+// `at` is hoisted onto both arms so sorting / day-scoping never reaches inside.
+export type TimelineEntry =
+  | { kind: "log"; at: string; entry: LogEntry }
+  | {
+      kind: "event";
+      at: string;
+      event: ItemEvent;
+      itemId: string;
+      // Pre-rendered human-readable system-message line (e.g. "Marked 'Buy
+      // milk' as Done"); built in the domain layer so the UI stays dumb and the
+      // wording is unit-tested.
+      text: string;
+    };
 
 export const STATUS_ORDER: Status[] = [
   "inbox",
