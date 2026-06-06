@@ -114,4 +114,53 @@ describe("MemoryStore", () => {
     // a's child a1 stays right after a; ids absent from the order trail behind.
     expect(ids).toEqual(["c", "b", "a", "a1"]);
   });
+
+  test("appendLog / editLog / removeLog CRUD a note", async () => {
+    const store = new MemoryStore([]);
+    const entry = await store.appendLog("hello");
+    expect(entry.id).toBeTruthy();
+    expect(entry.editedAt).toBeNull();
+
+    const edited = await store.editLog(entry.id, "hello again");
+    expect(edited.body).toBe("hello again");
+    expect(edited.editedAt).not.toBeNull();
+
+    await store.removeLog(entry.id);
+    const tl = await store.timeline();
+    expect(tl.some((e) => e.kind === "log")).toBe(false);
+  });
+
+  test("editLog rejects an unknown id", async () => {
+    const store = new MemoryStore([]);
+    await expect(store.editLog("nope", "x")).rejects.toThrow();
+  });
+
+  test("timeline interleaves a note and a curated created event in time order", async () => {
+    const store = new MemoryStore([]);
+    // A `create` produces a curated `created` event; a note is its own stream.
+    await store.create(newItem({ title: "Buy milk" }));
+    await store.appendLog("a thought");
+
+    const tl = await store.timeline();
+    const kinds = tl.map((e) => e.kind);
+    expect(kinds).toContain("event");
+    expect(kinds).toContain("log");
+    // Ascending by time: the created event came first.
+    const ats = tl.map((e) => e.at);
+    expect([...ats].sort()).toEqual(ats);
+  });
+
+  test("endOfDay clears the day's logs but keeps items and events", async () => {
+    const store = new MemoryStore([]);
+    const created = await store.create(newItem({ title: "Keep me" }));
+    await store.appendLog("a note");
+
+    const summary = await store.endOfDay();
+    expect(summary).toBeNull(); // no filesystem in memory mode
+
+    expect(await store.list()).toHaveLength(1);
+    expect(await store.events(created.id)).toHaveLength(1);
+    const tl = await store.timeline();
+    expect(tl.some((e) => e.kind === "log")).toBe(false);
+  });
 });

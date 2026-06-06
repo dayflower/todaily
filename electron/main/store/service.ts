@@ -10,10 +10,20 @@
 
 import type { ItemEvent } from "../../../client/domain/events";
 import { diffItem, seedEventId } from "../../../client/domain/events";
-import type { Item, NewItem } from "../../../client/domain/types";
+import { buildTimeline } from "../../../client/domain/timeline";
+import type {
+  Item,
+  LogEntry,
+  NewItem,
+  TimelineEntry,
+} from "../../../client/domain/types";
 import { newString } from "../../../client/lib/hqid7";
 import type { TodoStore } from "../../../client/store/types";
-import type { FileStore, PersistedBlob } from "./fileStore";
+import {
+  CURRENT_SCHEMA,
+  type FileStore,
+  type PersistedBlob,
+} from "./fileStore";
 
 function clone<T>(value: T): T {
   return structuredClone(value);
@@ -26,6 +36,7 @@ function now(): string {
 export class TodoService implements TodoStore {
   private items: Item[];
   private log: ItemEvent[];
+  private logs: LogEntry[];
 
   private constructor(
     private readonly file: FileStore,
@@ -33,6 +44,7 @@ export class TodoService implements TodoStore {
   ) {
     this.items = blob.items;
     this.log = blob.events;
+    this.logs = blob.logs;
   }
 
   // Load the persisted blob and seed the event-id counter so freshly minted
@@ -46,7 +58,12 @@ export class TodoService implements TodoStore {
 
   // Schedule a debounced, atomic write-through of the current state.
   private persist(): void {
-    this.file.save({ schema: 1, items: this.items, events: this.log });
+    this.file.save({
+      schema: CURRENT_SCHEMA,
+      items: this.items,
+      events: this.log,
+      logs: this.logs,
+    });
   }
 
   // Reject a parent reference that would break the single-level rule (SPEC §3.4):
@@ -179,6 +196,61 @@ export class TodoService implements TodoStore {
       updated.push(await this.update(id, { horizon: "archived" }));
     }
     return updated;
+  }
+
+  // --- Activity log (PLAN-ACTIVITY Phase B, SPEC §3.7 / §5.10) -------------
+  //
+  // `logs` are their own stream, separate from the item audit log: appendLog /
+  // editLog / removeLog do NOT emit `ItemEvent`s. Only `create` (from a parsed
+  // task) produces `created` events, which then surface in `timeline()` as
+  // system messages alongside the user notes.
+
+  // The merged, time-ordered, day-scoped view (default day = today). Main does
+  // the merge via the shared pure fn so `local`/memory share the exact logic.
+  async timeline(): Promise<TimelineEntry[]> {
+    return buildTimeline(this.logs, this.log, this.items);
+  }
+
+  async appendLog(body: string): Promise<LogEntry> {
+    const entry: LogEntry = {
+      id: newString(),
+      body,
+      createdAt: now(),
+      editedAt: null,
+      deletedAt: null,
+    };
+    this.logs.push(entry);
+    this.persist();
+    return clone(entry);
+  }
+
+  async editLog(id: string, body: string): Promise<LogEntry> {
+    const entry = this.logs.find((l) => l.id === id);
+    if (!entry) throw new Error(`TodoService.editLog: unknown log ${id}`);
+    entry.body = body;
+    entry.editedAt = now();
+    this.persist();
+    return clone(entry);
+  }
+
+  // Physical delete for the first cut (SPEC §8): drop the entry from `logs[]`.
+  // `deletedAt` stays reserved on the type for a later logical-delete switch.
+  async removeLog(id: string): Promise<void> {
+    const before = this.logs.length;
+    this.logs = this.logs.filter((l) => l.id !== id);
+    if (this.logs.length !== before) this.persist();
+  }
+
+  // Manual end-of-day (SPEC §3.7 / §5.10): clear the day's notes from the blob,
+  // leaving `items` / `events` untouched. The daily-Markdown export and the
+  // returned `ExportSummary` are wired in Phase C (IPC + dailyLog.ts); here we
+  // only do the in-memory mutation + persist. The blob only ever holds the
+  // current day's logs (this is what clears them), so dropping all of `logs` is
+  // exactly "clear that day's logs".
+  clearLogs(): void {
+    if (this.logs.length === 0) return;
+    this.logs = [];
+    this.persist();
   }
 
   // Flush any pending debounced write (call on app quit).

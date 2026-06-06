@@ -7,7 +7,8 @@
 // the only renderer-facing change left (SPEC §4.4). Becomes test-only later.
 
 import { diffItem } from "../domain/events";
-import type { Item } from "../domain/types";
+import { buildTimeline } from "../domain/timeline";
+import type { Item, LogEntry, TimelineEntry } from "../domain/types";
 import { newString } from "../lib/hqid7";
 import { seedItems } from "../mock/data";
 import type { ExportSummary, ItemEvent, NewItem, TodoClient } from "./types";
@@ -25,6 +26,7 @@ function now(): string {
 export class MemoryStore implements TodoClient {
   private items: Item[];
   private log: ItemEvent[] = [];
+  private logs: LogEntry[] = [];
 
   constructor(seed: Item[] = seedItems) {
     this.items = clone(seed);
@@ -121,6 +123,38 @@ export class MemoryStore implements TodoClient {
     this.items = out;
   }
 
+  // --- Activity log (SPEC §3.7 / §5.10) — parity with TodoService ----------
+  // `logs` are their own stream; these do NOT emit `ItemEvent`s.
+
+  async timeline(): Promise<TimelineEntry[]> {
+    return buildTimeline(this.logs, this.log, this.items);
+  }
+
+  async appendLog(body: string): Promise<LogEntry> {
+    const entry: LogEntry = {
+      id: newString(),
+      body,
+      createdAt: now(),
+      editedAt: null,
+      deletedAt: null,
+    };
+    this.logs.push(entry);
+    return clone(entry);
+  }
+
+  async editLog(id: string, body: string): Promise<LogEntry> {
+    const entry = this.logs.find((l) => l.id === id);
+    if (!entry) throw new Error(`MemoryStore.editLog: unknown log ${id}`);
+    entry.body = body;
+    entry.editedAt = now();
+    return clone(entry);
+  }
+
+  // Physical delete for the first cut (SPEC §8).
+  async removeLog(id: string): Promise<void> {
+    this.logs = this.logs.filter((l) => l.id !== id);
+  }
+
   // Manual end-of-day archive (SPEC §5.1) — mirrors TodoService.archiveDone:
   // move every active `done` item to the archived horizon via the normal
   // horizon mutation, so each logs a `horizon` event and gets `archivedAt`.
@@ -137,6 +171,14 @@ export class MemoryStore implements TodoClient {
 
   // No filesystem here — export is `ipc`-only (SPEC §6.3 / §8).
   async export(): Promise<ExportSummary | null> {
+    return null;
+  }
+
+  // Clear the day's notes (pure mutation; the blob only holds the current day's
+  // logs). No filesystem to export to, so the daily-Markdown file is skipped and
+  // this resolves to `null` (SPEC §6.4) — but the logs are still cleared.
+  async endOfDay(): Promise<ExportSummary | null> {
+    this.logs = [];
     return null;
   }
 

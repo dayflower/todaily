@@ -3,9 +3,9 @@
 // this — never to fetch / localStorage / ipcRenderer directly (SPEC §4.4).
 
 import type { ItemEvent } from "../domain/events";
-import type { Item, NewItem } from "../domain/types";
+import type { Item, LogEntry, NewItem, TimelineEntry } from "../domain/types";
 
-export type { Item, ItemEvent, NewItem };
+export type { Item, ItemEvent, LogEntry, NewItem, TimelineEntry };
 
 export interface TodoStore {
   // Reads — the app loads everything and filters/sorts client-side (fine for a
@@ -23,6 +23,18 @@ export interface TodoStore {
   // Reorder top-level siblings; pass the full top-level id order (SPEC §5.3 —
   // a full rewrite per drop is fine for a single user).
   reorder(orderedIds: string[]): Promise<void>;
+
+  // Activity log (SPEC §3.7 / §5.10). `logs` are their own stream, separate
+  // from the item audit log: these do NOT emit `ItemEvent`s.
+  //
+  // The merged, time-ordered, day-scoped view of user notes + curated item
+  // events (built via the shared `buildTimeline`, so every mode agrees).
+  timeline(): Promise<TimelineEntry[]>;
+  // Append a user note; the store mints the id / `createdAt`.
+  appendLog(body: string): Promise<LogEntry>;
+  editLog(id: string, body: string): Promise<LogEntry>;
+  // Physical delete for the first cut (SPEC §8).
+  removeLog(id: string): Promise<void>;
 }
 
 // Summary returned by a one-way export (SPEC §6.3 / §8). `null` from
@@ -46,6 +58,12 @@ export interface TodoClient extends TodoStore {
   // One-way export to Markdown / JSON on disk (SPEC §8). `ipc`-only; resolves to
   // `null` in modes with no filesystem (the in-memory store, the `local` demo).
   export(): Promise<ExportSummary | null>;
+
+  // Manual end-of-day (SPEC §3.7 / §5.10): export today's notes + curated
+  // events to a daily-Markdown file, then clear the day's `logs` from the blob
+  // (`items` / `events` untouched). Main-initiated, like `export`; resolves to
+  // `null` in modes with no filesystem (the day's logs are still cleared).
+  endOfDay(): Promise<ExportSummary | null>;
 
   // Subscribe to main-initiated mutations (archive-done, future import): the
   // callback fires after main pushes `todaily:store-changed` (SPEC §4.4). Returns

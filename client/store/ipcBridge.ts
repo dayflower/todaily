@@ -5,12 +5,12 @@
 // two ever drift, the type error surfaces at build time.
 
 import type { ItemEvent } from "../domain/events";
-import type { Item, NewItem } from "../domain/types";
+import type { Item, LogEntry, NewItem, TimelineEntry } from "../domain/types";
 import type { ExportSummary } from "./types";
 
 export interface TodaiilyBridge {
   // invoke channels (renderer → main, request/response) — mirror TodoStore plus
-  // the two main-initiated actions.
+  // the main-initiated actions.
   list(): Promise<Item[]>;
   get(id: string): Promise<Item | null>;
   events(itemId: string): Promise<ItemEvent[]>;
@@ -20,6 +20,15 @@ export interface TodaiilyBridge {
   reorder(orderedIds: string[]): Promise<void>;
   archiveDone(): Promise<Item[]>;
   export(): Promise<ExportSummary | null>;
+
+  // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10). The main-process handlers
+  // are registered in Phase C (electron/main/ipc.ts); this contract lands now so
+  // the preload and IpcStore stay in lockstep.
+  timeline(): Promise<TimelineEntry[]>;
+  appendLog(body: string): Promise<LogEntry>;
+  editLog(id: string, body: string): Promise<LogEntry>;
+  removeLog(id: string): Promise<void>;
+  endOfDay(): Promise<ExportSummary | null>;
 
   // send channels (main → renderer), each a subscription returning an
   // unsubscribe fn so React effects can clean up without leaking listeners.

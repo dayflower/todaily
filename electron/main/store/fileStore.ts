@@ -12,18 +12,48 @@
 
 import { open, readFile, rename } from "node:fs/promises";
 import type { ItemEvent } from "../../../client/domain/events";
-import type { Item } from "../../../client/domain/types";
+import type { Item, LogEntry } from "../../../client/domain/types";
+
+// The current on-disk schema version. Bump it when the blob shape changes and
+// add an upgrade step in `load`.
+export const CURRENT_SCHEMA = 2 as const;
 
 // The on-disk shape (SPEC §6.2). `schema` is the migration version; bump it when
-// the shape changes and add an upgrade step in `load`.
+// the shape changes and add an upgrade step in `load`. Schema 2 added the
+// activity-log `logs[]` array (PLAN-ACTIVITY Phase B, SPEC §3.7 / §6.2).
 export interface PersistedBlob {
-  schema: 1;
+  schema: typeof CURRENT_SCHEMA;
   items: Item[];
   events: ItemEvent[];
+  logs: LogEntry[];
 }
 
 export function emptyBlob(): PersistedBlob {
-  return { schema: 1, items: [], events: [] };
+  return { schema: CURRENT_SCHEMA, items: [], events: [], logs: [] };
+}
+
+// Upgrade a loaded blob to the current schema. This is a real migration step,
+// not just a version flip: a schema-1 file predates the activity log, so it has
+// no `logs` field — backfill it with an empty array. Anything that is neither a
+// known nor an upgradable schema is a hard error (matching the "malformed = hard
+// error" stance: surface it rather than silently discard data).
+function migrate(
+  blob: { schema: number } & Omit<Partial<PersistedBlob>, "schema">,
+): PersistedBlob {
+  switch (blob.schema) {
+    case 1:
+      // Schema 1 → 2: backfill the new activity-log array.
+      return {
+        schema: CURRENT_SCHEMA,
+        items: blob.items ?? [],
+        events: blob.events ?? [],
+        logs: [],
+      };
+    case CURRENT_SCHEMA:
+      return blob as PersistedBlob;
+    default:
+      throw new Error(`FileStore: unsupported schema ${blob.schema}`);
+  }
 }
 
 // Atomic replace: write to a sibling temp file, flush it to disk, then rename it
@@ -67,11 +97,11 @@ export class FileStore {
       if ((err as NodeJS.ErrnoException).code === "ENOENT") return emptyBlob();
       throw err;
     }
-    const blob = JSON.parse(raw) as PersistedBlob;
-    if (blob.schema !== 1) {
-      throw new Error(`FileStore: unsupported schema ${blob.schema}`);
-    }
-    return blob;
+    const blob = JSON.parse(raw) as { schema: number } & Omit<
+      Partial<PersistedBlob>,
+      "schema"
+    >;
+    return migrate(blob);
   }
 
   // Queue a write-through of `blob`, collapsing bursts into one disk write after

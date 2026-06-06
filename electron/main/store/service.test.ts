@@ -134,4 +134,47 @@ describe("TodoService", () => {
     expect(ids).not.toContain(parent.id);
     expect(ids).not.toContain(child.id);
   });
+
+  test("appendLog / editLog / removeLog CRUD a note and persists it", async () => {
+    const { service, path } = await openService();
+    const entry = await service.appendLog("hello");
+    expect(entry.editedAt).toBeNull();
+    await service.editLog(entry.id, "hello again");
+    await service.flush();
+
+    // The note survives a restart.
+    const reopened = await TodoService.open(new FileStore(path, 1));
+    let tl = await reopened.timeline();
+    const note = tl.find((e) => e.kind === "log");
+    expect(note?.kind === "log" && note.entry.body).toBe("hello again");
+
+    await reopened.removeLog(entry.id);
+    tl = await reopened.timeline();
+    expect(tl.some((e) => e.kind === "log")).toBe(false);
+  });
+
+  test("timeline interleaves a note and a curated event in time order", async () => {
+    const { service } = await openService();
+    await service.create(newItem({ title: "Buy milk" }));
+    await service.appendLog("a thought");
+
+    const tl = await service.timeline();
+    expect(tl.map((e) => e.kind)).toContain("event");
+    expect(tl.map((e) => e.kind)).toContain("log");
+    const ats = tl.map((e) => e.at);
+    expect([...ats].sort()).toEqual(ats);
+  });
+
+  test("clearLogs clears the day's logs but keeps items and events", async () => {
+    const { service } = await openService();
+    const created = await service.create(newItem({ title: "Keep me" }));
+    await service.appendLog("a note");
+
+    service.clearLogs();
+
+    expect(await service.list()).toHaveLength(1);
+    expect(await service.events(created.id)).toHaveLength(1);
+    const tl = await service.timeline();
+    expect(tl.some((e) => e.kind === "log")).toBe(false);
+  });
 });

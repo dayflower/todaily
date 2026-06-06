@@ -7,7 +7,7 @@
 // renderer-facing change (SPEC §4.4).
 
 import type { ItemEvent } from "../domain/events";
-import type { Item, NewItem } from "../domain/types";
+import type { Item, LogEntry, NewItem, TimelineEntry } from "../domain/types";
 import type { TodaiilyBridge } from "./ipcBridge";
 import type { ExportSummary, TodoClient } from "./types";
 
@@ -59,6 +59,23 @@ export class IpcStore implements TodoClient {
   }
   export(): Promise<ExportSummary | null> {
     return bridge().export();
+  }
+  // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10) — pass-throughs over the
+  // bridge. The main-process handlers are wired in Phase C.
+  timeline(): Promise<TimelineEntry[]> {
+    return bridge().timeline();
+  }
+  appendLog(body: string): Promise<LogEntry> {
+    return bridge().appendLog(body);
+  }
+  editLog(id: string, body: string): Promise<LogEntry> {
+    return bridge().editLog(id, body);
+  }
+  removeLog(id: string): Promise<void> {
+    return bridge().removeLog(id);
+  }
+  endOfDay(): Promise<ExportSummary | null> {
+    return bridge().endOfDay();
   }
   // Re-sync trigger for main-initiated mutations (SPEC §4.4).
   subscribe(onChange: () => void): () => void {

@@ -32,6 +32,13 @@ const bridge: TodaiilyBridge = {
     ipcRenderer.invoke("todaily:reorder", orderedIds),
   archiveDone: () => ipcRenderer.invoke("todaily:archive-done"),
   export: () => ipcRenderer.invoke("todaily:export"),
+  // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10). Main handlers land in Phase C.
+  timeline: () => ipcRenderer.invoke("todaily:timeline"),
+  appendLog: (body: string) => ipcRenderer.invoke("todaily:log-append", body),
+  editLog: (id: string, body: string) =>
+    ipcRenderer.invoke("todaily:log-edit", id, body),
+  removeLog: (id: string) => ipcRenderer.invoke("todaily:log-remove", id),
+  endOfDay: () => ipcRenderer.invoke("todaily:end-of-day"),
   onFocusCapture: (cb: () => void) => subscribe("todaily:focus-capture", cb),
   onStoreChanged: (cb: () => void) => subscribe("todaily:store-changed", cb),
   onExternalChange: (cb: () => void) =>

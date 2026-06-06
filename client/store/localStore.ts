@@ -10,7 +10,9 @@ import type {
   ExportSummary,
   Item,
   ItemEvent,
+  LogEntry,
   NewItem,
+  TimelineEntry,
   TodoClient,
 } from "./types";
 
@@ -44,6 +46,23 @@ export class LocalStore implements TodoClient {
   }
   // Export is a no-op in the `local` demo (no filesystem) — SPEC §6.4 / §8.
   export(): Promise<ExportSummary | null> {
+    return Promise.resolve(null);
+  }
+  // Activity log (SPEC §3.7 / §5.10) — spec'd out with the rest of the demo.
+  timeline(): Promise<TimelineEntry[]> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  appendLog(_body: string): Promise<LogEntry> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  editLog(_id: string, _body: string): Promise<LogEntry> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  removeLog(_id: string): Promise<void> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  // No filesystem in the demo — clears nothing, returns null (SPEC §6.4).
+  endOfDay(): Promise<ExportSummary | null> {
     return Promise.resolve(null);
   }
   // No external mutations in the demo, so nothing to notify.

@@ -29,15 +29,21 @@ const item = (over: Partial<Item> = {}): Item => ({
 });
 
 const blob = (items: Item[]): PersistedBlob => ({
-  schema: 1,
+  schema: 2,
   items,
   events: [],
+  logs: [],
 });
 
 describe("FileStore", () => {
   test("load on a missing file starts empty", async () => {
     const fs = new FileStore(await tmpFile());
-    expect(await fs.load()).toEqual({ schema: 1, items: [], events: [] });
+    expect(await fs.load()).toEqual({
+      schema: 2,
+      items: [],
+      events: [],
+      logs: [],
+    });
   });
 
   test("save + flush round-trips through disk", async () => {
@@ -57,7 +63,43 @@ describe("FileStore", () => {
     await fs.flush();
     // Parsing the real file must succeed (a partial write would throw).
     const parsed = JSON.parse(await readFile(path, "utf8"));
-    expect(parsed.schema).toBe(1);
+    expect(parsed.schema).toBe(2);
+  });
+
+  test("a schema-1 file upgrades to schema 2 with an empty logs array", async () => {
+    const path = await tmpFile();
+    // An existing pre-activity-log file: schema 1, no `logs` field.
+    await writeFile(
+      path,
+      JSON.stringify({ schema: 1, items: [item({ id: "a" })], events: [] }),
+    );
+    const loaded = await new FileStore(path).load();
+    expect(loaded.schema).toBe(2);
+    expect(loaded.logs).toEqual([]);
+    expect(loaded.items).toHaveLength(1);
+  });
+
+  test("logs round-trip through disk", async () => {
+    const path = await tmpFile();
+    const fs = new FileStore(path);
+    fs.save({
+      schema: 2,
+      items: [],
+      events: [],
+      logs: [
+        {
+          id: "l1",
+          body: "a note",
+          createdAt: "2026-06-06T12:00:00Z",
+          editedAt: null,
+          deletedAt: null,
+        },
+      ],
+    });
+    await fs.flush();
+    const reloaded = await new FileStore(path).load();
+    expect(reloaded.logs).toHaveLength(1);
+    expect(reloaded.logs[0].body).toBe("a note");
   });
 
   test("debounce collapses a burst into the last blob", async () => {
