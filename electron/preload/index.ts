@@ -1,8 +1,41 @@
-// Preload bridge — intentionally empty in Phase 3.
+// Preload bridge (PLAN-ELECTRON Phase 5, SPEC §6.3).
 //
-// contextIsolation + sandbox are on (see electron/main/index.ts), so this is the
-// only place a `window.todaily` surface can be exposed. That typed,
-// channel-whitelisted bridge (contextBridge.exposeInMainWorld) arrives in
-// Phase 5; for now the renderer still talks to the in-memory store directly.
+// contextIsolation + sandbox are on (electron/main/index.ts), so this is the only
+// place a renderer-reachable surface can be exposed. It exposes exactly the typed
+// `window.todaily` API and nothing else — every channel name is hard-coded here
+// (a whitelist), and raw `ipcRenderer` is never handed to the renderer (security
+// baseline, SPEC §6.1). The shape is checked against the shared `TodaiilyBridge`
+// contract so the preload and the renderer's IpcStore can't drift.
 
-export {};
+import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
+import type { Item, NewItem } from "../../client/domain/types";
+import type { TodaiilyBridge } from "../../client/store/ipcBridge";
+
+// Subscribe to a main→renderer `send` channel, returning an unsubscribe fn so
+// React effects clean up without leaking listeners. The event payload is dropped
+// — these are bare "something changed" pings (SPEC §6.3).
+function subscribe(channel: string, cb: () => void): () => void {
+  const listener = (_e: IpcRendererEvent) => cb();
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+}
+
+const bridge: TodaiilyBridge = {
+  list: () => ipcRenderer.invoke("todaily:list"),
+  get: (id: string) => ipcRenderer.invoke("todaily:get", id),
+  events: (itemId: string) => ipcRenderer.invoke("todaily:events", itemId),
+  create: (input: NewItem) => ipcRenderer.invoke("todaily:create", input),
+  update: (id: string, patch: Partial<Item>) =>
+    ipcRenderer.invoke("todaily:update", id, patch),
+  remove: (id: string) => ipcRenderer.invoke("todaily:remove", id),
+  reorder: (orderedIds: string[]) =>
+    ipcRenderer.invoke("todaily:reorder", orderedIds),
+  archiveDone: () => ipcRenderer.invoke("todaily:archive-done"),
+  export: () => ipcRenderer.invoke("todaily:export"),
+  onFocusCapture: (cb: () => void) => subscribe("todaily:focus-capture", cb),
+  onStoreChanged: (cb: () => void) => subscribe("todaily:store-changed", cb),
+  onExternalChange: (cb: () => void) =>
+    subscribe("todaily:external-change", cb),
+};
+
+contextBridge.exposeInMainWorld("todaily", bridge);

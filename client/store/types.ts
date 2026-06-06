@@ -24,3 +24,31 @@ export interface TodoStore {
   // a full rewrite per drop is fine for a single user).
   reorder(orderedIds: string[]): Promise<void>;
 }
+
+// Summary returned by a one-way export (SPEC §6.3 / §8). `null` from
+// `TodoClient.export` means "not available in this mode" (the `local` demo and
+// the in-memory store have no filesystem to write to).
+export interface ExportSummary {
+  dir: string;
+  itemCount: number;
+  fileCount: number;
+}
+
+// What `App.tsx` actually talks to: the storage interface (above) plus the two
+// main-initiated toolbar actions (SPEC §5.1 / §8) and a change subscription, so
+// the renderer never reaches for `window.todaily` directly (SPEC §4.4).
+export interface TodoClient extends TodoStore {
+  // Manual end-of-day archive — move every active `done` item to `archived`
+  // (SPEC §5.1). Pure data mutation, so it works in every mode. Returns the
+  // updated items.
+  archiveDone(): Promise<Item[]>;
+
+  // One-way export to Markdown / JSON on disk (SPEC §8). `ipc`-only; resolves to
+  // `null` in modes with no filesystem (the in-memory store, the `local` demo).
+  export(): Promise<ExportSummary | null>;
+
+  // Subscribe to main-initiated mutations (archive-done, future import): the
+  // callback fires after main pushes `todaily:store-changed` (SPEC §4.4). Returns
+  // an unsubscribe fn. A no-op (returns a noop unsubscribe) where main can't push.
+  subscribe(onChange: () => void): () => void;
+}

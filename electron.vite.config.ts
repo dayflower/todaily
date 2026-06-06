@@ -6,11 +6,12 @@ import { defineConfig } from "electron-vite";
 // Three bundles (main / preload / renderer), per PLAN-ELECTRON Phase 3 and
 // SPEC §7. The renderer keeps Vite HMR; main and preload are Node/CJS bundles.
 
-// Storage backend baked into the renderer build (SPEC §4.3). Defaults to the
-// in-memory store — Phase 3 still runs the renderer on `memoryStore` inside the
-// Electron window; `ipc` (the real store) slots in at Phase 5 with no renderer
-// changes. Mirrors the guarded read in client/store/index.ts.
-const storage = process.env.TODAILY_STORAGE ?? "memory";
+// Storage backend baked into the renderer build (SPEC §4.3). Defaults to `ipc`
+// — the renderer talks to the persisted main-process TodoService over the
+// preload bridge (Phase 5). Override with TODAILY_STORAGE=local for the
+// localStorage demo or =memory for an in-memory window. Mirrors the guarded read
+// in client/store/index.ts.
+const storage = process.env.TODAILY_STORAGE ?? "ipc";
 
 // Keep `electron` and Node built-ins out of the main/preload bundles. `electron`
 // must stay a runtime `require` so it resolves to Electron's injected API, not

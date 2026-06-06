@@ -1,21 +1,23 @@
 import { join } from "node:path";
 import { app, BrowserWindow } from "electron";
+import { registerIpc } from "./ipc";
 import { FileStore } from "./store/fileStore";
 import { TodoService } from "./store/service";
 
 // Electron shell. Creates one BrowserWindow and loads the renderer — the Vite
 // dev server in development, the built index.html otherwise.
 //
-// Phase 4 (PLAN-ELECTRON): the authoritative, persisted TodoService now boots in
-// the main process and owns `userData/data.json` (SPEC §6.2). The renderer still
-// runs on its in-memory store inside the window until Phase 5 adds the preload
-// bridge + IpcStore; the seam to connect them is `service` below.
+// Phase 5 (PLAN-ELECTRON): the renderer now talks to the authoritative, persisted
+// TodoService over IPC. `registerIpc` wires `ipcMain.handle` channels (SPEC §6.3)
+// that delegate to the service; the preload bridge exposes them as
+// `window.todaily`, which the renderer's IpcStore consumes. The service owns
+// `userData/data.json` (SPEC §6.2).
 //
 // Security baseline (SPEC §7, cross-cutting §8): contextIsolation on,
 // nodeIntegration off, sandbox on. The preload is the only renderer↔main seam.
 
-// The persisted store, initialized on app ready (see whenReady). Phase 5's
-// ipc.ts will register `ipcMain.handle` channels that delegate to this.
+// The persisted store, initialized on app ready (see whenReady). `registerIpc`
+// binds the invoke channels to this.
 let service: TodoService | null = null;
 
 function createWindow(): void {
@@ -52,6 +54,10 @@ app.whenReady().then(async () => {
   console.log(
     `[todaily] store ready at ${dataPath} (${(await service.list()).length} items)`,
   );
+
+  // Bind the IPC channels before opening the window so the renderer's first
+  // `store.list()` invoke has a handler to hit (SPEC §6.3).
+  registerIpc(service);
 
   createWindow();
 

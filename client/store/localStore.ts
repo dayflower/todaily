@@ -6,12 +6,18 @@
 // event-append logic as the main `service`, persisting the JSON blob to a
 // namespaced localStorage key. Until then selectStore() never returns it.
 
-import type { Item, ItemEvent, NewItem, TodoStore } from "./types";
+import type {
+  ExportSummary,
+  Item,
+  ItemEvent,
+  NewItem,
+  TodoClient,
+} from "./types";
 
 const SPEC_OUT =
   "LocalStore is spec'd out (SPEC §6.4) — the localStorage demo is not built yet.";
 
-export class LocalStore implements TodoStore {
+export class LocalStore implements TodoClient {
   list(): Promise<Item[]> {
     return Promise.reject(new Error(SPEC_OUT));
   }
@@ -32,5 +38,16 @@ export class LocalStore implements TodoStore {
   }
   reorder(_orderedIds: string[]): Promise<void> {
     return Promise.reject(new Error(SPEC_OUT));
+  }
+  archiveDone(): Promise<Item[]> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  // Export is a no-op in the `local` demo (no filesystem) — SPEC §6.4 / §8.
+  export(): Promise<ExportSummary | null> {
+    return Promise.resolve(null);
+  }
+  // No external mutations in the demo, so nothing to notify.
+  subscribe(_onChange: () => void): () => void {
+    return () => {};
   }
 }

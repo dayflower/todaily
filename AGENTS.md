@@ -22,17 +22,23 @@ non-trivial changes.
 > a REST `api` mode) has been **dropped** in favor of Electron + JSON. See
 > PLAN-ELECTRON.ja.md.
 
-> Current state (PLAN-ELECTRON Phases 1–4 done): the pure domain layer
+> Current state (PLAN-ELECTRON Phases 1–5 done): the pure domain layer
 > ([client/domain/](client/domain/)) and the `TodoStore` abstraction
 > ([client/store/](client/store/)) exist; `App.tsx` talks only to `store`. The
-> build is now **electron-vite** — `electron/main/` opens a `BrowserWindow` that
-> loads the React renderer. The authoritative, persisted `TodoService` +
-> `FileStore` ([electron/main/store/](electron/main/store/)) now boot in the main
-> process and own `userData/data.json` (atomic, debounced writes; shared
-> `diffItem` event log; single-level parent guard; `archiveDone`). The renderer
-> still runs on the in-memory `MemoryStore` (seeded from
-> [client/mock/](client/mock/)); the preload IPC bridge + `IpcStore` that connect
-> the renderer to the service (`ipc` mode) are **not** wired up yet (Phase 5).
+> build is **electron-vite** — `electron/main/` opens a `BrowserWindow` that loads
+> the React renderer. The authoritative, persisted `TodoService` + `FileStore`
+> ([electron/main/store/](electron/main/store/)) boot in the main process and own
+> `userData/data.json` (atomic, debounced writes; shared `diffItem` event log;
+> single-level parent guard; `archiveDone`). **`ipc` mode is now live** (default):
+> [electron/main/ipc.ts](electron/main/ipc.ts) registers the `todaily:*` invoke
+> channels, [electron/preload/index.ts](electron/preload/index.ts) exposes the
+> whitelisted `window.todaily` bridge, and the renderer's `IpcStore`
+> ([client/store/ipcStore.ts](client/store/ipcStore.ts)) round-trips to it.
+> `App.tsx` re-syncs on main-initiated changes via `store.subscribe`
+> (`todaily:store-changed`), and the toolbar wires **Archive done** + one-way
+> **Export** ([electron/main/export/obsidian.ts](electron/main/export/obsidian.ts)).
+> `MemoryStore` is now test/fallback-only; `LocalStore` stays spec'd out. Phase 6
+> (OS integration: global hotkey, tray, single-instance) is **not** done yet.
 
 ## Tech stack
 
@@ -68,9 +74,9 @@ npx biome check --write    # apply lint/format fixes
 ```
 
 - `TODAILY_STORAGE` selects the renderer store at build time (SPEC §4.3),
-  baked in via `define` in `electron.vite.config.ts`. Currently defaults to
-  `memory`; `ipc` (the persisted Electron store) and `local` (localStorage demo)
-  slot in later (Phases 4–5).
+  baked in via `define` in `electron.vite.config.ts`. Defaults to `ipc` (the
+  persisted Electron store, via the preload bridge); `local` (localStorage demo,
+  spec'd out) and `memory` (in-memory; the vitest fallback) are the alternatives.
 - TypeScript is `noEmit`; the project is split into a Node config
   (`tsconfig.node.json`, Electron main/preload + the vite config) and a Web
   config (`tsconfig.web.json`, the renderer), with `tsconfig.json` referencing
@@ -83,13 +89,15 @@ client/                # renderer (Vite root)
   App.tsx              # root: state, mutators, hash routing
   components/          # List/Kanban views, DetailPage, pills, MarkdownEditor
   domain/              # pure-TS model + selectors + diffItem (events)
-  store/               # TodoStore interface + MemoryStore/LocalStore + selectStore
+  store/               # TodoStore/TodoClient + IpcStore (ipc) / MemoryStore / LocalStore + selectStore
   lib/hqid7.ts         # id generator: UUIDv7 → 23-char Base58. newString()
   mock/data.ts         # seed data (in-memory)
 electron/
   main/index.ts        # Electron entry: boots TodoService, BrowserWindow loads renderer
   main/store/          # FileStore (atomic+debounced JSON) + TodoService (authoritative store)
-  preload/index.ts     # preload bridge (empty until Phase 5)
+  main/ipc.ts          # ipcMain.handle todaily:* channels → TodoService
+  main/export/         # obsidian.ts: Item[] → Markdown/JSON (one-way export)
+  preload/index.ts     # contextBridge → whitelisted window.todaily bridge
 electron.vite.config.ts  # main/preload/renderer build config
 vitest.config.ts       # unit-test config (node env, client/** + electron/** *.test.ts)
 notes/SPEC.md          # canonical spec — start here

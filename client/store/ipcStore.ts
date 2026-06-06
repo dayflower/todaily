@@ -1,0 +1,67 @@
+// IpcStore — the renderer's TodoClient for `ipc` mode (PLAN-ELECTRON Phase 5).
+//
+// Each method is a one-liner over `window.todaily.*` (the preload bridge, §6.3);
+// the Electron main process owns persistence, diffing, events, and atomic writes
+// (the authoritative TodoService, Phase 4). This is the seam from Phase 2 finally
+// connected to main — swapping MemoryStore for this in selectStore() is the only
+// renderer-facing change (SPEC §4.4).
+
+import type { ItemEvent } from "../domain/events";
+import type { Item, NewItem } from "../domain/types";
+import type { TodaiilyBridge } from "./ipcBridge";
+import type { ExportSummary, TodoClient } from "./types";
+
+// The preload exposes exactly this surface; nothing else from main is reachable
+// (no raw ipcRenderer — security baseline, §6.1). Optional so a non-Electron host
+// (a stray browser build) fails loudly rather than at type-check time.
+declare global {
+  interface Window {
+    todaily?: TodaiilyBridge;
+  }
+}
+
+// Resolve the bridge or throw a clear error — reached only if `ipc` mode runs
+// outside Electron (no preload), which is a build/config mistake.
+function bridge(): TodaiilyBridge {
+  const api = window.todaily;
+  if (!api) {
+    throw new Error(
+      "IpcStore: window.todaily is missing — `ipc` mode requires the Electron preload bridge.",
+    );
+  }
+  return api;
+}
+
+export class IpcStore implements TodoClient {
+  list(): Promise<Item[]> {
+    return bridge().list();
+  }
+  get(id: string): Promise<Item | null> {
+    return bridge().get(id);
+  }
+  events(itemId: string): Promise<ItemEvent[]> {
+    return bridge().events(itemId);
+  }
+  create(input: NewItem): Promise<Item> {
+    return bridge().create(input);
+  }
+  update(id: string, patch: Partial<Item>): Promise<Item> {
+    return bridge().update(id, patch);
+  }
+  remove(id: string): Promise<void> {
+    return bridge().remove(id);
+  }
+  reorder(orderedIds: string[]): Promise<void> {
+    return bridge().reorder(orderedIds);
+  }
+  archiveDone(): Promise<Item[]> {
+    return bridge().archiveDone();
+  }
+  export(): Promise<ExportSummary | null> {
+    return bridge().export();
+  }
+  // Re-sync trigger for main-initiated mutations (SPEC §4.4).
+  subscribe(onChange: () => void): () => void {
+    return bridge().onStoreChanged(onChange);
+  }
+}

@@ -10,7 +10,7 @@ import { diffItem } from "../domain/events";
 import type { Item } from "../domain/types";
 import { newString } from "../lib/hqid7";
 import { seedItems } from "../mock/data";
-import type { ItemEvent, NewItem, TodoStore } from "./types";
+import type { ExportSummary, ItemEvent, NewItem, TodoClient } from "./types";
 
 // Defensive copy so callers can never mutate the store's internal records;
 // every read returns a snapshot and every write copies its input.
@@ -22,7 +22,7 @@ function now(): string {
   return new Date().toISOString();
 }
 
-export class MemoryStore implements TodoStore {
+export class MemoryStore implements TodoClient {
   private items: Item[];
   private log: ItemEvent[] = [];
 
@@ -119,5 +119,29 @@ export class MemoryStore implements TodoStore {
     // Surface any orphaned children (parent missing) so nothing is dropped.
     for (const it of this.items) if (!out.includes(it)) out.push(it);
     this.items = out;
+  }
+
+  // Manual end-of-day archive (SPEC §5.1) — mirrors TodoService.archiveDone:
+  // move every active `done` item to the archived horizon via the normal
+  // horizon mutation, so each logs a `horizon` event and gets `archivedAt`.
+  async archiveDone(): Promise<Item[]> {
+    const doneIds = this.items
+      .filter((x) => x.status === "done" && x.horizon !== "archived")
+      .map((x) => x.id);
+    const updated: Item[] = [];
+    for (const id of doneIds) {
+      updated.push(await this.update(id, { horizon: "archived" }));
+    }
+    return updated;
+  }
+
+  // No filesystem here — export is `ipc`-only (SPEC §6.3 / §8).
+  async export(): Promise<ExportSummary | null> {
+    return null;
+  }
+
+  // Nothing mutates this store from the outside, so there is nothing to notify.
+  subscribe(_onChange: () => void): () => void {
+    return () => {};
   }
 }

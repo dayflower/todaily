@@ -1,4 +1,4 @@
-import { Archive } from "lucide-react";
+import { Archive, ArchiveX, Upload } from "lucide-react";
 import type { Filters } from "../domain/selectors";
 import {
   HORIZON_LABEL,
@@ -23,6 +23,10 @@ interface Props {
   /** Whether the read-only Archived view is active. */
   archived: boolean;
   onToggleArchived: () => void;
+  /** Manual end-of-day archive of all `done` items (SPEC §5.1 / §8). */
+  onArchiveDone: () => void;
+  /** One-way export of the current items to disk (SPEC §8). */
+  onExport: () => void;
 }
 
 export function Toolbar({
@@ -34,6 +38,8 @@ export function Toolbar({
   onFilters,
   archived,
   onToggleArchived,
+  onArchiveDone,
+  onExport,
 }: Props) {
   return (
     <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-2 backdrop-blur">
@@ -102,6 +108,28 @@ export function Toolbar({
       </div>
 
       <div className="ml-auto flex items-center gap-2">
+        {/* Actions (SPEC §5.1): manual end-of-day archive of done items, and a
+            one-way export to disk. Export is a no-op outside `ipc` mode. */}
+        <button
+          type="button"
+          onClick={onArchiveDone}
+          aria-label="Archive done"
+          title="Archive done items"
+          className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100"
+        >
+          <ArchiveX size={16} />
+          <span>Archive done</span>
+        </button>
+        <button
+          type="button"
+          onClick={onExport}
+          aria-label="Export"
+          title="Export items to a folder"
+          className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"
+        >
+          <Upload size={16} />
+        </button>
+        <span className="h-5 w-px bg-slate-200" />
         <input
           value={filters.search}
           onChange={(e) => onFilters({ ...filters, search: e.target.value })}

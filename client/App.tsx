@@ -36,22 +36,70 @@ function navigate(hash: string) {
 
 export function App() {
   const [items, setItems] = useState<Item[]>([]);
+  // The store is genuinely async in `ipc` mode (round-trips to main), so the
+  // first load has a real loading state; failures surface as a transient toast.
+  const [loading, setLoading] = useState(true);
+  const [toast, setToast] = useState<{
+    text: string;
+    tone: "info" | "error";
+  } | null>(null);
   // A live mirror of `items` so mutators can read the current record without a
   // stale closure, and capture a precise snapshot for optimistic rollback.
   const itemsRef = useRef<Item[]>(items);
   itemsRef.current = items;
 
-  // Load everything from the store on mount (SPEC §4.4). With the in-memory
-  // store this resolves immediately; with IpcStore it round-trips to main.
+  // Transient notification (write-failure rollback, export result). Auto-clears.
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const notify = useCallback(
+    (text: string, tone: "info" | "error" = "info") => {
+      setToast({ text, tone });
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+      toastTimer.current = setTimeout(() => setToast(null), 4000);
+    },
+    [],
+  );
+
+  // Pull the full dataset from the store into state — used for the initial load
+  // and to re-sync after a main-initiated mutation (SPEC §4.4).
+  const refresh = useCallback(
+    () =>
+      store
+        .list()
+        .then(setItems)
+        .catch((err) => {
+          console.error("Todaily: load failed", err);
+          notify("Failed to load tasks.", "error");
+        }),
+    [notify],
+  );
+
+  // Load everything from the store on mount (SPEC §4.4), and subscribe to
+  // main-initiated changes (archive-done, future import) so the board re-syncs
+  // when main mutates the data itself (SPEC §4.4 / §6.3). With the in-memory
+  // store `subscribe` is a no-op; with IpcStore it listens on store-changed.
   useEffect(() => {
     let alive = true;
-    store.list().then((loaded) => {
-      if (alive) setItems(loaded);
+    store.list().then(
+      (loaded) => {
+        if (!alive) return;
+        setItems(loaded);
+        setLoading(false);
+      },
+      (err) => {
+        if (!alive) return;
+        console.error("Todaily: initial load failed", err);
+        setLoading(false);
+        notify("Failed to load tasks.", "error");
+      },
+    );
+    const unsubscribe = store.subscribe(() => {
+      void refresh();
     });
     return () => {
       alive = false;
+      unsubscribe();
     };
-  }, []);
+  }, [refresh, notify]);
 
   const [view, setView] = useState<View>("list");
   const [horizon, setHorizon] = useState<Horizon>("today");
@@ -90,24 +138,28 @@ export function App() {
   // Optimistic write (SPEC §4.4): apply to local state immediately, send the
   // change to the store, then reconcile with the authoritative Item it returns
   // (the store owns timestamps). Roll the one record back if the write fails.
-  const patch = useCallback((id: string, change: Partial<Item>) => {
-    const prevItem = itemsRef.current.find((x) => x.id === id);
-    if (!prevItem) return;
-    setItems((prev) =>
-      prev.map((it) => (it.id === id ? { ...it, ...change } : it)),
-    );
-    store
-      .update(id, change)
-      .then((authoritative) =>
-        setItems((prev) =>
-          prev.map((it) => (it.id === id ? authoritative : it)),
-        ),
-      )
-      .catch((err) => {
-        console.error("Todaily: update failed — rolling back", err);
-        setItems((prev) => prev.map((it) => (it.id === id ? prevItem : it)));
-      });
-  }, []);
+  const patch = useCallback(
+    (id: string, change: Partial<Item>) => {
+      const prevItem = itemsRef.current.find((x) => x.id === id);
+      if (!prevItem) return;
+      setItems((prev) =>
+        prev.map((it) => (it.id === id ? { ...it, ...change } : it)),
+      );
+      store
+        .update(id, change)
+        .then((authoritative) =>
+          setItems((prev) =>
+            prev.map((it) => (it.id === id ? authoritative : it)),
+          ),
+        )
+        .catch((err) => {
+          console.error("Todaily: update failed — rolling back", err);
+          setItems((prev) => prev.map((it) => (it.id === id ? prevItem : it)));
+          notify("Change failed — reverted.", "error");
+        });
+    },
+    [notify],
+  );
 
   const changeStatus = useCallback(
     (id: string, status: Status) => patch(id, { status }),
@@ -132,6 +184,37 @@ export function App() {
     (id: string) => patch(id, { status: "inbox", horizon: "today" }),
     [patch],
   );
+
+  // Manual end-of-day archive (SPEC §5.1): move all done items to the archived
+  // horizon in the store, then re-sync. In `ipc` mode main also pushes a
+  // store-changed (which re-syncs too) — both paths land on store.list(), so
+  // the redundant refresh is harmless and keeps the in-memory store working.
+  const archiveDone = useCallback(() => {
+    store
+      .archiveDone()
+      .then(() => refresh())
+      .catch((err) => {
+        console.error("Todaily: archive-done failed", err);
+        notify("Archive failed.", "error");
+      });
+  }, [refresh, notify]);
+
+  // One-way export to disk (SPEC §8). `ipc`-only — resolves to null elsewhere.
+  const exportAll = useCallback(() => {
+    store
+      .export()
+      .then((summary) => {
+        if (!summary) {
+          notify("Export is only available in the desktop app.");
+          return;
+        }
+        notify(`Exported ${summary.itemCount} items to ${summary.dir}.`);
+      })
+      .catch((err) => {
+        console.error("Todaily: export failed", err);
+        notify("Export failed.", "error");
+      });
+  }, [notify]);
 
   const changeSize = useCallback(
     (id: string, size: Size) => patch(id, { size }),
@@ -211,15 +294,19 @@ export function App() {
   );
 
   // Remove an item and any of its sub-todos.
-  const deleteItem = useCallback((id: string) => {
-    const snapshot = itemsRef.current;
-    setItems((prev) => prev.filter((x) => x.id !== id && x.parentId !== id));
-    // The store cascades to sub-todos; the snapshot restores all of them.
-    store.remove(id).catch((err) => {
-      console.error("Todaily: remove failed — rolling back", err);
-      setItems(snapshot);
-    });
-  }, []);
+  const deleteItem = useCallback(
+    (id: string) => {
+      const snapshot = itemsRef.current;
+      setItems((prev) => prev.filter((x) => x.id !== id && x.parentId !== id));
+      // The store cascades to sub-todos; the snapshot restores all of them.
+      store.remove(id).catch((err) => {
+        console.error("Todaily: remove failed — rolling back", err);
+        setItems(snapshot);
+        notify("Delete failed — reverted.", "error");
+      });
+    },
+    [notify],
+  );
 
   // Reposition an item next to its new neighbors, optionally changing a field
   // (status for kanban, horizon for the horizon board). One minimal move.
@@ -264,9 +351,10 @@ export function App() {
       Promise.all(writes).catch((err) => {
         console.error("Todaily: move failed — rolling back", err);
         setItems(snapshot);
+        notify("Move failed — reverted.", "error");
       });
     },
-    [],
+    [notify],
   );
 
   // Move a card to a new status, positioned next to its new neighbors.
@@ -301,16 +389,20 @@ export function App() {
     });
   }, []);
 
-  const reorder = useCallback((dragId: string, targetId: string) => {
-    const snapshot = itemsRef.current;
-    const next = moveTopLevel(snapshot, dragId, targetId);
-    setItems(next);
-    const orderedIds = next.filter((it) => !it.parentId).map((it) => it.id);
-    store.reorder(orderedIds).catch((err) => {
-      console.error("Todaily: reorder failed — rolling back", err);
-      setItems(snapshot);
-    });
-  }, []);
+  const reorder = useCallback(
+    (dragId: string, targetId: string) => {
+      const snapshot = itemsRef.current;
+      const next = moveTopLevel(snapshot, dragId, targetId);
+      setItems(next);
+      const orderedIds = next.filter((it) => !it.parentId).map((it) => it.id);
+      store.reorder(orderedIds).catch((err) => {
+        console.error("Todaily: reorder failed — rolling back", err);
+        setItems(snapshot);
+        notify("Reorder failed — reverted.", "error");
+      });
+    },
+    [notify],
+  );
 
   const openDetail = useCallback((id: string) => navigate(`#/item/${id}`), []);
   const backToBoard = useCallback(() => navigate("#/"), []);
@@ -345,6 +437,31 @@ export function App() {
 
   const detailItem = items.find((x) => x.id === detailId) ?? null;
 
+  // A fixed transient notification, shared across the loading / detail / board
+  // returns so a rollback or export message shows wherever the user is.
+  const toastEl = toast ? (
+    <div
+      className={[
+        "fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg px-4 py-2 text-sm shadow-lg",
+        toast.tone === "error"
+          ? "bg-red-600 text-white"
+          : "bg-slate-800 text-white",
+      ].join(" ")}
+    >
+      {toast.text}
+    </div>
+  ) : null;
+
+  // Initial load (SPEC §8) — the `ipc` store starts empty and round-trips to
+  // main, so show a spinner until the first list() resolves.
+  if (loading) {
+    return (
+      <div className="grid h-screen place-items-center bg-white text-slate-400">
+        <span className="text-sm">Loading…</span>
+      </div>
+    );
+  }
+
   // Detail page --------------------------------------------------------------
   if (detailId && detailItem) {
     const parent = detailItem.parentId
@@ -375,6 +492,7 @@ export function App() {
           onRestore={restoreItem}
           readOnly={detailItem.horizon === "archived"}
         />
+        {toastEl}
       </div>
     );
   }
@@ -391,10 +509,17 @@ export function App() {
         onFilters={setFilters}
         archived={archived}
         onToggleArchived={() => setArchived((a) => !a)}
+        onArchiveDone={archiveDone}
+        onExport={exportAll}
       />
 
       <main className="flex-1 overflow-y-auto">
-        {archived ? (
+        {!archived && items.length === 0 ? (
+          // Empty store (a fresh `ipc` install starts with no items) — SPEC §8.
+          <div className="grid h-full place-items-center text-slate-400">
+            <p className="text-sm">No tasks yet.</p>
+          </div>
+        ) : archived ? (
           <ArchivedView
             items={archivedList}
             onOpen={openDetail}
@@ -443,6 +568,7 @@ export function App() {
           />
         )}
       </main>
+      {toastEl}
     </div>
   );
 }
