@@ -1,5 +1,10 @@
 import { join } from "node:path";
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, type Tray } from "electron";
+import {
+  registerQuickCapture,
+  unregisterShortcuts,
+} from "./integrations/shortcuts";
+import { createTray } from "./integrations/tray";
 import { registerIpc } from "./ipc";
 import { FileStore } from "./store/fileStore";
 import { TodoService } from "./store/service";
@@ -7,11 +12,15 @@ import { TodoService } from "./store/service";
 // Electron shell. Creates one BrowserWindow and loads the renderer — the Vite
 // dev server in development, the built index.html otherwise.
 //
-// Phase 5 (PLAN-ELECTRON): the renderer now talks to the authoritative, persisted
+// Phase 5 (PLAN-ELECTRON): the renderer talks to the authoritative, persisted
 // TodoService over IPC. `registerIpc` wires `ipcMain.handle` channels (SPEC §6.3)
 // that delegate to the service; the preload bridge exposes them as
-// `window.todaily`, which the renderer's IpcStore consumes. The service owns
-// `userData/data.json` (SPEC §6.2).
+// `window.todaily`, which the renderer's IpcStore consumes.
+//
+// Phase 6: OS integration — a single-instance lock (a second launch focuses the
+// running window), a tray icon that re-surfaces / hides the window, and a global
+// quick-capture hotkey that brings the app forward and focuses the renderer's
+// quick-capture input (`todaily:focus-capture`).
 //
 // Security baseline (SPEC §7, cross-cutting §8): contextIsolation on,
 // nodeIntegration off, sandbox on. The preload is the only renderer↔main seam.
@@ -19,8 +28,13 @@ import { TodoService } from "./store/service";
 // The persisted store, initialized on app ready (see whenReady). `registerIpc`
 // binds the invoke channels to this.
 let service: TodoService | null = null;
+// The single window, tracked so the tray, the global hotkey, and a second-launch
+// can re-surface it. Cleared on close (createWindow re-creates on demand).
+let mainWindow: BrowserWindow | null = null;
+// Held to keep the tray from being garbage-collected.
+let tray: Tray | null = null;
 
-function createWindow(): void {
+function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1280,
     height: 860,
@@ -34,6 +48,9 @@ function createWindow(): void {
   });
 
   win.on("ready-to-show", () => win.show());
+  win.on("closed", () => {
+    mainWindow = null;
+  });
 
   // electron-vite injects ELECTRON_RENDERER_URL in dev; load the built file
   // (out/renderer/index.html) in production.
@@ -43,38 +60,109 @@ function createWindow(): void {
   } else {
     win.loadFile(join(__dirname, "../renderer/index.html"));
   }
+
+  mainWindow = win;
+  return win;
 }
 
-app.whenReady().then(async () => {
-  // Boot the persisted store before opening the window. `data.json` lives in the
-  // OS app-data dir; absent on first run, the service starts empty (SPEC §6.2).
-  const dataPath = join(app.getPath("userData"), "data.json");
-  const fileStore = new FileStore(dataPath);
-  service = await TodoService.open(fileStore);
-  console.log(
-    `[todaily] store ready at ${dataPath} (${(await service.list()).length} items)`,
-  );
+// Bring the window to the foreground, re-creating it if it was closed and
+// un-minimizing / un-hiding it otherwise. Shared by the tray, the global hotkey,
+// the second-instance handler, and macOS dock activation.
+function showWindow(): void {
+  const win = mainWindow ?? createWindow();
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
 
-  // Bind the IPC channels before opening the window so the renderer's first
-  // `store.list()` invoke has a handler to hit (SPEC §6.3).
-  registerIpc(service);
+// Toggle visibility for the tray's left-click: hide if it's up front, surface it
+// otherwise. A closed window counts as hidden, so this re-creates it.
+function toggleWindow(): void {
+  const win = mainWindow;
+  if (!win) {
+    showWindow();
+    return;
+  }
+  if (win.isVisible() && !win.isMinimized()) win.hide();
+  else showWindow();
+}
 
-  createWindow();
+// Single-instance lock (SPEC §7): only one Todaily runs at a time. A second
+// launch fails to get the lock, so it quits — and the primary instance focuses
+// its window via `second-instance`.
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => showWindow());
 
-  // macOS: re-create a window when the dock icon is clicked and none are open.
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  app.whenReady().then(async () => {
+    // Boot the persisted store before opening the window. `data.json` lives in
+    // the OS app-data dir; absent on first run, the service starts empty (§6.2).
+    const dataPath = join(app.getPath("userData"), "data.json");
+    const fileStore = new FileStore(dataPath);
+    service = await TodoService.open(fileStore);
+    console.log(
+      `[todaily] store ready at ${dataPath} (${(await service.list()).length} items)`,
+    );
+
+    // Bind the IPC channels before opening the window so the renderer's first
+    // `store.list()` invoke has a handler to hit (SPEC §6.3).
+    registerIpc(service);
+
+    createWindow();
+
+    // Tray: re-surface / hide / quit (SPEC §7). Held in `tray` against GC.
+    tray = createTray({ show: showWindow, toggle: toggleWindow });
+
+    // Global quick-capture hotkey: bring the app forward and ask the renderer to
+    // focus its quick-capture input (SPEC §6.3 `todaily:focus-capture`).
+    registerQuickCapture(() => {
+      showWindow();
+      mainWindow?.webContents.send("todaily:focus-capture");
+    });
+
+    // macOS: re-create a window when the dock icon is clicked and none are open.
+    app.on("activate", () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
   });
-});
+}
 
-// Flush any debounced write before exiting so the last edits reach disk.
-app.on("before-quit", async (event) => {
-  if (!service) return;
+// Graceful quit: flush any debounced write so the last edits reach disk, THEN
+// quit for real. `before-quit` runs synchronously and can't await us, so the
+// first quit attempt is cancelled (preventDefault), we flush, then re-issue the
+// quit — this time `isQuitting` lets it through. `flush()` is wrapped so a write
+// error still lets the app exit (otherwise preventDefault would strand it in the
+// Dock with no second quit).
+let isQuitting = false;
+
+async function gracefulQuit(): Promise<void> {
   const pending = service;
   service = null;
-  event.preventDefault();
-  await pending.flush();
+  if (pending) {
+    try {
+      await pending.flush();
+    } catch (err) {
+      console.error("[todaily] flush on quit failed", err);
+    }
+  }
+  isQuitting = true;
   app.quit();
+}
+
+app.on("before-quit", (event) => {
+  if (isQuitting) return; // the re-issued quit — let it proceed
+  event.preventDefault();
+  void gracefulQuit();
+});
+
+// Release the global hotkey on the way out so it doesn't linger system-wide,
+// and tear down the tray icon.
+app.on("will-quit", () => {
+  unregisterShortcuts();
+  tray?.destroy();
+  tray = null;
 });
 
 app.on("window-all-closed", () => {

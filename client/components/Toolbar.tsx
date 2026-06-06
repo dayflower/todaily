@@ -1,4 +1,5 @@
-import { Archive, ArchiveX, Upload } from "lucide-react";
+import { Archive, ArchiveX, Plus, Upload } from "lucide-react";
+import { type RefObject, useState } from "react";
 import type { Filters } from "../domain/selectors";
 import {
   HORIZON_LABEL,
@@ -27,6 +28,10 @@ interface Props {
   onArchiveDone: () => void;
   /** One-way export of the current items to disk (SPEC §8). */
   onExport: () => void;
+  /** Create a new top-level task from the quick-capture input (SPEC §8). */
+  onCreate: (title: string) => void;
+  /** The quick-capture input, focused by the global hotkey (SPEC §6.3). */
+  quickCaptureRef: RefObject<HTMLInputElement | null>;
 }
 
 export function Toolbar({
@@ -40,10 +45,43 @@ export function Toolbar({
   onToggleArchived,
   onArchiveDone,
   onExport,
+  onCreate,
+  quickCaptureRef,
 }: Props) {
+  // Quick-capture input is uncontrolled-by-App: it owns its draft and clears on
+  // submit, so a created item doesn't echo back into the field.
+  const [draft, setDraft] = useState("");
+  const submitDraft = () => {
+    const title = draft.trim();
+    if (!title) return;
+    onCreate(title);
+    setDraft("");
+  };
   return (
     <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-2 backdrop-blur">
       <span className="font-bold text-slate-800">Todaily</span>
+
+      {/* Quick capture — type a title and press Enter to create a top-level task
+          in the current horizon. The global hotkey focuses this input (SPEC §6.3,
+          §8 "where to add a new item"). */}
+      <div className="relative">
+        <Plus
+          size={14}
+          className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2 text-slate-400"
+        />
+        <input
+          ref={quickCaptureRef}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") submitDraft();
+            else if (e.key === "Escape") setDraft("");
+          }}
+          placeholder="Add a task…"
+          aria-label="Add a task"
+          className="w-48 rounded-lg border border-slate-200 py-1 pr-3 pl-7 text-sm focus:border-blue-300 focus:outline-none"
+        />
+      </div>
 
       {/* horizon selector — Today / Week / Someday and Archived form one
           mutually-exclusive selection (the Archived toggle lives in the right

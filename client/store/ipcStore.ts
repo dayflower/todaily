@@ -64,4 +64,8 @@ export class IpcStore implements TodoClient {
   subscribe(onChange: () => void): () => void {
     return bridge().onStoreChanged(onChange);
   }
+  // Global quick-capture hotkey ping (SPEC §6.3).
+  onFocusCapture(onCapture: () => void): () => void {
+    return bridge().onFocusCapture(onCapture);
+  }
 }

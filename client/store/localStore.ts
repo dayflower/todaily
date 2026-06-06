@@ -50,4 +50,8 @@ export class LocalStore implements TodoClient {
   subscribe(_onChange: () => void): () => void {
     return () => {};
   }
+  // No global hotkey in the browser demo — nothing to subscribe to.
+  onFocusCapture(_onCapture: () => void): () => void {
+    return () => {};
+  }
 }

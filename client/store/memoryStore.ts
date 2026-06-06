@@ -144,4 +144,8 @@ export class MemoryStore implements TodoClient {
   subscribe(_onChange: () => void): () => void {
     return () => {};
   }
+  // No global hotkey without the Electron main process — nothing to subscribe to.
+  onFocusCapture(_onCapture: () => void): () => void {
+    return () => {};
+  }
 }

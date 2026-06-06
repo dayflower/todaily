@@ -51,4 +51,10 @@ export interface TodoClient extends TodoStore {
   // callback fires after main pushes `todaily:store-changed` (SPEC §4.4). Returns
   // an unsubscribe fn. A no-op (returns a noop unsubscribe) where main can't push.
   subscribe(onChange: () => void): () => void;
+
+  // Subscribe to the global quick-capture hotkey (SPEC §6.3 `todaily:focus-capture`):
+  // the callback fires when main brings the window forward, so the renderer can
+  // focus its quick-capture input. Returns an unsubscribe fn. A no-op where there
+  // is no global hotkey (the in-memory store, the `local` demo).
+  onFocusCapture(onCapture: () => void): () => void;
 }

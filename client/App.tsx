@@ -15,7 +15,14 @@ import {
   type Filters,
   moveTopLevel,
 } from "./domain/selectors";
-import type { Horizon, Item, Size, Status, View } from "./domain/types";
+import type {
+  Horizon,
+  Item,
+  NewItem,
+  Size,
+  Status,
+  View,
+} from "./domain/types";
 import { newString } from "./lib/hqid7";
 import { store } from "./store";
 
@@ -43,6 +50,12 @@ export function App() {
     text: string;
     tone: "info" | "error";
   } | null>(null);
+  // The quick-capture input lives in the Toolbar; the global hotkey focuses it
+  // (SPEC §6.3). `pendingCapture` defers the focus until the board (and thus the
+  // Toolbar) is actually rendered after the hotkey navigates back from a detail
+  // page or the loading state.
+  const quickCaptureRef = useRef<HTMLInputElement>(null);
+  const [pendingCapture, setPendingCapture] = useState(false);
   // A live mirror of `items` so mutators can read the current record without a
   // stale closure, and capture a precise snapshot for optimistic rollback.
   const itemsRef = useRef<Item[]>(items);
@@ -73,10 +86,20 @@ export function App() {
     [notify],
   );
 
+  // Respond to the global quick-capture hotkey (SPEC §6.3): show the active
+  // board (leaving the detail page / Archived view) and flag the quick-capture
+  // input to be focused once it has rendered.
+  const focusCapture = useCallback(() => {
+    navigate("#/");
+    setArchived(false);
+    setPendingCapture(true);
+  }, []);
+
   // Load everything from the store on mount (SPEC §4.4), and subscribe to
   // main-initiated changes (archive-done, future import) so the board re-syncs
-  // when main mutates the data itself (SPEC §4.4 / §6.3). With the in-memory
-  // store `subscribe` is a no-op; with IpcStore it listens on store-changed.
+  // when main mutates the data itself (SPEC §4.4 / §6.3), plus the global
+  // quick-capture hotkey. With the in-memory store these subscriptions are
+  // no-ops; with IpcStore they listen on store-changed / focus-capture.
   useEffect(() => {
     let alive = true;
     store.list().then(
@@ -95,11 +118,13 @@ export function App() {
     const unsubscribe = store.subscribe(() => {
       void refresh();
     });
+    const unsubscribeCapture = store.onFocusCapture(focusCapture);
     return () => {
       alive = false;
       unsubscribe();
+      unsubscribeCapture();
     };
-  }, [refresh, notify]);
+  }, [refresh, notify, focusCapture]);
 
   const [view, setView] = useState<View>("list");
   const [horizon, setHorizon] = useState<Horizon>("today");
@@ -133,6 +158,14 @@ export function App() {
   const detailId = hash.startsWith("#/item/")
     ? hash.slice("#/item/".length)
     : null;
+
+  // Once the board is showing (not loading, not on a detail page), honor a
+  // pending quick-capture focus request from the global hotkey (SPEC §6.3).
+  useEffect(() => {
+    if (!pendingCapture || loading || detailId) return;
+    quickCaptureRef.current?.focus();
+    setPendingCapture(false);
+  }, [pendingCapture, loading, detailId]);
 
   // Mutators -----------------------------------------------------------------
   // Optimistic write (SPEC §4.4): apply to local state immediately, send the
@@ -291,6 +324,38 @@ export function App() {
   const renameItem = useCallback(
     (id: string, title: string) => patch(id, { title }),
     [patch],
+  );
+
+  // Quick capture (SPEC §8): create a top-level task in the current horizon. The
+  // store mints the id and stamps timestamps (SPEC §4.1), so the renderer sends a
+  // bare NewItem and appends the authoritative Item it returns. Archived isn't a
+  // valid target for a new task, so fall back to Today.
+  const createItem = useCallback(
+    (title: string) => {
+      const trimmed = title.trim();
+      if (!trimmed) return;
+      const draft: NewItem = {
+        title: trimmed,
+        detail: "",
+        wiki: "",
+        comments: [],
+        status: "inbox",
+        horizon: horizon === "archived" ? "today" : horizon,
+        archivedAt: null,
+        starred: false,
+        size: null,
+        tags: [],
+        parentId: null,
+      };
+      store
+        .create(draft)
+        .then((created) => setItems((prev) => [...prev, created]))
+        .catch((err) => {
+          console.error("Todaily: create failed", err);
+          notify("Could not add task.", "error");
+        });
+    },
+    [horizon, notify],
   );
 
   // Remove an item and any of its sub-todos.
@@ -511,6 +576,8 @@ export function App() {
         onToggleArchived={() => setArchived((a) => !a)}
         onArchiveDone={archiveDone}
         onExport={exportAll}
+        onCreate={createItem}
+        quickCaptureRef={quickCaptureRef}
       />
 
       <main className="flex-1 overflow-y-auto">

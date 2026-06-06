@@ -13,6 +13,7 @@ import {
 } from "electron";
 import type { Item, NewItem } from "../../client/domain/types";
 import { exportItems } from "./export/obsidian";
+import { notify } from "./integrations/notifications";
 import type { TodoService } from "./store/service";
 
 // Tell every renderer to re-sync after main mutated the data itself (SPEC §4.4 /
@@ -65,7 +66,12 @@ export function registerIpc(service: TodoService): void {
   // store-changed for every renderer to re-sync (besides the Item[] it returns).
   ipcMain.handle("todaily:archive-done", async () => {
     const updated = await service.archiveDone();
-    if (updated.length > 0) broadcastStoreChanged();
+    if (updated.length > 0) {
+      broadcastStoreChanged();
+      // An OS-level confirmation for the discrete batch action, beyond the
+      // renderer's transient toast (Phase 6 notifications).
+      notify("Todaily", `Archived ${updated.length} done item(s).`);
+    }
     return updated;
   });
 

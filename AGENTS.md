@@ -37,8 +37,16 @@ non-trivial changes.
 > `App.tsx` re-syncs on main-initiated changes via `store.subscribe`
 > (`todaily:store-changed`), and the toolbar wires **Archive done** + one-way
 > **Export** ([electron/main/export/obsidian.ts](electron/main/export/obsidian.ts)).
-> `MemoryStore` is now test/fallback-only; `LocalStore` stays spec'd out. Phase 6
-> (OS integration: global hotkey, tray, single-instance) is **not** done yet.
+> `MemoryStore` is now test/fallback-only; `LocalStore` stays spec'd out. **Phase 6
+> (OS integration) is now done:** a single-instance lock + window lifecycle
+> ([electron/main/index.ts](electron/main/index.ts)), a tray (show/hide/quit +
+> "Open at Login") ([electron/main/integrations/tray.ts](electron/main/integrations/tray.ts)),
+> a global quick-capture hotkey
+> ([electron/main/integrations/shortcuts.ts](electron/main/integrations/shortcuts.ts))
+> that fires `todaily:focus-capture` → the renderer focuses the toolbar's
+> **quick-capture input** (the new "add a task" UI; `store.create`), and native
+> notifications ([electron/main/integrations/notifications.ts](electron/main/integrations/notifications.ts),
+> fired on archive-done). All PLAN-ELECTRON phases (1–6) are complete.
 
 ## Tech stack
 
@@ -97,6 +105,7 @@ electron/
   main/store/          # FileStore (atomic+debounced JSON) + TodoService (authoritative store)
   main/ipc.ts          # ipcMain.handle todaily:* channels → TodoService
   main/export/         # obsidian.ts: Item[] → Markdown/JSON (one-way export)
+  main/integrations/   # OS glue: tray, global hotkey (shortcuts), notifications
   preload/index.ts     # contextBridge → whitelisted window.todaily bridge
 electron.vite.config.ts  # main/preload/renderer build config
 vitest.config.ts       # unit-test config (node env, client/** + electron/** *.test.ts)
