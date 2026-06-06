@@ -15,13 +15,8 @@ import {
   type Size,
   STATUS_LABEL,
   type Status,
-} from "../mock/types";
-import {
-  ageLabel,
-  formatDate,
-  SIZE_LABEL,
-  STATUS_STYLE,
-} from "../mock/visuals";
+} from "../domain/types";
+import { ageLabel, formatDate, SIZE_LABEL, STATUS_STYLE } from "../lib/visuals";
 import { ItemRow } from "./ItemRow";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { SizePill } from "./SizePill";

@@ -18,7 +18,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useState } from "react";
-import type { SubStat } from "../mock/selectors";
+import type { SubStat } from "../domain/selectors";
 import {
   type ActiveHorizon,
   HORIZON_LABEL,
@@ -27,8 +27,8 @@ import {
   type Item,
   type Size,
   type Status,
-} from "../mock/types";
-import { HORIZON_STYLE } from "../mock/visuals";
+} from "../domain/types";
+import { HORIZON_STYLE } from "../lib/visuals";
 import { HorizonRow } from "./HorizonRow";
 
 type Cols = Record<Horizon, string[]>;

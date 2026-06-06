@@ -7,8 +7,8 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import type { Item } from "../mock/types";
-import { detailFirstLine, STATUS_STYLE } from "../mock/visuals";
+import type { Item } from "../domain/types";
+import { detailFirstLine, STATUS_STYLE } from "../lib/visuals";
 
 // Roughly Tailwind's max-w-xs (20rem) — used to keep the popover on screen.
 const POPOVER_MAX = 320;

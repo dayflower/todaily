@@ -18,15 +18,15 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useState } from "react";
-import type { SubStat } from "../mock/selectors";
+import type { SubStat } from "../domain/selectors";
 import {
   type Item,
   type Size,
   STATUS_LABEL,
   STATUS_ORDER,
   type Status,
-} from "../mock/types";
-import { STATUS_STYLE } from "../mock/visuals";
+} from "../domain/types";
+import { STATUS_STYLE } from "../lib/visuals";
 import { ItemCard } from "./ItemCard";
 
 type Cols = Record<Status, string[]>;

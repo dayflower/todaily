@@ -1,4 +1,4 @@
-import type { ActiveHorizon, Size, Status } from "./types";
+import type { ActiveHorizon, Size, Status } from "../domain/types";
 
 // Tailwind class fragments per status, kept in one place so the list and
 // kanban views stay visually consistent.

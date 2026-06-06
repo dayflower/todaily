@@ -15,7 +15,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { type CSSProperties, useState } from "react";
-import type { SubStat } from "../mock/selectors";
+import type { SubStat } from "../domain/selectors";
 import {
   HORIZON_LABEL,
   HORIZON_ORDER,
@@ -23,8 +23,8 @@ import {
   type Item,
   type Size,
   type Status,
-} from "../mock/types";
-import { ageLabel, daysSince, formatDate } from "../mock/visuals";
+} from "../domain/types";
+import { ageLabel, daysSince, formatDate } from "../lib/visuals";
 import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
 import { KebabMenu } from "./KebabMenu";
 import { SizePill } from "./SizePill";

@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "bun --hot --no-clear-screen server/index.ts",
     "start": "NODE_ENV=production bun server/index.ts",
-    "build": "bun run build.ts"
+    "build": "bun run build.ts",
+    "test": "bun test"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

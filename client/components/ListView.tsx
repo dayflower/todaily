@@ -11,9 +11,9 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { listTree, type SubStat } from "../mock/selectors";
-import type { Horizon, Item, Size, Status } from "../mock/types";
-import { detailFirstLine } from "../mock/visuals";
+import { listTree, type SubStat } from "../domain/selectors";
+import type { Horizon, Item, Size, Status } from "../domain/types";
+import { detailFirstLine } from "../lib/visuals";
 import { ItemRow } from "./ItemRow";
 
 interface RowHandlers {

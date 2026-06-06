@@ -1,4 +1,4 @@
-import type { Item } from "./types";
+import type { Item } from "../domain/types";
 
 // Seed rows may omit wiki/comments/archivedAt/createdAt; defaults filled below.
 type Seed = Omit<Item, "wiki" | "comments" | "archivedAt" | "createdAt"> &

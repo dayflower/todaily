@@ -6,8 +6,6 @@ import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
 import { ListView } from "./components/ListView";
 import { Toolbar } from "./components/Toolbar";
-import { newString } from "./lib/hqid7";
-import { seedItems } from "./mock/data";
 import {
   applyFilters,
   archivedItems,
@@ -16,8 +14,10 @@ import {
   childStats,
   type Filters,
   moveTopLevel,
-} from "./mock/selectors";
-import type { Horizon, Item, Size, Status, View } from "./mock/types";
+} from "./domain/selectors";
+import type { Horizon, Item, Size, Status, View } from "./domain/types";
+import { newString } from "./lib/hqid7";
+import { seedItems } from "./mock/data";
 
 // The mock treats this as "now" so edits show up as freshly updated.
 const NOW_ISO = "2026-06-04T12:00:00+09:00";

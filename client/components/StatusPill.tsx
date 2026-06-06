@@ -1,5 +1,5 @@
-import { STATUS_LABEL, STATUS_ORDER, type Status } from "../mock/types";
-import { STATUS_STYLE } from "../mock/visuals";
+import { STATUS_LABEL, STATUS_ORDER, type Status } from "../domain/types";
+import { STATUS_STYLE } from "../lib/visuals";
 import { MenuPill } from "./MenuPill";
 
 interface Props {

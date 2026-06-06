@@ -1,4 +1,4 @@
-import type { Size } from "../mock/types";
+import type { Size } from "../domain/types";
 import { MenuPill } from "./MenuPill";
 
 interface Props {

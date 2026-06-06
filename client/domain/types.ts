@@ -1,7 +1,8 @@
-// Mock domain types for the Todaily UX prototype.
-// These intentionally live under client/mock so they can be thrown away or
-// promoted to the real model later. No persistence here — everything is in
-// memory so we can feel out the interaction model first.
+// Core domain types for Todaily.
+//
+// This layer is pure TS — no React, no DOM, no Node — so both the renderer and
+// the Electron main process can import it (see PLAN-ELECTRON §8 "shared-bundle
+// discipline"). Presentation helpers live in client/lib/visuals.ts, not here.
 
 export type Status = "inbox" | "active" | "focus" | "waiting" | "done";
 // `archived` is a terminal, mutually-exclusive horizon (an archived item has no
@@ -37,6 +38,10 @@ export interface Item {
   createdAt: string; // ISO
   updatedAt: string; // ISO
 }
+
+// A new item before the store assigns the server-owned fields. The store mints
+// `id` (via hqid7's newString) and stamps `createdAt`/`updatedAt` (SPEC §4.1).
+export type NewItem = Omit<Item, "id" | "createdAt" | "updatedAt">;
 
 export const STATUS_ORDER: Status[] = [
   "inbox",

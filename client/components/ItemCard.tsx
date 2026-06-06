@@ -4,9 +4,9 @@ import type {
 } from "@dnd-kit/core";
 import { AlignLeft, ListChecks } from "lucide-react";
 import type { CSSProperties } from "react";
-import type { SubStat } from "../mock/selectors";
-import type { Item, Size, Status } from "../mock/types";
-import { ageLabel, daysSince, formatDate } from "../mock/visuals";
+import type { SubStat } from "../domain/selectors";
+import type { Item, Size, Status } from "../domain/types";
+import { ageLabel, daysSince, formatDate } from "../lib/visuals";
 import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";

@@ -1,11 +1,11 @@
 import { Archive } from "lucide-react";
-import type { Filters } from "../mock/selectors";
+import type { Filters } from "../domain/selectors";
 import {
   HORIZON_LABEL,
   HORIZON_ORDER,
   type Horizon,
   type View,
-} from "../mock/types";
+} from "../domain/types";
 
 const VIEW_LABEL: Record<View, string> = {
   list: "List",

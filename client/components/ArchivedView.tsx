@@ -1,11 +1,6 @@
 import { RotateCcw, Star } from "lucide-react";
-import { type Item, STATUS_LABEL } from "../mock/types";
-import {
-  ageLabel,
-  formatDate,
-  SIZE_LABEL,
-  STATUS_STYLE,
-} from "../mock/visuals";
+import { type Item, STATUS_LABEL } from "../domain/types";
+import { ageLabel, formatDate, SIZE_LABEL, STATUS_STYLE } from "../lib/visuals";
 import { TagChips } from "./TagChips";
 
 interface Props {
