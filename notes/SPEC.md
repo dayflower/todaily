@@ -330,9 +330,14 @@ reference. Summary of required behavior:
   Today/Week/Someday tabs rather than implying the same interactions. Activating
   it enters the Archived view (§5.9); the horizon tabs and List/Kanban toggle are
   dimmed/disabled while it is active (same treatment as the all-horizons board).
-- **Actions:** an **Archive done** button (manual end-of-day → `todaily:archive-done`,
-  §6.3 / §8) and an **Export** action (one-way Markdown/JSON for Obsidian / AI,
-  `todaily:export`, §8). Export is `ipc`-only (no-op in the `local` demo).
+- **Actions:** an **End of day** button (§5.10 / §8) — it exports the day's
+  activity log to a daily-note Markdown file (`todaily:end-of-day`), clears that
+  day's `logs`, and archives all `done` items (`todaily:archive-done`) in one
+  step, folding in the former standalone Archive-done button — and an **Export**
+  action (one-way Markdown/JSON for Obsidian / AI, `todaily:export`, §8). Both are
+  `ipc`-only (a no-op notice in the `local` demo). Task **capture** is not here:
+  it moved to the activity-log composer (§5.10), so the toolbar no longer owns a
+  quick-capture input.
 
 ### 5.2 List view
 
@@ -708,12 +713,16 @@ The current prototype is intentionally rough in spots. Known areas to revisit
 - Whether `now` should be limited to one item.
 - Sub-todo reorder & inline add (children aren't sortable yet).
 - Comment **editing** (currently append + delete only).
-- Empty/zero states, loading states, error handling for `IpcStore`.
+- Empty/zero states, loading states, error handling for `IpcStore`. **Done:** the
+  board ("No tasks yet."), the timeline ("No activity yet."), the composer
+  placeholder, an initial loading spinner, and a transient toast on every
+  `IpcStore` write failure (with optimistic rollback) all ship (§5.10, §4.4).
 - GitHub Pages base path / asset `publicPath`.
-- **End-of-day archive (manual, decided):** archiving `done` items is a
-  **user-triggered action**, not an automatic timer. A toolbar button invokes
-  `todaily:archive-done` (§6.3), which moves all `done` items to `archived` via
-  the normal horizon change (§3.3) and stamps `archivedAt`. (Auto/scheduled
+- **End-of-day archive (manual, decided — built):** archiving `done` items is a
+  **user-triggered action**, not an automatic timer. The toolbar's **End of day**
+  button (§5.1) invokes `todaily:end-of-day` (export the day's log + clear it),
+  then `todaily:archive-done` (§6.3), which moves all `done` items to `archived`
+  via the normal horizon change (§3.3) and stamps `archivedAt`. (Auto/scheduled
   archiving was considered and dropped.)
 - **Export (manual, one-way):** a toolbar action invokes `todaily:export` to
   write the current items out as Markdown / JSON for Obsidian / AI agents
@@ -724,7 +733,9 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   clears them from JSON. **First cut: a flat, chronological list — one entry per
   line/block, each prefixed with its time of day** (e.g. `- 14:32 …`). Richer
   grouping / threading can come later.
-- **`LogEntry` delete (open):** logical (`deletedAt`) vs physical delete (§3.7).
+- **`LogEntry` delete (first cut decided):** `removeLog` is a **physical** delete
+  (the entry is dropped from `logs[]`); `LogEntry.deletedAt` stays a reserved
+  field so switching to logical delete later is additive (§3.7).
 - **Standalone Wiki (deferred):** named pages with `[[links]]` and files as the
   source of truth (which would require two-way sync — currently a non-goal, §1).
   For now long-form notes use each item's `wiki` field.

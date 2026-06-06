@@ -22,12 +22,13 @@ non-trivial changes.
 > a REST `api` mode) has been **dropped** in favor of Electron + JSON. See
 > PLAN-ELECTRON.ja.md.
 
-> Scope expansion (spec'd, not yet built): Todaily is growing from a pure TODO
-> app into TODO **+ a Slack-style activity log** (a day-scoped timeline mixing
-> user notes with curated task "milestone" events) in a two-pane window; a
-> standalone Wiki is deferred (long-form notes stay in `item.wiki`). Now folded
-> into SPEC.md (§3.7, §5.10, `LogEntry` / `logs[]` / `timeline()`); the decision
-> record is in [notes/PLAN-ACTIVITY-LOG.ja.md](notes/PLAN-ACTIVITY-LOG.ja.md).
+> Scope expansion (built): Todaily grew from a pure TODO app into TODO **+ a
+> Slack-style activity log** (a day-scoped timeline mixing user notes with curated
+> task "milestone" events) in a two-pane window; a standalone Wiki is deferred
+> (long-form notes stay in `item.wiki`). Folded into SPEC.md (§3.7, §5.10,
+> `LogEntry` / `logs[]` / `timeline()`); the decision record is in
+> [notes/PLAN-ACTIVITY-LOG.ja.md](notes/PLAN-ACTIVITY-LOG.ja.md) and the phased
+> build plan in [notes/PLAN-ACTIVITY.md](notes/PLAN-ACTIVITY.md).
 
 > Current state (PLAN-ELECTRON Phases 1–5 done): the pure domain layer
 > ([client/domain/](client/domain/)) and the `TodoStore` abstraction
@@ -50,10 +51,34 @@ non-trivial changes.
 > "Open at Login") ([electron/main/integrations/tray.ts](electron/main/integrations/tray.ts)),
 > a global quick-capture hotkey
 > ([electron/main/integrations/shortcuts.ts](electron/main/integrations/shortcuts.ts))
-> that fires `todaily:focus-capture` → the renderer focuses the toolbar's
-> **quick-capture input** (the new "add a task" UI; `store.create`), and native
+> that fires `todaily:focus-capture` → the renderer focuses the **activity-log
+> composer** (the single capture surface; `store.create` / `store.appendLog` — see
+> the activity-log note below, which repointed this away from the old toolbar
+> quick-capture input), and native
 > notifications ([electron/main/integrations/notifications.ts](electron/main/integrations/notifications.ts),
 > fired on archive-done). All PLAN-ELECTRON phases (1–6) are complete.
+
+> Activity log (PLAN-ACTIVITY Phases A–E done): the Slack-style, day-scoped
+> timeline is **built**. The pure domain layer adds `LogEntry` / `TimelineEntry`
+> ([client/domain/types.ts](client/domain/types.ts)), the curated-event →
+> system-message mapping + merge ([client/domain/timeline.ts](client/domain/timeline.ts)),
+> and the send-time note-vs-task Markdown parse
+> ([client/domain/parseMessage.ts](client/domain/parseMessage.ts)). Persistence is
+> **schema 2** — a third `logs[]` array in the blob, with a 1→2 migration that
+> backfills `logs: []` ([electron/main/store/fileStore.ts](electron/main/store/fileStore.ts));
+> `TodoService` owns log CRUD + `timeline()` + `endOfDay()`
+> ([electron/main/store/service.ts](electron/main/store/service.ts)). New `todaily:*`
+> channels (`timeline` / `log-append` / `log-edit` / `log-remove` / `end-of-day`)
+> round-trip through the preload bridge and `IpcStore`; `end-of-day` writes a daily
+> Markdown file ([electron/main/export/dailyLog.ts](electron/main/export/dailyLog.ts)),
+> clears the day's `logs`, archives done items, and broadcasts `store-changed`. The
+> renderer is a **two-pane shell** ([client/App.tsx](client/App.tsx)): a collapsible
+> TODO board over the [ActivityLog](client/components/ActivityLog.tsx) timeline with
+> a pinned [Composer](client/components/Composer.tsx) (Enter sends; the vendored
+> Lexical editor gained an `onEnter` hook for this). `App.tsx` runs the send
+> pipeline (`parseMessage` → `store.create` per task + `store.appendLog` for the
+> note) and folds `store.timeline()` into `refresh()`. The toolbar's standalone
+> **Archive done** button was replaced by **End of day** (export + clear + archive).
 
 ## Tech stack
 
@@ -101,17 +126,18 @@ npx biome check --write    # apply lint/format fixes
 
 ```
 client/                # renderer (Vite root)
-  App.tsx              # root: state, mutators, hash routing
-  components/          # List/Kanban views, DetailPage, pills, MarkdownEditor
-  domain/              # pure-TS model + selectors + diffItem (events)
+  App.tsx              # root: state, mutators, hash routing, two-pane shell, send pipeline
+  components/          # List/Kanban views, DetailPage, pills, MarkdownEditor, ActivityLog + Composer
+  domain/              # pure-TS model + selectors + diffItem (events) + timeline merge + parseMessage
   store/               # TodoStore/TodoClient + IpcStore (ipc) / MemoryStore / LocalStore + selectStore
   lib/hqid7.ts         # id generator: UUIDv7 → 23-char Base58. newString()
+  lib/lexical-markdown/ # vendored Lexical Markdown editor (patched: onEnter hook for the composer)
   mock/data.ts         # seed data (in-memory)
 electron/
   main/index.ts        # Electron entry: boots TodoService, BrowserWindow loads renderer
-  main/store/          # FileStore (atomic+debounced JSON) + TodoService (authoritative store)
-  main/ipc.ts          # ipcMain.handle todaily:* channels → TodoService
-  main/export/         # obsidian.ts: Item[] → Markdown/JSON (one-way export)
+  main/store/          # FileStore (atomic+debounced JSON, schema 2 + 1→2 migration) + TodoService
+  main/ipc.ts          # ipcMain.handle todaily:* channels (items + logs/timeline/end-of-day) → TodoService
+  main/export/         # obsidian.ts: Item[] → Markdown/JSON; dailyLog.ts: timeline → daily Markdown (end-of-day)
   main/integrations/   # OS glue: tray, global hotkey (shortcuts), notifications
   preload/index.ts     # contextBridge → whitelisted window.todaily bridge
 electron.vite.config.ts  # main/preload/renderer build config
