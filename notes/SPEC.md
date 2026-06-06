@@ -1,8 +1,12 @@
 # Todaily — Specification
 
-A keyboard-friendly (eventually), mouse-first personal TODO app with two
-orthogonal axes — **status** (workflow) and **horizon** (when) — presented as
-two interchangeable board views (list / kanban) plus a full-page detail view.
+A keyboard-friendly (eventually), mouse-first personal productivity app that
+combines an **activity log** (a Slack-style running timeline) with **TODO
+management**. Tasks live on two orthogonal axes — **status** (workflow) and
+**horizon** (when) — presented as two interchangeable board views (list /
+kanban) plus a full-page detail view. The main window stacks the TODO board
+(top) over the activity log (bottom); see §5.10. A standalone Wiki is a future
+goal — for now long-form notes live in each item's `wiki` field (§3.1).
 
 This document is the implementation spec. The current code under
 [client/mock/](../client/) is a **throwaway UX prototype** with in-memory dummy
@@ -21,7 +25,9 @@ prototype to a real, persisted app.
 
 **Goals**
 
-- Single-user, local-first personal task manager.
+- Single-user, local-first personal task manager **plus an activity log** — a
+  Slack-style running timeline that interleaves the user's own notes with system
+  "milestone" messages derived from task changes (§3.7, §5.10).
 - Ships as an **Electron desktop app**; the renderer talks to the main process
   through a single storage abstraction.
   - **Primary: a JSON file** on disk, owned by the Electron main process
@@ -39,6 +45,8 @@ prototype to a real, persisted app.
 - Sync/migration *between* storage modes (each mode owns its own data).
 - Two-way reconciliation with externally-edited files; export to Obsidian / AI
   agents is **one-way** for now (§6.2 note, §8).
+- A standalone Wiki (named pages, `[[links]]`, files as the source of truth).
+  Deferred — long-form notes use each item's `wiki` field (§3.1) for now.
 - Mobile/touch-optimized drag & drop.
 - Arbitrary sub-todo nesting (single level only — see §3.4).
 
@@ -60,6 +68,10 @@ The **List** and **Kanban** views are two lenses over the same data:
 
 The horizon is chosen by tabs; the view (list/kanban) is a toggle. Both are
 equal first-class views.
+
+Beyond the board, the app keeps a third surface — the **activity log** (§5.10):
+a day-scoped, Slack-style timeline that mixes the user's own notes with system
+"milestone" messages derived from task changes (§3.5, §3.7).
 
 ---
 
@@ -180,6 +192,30 @@ Every change to an item is recorded.
   is **not** separately logged.
 - Diffing+writing MUST be atomic with the item write (one SQL transaction in the
   API store; one synchronous block in the localStorage store).
+- **Timeline surface (curated).** The activity log (§5.10) renders only a curated
+  subset of events as "system messages": `created`, `status → done`,
+  `horizon → archived`, and `deleted`. The full per-field log is still recorded
+  for audit (`events(itemId)`) — it is just not all shown in the timeline.
+
+### 3.7 `LogEntry` — activity-log note
+
+A user-authored entry in the activity-log timeline (§5.10). Distinct from
+`ItemEvent` (system, immutable) and from per-item `Comment` (§3.6, scoped to one
+item): a `LogEntry` is a free, global, **editable** note.
+
+| Field       | Type             | Notes                                        |
+| ----------- | ---------------- | -------------------------------------------- |
+| `id`        | string (hqid7)   | `newString()`.                               |
+| `body`      | string (Markdown)| Lexical-edited.                              |
+| `createdAt` | ISO 8601 string  |                                              |
+| `editedAt`  | ISO 8601 \| null | Set when edited; `null` if never edited.     |
+| `deletedAt` | ISO 8601 \| null | Reserved (logical vs physical delete — §8).  |
+
+- User entries MAY be edited and deleted; **system messages (from `ItemEvent`)
+  MAY NOT.**
+- The timeline is **day-scoped** (§5.10). On the end-of-day export (§8), that
+  day's `LogEntry`s are written to a Markdown file and then **removed from the
+  JSON blob** — the file becomes their store. `items` / `events` are unaffected.
 
 ---
 
@@ -205,6 +241,12 @@ export interface TodoStore {
 
   // Reorder top-level siblings (or children of one parent).
   reorder(orderedIds: string[]): Promise<void>;
+
+  // Activity log (§3.7, §5.10).
+  timeline(): Promise<TimelineEntry[]>; // merged logs + curated events, time-ordered
+  appendLog(body: string): Promise<LogEntry>;
+  editLog(id: string, body: string): Promise<LogEntry>;
+  removeLog(id: string): Promise<void>;
 }
 ```
 
@@ -214,13 +256,17 @@ export interface TodoStore {
 - `update` takes a partial patch; the store computes the diff for events.
 - `NewItem` = `Item` minus server-assigned fields (`id`, `createdAt`,
   `updatedAt`, `sortOrder` may be assigned by the store).
+- `timeline()` returns a time-ordered union of `LogEntry`s and the **curated**
+  subset of `ItemEvent`s (§3.5); a `TimelineEntry` is tagged (`kind: "log" |
+  "event"`) so the UI renders user notes vs system messages differently. The full
+  per-item audit log stays available via `events(itemId)`.
 
 ### 4.2 Implementations
 
 ```
 client/store/
   index.ts        // selectStore(): TodoStore  — picks impl from build flag
-  types.ts        // Item, ItemEvent, NewItem, TodoStore
+  types.ts        // Item, ItemEvent, LogEntry, TimelineEntry, NewItem, TodoStore
   ipcStore.ts     // IpcStore   → window.todaily → Electron main → JSON file
   localStore.ts   // LocalStore → window.localStorage (demo only; spec'd out)
 ```
@@ -406,6 +452,75 @@ Reached via the Archived toggle in the toolbar (§5.1), not the horizon tabs.
   `horizon = today`, `archivedAt = null` (§3.3). Once restored it is fully
   editable again.
 
+### 5.10 Activity log (Slack-style timeline)
+
+The main window is a **vertical two-pane split**: the TODO board (§5.1–§5.4) on
+top, the activity log on the bottom. The detail page (§5.5) is a **full-window**
+view that replaces the split (the existing `#/item/:id` route).
+
+- **Collapsible TODO pane.** The top pane can be collapsed; collapsed, it shows a
+  summary — item count and how many are done — so the log gets full height.
+- **Timeline (above the composer).** Newest at the bottom, auto-scrolled. It
+  interleaves two kinds of entries, ordered by time:
+  - **User notes** (`LogEntry`, §3.7): editable and deletable in place.
+  - **System messages** (curated `ItemEvent`, §3.5): created / done / archived /
+    deleted, rendered as human-readable lines that link to the item
+    (e.g. "✓ Marked 'Buy milk' as Done"). **Read-only** — never edited or deleted.
+  - **Layout: flat & chronological (first cut).** A single linear list — no
+    threading, no per-section grouping. Each entry is prefixed with its **time of
+    day** (`LogEntry.createdAt` / `ItemEvent.at`, e.g. `14:32`). Deliberately
+    simple for now; richer grouping can be added later.
+- **Day-scoped.** The timeline shows the current day. Past days are **not**
+  browsed in-app; the end-of-day export (§8) writes the day's notes to a Markdown
+  file (Obsidian daily-note style) and clears them from JSON (§3.7). The log's
+  calendar "day" is independent of the `today` **horizon** (§3.3) — different axes.
+
+#### Composer (bottom input)
+
+- A `MarkdownEditor` (§5.5) pinned at the bottom of the log pane.
+- **Send vs newline:** **Enter sends, Shift+Enter inserts a newline** by default.
+  A toggle inverts this (Shift+Enter sends, Enter newlines); **sending resets the
+  toggle back to off.**
+- The **global quick-capture hotkey** (§6.3 `todaily:focus-capture`) focuses this
+  composer — it is now the single capture surface (replacing the toolbar
+  quick-capture input).
+
+#### Capture: notes vs tasks (Markdown task syntax)
+
+A sent message is parsed as a **Markdown outline** at send time — on the
+serialized Markdown, not raw keystrokes, because the Lexical editor turns
+`- [ ]` into a checklist node.
+
+- **Top-level checkbox lines → TODO items.** Each top-level checkbox becomes one
+  top-level item (a multi-line message creates **N items**), with `title` = the
+  line text and `horizon = today`. Such checkbox lines are **not** shown as a note
+  bubble — they are consumed; the resulting `created` system messages appear
+  instead.
+- **Checkbox prefix → status** (case-insensitive; no other fuzzy matching —
+  `[wait]` does NOT match `waiting` and stays a note):
+
+  | Prefix                     | Status    |
+  | -------------------------- | --------- |
+  | `[ ]` (empty / whitespace) | `inbox`   |
+  | `[inbox]`                  | `inbox`   |
+  | `[active]`                 | `active`  |
+  | `[focus]`                  | `focus`   |
+  | `[waiting]`                | `waiting` |
+  | `[x]` / `[done]`           | `done`    |
+
+  Any other bracket content (e.g. `-[foo]`) is **not** a task — the line stays a
+  plain note.
+- **Nested content under a checkbox:**
+  - a nested **checkbox** → a **sub-item** (`parentId`). The single-level rule
+    (§3.4) caps depth: anything deeper than one level is **flattened into the
+    sub-item's `detail`.**
+  - nested **non-checkbox** lines → appended to that item's **`wiki`** (default).
+- **Mixed message.** If a message has top-level checkboxes AND top-level prose
+  (prose that is not a child of any checkbox), the prose is posted as **one
+  separate `LogEntry`** — so a single message can yield N items *and* one note.
+- **No checkbox anywhere → the whole message is a single `LogEntry`** (a plain
+  note).
+
 ---
 
 ## 6. Backend (Electron main, `ipc` mode)
@@ -428,9 +543,10 @@ in `localStorage` (§6.4), so the two modes share one serializer.
 ```jsonc
 // data.json
 {
-  "schema": 1,
+  "schema": 2,
   "items":  [ /* Item — tags[] and comments[] inline */ ],
-  "events": [ /* ItemEvent */ ]
+  "events": [ /* ItemEvent */ ],
+  "logs":   [ /* LogEntry — activity-log user notes (§3.7) */ ]
 }
 ```
 
@@ -444,6 +560,9 @@ in `localStorage` (§6.4), so the two modes share one serializer.
   `parentId` pointing at an item that itself has a non-null `parentId`.
 - `comments` live **inline** on each item (`item.comments[]`), each `body` a
   Markdown string (§6.6).
+- **`logs`** holds the activity-log user notes (§3.7). They are day-scoped: the
+  end-of-day export (§8) writes the day's notes to a Markdown file and removes
+  them from `logs`; `items` / `events` persist as usual.
 - **Export (one-way):** a manual action renders the items out as Markdown / JSON
   for Obsidian / AI agents (§8). Reading those files back to reconcile internal
   state is a non-goal for now (§1).
@@ -464,8 +583,13 @@ The preload maps each `TodoStore` method to an `ipcRenderer.invoke` channel
 | `todaily:remove`       | `id`                | —                  |
 | `todaily:reorder`      | `orderedIds`        | —                  |
 | `todaily:events`       | `itemId`            | `ItemEvent[]`      |
+| `todaily:timeline`     | —                   | `TimelineEntry[]`  |
+| `todaily:log-append`   | `body`              | `LogEntry`         |
+| `todaily:log-edit`     | `id, body`          | `LogEntry`         |
+| `todaily:log-remove`   | `id`                | —                  |
 | `todaily:archive-done` | —                   | `Item[]` (updated) |
 | `todaily:export`       | —                   | export summary     |
+| `todaily:end-of-day`   | —                   | export summary     |
 
 **send (main → renderer):**
 
@@ -478,6 +602,12 @@ The preload maps each `TodoStore` method to an `ipcRenderer.invoke` channel
 - `Item` JSON carries `tags` and `comments` inline.
 - `update` / `archive-done` diff old vs new and append the `ItemEvent`(s) in the
   same write — atomic with the blob write (§3.5).
+- `todaily:end-of-day` exports the current day's `logs` to a Markdown file
+  (§5.10, §8), then removes them from the blob and pushes `todaily:store-changed`.
+  Main-only (a no-op in `local`); the daily-file format is open (§8).
+- The note-vs-task parse (§5.10) runs in the **renderer** (it owns the Lexical
+  editor and the Markdown), mapping a message to `appendLog` and/or `create`
+  calls. Main stays pure storage.
 
 ### 6.4 `local` demo mode (currently spec'd out)
 
@@ -487,9 +617,10 @@ The static GitHub Pages demo keeps the **same blob** (§6.2) under a namespaced
 ```jsonc
 // key: "todaily/v1"
 {
-  "schema": 1,
+  "schema": 2,
   "items":  [ /* Item — tags[] and comments[] inline */ ],
-  "events": [ /* ItemEvent */ ]
+  "events": [ /* ItemEvent */ ],
+  "logs":   [ /* LogEntry (§3.7) */ ]
 }
 ```
 
@@ -501,7 +632,9 @@ The static GitHub Pages demo keeps the **same blob** (§6.2) under a namespaced
   `ipc`, reviving the demo is purely additive — re-add `localStore.ts` + the
   static build; no change to the renderer or domain layer.
 - Main-only actions (`export` and anything touching `fs`) are no-ops in `local`;
-  `archive-done` works (pure data mutation).
+  `archive-done` and the activity-log CRUD (`appendLog` / `editLog` / `removeLog`
+  / `timeline`) work (pure data mutation). `end-of-day`'s Markdown file write is a
+  no-op there (the log clear, being pure mutation, still applies).
 
 ### 6.5 Build & deploy
 
@@ -539,19 +672,23 @@ client/                 # renderer (React UI, unchanged in spirit)
     index.ts            #   selectStore(): "ipc" (default) | "local"
     ipcStore.ts         #   IpcStore → window.todaily → main
     localStore.ts       #   LocalStore (demo only; spec'd out)
-  domain/ (or shared/)  # types.ts, selectors.ts, diff→events, status/horizon
-                        #   constants — pure TS shared by renderer AND main
-  components/           # existing UI incl. MarkdownEditor.tsx (Lexical)
+  domain/ (or shared/)  # types.ts (incl. LogEntry, TimelineEntry), selectors.ts,
+                        #   diff→events, timeline merge, message-parse (§5.10),
+                        #   status/horizon constants — pure TS shared by renderer + main
+  components/           # existing UI incl. MarkdownEditor.tsx (Lexical);
+                        #   ActivityLog (timeline + composer, §5.10), two-pane shell
   App.tsx               # talks only to `store`
 electron/
   main/
     index.ts            # app lifecycle, window, single-instance lock
     ipc.ts              # ipcMain.handle → service
     store/
-      service.ts        #   CRUD, diff→events, reorder, single-level rule, archiveDone
+      service.ts        #   CRUD, diff→events, reorder, single-level rule,
+                        #   archiveDone, log CRUD + timeline, endOfDay
       fileStore.ts      #   JSON persistence (data.json, atomic write)
     integrations/       # shortcuts (global hotkey), tray, notifications
     export/obsidian.ts  # Item[] → Markdown/JSON (manual, one-way)
+    export/dailyLog.ts  # LogEntry[] + curated events → daily Markdown (end-of-day)
   preload/index.ts      # contextBridge: window.todaily
 ```
 
@@ -581,6 +718,16 @@ The current prototype is intentionally rough in spots. Known areas to revisit
 - **Export (manual, one-way):** a toolbar action invokes `todaily:export` to
   write the current items out as Markdown / JSON for Obsidian / AI agents
   (main-only; a no-op in `local`). Reading those files back is a non-goal (§1).
+- **Activity-log daily Markdown format (first cut decided, refinable):**
+  `todaily:end-of-day` (§6.3) writes the day's `LogEntry`s + curated milestone
+  events (§5.10, §3.7) to a Markdown file (Obsidian daily-note style) and then
+  clears them from JSON. **First cut: a flat, chronological list — one entry per
+  line/block, each prefixed with its time of day** (e.g. `- 14:32 …`). Richer
+  grouping / threading can come later.
+- **`LogEntry` delete (open):** logical (`deletedAt`) vs physical delete (§3.7).
+- **Standalone Wiki (deferred):** named pages with `[[links]]` and files as the
+  source of truth (which would require two-way sync — currently a non-goal, §1).
+  For now long-form notes use each item's `wiki` field.
 
 > TODO(user): list any remaining specific dissatisfactions so they can be folded
 > into the spec before implementation.

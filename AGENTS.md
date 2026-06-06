@@ -22,6 +22,13 @@ non-trivial changes.
 > a REST `api` mode) has been **dropped** in favor of Electron + JSON. See
 > PLAN-ELECTRON.ja.md.
 
+> Scope expansion (spec'd, not yet built): Todaily is growing from a pure TODO
+> app into TODO **+ a Slack-style activity log** (a day-scoped timeline mixing
+> user notes with curated task "milestone" events) in a two-pane window; a
+> standalone Wiki is deferred (long-form notes stay in `item.wiki`). Now folded
+> into SPEC.md (§3.7, §5.10, `LogEntry` / `logs[]` / `timeline()`); the decision
+> record is in [notes/PLAN-ACTIVITY-LOG.ja.md](notes/PLAN-ACTIVITY-LOG.ja.md).
+
 > Current state (PLAN-ELECTRON Phases 1–5 done): the pure domain layer
 > ([client/domain/](client/domain/)) and the `TodoStore` abstraction
 > ([client/store/](client/store/)) exist; `App.tsx` talks only to `store`. The
