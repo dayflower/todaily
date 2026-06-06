@@ -82,7 +82,7 @@ describe("parseMessage", () => {
       expect(r.items).toHaveLength(1);
       expect(r.items[0].title).toBe("parent");
       expect(r.items[0].children).toEqual([
-        { title: "child", status: "done", detail: "" },
+        { title: "child", status: "done", tags: [], detail: "" },
       ]);
     });
 
@@ -117,6 +117,92 @@ describe("parseMessage", () => {
       );
       expect(r.items.map((i) => i.title)).toEqual(["buy milk", "call mom"]);
       expect(r.note).toBe("thinking out loud\nmore thoughts");
+    });
+  });
+
+  describe("no-space checkbox (-[status])", () => {
+    test("`-[waiting] task` is a task even without a space", () => {
+      const r = parseMessage("-[waiting] ship it");
+      expect(r.items).toHaveLength(1);
+      expect(r.items[0]).toMatchObject({ title: "ship it", status: "waiting" });
+      expect(r.note).toBeNull();
+    });
+
+    test("each bracket token works tight (`-[x]`, `*[active]`, `1.[ ]`)", () => {
+      expect(parseMessage("-[x] a").items[0]).toMatchObject({ status: "done" });
+      expect(parseMessage("*[active] b").items[0]).toMatchObject({
+        status: "active",
+      });
+      expect(parseMessage("1.[ ] c").items[0]).toMatchObject({
+        status: "inbox",
+      });
+    });
+
+    test("a tight non-status bracket stays prose (raw line kept)", () => {
+      const r = parseMessage("-[foo] bar");
+      expect(r.items).toEqual([]);
+      expect(r.note).toBe("-[foo] bar");
+    });
+
+    test("prose like `-5 degrees` is not turned into a list item", () => {
+      const r = parseMessage("-5 degrees outside");
+      expect(r.items).toEqual([]);
+      expect(r.note).toBe("-5 degrees outside");
+    });
+
+    test("nested no-space checkbox → sub-item", () => {
+      const r = parseMessage("- [ ] parent\n    -[x] child");
+      expect(r.items[0].children).toEqual([
+        { title: "child", status: "done", tags: [], detail: "" },
+      ]);
+    });
+  });
+
+  describe("#tag extraction", () => {
+    test("trailing tags are lifted out of the title", () => {
+      const r = parseMessage("- [ ] buy milk #shopping #urgent");
+      expect(r.items[0]).toMatchObject({
+        title: "buy milk",
+        tags: ["shopping", "urgent"],
+      });
+    });
+
+    test("a leading tag is lifted too, leaving the rest as the title", () => {
+      const r = parseMessage("- [active] #work prep slides");
+      expect(r.items[0]).toMatchObject({
+        title: "prep slides",
+        tags: ["work"],
+      });
+    });
+
+    test("duplicate tags are de-duplicated", () => {
+      const r = parseMessage("- [ ] a #x b #x");
+      expect(r.items[0].tags).toEqual(["x"]);
+    });
+
+    test("a task with no tags gets an empty tag list", () => {
+      expect(parseMessage("- [ ] plain").items[0].tags).toEqual([]);
+    });
+
+    test("sub-items carry their own tags", () => {
+      const r = parseMessage("- [ ] parent #p\n    - [x] child #c");
+      expect(r.items[0].tags).toEqual(["p"]);
+      expect(r.items[0].children[0]).toMatchObject({
+        title: "child",
+        tags: ["c"],
+      });
+    });
+
+    test("`#` mid-word (e.g. C#) is not a tag", () => {
+      const r = parseMessage("- [ ] learn C# basics");
+      expect(r.items[0].title).toBe("learn C# basics");
+      expect(r.items[0].tags).toEqual([]);
+    });
+
+    test("tags are not extracted from plain notes", () => {
+      const r = parseMessage("# heading-ish note");
+      expect(r.items).toEqual([]);
+      expect(r.note).toBe("# heading-ish note");
     });
   });
 

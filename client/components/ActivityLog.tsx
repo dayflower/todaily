@@ -1,0 +1,192 @@
+import { Check, Pencil, Trash2, X } from "lucide-react";
+import { forwardRef, useEffect, useRef, useState } from "react";
+import type { LogEntry, TimelineEntry } from "../domain/types";
+import { formatTime } from "../lib/visuals";
+import { Composer, type ComposerHandle } from "./Composer";
+import { MarkdownEditor } from "./MarkdownEditor";
+
+interface Props {
+  timeline: TimelineEntry[];
+  /** Open an item's detail page (system lines link to the item, SPEC §5.10). */
+  onOpenItem: (id: string) => void;
+  /** Send a composer draft (App runs the note-vs-task parse, §5.10). */
+  onSend: (markdown: string) => void;
+  /** Edit a user note (`store.editLog`). */
+  onEditLog: (id: string, body: string) => void;
+  /** Delete a user note (physical delete for the first cut, `store.removeLog`). */
+  onRemoveLog: (id: string) => void;
+}
+
+// The activity-log pane (SPEC §3.7 / §5.10): a flat, chronological timeline
+// (newest at the bottom, auto-scrolled) of user notes interleaved with curated
+// item "milestone" events, with the composer pinned at the bottom. User notes
+// are editable/deletable bubbles; system event lines are read-only and link to
+// their item. The composer's `focus()` is forwarded (App wires the global
+// quick-capture hotkey to it, SPEC §6.3).
+export const ActivityLog = forwardRef<ComposerHandle, Props>(
+  function ActivityLog(
+    { timeline, onOpenItem, onSend, onEditLog, onRemoveLog },
+    composerRef,
+  ) {
+    const scrollRef = useRef<HTMLDivElement>(null);
+
+    // Auto-scroll to the newest entry whenever the timeline grows / changes.
+    // `timeline` is a deliberate trigger dep (the body reads only the DOM node).
+    // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll on each timeline change
+    useEffect(() => {
+      const el = scrollRef.current;
+      if (el) el.scrollTop = el.scrollHeight;
+    }, [timeline]);
+
+    return (
+      <section className="flex min-h-0 flex-1 flex-col bg-slate-50">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto px-2 py-2">
+          {timeline.length === 0 ? (
+            <div className="grid h-full place-items-center text-slate-400">
+              <p className="text-sm">No activity yet.</p>
+            </div>
+          ) : (
+            <ul className="space-y-px">
+              {timeline.map((entry) =>
+                entry.kind === "log" ? (
+                  <LogBubble
+                    key={`log-${entry.entry.id}`}
+                    entry={entry.entry}
+                    onEdit={onEditLog}
+                    onRemove={onRemoveLog}
+                  />
+                ) : (
+                  <li
+                    key={`event-${entry.event.id}`}
+                    className="flex items-baseline gap-2 rounded px-2 py-0.5 text-xs hover:bg-slate-100"
+                  >
+                    <time className="w-9 shrink-0 text-right text-[11px] text-slate-400 tabular-nums">
+                      {formatTime(entry.at)}
+                    </time>
+                    <button
+                      type="button"
+                      onClick={() => onOpenItem(entry.itemId)}
+                      className="min-w-0 cursor-pointer truncate text-left text-slate-400 italic hover:text-slate-600 hover:underline"
+                      title="Open item"
+                    >
+                      {entry.text}
+                    </button>
+                  </li>
+                ),
+              )}
+            </ul>
+          )}
+        </div>
+        <Composer ref={composerRef} onSend={onSend} />
+      </section>
+    );
+  },
+);
+
+interface LogBubbleProps {
+  entry: LogEntry;
+  onEdit: (id: string, body: string) => void;
+  onRemove: (id: string) => void;
+}
+
+// A user note rendered as a dense, Slack-style line: a fixed time gutter, the
+// note text (read-only Markdown, no box), and hover-revealed edit/delete
+// actions. Editing swaps the line for an inline bordered editor seeded with the
+// body (the remount-to-clear pattern, SPEC §5.5).
+function LogBubble({ entry, onEdit, onRemove }: LogBubbleProps) {
+  const [editing, setEditing] = useState(false);
+  // Latest edited Markdown (kept in a ref so Save reads it without a stale
+  // closure). Seeded from the entry body each time editing starts.
+  const draftRef = useRef(entry.body);
+
+  const startEdit = () => {
+    draftRef.current = entry.body;
+    setEditing(true);
+  };
+
+  const save = () => {
+    const body = draftRef.current.trim();
+    // Empty edit deletes the note (Slack-style); otherwise persist the change.
+    if (body === "") onRemove(entry.id);
+    else if (body !== entry.body) onEdit(entry.id, body);
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <li className="flex items-start gap-2 px-2 py-1">
+        <time className="w-9 shrink-0 pt-1.5 text-right text-[11px] text-slate-400 tabular-nums">
+          {formatTime(entry.createdAt)}
+        </time>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <MarkdownEditor
+            key={`edit-${entry.id}`}
+            value={entry.body}
+            onChange={(md) => {
+              draftRef.current = md;
+            }}
+            onChangeDebounceMs={0}
+            placeholder="Edit note…"
+            minHeight="2rem"
+          />
+          <div className="flex gap-1.5 text-xs">
+            <button
+              type="button"
+              onClick={save}
+              className="flex cursor-pointer items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1 text-white"
+            >
+              <Check size={13} /> Save
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-slate-500 hover:bg-slate-200"
+            >
+              <X size={13} /> Cancel
+            </button>
+          </div>
+        </div>
+      </li>
+    );
+  }
+
+  return (
+    <li className="group flex items-baseline gap-2 rounded px-2 py-0.5 hover:bg-slate-100">
+      <time className="w-9 shrink-0 text-right text-[11px] text-slate-400 tabular-nums">
+        {formatTime(entry.createdAt)}
+      </time>
+      <div className="min-w-0 flex-1">
+        <MarkdownEditor
+          key={`view-${entry.id}-${entry.editedAt ?? ""}`}
+          value={entry.body}
+          editable={false}
+          bordered={false}
+          minHeight="0"
+        />
+      </div>
+      {entry.editedAt && (
+        <span className="shrink-0 text-[11px] text-slate-300 italic">
+          edited
+        </span>
+      )}
+      <span className="shrink-0 flex gap-0.5 self-start opacity-0 transition-opacity group-hover:opacity-100">
+        <button
+          type="button"
+          onClick={startEdit}
+          aria-label="Edit note"
+          className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+        >
+          <Pencil size={12} />
+        </button>
+        <button
+          type="button"
+          onClick={() => onRemove(entry.id)}
+          aria-label="Delete note"
+          className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-600"
+        >
+          <Trash2 size={12} />
+        </button>
+      </span>
+    </li>
+  );
+}

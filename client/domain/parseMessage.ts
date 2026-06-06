@@ -24,12 +24,14 @@ const STATUS_BY_BRACKET: Record<string, Status> = {
 export interface ParsedChild {
   title: string;
   status: Status;
+  tags: string[]; // `#tag` tokens lifted out of the title
   detail: string; // Markdown; deeper-than-one-level lines flattened here (§3.4)
 }
 
 export interface ParsedItem {
   title: string;
   status: Status;
+  tags: string[]; // `#tag` tokens lifted out of the title
   children: ParsedChild[]; // nested checkbox lines → sub-items
   wiki: string; // nested non-checkbox lines appended here
 }
@@ -57,14 +59,51 @@ function bracketStatus(inner: string): Status | null {
   return Object.hasOwn(STATUS_BY_BRACKET, key) ? STATUS_BY_BRACKET[key] : null;
 }
 
+// Lift `#tag` tokens (preceded by start-of-string or whitespace) out of a task
+// title; the remaining words become the title. Unicode-aware so non-ASCII tags
+// work; `C#`-style suffixes don't match (the `#` must follow whitespace/start).
+const TAG_RE = /(?:^|\s)#([\p{L}\p{N}_-]+)/gu;
+function extractTags(text: string): { title: string; tags: string[] } {
+  const tags: string[] = [];
+  const title = text
+    .replace(TAG_RE, (_m, tag: string) => {
+      tags.push(tag);
+      return " ";
+    })
+    .replace(/\s+/g, " ")
+    .trim();
+  return { title, tags: [...new Set(tags)] };
+}
+
+// A list marker with at least one space before its content ("- foo"). The
+// no-space form is only honored when a checkbox follows immediately (LIST_TIGHT_RE
+// below), so plain prose like "-5 degrees" stays prose.
 const LIST_RE = /^(\s*)(?:[-*+]|\d+\.)\s+(.*)$/;
+// A list marker glued straight onto a checkbox ("-[waiting] foo", no space).
+const LIST_TIGHT_RE = /^(\s*)(?:[-*+]|\d+\.)(\[[^\]]*\].*)$/;
 const CHECKBOX_RE = /^\[([^\]]*)\]\s*(.*)$/;
 const LEADING_WS_RE = /^(\s*)(.*)$/;
 
 type Token =
   | { kind: "blank" }
-  | { kind: "task"; indent: number; title: string; status: Status }
+  | {
+      kind: "task";
+      indent: number;
+      title: string;
+      status: Status;
+      tags: string[];
+    }
   | { kind: "text"; indent: number; text: string };
+
+// Try to read `content` as a checkbox task at `indent`; null if it isn't one.
+function asTask(indent: number, content: string): Token | null {
+  const box = CHECKBOX_RE.exec(content);
+  if (!box) return null;
+  const status = bracketStatus(box[1]);
+  if (status === null) return null;
+  const { title, tags } = extractTags(box[2]);
+  return { kind: "task", indent, title, status, tags };
+}
 
 function classify(line: string): Token {
   if (line.trim() === "") return { kind: "blank" };
@@ -73,15 +112,18 @@ function classify(line: string): Token {
   if (list) {
     const indent = indentWidth(list[1]);
     const content = list[2];
-    const box = CHECKBOX_RE.exec(content);
-    if (box) {
-      const status = bracketStatus(box[1]);
-      if (status !== null) {
-        return { kind: "task", indent, title: box[2].trim(), status };
-      }
-    }
+    const task = asTask(indent, content);
+    if (task) return task;
     // A non-task list item ("- foo", "- [bar] baz") is treated as plain text.
     return { kind: "text", indent, text: content.trim() };
+  }
+
+  // No-space checkbox ("-[waiting] foo"): a task only when the bracket is a
+  // valid status token; otherwise fall through so the raw line stays prose.
+  const tight = LIST_TIGHT_RE.exec(line);
+  if (tight) {
+    const task = asTask(indentWidth(tight[1]), tight[2]);
+    if (task) return task;
   }
 
   const m = LEADING_WS_RE.exec(line) as RegExpExecArray;
@@ -91,12 +133,14 @@ function classify(line: string): Token {
 interface ChildBuilder {
   title: string;
   status: Status;
+  tags: string[];
   detail: string[];
 }
 
 interface ItemBuilder {
   title: string;
   status: Status;
+  tags: string[];
   children: ChildBuilder[];
   wiki: string[];
 }
@@ -120,6 +164,7 @@ export function parseMessage(markdown: string): ParsedDraft {
       currentItem = {
         title: tok.title,
         status: tok.status,
+        tags: tok.tags,
         children: [],
         wiki: [],
       };
@@ -142,7 +187,12 @@ export function parseMessage(markdown: string): ParsedDraft {
 
     if (tok.kind === "task" && tok.indent <= level1Indent) {
       // Level-1 nested checkbox → a sub-item.
-      currentChild = { title: tok.title, status: tok.status, detail: [] };
+      currentChild = {
+        title: tok.title,
+        status: tok.status,
+        tags: tok.tags,
+        detail: [],
+      };
       currentItem.children.push(currentChild);
       continue;
     }
@@ -160,10 +210,12 @@ export function parseMessage(markdown: string): ParsedDraft {
   const built: ParsedItem[] = items.map((it) => ({
     title: it.title,
     status: it.status,
+    tags: it.tags,
     wiki: it.wiki.join("\n"),
     children: it.children.map((c) => ({
       title: c.title,
       status: c.status,
+      tags: c.tags,
       detail: c.detail.join("\n"),
     })),
   }));

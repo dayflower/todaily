@@ -31,6 +31,7 @@ import CodeHighlightingPlugin, {
   type PrismLanguages,
 } from "./plugins/CodeHighlightingPlugin";
 import ControlledValuePlugin from "./plugins/ControlledValuePlugin";
+import EnterKeyPlugin from "./plugins/EnterKeyPlugin";
 import HorizontalRulePlugin from "./plugins/HorizontalRulePlugin";
 import InitialValuePlugin from "./plugins/InitialValuePlugin";
 import ListBehaviorPlugin from "./plugins/ListBehaviorPlugin";
@@ -98,6 +99,14 @@ export interface LexicalMarkdownEditorProps {
    * markdown shortcuts. Defaults to `true`.
    */
   editable?: boolean;
+  /**
+   * Optional host hook to intercept Enter before the built-in list/markdown
+   * behaviors. Return `true` to consume the event (suppress the default
+   * newline / list split), `false` to let Lexical handle it. Inspect
+   * `event.shiftKey` for Shift+Enter. Memoize the callback so the underlying
+   * command registration is stable.
+   */
+  onEnter?: (event: KeyboardEvent | null) => boolean;
 }
 
 export default function LexicalMarkdownEditor({
@@ -117,6 +126,7 @@ export default function LexicalMarkdownEditor({
   features,
   blockquoteExitOnEmptyEnter = true,
   editable = true,
+  onEnter,
 }: LexicalMarkdownEditorProps) {
   const resolvedFeatures = useMemo(
     () => resolveMarkdownFeatures(features),
@@ -177,6 +187,7 @@ export default function LexicalMarkdownEditor({
           ErrorBoundary={LexicalErrorBoundary}
         />
         {editable && <HistoryPlugin />}
+        {editable && onEnter && <EnterKeyPlugin onEnter={onEnter} />}
         {resolvedFeatures.list && <ListPlugin />}
         {resolvedFeatures.blockquote && resolvedFeatures.list && (
           <ListBehaviorPlugin />

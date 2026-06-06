@@ -1,11 +1,15 @@
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./index.css";
+import { ActivityLog } from "./components/ActivityLog";
 import { ArchivedView } from "./components/ArchivedView";
+import type { ComposerHandle } from "./components/Composer";
 import { DetailPage } from "./components/DetailPage";
 import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
 import { ListView } from "./components/ListView";
 import { Toolbar } from "./components/Toolbar";
+import { parseMessage } from "./domain/parseMessage";
 import {
   applyFilters,
   archivedItems,
@@ -21,6 +25,7 @@ import type {
   NewItem,
   Size,
   Status,
+  TimelineEntry,
   View,
 } from "./domain/types";
 import { newString } from "./lib/hqid7";
@@ -43,6 +48,12 @@ function navigate(hash: string) {
 
 export function App() {
   const [items, setItems] = useState<Item[]>([]);
+  // The merged, day-scoped activity-log timeline (user notes + curated item
+  // events, SPEC §3.7 / §5.10). Loaded on mount and refreshed after sends, item
+  // mutations that surface as system messages, and main-initiated changes.
+  const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
+  // Collapse the TODO board so the activity log gets full height (SPEC §5.10).
+  const [boardCollapsed, setBoardCollapsed] = useState(false);
   // The store is genuinely async in `ipc` mode (round-trips to main), so the
   // first load has a real loading state; failures surface as a transient toast.
   const [loading, setLoading] = useState(true);
@@ -50,11 +61,11 @@ export function App() {
     text: string;
     tone: "info" | "error";
   } | null>(null);
-  // The quick-capture input lives in the Toolbar; the global hotkey focuses it
-  // (SPEC §6.3). `pendingCapture` defers the focus until the board (and thus the
-  // Toolbar) is actually rendered after the hotkey navigates back from a detail
-  // page or the loading state.
-  const quickCaptureRef = useRef<HTMLInputElement>(null);
+  // The composer is the single capture surface (SPEC §5.10); the global hotkey
+  // focuses it (SPEC §6.3). `pendingCapture` defers the focus until the board
+  // (and thus the composer) is rendered after the hotkey navigates back from a
+  // detail page or the loading state.
+  const composerRef = useRef<ComposerHandle>(null);
   const [pendingCapture, setPendingCapture] = useState(false);
   // A live mirror of `items` so mutators can read the current record without a
   // stale closure, and capture a precise snapshot for optimistic rollback.
@@ -72,13 +83,17 @@ export function App() {
     [],
   );
 
-  // Pull the full dataset from the store into state — used for the initial load
-  // and to re-sync after a main-initiated mutation (SPEC §4.4).
+  // Pull the full dataset (items + timeline) from the store into state — used
+  // for the initial load and to re-sync after a main-initiated mutation (SPEC
+  // §4.4). The timeline is folded in here so end-of-day / archive-done broadcasts
+  // refresh it too.
   const refresh = useCallback(
     () =>
-      store
-        .list()
-        .then(setItems)
+      Promise.all([store.list(), store.timeline()])
+        .then(([loaded, tl]) => {
+          setItems(loaded);
+          setTimeline(tl);
+        })
         .catch((err) => {
           console.error("Todaily: load failed", err);
           notify("Failed to load tasks.", "error");
@@ -86,12 +101,25 @@ export function App() {
     [notify],
   );
 
+  // Refresh only the timeline (cheap, single-user) after an optimistic item
+  // mutation that may surface as a curated system message (create / done /
+  // archive / delete), without clobbering the optimistic `items` state.
+  const refreshTimeline = useCallback(
+    () =>
+      store
+        .timeline()
+        .then(setTimeline)
+        .catch((err) => console.error("Todaily: timeline load failed", err)),
+    [],
+  );
+
   // Respond to the global quick-capture hotkey (SPEC §6.3): show the active
-  // board (leaving the detail page / Archived view) and flag the quick-capture
-  // input to be focused once it has rendered.
+  // board (leaving the detail page / Archived view) and flag the composer — the
+  // single capture surface (SPEC §5.10) — to be focused once it has rendered.
   const focusCapture = useCallback(() => {
     navigate("#/");
     setArchived(false);
+    setBoardCollapsed(false);
     setPendingCapture(true);
   }, []);
 
@@ -102,10 +130,11 @@ export function App() {
   // no-ops; with IpcStore they listen on store-changed / focus-capture.
   useEffect(() => {
     let alive = true;
-    store.list().then(
-      (loaded) => {
+    Promise.all([store.list(), store.timeline()]).then(
+      ([loaded, tl]) => {
         if (!alive) return;
         setItems(loaded);
+        setTimeline(tl);
         setLoading(false);
       },
       (err) => {
@@ -160,10 +189,11 @@ export function App() {
     : null;
 
   // Once the board is showing (not loading, not on a detail page), honor a
-  // pending quick-capture focus request from the global hotkey (SPEC §6.3).
+  // pending quick-capture focus request from the global hotkey by focusing the
+  // composer (SPEC §6.3 / §5.10).
   useEffect(() => {
     if (!pendingCapture || loading || detailId) return;
-    quickCaptureRef.current?.focus();
+    composerRef.current?.focus();
     setPendingCapture(false);
   }, [pendingCapture, loading, detailId]);
 
@@ -180,18 +210,21 @@ export function App() {
       );
       store
         .update(id, change)
-        .then((authoritative) =>
+        .then((authoritative) => {
           setItems((prev) =>
             prev.map((it) => (it.id === id ? authoritative : it)),
-          ),
-        )
+          );
+          // A status→done or horizon→archived change surfaces as a curated
+          // system message, so re-sync the timeline (SPEC §3.5 / §5.10).
+          void refreshTimeline();
+        })
         .catch((err) => {
           console.error("Todaily: update failed — rolling back", err);
           setItems((prev) => prev.map((it) => (it.id === id ? prevItem : it)));
           notify("Change failed — reverted.", "error");
         });
     },
-    [notify],
+    [notify, refreshTimeline],
   );
 
   const changeStatus = useCallback(
@@ -218,19 +251,8 @@ export function App() {
     [patch],
   );
 
-  // Manual end-of-day archive (SPEC §5.1): move all done items to the archived
-  // horizon in the store, then re-sync. In `ipc` mode main also pushes a
-  // store-changed (which re-syncs too) — both paths land on store.list(), so
-  // the redundant refresh is harmless and keeps the in-memory store working.
-  const archiveDone = useCallback(() => {
-    store
-      .archiveDone()
-      .then(() => refresh())
-      .catch((err) => {
-        console.error("Todaily: archive-done failed", err);
-        notify("Archive failed.", "error");
-      });
-  }, [refresh, notify]);
+  // Archiving done items is no longer a standalone action — it's folded into
+  // `endOfDay` below (the Archive-done button was removed, SPEC §5.1 / §5.10).
 
   // One-way export to disk (SPEC §8). `ipc`-only — resolves to null elsewhere.
   const exportAll = useCallback(() => {
@@ -248,6 +270,31 @@ export function App() {
         notify("Export failed.", "error");
       });
   }, [notify]);
+
+  // Manual end-of-day (SPEC §3.7 / §5.10 / §5.1): export today's notes + curated
+  // events to a daily-Markdown file, clear the day's `logs`, and archive all done
+  // items in one action (the standalone Archive-done button folded in here). In
+  // `ipc` mode a null summary means the folder dialog was cancelled — nothing was
+  // exported or cleared, so leave done items alone too. Main also broadcasts
+  // store-changed (which re-syncs); the refresh here also covers no-filesystem
+  // modes where logs are cleared but no file is written.
+  const endOfDay = useCallback(() => {
+    store
+      .endOfDay()
+      .then(async (summary) => {
+        if (summary) {
+          await store.archiveDone();
+          notify(
+            `Exported the day's log to ${summary.dir}; archived done items.`,
+          );
+        }
+        return refresh();
+      })
+      .catch((err) => {
+        console.error("Todaily: end-of-day failed", err);
+        notify("End of day failed.", "error");
+      });
+  }, [refresh, notify]);
 
   const changeSize = useCallback(
     (id: string, size: Size) => patch(id, { size }),
@@ -326,36 +373,95 @@ export function App() {
     [patch],
   );
 
-  // Quick capture (SPEC §8): create a top-level task in the current horizon. The
-  // store mints the id and stamps timestamps (SPEC §4.1), so the renderer sends a
-  // bare NewItem and appends the authoritative Item it returns. Archived isn't a
-  // valid target for a new task, so fall back to Today.
-  const createItem = useCallback(
-    (title: string) => {
-      const trimmed = title.trim();
-      if (!trimmed) return;
-      const draft: NewItem = {
-        title: trimmed,
+  // Composer send pipeline (SPEC §5.10): parse the Markdown draft into TODO
+  // item(s) and/or a note, then dispatch — `store.create` per parsed item (and
+  // its sub-items, fixed to the Today horizon) and `store.appendLog` for the
+  // top-level note. The store mints ids / timestamps (SPEC §4.1). A full refresh
+  // afterward picks up the new items and the `created` system messages; the
+  // consumed checkbox lines are *not* shown as note bubbles (§5.10).
+  const onSend = useCallback(
+    async (markdown: string) => {
+      const parsed = parseMessage(markdown);
+      // Defaults for the store-owned `NewItem` shape; the parse fills title /
+      // status / sub-content, everything new lands on Today.
+      const draftOf = (
+        over: Partial<NewItem> & { title: string; status: Status },
+      ): NewItem => ({
         detail: "",
         wiki: "",
         comments: [],
-        status: "inbox",
-        horizon: horizon === "archived" ? "today" : horizon,
+        horizon: "today",
         archivedAt: null,
         starred: false,
         size: null,
         tags: [],
         parentId: null,
-      };
+        ...over,
+      });
+      try {
+        for (const item of parsed.items) {
+          const created = await store.create(
+            draftOf({
+              title: item.title,
+              status: item.status,
+              tags: item.tags,
+              wiki: item.wiki,
+            }),
+          );
+          for (const child of item.children) {
+            await store.create(
+              draftOf({
+                title: child.title,
+                status: child.status,
+                tags: child.tags,
+                detail: child.detail,
+                parentId: created.id,
+              }),
+            );
+          }
+        }
+        if (parsed.note) await store.appendLog(parsed.note);
+        await refresh();
+      } catch (err) {
+        console.error("Todaily: send failed", err);
+        notify("Could not send.", "error");
+        await refresh();
+      }
+    },
+    [refresh, notify],
+  );
+
+  // Activity-log note edits (SPEC §5.10). `editLog`/`removeLog` are their own
+  // stream (no ItemEvents), so only the timeline needs re-syncing.
+  const editNote = useCallback(
+    (id: string, body: string) => {
       store
-        .create(draft)
-        .then((created) => setItems((prev) => [...prev, created]))
+        .editLog(id, body)
+        .then(() => {
+          void refreshTimeline();
+          // Return focus to the composer (the single capture surface) so the
+          // user keeps typing where new entries land.
+          composerRef.current?.focus();
+        })
         .catch((err) => {
-          console.error("Todaily: create failed", err);
-          notify("Could not add task.", "error");
+          console.error("Todaily: edit note failed", err);
+          notify("Could not edit note.", "error");
         });
     },
-    [horizon, notify],
+    [refreshTimeline, notify],
+  );
+
+  const removeNote = useCallback(
+    (id: string) => {
+      store
+        .removeLog(id)
+        .then(() => refreshTimeline())
+        .catch((err) => {
+          console.error("Todaily: delete note failed", err);
+          notify("Could not delete note.", "error");
+        });
+    },
+    [refreshTimeline, notify],
   );
 
   // Remove an item and any of its sub-todos.
@@ -364,13 +470,17 @@ export function App() {
       const snapshot = itemsRef.current;
       setItems((prev) => prev.filter((x) => x.id !== id && x.parentId !== id));
       // The store cascades to sub-todos; the snapshot restores all of them.
-      store.remove(id).catch((err) => {
-        console.error("Todaily: remove failed — rolling back", err);
-        setItems(snapshot);
-        notify("Delete failed — reverted.", "error");
-      });
+      store
+        .remove(id)
+        // A delete surfaces as a curated `deleted` system message (§3.5).
+        .then(() => refreshTimeline())
+        .catch((err) => {
+          console.error("Todaily: remove failed — rolling back", err);
+          setItems(snapshot);
+          notify("Delete failed — reverted.", "error");
+        });
     },
-    [notify],
+    [notify, refreshTimeline],
   );
 
   // Reposition an item next to its new neighbors, optionally changing a field
@@ -413,13 +523,17 @@ export function App() {
             ),
         );
       }
-      Promise.all(writes).catch((err) => {
-        console.error("Todaily: move failed — rolling back", err);
-        setItems(snapshot);
-        notify("Move failed — reverted.", "error");
-      });
+      Promise.all(writes)
+        // A drop into the `done` status or the `archived` horizon surfaces as a
+        // curated system message (§3.5).
+        .then(() => refreshTimeline())
+        .catch((err) => {
+          console.error("Todaily: move failed — rolling back", err);
+          setItems(snapshot);
+          notify("Move failed — reverted.", "error");
+        });
     },
-    [notify],
+    [notify, refreshTimeline],
   );
 
   // Move a card to a new status, positioned next to its new neighbors.
@@ -500,6 +614,16 @@ export function App() {
   const subStats = useMemo(() => childStats(items), [items]);
   const subItems = useMemo(() => childMap(items), [items]);
 
+  // One-line board summary shown on the collapse handle (SPEC §5.10) — active
+  // (non-archived) item count and how many are done.
+  const boardSummary = useMemo(() => {
+    const active = items.filter((it) => it.horizon !== "archived");
+    return {
+      total: active.length,
+      done: active.filter((it) => it.status === "done").length,
+    };
+  }, [items]);
+
   const detailItem = items.find((x) => x.id === detailId) ?? null;
 
   // A fixed transient notification, shared across the loading / detail / board
@@ -563,6 +687,9 @@ export function App() {
   }
 
   // Board --------------------------------------------------------------------
+  // Two-pane shell (SPEC §5.10): the (collapsible) TODO board sits over the
+  // activity log. The composer is hosted by ActivityLog; the global hotkey
+  // focuses it via `composerRef`.
   return (
     <div className="flex h-screen flex-col bg-white text-slate-800">
       <Toolbar
@@ -574,67 +701,96 @@ export function App() {
         onFilters={setFilters}
         archived={archived}
         onToggleArchived={() => setArchived((a) => !a)}
-        onArchiveDone={archiveDone}
         onExport={exportAll}
-        onCreate={createItem}
-        quickCaptureRef={quickCaptureRef}
+        onEndOfDay={endOfDay}
       />
 
-      <main className="flex-1 overflow-y-auto">
-        {!archived && items.length === 0 ? (
-          // Empty store (a fresh `ipc` install starts with no items) — SPEC §8.
-          <div className="grid h-full place-items-center text-slate-400">
-            <p className="text-sm">No tasks yet.</p>
-          </div>
-        ) : archived ? (
-          <ArchivedView
-            items={archivedList}
-            onOpen={openDetail}
-            onRestore={restoreItem}
-          />
-        ) : view === "list" ? (
-          <ListView
-            items={boardItems}
-            expanded={expanded}
-            subStats={subStats}
-            subItems={subItems}
-            onToggleExpand={toggleExpand}
-            onOpen={openDetail}
-            onRename={renameItem}
-            onToggleDone={toggleDone}
-            onChangeStatus={changeStatus}
-            onChangeHorizon={changeHorizon}
-            onChangeSize={changeSize}
-            onToggleStar={toggleStar}
-            onDelete={deleteItem}
-            onArchive={archiveItem}
-            onReorder={reorder}
-          />
-        ) : view === "kanban" ? (
-          <KanbanView
-            items={boardItems}
-            subStats={subStats}
-            subItems={subItems}
-            onOpen={openDetail}
-            onChangeStatus={changeStatus}
-            onChangeSize={changeSize}
-            onToggleStar={toggleStar}
-            onMoveCard={moveCard}
-          />
+      {!boardCollapsed && (
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          {!archived && items.length === 0 ? (
+            // Empty store (a fresh `ipc` install starts with no items) — SPEC §8.
+            <div className="grid h-full place-items-center text-slate-400">
+              <p className="text-sm">No tasks yet.</p>
+            </div>
+          ) : archived ? (
+            <ArchivedView
+              items={archivedList}
+              onOpen={openDetail}
+              onRestore={restoreItem}
+            />
+          ) : view === "list" ? (
+            <ListView
+              items={boardItems}
+              expanded={expanded}
+              subStats={subStats}
+              subItems={subItems}
+              onToggleExpand={toggleExpand}
+              onOpen={openDetail}
+              onRename={renameItem}
+              onToggleDone={toggleDone}
+              onChangeStatus={changeStatus}
+              onChangeHorizon={changeHorizon}
+              onChangeSize={changeSize}
+              onToggleStar={toggleStar}
+              onDelete={deleteItem}
+              onArchive={archiveItem}
+              onReorder={reorder}
+            />
+          ) : view === "kanban" ? (
+            <KanbanView
+              items={boardItems}
+              subStats={subStats}
+              subItems={subItems}
+              onOpen={openDetail}
+              onChangeStatus={changeStatus}
+              onChangeSize={changeSize}
+              onToggleStar={toggleStar}
+              onMoveCard={moveCard}
+            />
+          ) : (
+            <HorizonView
+              items={boardItems}
+              subStats={subStats}
+              subItems={subItems}
+              onOpen={openDetail}
+              onChangeStatus={changeStatus}
+              onChangeSize={changeSize}
+              onToggleStar={toggleStar}
+              onToggleDone={toggleDone}
+              onMoveHorizon={moveHorizon}
+            />
+          )}
+        </main>
+      )}
+
+      {/* Collapse handle for the TODO pane (SPEC §5.10): collapsed, the board
+          hides and the one-line summary stands in so the log gets full height. */}
+      <button
+        type="button"
+        onClick={() => setBoardCollapsed((c) => !c)}
+        aria-expanded={!boardCollapsed}
+        className="flex w-full items-center gap-2 border-slate-200 border-y bg-slate-50 px-4 py-1 text-slate-500 text-xs hover:bg-slate-100"
+      >
+        {boardCollapsed ? (
+          <ChevronRight size={14} />
         ) : (
-          <HorizonView
-            items={boardItems}
-            subStats={subStats}
-            subItems={subItems}
-            onOpen={openDetail}
-            onChangeStatus={changeStatus}
-            onChangeSize={changeSize}
-            onToggleStar={toggleStar}
-            onToggleDone={toggleDone}
-            onMoveHorizon={moveHorizon}
-          />
+          <ChevronDown size={14} />
         )}
-      </main>
+        <span className="font-medium">Tasks</span>
+        <span className="text-slate-400">
+          {boardSummary.total} item{boardSummary.total === 1 ? "" : "s"} ·{" "}
+          {boardSummary.done} done
+        </span>
+      </button>
+
+      <ActivityLog
+        ref={composerRef}
+        timeline={timeline}
+        onOpenItem={openDetail}
+        onSend={onSend}
+        onEditLog={editNote}
+        onRemoveLog={removeNote}
+      />
       {toastEl}
     </div>
   );

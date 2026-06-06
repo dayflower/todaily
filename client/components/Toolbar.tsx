@@ -1,5 +1,4 @@
-import { Archive, ArchiveX, Plus, Upload } from "lucide-react";
-import { type RefObject, useState } from "react";
+import { Archive, CalendarCheck, Upload } from "lucide-react";
 import type { Filters } from "../domain/selectors";
 import {
   HORIZON_LABEL,
@@ -24,14 +23,13 @@ interface Props {
   /** Whether the read-only Archived view is active. */
   archived: boolean;
   onToggleArchived: () => void;
-  /** Manual end-of-day archive of all `done` items (SPEC §5.1 / §8). */
-  onArchiveDone: () => void;
   /** One-way export of the current items to disk (SPEC §8). */
   onExport: () => void;
-  /** Create a new top-level task from the quick-capture input (SPEC §8). */
-  onCreate: (title: string) => void;
-  /** The quick-capture input, focused by the global hotkey (SPEC §6.3). */
-  quickCaptureRef: RefObject<HTMLInputElement | null>;
+  /**
+   * End-of-day (SPEC §5.10 / §5.1): export the day's activity log, clear it, and
+   * archive all done items (the former standalone Archive-done is folded in).
+   */
+  onEndOfDay: () => void;
 }
 
 export function Toolbar({
@@ -43,45 +41,14 @@ export function Toolbar({
   onFilters,
   archived,
   onToggleArchived,
-  onArchiveDone,
   onExport,
-  onCreate,
-  quickCaptureRef,
+  onEndOfDay,
 }: Props) {
-  // Quick-capture input is uncontrolled-by-App: it owns its draft and clears on
-  // submit, so a created item doesn't echo back into the field.
-  const [draft, setDraft] = useState("");
-  const submitDraft = () => {
-    const title = draft.trim();
-    if (!title) return;
-    onCreate(title);
-    setDraft("");
-  };
+  // Task capture now lives in the activity-log composer (SPEC §5.10), so the
+  // toolbar no longer owns a quick-capture input.
   return (
     <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-2 backdrop-blur">
       <span className="font-bold text-slate-800">Todaily</span>
-
-      {/* Quick capture — type a title and press Enter to create a top-level task
-          in the current horizon. The global hotkey focuses this input (SPEC §6.3,
-          §8 "where to add a new item"). */}
-      <div className="relative">
-        <Plus
-          size={14}
-          className="-translate-y-1/2 pointer-events-none absolute top-1/2 left-2 text-slate-400"
-        />
-        <input
-          ref={quickCaptureRef}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") submitDraft();
-            else if (e.key === "Escape") setDraft("");
-          }}
-          placeholder="Add a task…"
-          aria-label="Add a task"
-          className="w-48 rounded-lg border border-slate-200 py-1 pr-3 pl-7 text-sm focus:border-blue-300 focus:outline-none"
-        />
-      </div>
 
       {/* horizon selector — Today / Week / Someday and Archived form one
           mutually-exclusive selection (the Archived toggle lives in the right
@@ -146,17 +113,18 @@ export function Toolbar({
       </div>
 
       <div className="ml-auto flex items-center gap-2">
-        {/* Actions (SPEC §5.1): manual end-of-day archive of done items, and a
-            one-way export to disk. Export is a no-op outside `ipc` mode. */}
+        {/* End of day (SPEC §5.10 / §5.1): export today's activity log to a
+            daily-note Markdown file, clear it, and archive all done items.
+            `ipc`-only — a no-op notice elsewhere. */}
         <button
           type="button"
-          onClick={onArchiveDone}
-          aria-label="Archive done"
-          title="Archive done items"
+          onClick={onEndOfDay}
+          aria-label="End of day"
+          title="Export the day's log, then clear it and archive done items"
           className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-sm text-slate-500 hover:bg-slate-100"
         >
-          <ArchiveX size={16} />
-          <span>Archive done</span>
+          <CalendarCheck size={16} />
+          <span>End of day</span>
         </button>
         <button
           type="button"

@@ -62,6 +62,21 @@ interface Props {
   editable?: boolean;
   placeholder?: string;
   minHeight?: string;
+  /**
+   * Intercept Enter (return `true` to consume it). Used by the activity-log
+   * composer for Enter-to-send (PLAN-ACTIVITY D1).
+   */
+  onEnter?: (event: KeyboardEvent | null) => boolean;
+  /**
+   * Debounce window in ms for `onChange`. The composer passes `0` so the latest
+   * Markdown is available synchronously when Enter fires.
+   */
+  onChangeDebounceMs?: number;
+  /**
+   * Wrap the editor in the bordered, padded box. Default `true`; the activity
+   * log passes `false` to render notes as bare, dense text (PLAN-ACTIVITY D2).
+   */
+  bordered?: boolean;
 }
 
 // Thin adapter over the vendored etude-lexical-markdown editor
@@ -78,6 +93,9 @@ export function MarkdownEditor({
   editable = true,
   placeholder = "",
   minHeight = "6rem",
+  onEnter,
+  onChangeDebounceMs,
+  bordered = true,
 }: Props) {
   const contentEditableProps = useMemo(
     () => ({ style: { minHeight } }),
@@ -85,7 +103,13 @@ export function MarkdownEditor({
   );
 
   return (
-    <div className="relative rounded border border-slate-200 px-3 py-2 text-sm text-slate-700 focus-within:border-blue-300">
+    <div
+      className={
+        bordered
+          ? "relative rounded border border-slate-200 px-3 py-2 text-sm text-slate-700 focus-within:border-blue-300"
+          : "relative text-sm text-slate-700"
+      }
+    >
       <LexicalMarkdownEditor
         value={value}
         onChange={onChange ?? noop}
@@ -95,6 +119,8 @@ export function MarkdownEditor({
         prismLanguages={PRISM_LANGUAGES}
         className="outline-none lexical-md__content"
         contentEditableProps={contentEditableProps}
+        onEnter={onEnter}
+        onChangeDebounceMs={onChangeDebounceMs}
         ariaPlaceholder={placeholder}
         placeholder={
           placeholder ? (

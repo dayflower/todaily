@@ -74,6 +74,13 @@ export function formatDate(iso: string): string {
   return iso.slice(0, 16).replace("T", " ");
 }
 
+// Time of day to the minute, e.g. "12:22". The activity-log timeline prefixes
+// each entry with this (PLAN-ACTIVITY D2). Slices the ISO directly like
+// `formatDate`, so it stays timezone-stable.
+export function formatTime(iso: string): string {
+  return iso.slice(11, 16);
+}
+
 // First line of a task's detail, plus whether any further non-blank lines
 // follow. List previews surface only this one line (collapsing the rest to an
 // ellipsis), nudging the user to keep detail short and move long content to the
