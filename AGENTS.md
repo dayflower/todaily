@@ -9,21 +9,31 @@ orthogonal axes: **status** (Inbox → Active → Focus → Waiting → Done) an
 **horizon** (Today / Week / Someday), shown through two interchangeable board
 views (List / Kanban) plus a full-page detail view.
 
-The same UI is meant to run against two storage backends behind one abstraction:
-a SQLite-backed bun server (primary) and `localStorage` (static demo, GitHub
-Pages). The full design is in [notes/SPEC.md](notes/SPEC.md), which is the
-canonical specification — read it before making non-trivial changes.
+The target architecture is an **Electron desktop app**: the React renderer talks
+to the Electron main process (which persists to a **JSON file**) through one
+storage abstraction (`ipc` mode). An optional `localStorage` static demo
+(`local` mode, GitHub Pages) is currently spec'd out. The full design is in
+[notes/SPEC.md](notes/SPEC.md) (canonical); the migration rationale and the
+main/preload/renderer split are in
+[notes/PLAN-ELECTRON.ja.md](notes/PLAN-ELECTRON.ja.md). Read both before
+non-trivial changes.
+
+> Direction change: an earlier plan (a SQLite-backed bun server as primary, plus
+> a REST `api` mode) has been **dropped** in favor of Electron + JSON. See
+> PLAN-ELECTRON.ja.md.
 
 > Current state: the code under [client/](client/) is a **throwaway UX
-> prototype** with in-memory dummy data ([client/mock/](client/mock/)). It
-> defines the intended look and interactions. The storage abstraction
-> (`client/store/`, `client/domain/`, `server/db.ts`, `server/items.ts`)
-> described in the spec does **not** exist yet.
+> prototype** with in-memory dummy data ([client/mock/](client/mock/)), still
+> served by the old Bun setup. It defines the intended look and interactions.
+> The storage abstraction (`client/store/`, `client/domain/` /`shared/`, and the
+> `electron/main/` service) described in the spec does **not** exist yet.
 
 ## Tech stack
 
 - **Runtime / bundler:** [Bun](https://bun.sh) (server, build, and package
-  manager). SQLite via `bun:sqlite` (planned).
+  manager) in the current prototype. **Planned:** Electron app built with
+  `electron-vite` (renderer keeps Vite HMR), persisting to a JSON file in the
+  main process — no SQLite. See PLAN-ELECTRON.ja.md.
 - **UI:** React 19, Tailwind CSS v4 (`bun-plugin-tailwind`), `lucide-react`
   icons.
 - **Drag & drop:** `@dnd-kit/*`.
@@ -47,7 +57,9 @@ bunx biome check --write   # apply lint/format fixes
 ```
 
 - `bun run build` defaults to the server-less demo (`TODAILY_STORAGE=local`).
-  Pass `TODAILY_STORAGE=api` to build the server-backed client.
+  Pass `TODAILY_STORAGE=api` for the server-backed client. (These reflect the
+  current Bun prototype; the `api` mode and bun server are slated for removal in
+  the Electron migration — see PLAN-ELECTRON.ja.md.)
 - TypeScript is `noEmit`; Bun runs/bundles `.ts`/`.tsx` directly.
 
 ## Layout

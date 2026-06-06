@@ -22,17 +22,23 @@ prototype to a real, persisted app.
 **Goals**
 
 - Single-user, local-first personal task manager.
-- Same UI runs against two storage backends behind one abstraction:
-  - **Primary: SQLite** via a bun server + REST API (`bun:sqlite`).
-  - **Demo: `localStorage`**, fully static, deployable to GitHub Pages (no server).
+- Ships as an **Electron desktop app**; the renderer talks to the main process
+  through a single storage abstraction.
+  - **Primary: a JSON file** on disk, owned by the Electron main process
+    (`ipc` mode).
+  - **Demo (optional, currently spec'd out): `localStorage`**, fully static,
+    deployable to GitHub Pages (`local` mode). Cheap to revive because it shares
+    the JSON blob shape — see §4.3 / §6.4.
 - Mouse-first interaction; full keyboard control added later.
+- Native desktop integration (global-hotkey quick-capture, tray, notifications).
 - Track **when** things change (full-field audit history).
 
 **Non-goals (for now)**
 
 - Multi-user, accounts, real-time sync, sharing.
-- Sync/migration *between* the SQLite and localStorage modes (each mode owns its
-  own data).
+- Sync/migration *between* storage modes (each mode owns its own data).
+- Two-way reconciliation with externally-edited files; export to Obsidian / AI
+  agents is **one-way** for now (§6.2 note, §8).
 - Mobile/touch-optimized drag & drop.
 - Arbitrary sub-todo nesting (single level only — see §3.4).
 
@@ -202,8 +208,9 @@ export interface TodoStore {
 }
 ```
 
-- All methods are `async` so both backends share one calling convention (the API
-  store is genuinely async; the localStorage store resolves immediately).
+- All methods are `async` so every backend shares one calling convention (the
+  `ipc` store is genuinely async — it round-trips to the Electron main process;
+  the localStorage store resolves immediately).
 - `update` takes a partial patch; the store computes the diff for events.
 - `NewItem` = `Item` minus server-assigned fields (`id`, `createdAt`,
   `updatedAt`, `sortOrder` may be assigned by the store).
@@ -214,15 +221,17 @@ export interface TodoStore {
 client/store/
   index.ts        // selectStore(): TodoStore  — picks impl from build flag
   types.ts        // Item, ItemEvent, NewItem, TodoStore
-  apiStore.ts     // ApiStore   → fetch() → bun server → bun:sqlite
-  localStore.ts   // LocalStore → window.localStorage
+  ipcStore.ts     // IpcStore   → window.todaily → Electron main → JSON file
+  localStore.ts   // LocalStore → window.localStorage (demo only; spec'd out)
 ```
 
-- **`ApiStore`** translates each method into a `fetch` against the REST API
-  (§6.3). The server owns diffing/events/transactions.
+- **`IpcStore`** translates each method into a `window.todaily.*` call exposed by
+  the preload bridge, which `ipcRenderer.invoke`s the Electron main process
+  (§6.3). Main owns persistence, diffing, events, and atomic writes.
 - **`LocalStore`** keeps the whole dataset in a namespaced localStorage key,
-  does the diff/event-append in JS, and persists synchronously. Pure
-  client-side → works on GitHub Pages.
+  reuses the shared `domain/` diff/event-append logic in JS, and persists
+  synchronously. Pure client-side → works on GitHub Pages. **Currently spec'd
+  out** (§4.3).
 
 ### 4.3 Mode selection
 
@@ -230,24 +239,32 @@ A build-time constant selects the implementation; no runtime branching cost.
 
 ```ts
 // client/store/index.ts
-const MODE = import.meta.env.TODAILY_STORAGE ?? "api"; // "api" | "local"
+const MODE = import.meta.env.TODAILY_STORAGE ?? "ipc"; // "ipc" | "local"
 export const store: TodoStore =
-  MODE === "local" ? new LocalStore() : new ApiStore("/api");
+  MODE === "local" ? new LocalStore() : new IpcStore();
 ```
 
-- Dev / server build → `api`.
+- Electron app build → `ipc` (default). Talks to main via `window.todaily`.
 - Demo / GitHub Pages build → `local` (injected via `define` in the build).
+  **Currently spec'd out**; reviving it is purely additive (re-add
+  `localStore.ts` + the static build) because `ipc` and `local` share the JSON
+  blob shape (§6.4).
+- The old `api` mode (bun server + REST + `bun:sqlite`) is **removed**.
+- Discipline: keep `selectStore()` and the pure-TS `domain/` split even while
+  only `ipc` ships, so `local` can be re-added without a breaking change.
 
 ### 4.4 App integration
 
-- `App.tsx` SHALL talk only to `store` — never to `fetch` or `localStorage`
-  directly.
+- `App.tsx` SHALL talk only to `store` — never to `fetch`, `localStorage`, or
+  `ipcRenderer` directly.
 - The current mock mutators (`patch`, `toggleDone`, `changeStatus`, `addTag`, …)
   map 1:1 onto `store.update(...)`. The optimistic-update pattern: apply to
   local React state immediately, call the store, reconcile on resolve/error.
-- Loading: `store.list()` on mount into state; re-fetch is not needed for a
-  single client, but `LocalStore` and `ApiStore` MAY expose a `revision` later
-  for multi-tab.
+- **Single source of truth is main.** Besides renderer-initiated writes, main may
+  mutate data itself (manual end-of-day archive, future external import) and
+  pushes `todaily:store-changed` (§6.3); the renderer re-syncs (simple:
+  `store.list()`; a `revision` for delta sync MAY be added later for multi-window).
+- Loading: `store.list()` on mount into state.
 
 ---
 
@@ -267,6 +284,9 @@ reference. Summary of required behavior:
   Today/Week/Someday tabs rather than implying the same interactions. Activating
   it enters the Archived view (§5.9); the horizon tabs and List/Kanban toggle are
   dimmed/disabled while it is active (same treatment as the all-horizons board).
+- **Actions:** an **Archive done** button (manual end-of-day → `todaily:archive-done`,
+  §6.3 / §8) and an **Export** action (one-way Markdown/JSON for Obsidian / AI,
+  `todaily:export`, §8). Export is `ipc`-only (no-op in the `local` demo).
 
 ### 5.2 List view
 
@@ -388,111 +408,120 @@ Reached via the Archived toggle in the toolbar (§5.1), not the horizon tabs.
 
 ---
 
-## 6. Backend (SQLite mode)
+## 6. Backend (Electron main, `ipc` mode)
 
 ### 6.1 Topology
 
-`bun serve` hosts the built client **and** the REST API. Data in a local SQLite
-file via `bun:sqlite`.
+The **Electron main process** owns persistence and OS integration; the renderer
+(React UI, built with `electron-vite`) talks to it through the `window.todaily`
+bridge exposed by the preload script (§4.2, §4.4). Data lives in a single local
+**JSON file** via Node `fs` — there is no HTTP server and no SQLite.
 
-### 6.2 Schema
+Security: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`.
+The preload exposes only a typed, whitelisted API — never raw `ipcRenderer`.
 
-```sql
-CREATE TABLE items (
-  id          TEXT PRIMARY KEY,
-  title       TEXT NOT NULL,
-  detail      TEXT NOT NULL DEFAULT '',        -- Markdown
-  wiki        TEXT NOT NULL DEFAULT '',        -- Markdown
-  status      TEXT NOT NULL DEFAULT 'inbox',   -- inbox|active|focus|waiting|done
-  horizon     TEXT NOT NULL DEFAULT 'today',   -- today|week|someday|archived
-  archived_at TEXT,                            -- ISO ts when horizon='archived', else NULL
-  starred     INTEGER NOT NULL DEFAULT 0,      -- 0|1
-  size        TEXT,                            -- 'XS'|'S'|'M'|'L'|'XL'|'XXL'|NULL
-  parent_id   TEXT REFERENCES items(id) ON DELETE CASCADE,
-  sort_order  REAL NOT NULL DEFAULT 0,
-  created_at  TEXT NOT NULL,
-  updated_at  TEXT NOT NULL
-);
+### 6.2 Persisted shape (JSON)
 
-CREATE TABLE item_tags (
-  item_id TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  tag     TEXT NOT NULL,
-  PRIMARY KEY (item_id, tag)
-);
+A single namespaced, versioned blob — the **same shape** the `local` demo keeps
+in `localStorage` (§6.4), so the two modes share one serializer.
 
-CREATE TABLE comments (
-  id         TEXT PRIMARY KEY,
-  item_id    TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  body       TEXT NOT NULL,   -- Markdown
-  created_at TEXT NOT NULL
-);
-CREATE INDEX idx_comments_item ON comments(item_id, created_at);
-
-CREATE TABLE item_events (
-  id        INTEGER PRIMARY KEY AUTOINCREMENT,
-  item_id   TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-  field     TEXT NOT NULL,   -- created|deleted|title|detail|status|horizon|starred|size|parentId|tag_added|tag_removed
-  old_value TEXT,
-  new_value TEXT,
-  at        TEXT NOT NULL
-);
-CREATE INDEX idx_item_events_item ON item_events(item_id, at);
-CREATE INDEX idx_items_parent     ON items(parent_id, sort_order);
+```jsonc
+// data.json
+{
+  "schema": 1,
+  "items":  [ /* Item — tags[] and comments[] inline */ ],
+  "events": [ /* ItemEvent */ ]
+}
 ```
 
-- `CHECK` constraints on `status`/`horizon`/`size` MAY be added.
-- Single-level rule enforced in the service layer: reject `parent_id` pointing
-  at a row that itself has a non-null `parent_id`.
+- **One file, whole-blob.** Main loads the blob on start, mutates it in memory,
+  and writes it back. Fine for a single-user dataset.
+- **Atomic, debounced writes:** serialize to a temp file then `rename` over
+  `data.json` (crash-safe); debounce bursts of edits.
+- **Location:** `app.getPath('userData')/data.json` (a user-configurable path MAY
+  be added later).
+- **Single-level rule** (§3.4) enforced in the main service layer: reject a
+  `parentId` pointing at an item that itself has a non-null `parentId`.
+- `comments` live **inline** on each item (`item.comments[]`), each `body` a
+  Markdown string (§6.6).
+- **Export (one-way):** a manual action renders the items out as Markdown / JSON
+  for Obsidian / AI agents (§8). Reading those files back to reconcile internal
+  state is a non-goal for now (§1).
 
-### 6.3 REST API
+### 6.3 IPC channels
 
-| Method & path               | Body                  | Returns       |
-| --------------------------- | --------------------- | ------------- |
-| `GET    /api/items`         | —                     | `Item[]`      |
-| `POST   /api/items`         | `NewItem`             | `Item`        |
-| `GET    /api/items/:id`     | —                     | `Item`        |
-| `PATCH  /api/items/:id`     | `Partial<Item>`       | `Item`        |
-| `DELETE /api/items/:id`     | —                     | `204`         |
-| `POST   /api/items/reorder` | `{ orderedIds: [] }`  | `204`         |
-| `GET    /api/items/:id/events` | —                  | `ItemEvent[]` |
+The preload maps each `TodoStore` method to an `ipcRenderer.invoke` channel
+(request/response); main also `send`s push events back to the renderer.
 
-- `Item` JSON carries `tags` as an inline array (server joins `item_tags`).
-- `PATCH` diffs and writes events in one transaction.
+**invoke (renderer → main):**
 
-### 6.4 localStorage shape (demo mode)
+| Channel                | Payload             | Returns            |
+| ---------------------- | ------------------- | ------------------ |
+| `todaily:list`         | —                   | `Item[]`           |
+| `todaily:get`          | `id`                | `Item \| null`     |
+| `todaily:create`       | `NewItem`           | `Item`             |
+| `todaily:update`       | `id, Partial<Item>` | `Item`             |
+| `todaily:remove`       | `id`                | —                  |
+| `todaily:reorder`      | `orderedIds`        | —                  |
+| `todaily:events`       | `itemId`            | `ItemEvent[]`      |
+| `todaily:archive-done` | —                   | `Item[]` (updated) |
+| `todaily:export`       | —                   | export summary     |
 
-One namespaced, versioned blob:
+**send (main → renderer):**
+
+| Channel                   | When                                                          |
+| ------------------------- | ------------------------------------------------------------- |
+| `todaily:focus-capture`   | global hotkey pressed → bring window front, focus quick input |
+| `todaily:store-changed`   | main mutated data itself (archive-done, future import) → re-sync |
+| `todaily:external-change` | only if two-way file sync is added later                      |
+
+- `Item` JSON carries `tags` and `comments` inline.
+- `update` / `archive-done` diff old vs new and append the `ItemEvent`(s) in the
+  same write — atomic with the blob write (§3.5).
+
+### 6.4 `local` demo mode (currently spec'd out)
+
+The static GitHub Pages demo keeps the **same blob** (§6.2) under a namespaced
+`localStorage` key instead of a file:
 
 ```jsonc
 // key: "todaily/v1"
 {
   "schema": 1,
-  "items":  [ /* Item, tags inline */ ],
+  "items":  [ /* Item — tags[] and comments[] inline */ ],
   "events": [ /* ItemEvent */ ]
 }
 ```
 
 - `LocalStore` loads the blob once, mutates in memory, writes back on each
-  operation. Same diff→events logic as the server, in JS.
+  operation, reusing the shared `domain/` diff→events logic in JS.
 - A small seed (mirroring [data.ts](../client/mock/data.ts)) populates an empty
   store so the demo isn't blank.
+- **Status:** spec'd out for now (§4.3). Because the blob shape is identical to
+  `ipc`, reviving the demo is purely additive — re-add `localStore.ts` + the
+  static build; no change to the renderer or domain layer.
+- Main-only actions (`export` and anything touching `fs`) are no-ops in `local`;
+  `archive-done` works (pure data mutation).
 
 ### 6.5 Build & deploy
 
-- **Dev:** `bun --hot server/index.ts` (current `dev` script).
-- **Server/prod:** `NODE_ENV=production bun server/index.ts`, `TODAILY_STORAGE=api`.
-- **Demo (GitHub Pages):** `bun run build` ([build.ts](../build.ts)) globs
-  `client/**/*.html`, outputs to `dist/`, and bakes
-  `import.meta.env.TODAILY_STORAGE` (default `"local"`; pass `TODAILY_STORAGE=api`
-  for a server-backed client build). Hash routing means no SPA-rewrite config
-  needed. (A base/`publicPath` for the Pages sub-path may still need setting.)
+- **Tooling:** `electron-vite` (or `electron-forge`) builds the three bundles
+  (main / preload / renderer). The renderer keeps Vite HMR (migrated off Bun).
+- **Dev:** electron-vite dev with renderer HMR; `TODAILY_STORAGE=ipc`.
+- **App build:** package the Electron app; `ipc` mode is the default.
+- **Demo (GitHub Pages, when `local` is revived):** a static renderer-only build
+  with `import.meta.env.TODAILY_STORAGE="local"`. Hash routing means no
+  SPA-rewrite config needed. (A base/`publicPath` for the Pages sub-path may
+  still need setting.)
+- The old bun server (`server/index.ts`) and `bun run build` ([build.ts](../build.ts))
+  are retired together with the `api` mode.
 
 ### 6.6 Lexical rich text (implemented)
 
 - `detail` and `wiki` are **Markdown strings** edited with `MarkdownEditor`
   (Lexical round-trips Markdown, so storage stays plain text — no Lexical JSON).
-- Comments: stored as rows (`comments(id, item_id, body, created_at)`), each
-  `body` a Markdown string.
+- Comments: stored **inline** on each item (`item.comments[]`), each `body` a
+  Markdown string.
 - The editor is the author's `etude-lexical-markdown`, **vendored** under
   `client/lib/lexical-markdown/` (built on the official `@lexical/*` packages;
   Prism for code highlighting). It is not pulled as an npm dependency — the
@@ -504,18 +533,26 @@ One namespaced, versioned blob:
 ## 7. Suggested module layout (target)
 
 ```
-client/
-  lib/hqid7.ts      # vendored id generator (UUIDv7 → Base58). newString().
-  store/            # NEW — persistence abstraction (§4)
-  domain/           # types.ts, selectors.ts, status/horizon constants
-                    #   (promoted from client/mock/)
-  components/       # existing UI (unchanged in spirit)
-                    #   incl. MarkdownEditor.tsx (Lexical, used by DetailPage)
-  App.tsx           # talks only to `store`
-server/
-  index.ts          # serve client + REST
-  db.ts             # bun:sqlite open + migrations
-  items.ts          # item service: CRUD, diff→events, reorder, single-level rule
+client/                 # renderer (React UI, unchanged in spirit)
+  lib/hqid7.ts          # vendored id generator (UUIDv7 → Base58). newString().
+  store/                # persistence abstraction (§4)
+    index.ts            #   selectStore(): "ipc" (default) | "local"
+    ipcStore.ts         #   IpcStore → window.todaily → main
+    localStore.ts       #   LocalStore (demo only; spec'd out)
+  domain/ (or shared/)  # types.ts, selectors.ts, diff→events, status/horizon
+                        #   constants — pure TS shared by renderer AND main
+  components/           # existing UI incl. MarkdownEditor.tsx (Lexical)
+  App.tsx               # talks only to `store`
+electron/
+  main/
+    index.ts            # app lifecycle, window, single-instance lock
+    ipc.ts              # ipcMain.handle → service
+    store/
+      service.ts        #   CRUD, diff→events, reorder, single-level rule, archiveDone
+      fileStore.ts      #   JSON persistence (data.json, atomic write)
+    integrations/       # shortcuts (global hotkey), tray, notifications
+    export/obsidian.ts  # Item[] → Markdown/JSON (manual, one-way)
+  preload/index.ts      # contextBridge: window.todaily
 ```
 
 The `client/mock/` folder is retired once `client/domain/` + `client/store/`
@@ -534,12 +571,16 @@ The current prototype is intentionally rough in spots. Known areas to revisit
 - Whether `now` should be limited to one item.
 - Sub-todo reorder & inline add (children aren't sortable yet).
 - Comment **editing** (currently append + delete only).
-- Empty/zero states, loading states, error handling for `ApiStore`.
+- Empty/zero states, loading states, error handling for `IpcStore`.
 - GitHub Pages base path / asset `publicPath`.
-- **Auto-archive at end of day:** the intended behavior is that `done` items move
-  to `archived` at day's end. "End of day" is currently undefined, so for the
-  first cut archiving is **manual** (move `horizon → Archived`). Revisit once a
-  day boundary is defined; the `archivedAt` stamp (§3.1) already supports it.
+- **End-of-day archive (manual, decided):** archiving `done` items is a
+  **user-triggered action**, not an automatic timer. A toolbar button invokes
+  `todaily:archive-done` (§6.3), which moves all `done` items to `archived` via
+  the normal horizon change (§3.3) and stamps `archivedAt`. (Auto/scheduled
+  archiving was considered and dropped.)
+- **Export (manual, one-way):** a toolbar action invokes `todaily:export` to
+  write the current items out as Markdown / JSON for Obsidian / AI agents
+  (main-only; a no-op in `local`). Reading those files back is a non-goal (§1).
 
 > TODO(user): list any remaining specific dissatisfactions so they can be folded
 > into the spec before implementation.
