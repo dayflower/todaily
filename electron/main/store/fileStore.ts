@@ -1,8 +1,8 @@
 // JSON persistence for the `ipc` mode (PLAN-ELECTRON Phase 4, SPEC §6.2).
 //
-// One namespaced, versioned blob (`{ schema, items, events }`) lives in a single
-// file. The store loads it on start, the service mutates it in memory, and this
-// writes it back. Writes are:
+// One namespaced, versioned blob (`{ schema, items, logs, meetings }`) lives in
+// a single file. The store loads it on start, the service mutates it in memory,
+// and this writes it back. Writes are:
 //   - atomic — serialize to `<path>.tmp`, fsync, then `rename` over `<path>`, so
 //     a crash mid-write never leaves a half-written `data.json` (rename is atomic
 //     on the same filesystem);
@@ -11,28 +11,28 @@
 // Pure Node (fs only); shares the blob shape with the future `local` demo (§6.4).
 
 import { readFile } from "node:fs/promises";
-import type { ItemEvent } from "../../../client/domain/events";
 import type { Item, LogEntry, Meeting } from "../../../client/domain/types";
 import { atomicWrite } from "./atomicWrite";
 
 // The current on-disk schema version. Bump it when the blob shape changes and
-// add an upgrade step in `load`. Schema 3 (PLAN-FILE-STORAGE) kept the same
-// structure but changed the invariant: `items` is **active only**, and `events`
-// / `logs` are **today only**. Schema 4 adds the day-scoped `meetings[]` (the
-// right-pane Meetings list) — a purely additive shape upgrade, so it bumps
-// straight to 4 in `migrate` (no vault needed, unlike the 2→3 relocation).
-export const CURRENT_SCHEMA = 4 as const;
+// add an upgrade step in `migrate`. Schema 3 (PLAN-FILE-STORAGE) kept the same
+// structure but changed the invariant: `items` is **active only**, and the
+// activity streams are **today only**. Schema 4 added the day-scoped
+// `meetings[]`. Schema 5 (PLAN-UNIFIED-LOG) collapses the separate `events[]`
+// (item-coupled `ItemEvent`s) into the unified `logs[]` union — `logs` now holds
+// both **user** notes and **system** milestone lines — and **drops `events`**.
+export const CURRENT_SCHEMA = 5 as const;
 
-// The on-disk shape (SPEC §6.2). `schema` is the migration version. `meetings`
-// (schema 4) is day-scoped like `logs` / `events` — the EOD pipeline mirrors each
-// to a `meeting/YYYYMM/` file and clears the array. The schema-3 jump is
-// *semantic* (archived items relocate out of `items` into the file tree), and
-// that move is vault-aware so it lives in `TodoService`, not here — `migrate`
-// only normalizes the byte/shape side (see `migrate`).
+// The on-disk shape (SPEC §6.2). `schema` is the migration version. `logs`
+// (schema 5) is the unified activity-log union (user + system entries) and
+// `meetings` is the day-scoped right-pane list — both day-scoped, mirrored to
+// the file tree and cleared by the EOD pipeline. The schema-3 jump is *semantic*
+// (archived items relocate out of `items` into the file tree), and that move is
+// vault-aware so it lives in `TodoService`, not here — `migrate` only normalizes
+// the byte/shape side (see `migrate`).
 export interface PersistedBlob {
   schema: number;
   items: Item[];
-  events: ItemEvent[];
   logs: LogEntry[];
   meetings: Meeting[];
 }
@@ -43,21 +43,46 @@ export function emptyBlob(): PersistedBlob {
   return {
     schema: CURRENT_SCHEMA,
     items: [],
-    events: [],
     logs: [],
     meetings: [],
   };
 }
 
+// Tag a loaded `logs[]` toward the schema-5 union: every pre-5 entry was a
+// user-authored note (the old user-only `LogEntry`), so backfill `kind: "user"`
+// (plus the reserved `editedAt` / `deletedAt`) on any entry that lacks a `kind`.
+// Entries that already carry a `kind` (a schema-5 file) pass through untouched.
+function tagLogs(raw: unknown): LogEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((entry) => {
+    const e = entry as Record<string, unknown>;
+    if (e.kind === "user" || e.kind === "system")
+      return e as unknown as LogEntry;
+    return {
+      kind: "user",
+      id: e.id as string,
+      createdAt: e.createdAt as string,
+      body: (e.body as string) ?? "",
+      editedAt: (e.editedAt as string | null) ?? null,
+      deletedAt: (e.deletedAt as string | null) ?? null,
+    };
+  });
+}
+
 // Normalize a loaded blob's *shape* (not its semantics). A schema-1 file predates
 // the activity log, so it has no `logs` field — backfill it (the original 1→2
-// step). A schema-2 file passes through unchanged. **Neither is bumped to 3
-// here**: the 2→3 jump relocates archived items into the file tree, which needs
-// the vault, so `TodoService.open` does it and re-persists at schema 3. Keeping
-// the loaded version (≤ 2) is the signal that relocation is still pending.
-// Anything else is a hard error (surface it rather than silently discard data).
+// step). **Schema-1/2 files are NOT bumped past 2 here**: the 2→3 jump relocates
+// archived items into the file tree, which needs the vault, so `TodoService.open`
+// does it and re-persists at the current schema. Keeping the loaded version (≤ 2)
+// is the signal that relocation is still pending. Every case tags `logs` toward
+// the schema-5 union (`tagLogs`) and **drops `events`** — the old item-coupled
+// `ItemEvent[]` was day-scoped + pre-release, so discarding it on load is a
+// documented, accepted loss (PLAN-UNIFIED-LOG §10). Anything else is a hard error
+// (surface it rather than silently discard data).
 function migrate(
-  blob: { schema: number } & Omit<Partial<PersistedBlob>, "schema">,
+  blob: { schema: number } & Omit<Partial<PersistedBlob>, "schema"> & {
+      events?: unknown;
+    },
 ): PersistedBlob {
   switch (blob.schema) {
     case 1:
@@ -67,7 +92,6 @@ function migrate(
       return {
         schema: 2,
         items: blob.items ?? [],
-        events: blob.events ?? [],
         logs: [],
         meetings: [],
       };
@@ -75,19 +99,20 @@ function migrate(
       return {
         schema: 2,
         items: blob.items ?? [],
-        events: blob.events ?? [],
-        logs: blob.logs ?? [],
+        logs: tagLogs(blob.logs),
         meetings: [],
       };
     case 3:
-      // Schema 3 → 4 (shape only): a schema-3 file already had its archived items
-      // relocated out, so no vault is needed — just backfill the day-scoped
-      // `meetings[]` and bump straight to the current schema.
+    case 4:
+      // Schema 3/4 → 5: a schema-≥3 file already had its archived items
+      // relocated out, so no vault is needed. This is the union jump: tag every
+      // existing `logs[]` entry as `kind: "user"`, drop the old `events[]`, and
+      // backfill the day-scoped `meetings[]`. Bumps straight to the current
+      // schema (the relocation guard in `TodoService` then short-circuits).
       return {
         schema: CURRENT_SCHEMA,
         items: blob.items ?? [],
-        events: blob.events ?? [],
-        logs: blob.logs ?? [],
+        logs: tagLogs(blob.logs),
         meetings: blob.meetings ?? [],
       };
     case CURRENT_SCHEMA:

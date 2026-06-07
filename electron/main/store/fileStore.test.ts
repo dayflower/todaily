@@ -30,9 +30,8 @@ const item = (over: Partial<Item> = {}): Item => ({
 });
 
 const blob = (items: Item[]): PersistedBlob => ({
-  schema: 2,
+  schema: 5,
   items,
-  events: [],
   logs: [],
   meetings: [],
 });
@@ -41,9 +40,8 @@ describe("FileStore", () => {
   test("load on a missing file starts empty at the current schema", async () => {
     const fs = new FileStore(await tmpFile());
     expect(await fs.load()).toEqual({
-      schema: 4,
+      schema: 5,
       items: [],
-      events: [],
       logs: [],
       meetings: [],
     });
@@ -66,7 +64,7 @@ describe("FileStore", () => {
     await fs.flush();
     // Parsing the real file must succeed (a partial write would throw).
     const parsed = JSON.parse(await readFile(path, "utf8"));
-    expect(parsed.schema).toBe(2);
+    expect(parsed.schema).toBe(5);
   });
 
   test("a schema-1 file upgrades to schema 2 with an empty logs array", async () => {
@@ -82,11 +80,11 @@ describe("FileStore", () => {
     expect(loaded.items).toHaveLength(1);
   });
 
-  test("a schema-3 file upgrades to schema 4 with an empty meetings array", async () => {
+  test("a schema-3 file upgrades to schema 5 with an empty meetings array", async () => {
     const path = await tmpFile();
     // A pre-meetings file: schema 3, no `meetings` field. Its archived items were
     // already relocated when it was written at 3, so no vault is needed — the
-    // 3→4 bump is pure shape (backfill meetings).
+    // 3→5 bump is pure shape (backfill meetings, drop events).
     await writeFile(
       path,
       JSON.stringify({
@@ -97,18 +95,48 @@ describe("FileStore", () => {
       }),
     );
     const loaded = await new FileStore(path).load();
-    expect(loaded.schema).toBe(4);
+    expect(loaded.schema).toBe(5);
     expect(loaded.meetings).toEqual([]);
     expect(loaded.items).toHaveLength(1);
+    expect(loaded).not.toHaveProperty("events");
+  });
+
+  test("a schema-4 file upgrades to schema 5: logs tagged user, events dropped", async () => {
+    const path = await tmpFile();
+    // A pre-unified-log file: schema 4, with an old item-coupled `events[]` and
+    // untagged (user-only) `logs[]`. The 4→5 jump tags every log entry as
+    // `kind: "user"` and discards `events[]` (day-scoped + pre-release).
+    await writeFile(
+      path,
+      JSON.stringify({
+        schema: 4,
+        items: [item({ id: "a" })],
+        events: [{ id: 1, itemId: "a", field: "created", at: "x" }],
+        logs: [
+          {
+            id: "l1",
+            body: "a note",
+            createdAt: "2026-06-06T12:00:00Z",
+            editedAt: null,
+            deletedAt: null,
+          },
+        ],
+        meetings: [],
+      }),
+    );
+    const loaded = await new FileStore(path).load();
+    expect(loaded.schema).toBe(5);
+    expect(loaded).not.toHaveProperty("events");
+    expect(loaded.logs).toHaveLength(1);
+    expect(loaded.logs[0]).toMatchObject({ kind: "user", body: "a note" });
   });
 
   test("meetings round-trip through disk", async () => {
     const path = await tmpFile();
     const fs = new FileStore(path);
     fs.save({
-      schema: 4,
+      schema: 5,
       items: [],
-      events: [],
       logs: [],
       meetings: [
         {
@@ -133,24 +161,35 @@ describe("FileStore", () => {
     const path = await tmpFile();
     const fs = new FileStore(path);
     fs.save({
-      schema: 2,
+      schema: 5,
       items: [],
-      events: [],
       logs: [
         {
+          kind: "user",
           id: "l1",
           body: "a note",
           createdAt: "2026-06-06T12:00:00Z",
           editedAt: null,
           deletedAt: null,
         },
+        {
+          kind: "system",
+          id: "s1",
+          type: "item.created",
+          message: "Created 'X'",
+          link: { kind: "item", id: "a" },
+          subjectTitle: "X",
+          createdAt: "2026-06-06T12:01:00Z",
+        },
       ],
       meetings: [],
     });
     await fs.flush();
     const reloaded = await new FileStore(path).load();
-    expect(reloaded.logs).toHaveLength(1);
-    expect(reloaded.logs[0].body).toBe("a note");
+    expect(reloaded.logs).toHaveLength(2);
+    const [user, system] = reloaded.logs;
+    expect(user.kind === "user" && user.body).toBe("a note");
+    expect(system.kind === "system" && system.message).toBe("Created 'X'");
   });
 
   test("debounce collapses a burst into the last blob", async () => {

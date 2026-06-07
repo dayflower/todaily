@@ -3,21 +3,22 @@
 // truth (SPEC §4.4): the renderer's IpcStore (Phase 5) round-trips here.
 //
 // Behavior intentionally mirrors client/store/memoryStore.ts — both run the same
-// shared `curatedEvents` (client/domain/events.ts), so "same behavior in every
-// mode" holds. The extras here are: persistence (write-through to FileStore), the
-// single-level parent guard enforced as the final authority (SPEC §3.4), the
-// schema-2→3 archived-out migration, the end-of-day file-tree pipeline, and the
-// archived-item read/restore path (PLAN-FILE-STORAGE).
+// shared `curatedSystemEntries` (client/domain/events.ts), so "same behavior in
+// every mode" holds. The extras here are: persistence (write-through to
+// FileStore), the single-level parent guard enforced as the final authority (SPEC
+// §3.4), the schema-2→3 archived-out migration, the end-of-day file-tree
+// pipeline, and the archived-item read/restore path (PLAN-FILE-STORAGE).
 
-import type { ItemEvent } from "../../../client/domain/events";
-import { curatedEvents, seedEventId } from "../../../client/domain/events";
+import {
+  curatedSystemEntries,
+  meetingDoneEntry,
+} from "../../../client/domain/events";
 import { buildTimeline } from "../../../client/domain/timeline";
 import type {
   Item,
   LogEntry,
   Meeting,
   NewItem,
-  TimelineEntry,
   WikiPage,
 } from "../../../client/domain/types";
 import { newString } from "../../../client/lib/hqid7";
@@ -73,10 +74,12 @@ function localDayKey(d: Date): string {
 
 export class TodoService implements TodoStore {
   private items: Item[];
-  private log: ItemEvent[];
+  // The unified, day-scoped activity log (schema 5, PLAN-UNIFIED-LOG): one
+  // append-ordered array holding both `user` notes and `system` milestone lines.
+  // Mirrored to the daily file and cleared at end-of-day.
   private logs: LogEntry[];
   // The day-scoped Meetings list (schema 4). Mirrored to `meeting/YYYYMM/` files
-  // and cleared at end-of-day, like `logs` / `log`.
+  // and cleared at end-of-day, like `logs`.
   private meetings: Meeting[];
   private schema: number;
 
@@ -89,19 +92,17 @@ export class TodoService implements TodoStore {
     private readonly vault: Vault | null = null,
   ) {
     this.items = blob.items;
-    this.log = blob.events;
     this.logs = blob.logs;
     this.meetings = blob.meetings;
     this.schema = blob.schema;
   }
 
-  // Load the persisted blob and seed the event-id counter so freshly minted
-  // event ids stay unique across the reload (SPEC §3.5), then run the one-shot
-  // schema-2→3 relocation (archived items → file tree) if it is still pending.
+  // Load the persisted blob, then run the one-shot schema-2→3 relocation
+  // (archived items → file tree) if it is still pending. The old monotonic
+  // event-id seeding is gone — the unified `logs[]` orders by insertion + a
+  // stable sort, so no numeric ordinal is needed (PLAN-UNIFIED-LOG §1).
   static async open(file: FileStore, vault?: Vault): Promise<TodoService> {
     const blob = await file.load();
-    const maxEventId = blob.events.reduce((m, e) => Math.max(m, e.id), 0);
-    seedEventId(maxEventId);
     const service = new TodoService(file, blob, vault ?? null);
     await service.migrateArchivedOut();
     return service;
@@ -134,7 +135,6 @@ export class TodoService implements TodoStore {
     this.file.save({
       schema: this.schema,
       items: this.items,
-      events: this.log,
       logs: this.logs,
       meetings: this.meetings,
     });
@@ -183,7 +183,7 @@ export class TodoService implements TodoStore {
     if (item.status === "waiting" && !item.waitingSince) item.waitingSince = at;
     this.guardParent(item.id, item.parentId);
     this.items.push(item);
-    this.log.push(...curatedEvents(null, item, at));
+    this.logs.push(...curatedSystemEntries(null, item, at));
     this.persist();
     return clone(item);
   }
@@ -220,18 +220,19 @@ export class TodoService implements TodoStore {
         next.waitingSince = null;
     }
     this.items[idx] = next;
-    this.log.push(...curatedEvents(prev, next, at));
+    this.logs.push(...curatedSystemEntries(prev, next, at));
     this.persist();
     return clone(next);
   }
 
-  // Cascades to sub-todos (single-level), logging a `deleted` event for each.
+  // Cascades to sub-todos (single-level), logging a `deleted` entry for each.
   async remove(id: string): Promise<void> {
     const at = now();
     const removed = this.items.filter((x) => x.id === id || x.parentId === id);
     if (removed.length === 0) return;
     this.items = this.items.filter((x) => x.id !== id && x.parentId !== id);
-    for (const it of removed) this.log.push(...curatedEvents(it, null, at));
+    for (const it of removed)
+      this.logs.push(...curatedSystemEntries(it, null, at));
     this.persist();
   }
 
@@ -264,23 +265,24 @@ export class TodoService implements TodoStore {
     this.persist();
   }
 
-  // --- Activity log (PLAN-ACTIVITY Phase B, SPEC §3.7 / §5.10) -------------
+  // --- Activity log (PLAN-UNIFIED-LOG, SPEC §3.7 / §5.10) ------------------
   //
-  // `logs` are their own stream, separate from the item audit log: appendLog /
-  // editLog / removeLog do NOT emit `ItemEvent`s. Only `create` (from a parsed
-  // task) produces `created` events, which then surface in `timeline()` as
-  // system messages alongside the user notes.
+  // One unified `logs[]` holds both kinds. `user` notes are appended/edited/
+  // removed here; `system` milestone lines are appended by the mutation methods
+  // (`create` / `update` / `remove` / `updateMeeting`) and are immutable — they
+  // are never edited or removed by `editLog` / `removeLog` (those guard
+  // `kind === "user"`).
 
-  // The merged, time-ordered, day-scoped view (default day = today). Main does
-  // the merge via the shared pure fn so `local`/memory share the exact logic.
-  async timeline(): Promise<TimelineEntry[]> {
-    return buildTimeline(this.logs, this.log, this.items, {
-      meetings: this.meetings,
-    });
+  // The day-scoped, time-ordered view (default day = today). Both kinds already
+  // live in one array, so `buildTimeline` only day-scopes + sorts (the shared
+  // pure fn, so `local`/memory agree).
+  async timeline(): Promise<LogEntry[]> {
+    return buildTimeline(this.logs);
   }
 
   async appendLog(body: string): Promise<LogEntry> {
     const entry: LogEntry = {
+      kind: "user",
       id: newString(),
       body,
       createdAt: now(),
@@ -292,9 +294,12 @@ export class TodoService implements TodoStore {
     return clone(entry);
   }
 
+  // Edit a user note. System entries are immutable — an id that resolves to a
+  // non-`user` entry (or no entry) is rejected.
   async editLog(id: string, body: string): Promise<LogEntry> {
     const entry = this.logs.find((l) => l.id === id);
-    if (!entry) throw new Error(`TodoService.editLog: unknown log ${id}`);
+    if (entry?.kind !== "user")
+      throw new Error(`TodoService.editLog: unknown user log ${id}`);
     entry.body = body;
     entry.editedAt = now();
     this.persist();
@@ -302,10 +307,11 @@ export class TodoService implements TodoStore {
   }
 
   // Physical delete for the first cut (SPEC §8): drop the entry from `logs[]`.
+  // System entries are immutable — only `user` entries are removable.
   // `deletedAt` stays reserved on the type for a later logical-delete switch.
   async removeLog(id: string): Promise<void> {
     const before = this.logs.length;
-    this.logs = this.logs.filter((l) => l.id !== id);
+    this.logs = this.logs.filter((l) => !(l.id === id && l.kind === "user"));
     if (this.logs.length !== before) this.persist();
   }
 
@@ -314,7 +320,8 @@ export class TodoService implements TodoStore {
   // Day-scoped, like `logs`: `setMeetings` reconciles the day's list against a
   // fresh set of titles (from the registration popover); `updateMeeting` edits a
   // meeting's minutes (`wiki`) / `comments`. The EOD pipeline mirrors each to a
-  // file and clears the list. No `ItemEvent`s — meetings are their own stream.
+  // file and clears the list. A first completion appends one immutable
+  // `meeting.done` system entry to the unified `logs[]` (append-once, §5.2).
 
   async listMeetings(): Promise<Meeting[]> {
     return clone(this.meetings);
@@ -361,12 +368,14 @@ export class TodoService implements TodoStore {
       createdAt: prev.createdAt,
       updatedAt: at,
     };
-    // Stamp/clear `completedAt` on the done transition (unless the caller set it
-    // explicitly), mirroring `archivedAt` on items — this is what surfaces the
-    // "Completed meeting" system message in the timeline.
-    if (!("completedAt" in patch)) {
-      if (next.done && !prev.done) next.completedAt = at;
-      else if (!next.done && prev.done) next.completedAt = null;
+    // Append-once `meeting.done` system entry (PLAN-UNIFIED-LOG §5.2): on the
+    // first false→true completion (guarded by `completedAt == null`), stamp
+    // `completedAt` AND append one immutable system line to `logs[]`.
+    // `completedAt` is **never cleared** — unchecking and re-checking touch
+    // neither it nor the log, so the milestone is recorded exactly once.
+    if (next.done && !prev.done && next.completedAt == null) {
+      next.completedAt = at;
+      this.logs.push(meetingDoneEntry(next, at));
     }
     this.meetings[idx] = next;
     this.persist();
@@ -384,13 +393,13 @@ export class TodoService implements TodoStore {
   // atomic-ish sequence:
   //
   //   1. Mirror to per-item files every item changed today (updatedAt local-day
-  //      is today, OR referenced by today's events), plus every done item about
-  //      to be archived (force-written so its file isn't stale).
+  //      is today, OR referenced by a today system log entry), plus every done
+  //      item about to be archived (force-written so its file isn't stale).
   //   2. Write daily/YYYYMM/YYYYMMDD.md from the day's timeline.
   //   3. Archive done items: write the final archived file + an archived.md row,
   //      then drop them from `items` (archive is index-only — no horizon mutation
-  //      event; `archivedAt` is stamped on the written file/row, §3.3).
-  //   4. Clear the day's `logs` AND `events`; persist.
+  //      entry; `archivedAt` is stamped on the written file/row, §3.3).
+  //   4. Clear the day's `logs` AND `meetings`; persist.
   //
   // Ordering matters for crash-safety (cross-cutting "Partial-failure"): all
   // files + the index are written BEFORE `items` is trimmed and the day's streams
@@ -410,7 +419,13 @@ export class TodoService implements TodoStore {
       (it) => it.status === "done" && it.horizon !== "archived",
     );
     const doneIds = new Set(doneToArchive.map((it) => it.id));
-    const touchedToday = new Set(this.log.map((e) => e.itemId));
+    // Items referenced by a today system log entry (created/done/archived/…) —
+    // their `link.id` flags "touched today" for the mirror step.
+    const touchedToday = new Set(
+      this.logs.flatMap((e) =>
+        e.kind === "system" && e.link?.kind === "item" ? [e.link.id] : [],
+      ),
+    );
 
     // Step 1 — mirror items changed today that are NOT about to be archived
     // (the archived ones get their final file in step 3).
@@ -429,7 +444,6 @@ export class TodoService implements TodoStore {
     // Step 2 — daily activity log.
     const itemCount = await exportDailyLog(
       this.logs,
-      this.log,
       this.items,
       this.meetings,
       vault.dailyPath(day),
@@ -472,19 +486,13 @@ export class TodoService implements TodoStore {
     };
   }
 
-  // Clear the day's notes, curated events, AND meetings (all day-scoped — the
-  // blob only holds the current day's, §3.7 / Phase 5). Kept separate so tests
-  // can exercise the mutation without a vault, and so the no-filesystem EOD path
-  // reuses it.
+  // Clear the day's activity log (user + system entries) AND meetings (both
+  // day-scoped — the blob only holds the current day's, §3.7 / Phase 5). Kept
+  // separate so tests can exercise the mutation without a vault, and so the
+  // no-filesystem EOD path reuses it.
   clearDay(): void {
-    if (
-      this.logs.length === 0 &&
-      this.log.length === 0 &&
-      this.meetings.length === 0
-    )
-      return;
+    if (this.logs.length === 0 && this.meetings.length === 0) return;
     this.logs = [];
-    this.log = [];
     this.meetings = [];
     this.persist();
   }

@@ -1,20 +1,14 @@
 // In-memory TodoStore — temporary (PLAN-ELECTRON Phase 2).
 //
 // Holds the blob in memory, seeded from client/mock/data.ts, runs the shared
-// `curatedEvents` on every write, and resolves immediately. This lets App.tsx move
-// onto the async TodoStore interface before any of Electron exists, so the
-// renderer is Electron-ready: swapping this for IpcStore in selectStore() is
-// the only renderer-facing change left (SPEC §4.4). Becomes test-only later.
+// `curatedSystemEntries` on every write, and resolves immediately. This lets
+// App.tsx move onto the async TodoStore interface before any of Electron exists,
+// so the renderer is Electron-ready: swapping this for IpcStore in selectStore()
+// is the only renderer-facing change left (SPEC §4.4). Becomes test-only later.
 
-import { curatedEvents, type ItemEvent } from "../domain/events";
+import { curatedSystemEntries, meetingDoneEntry } from "../domain/events";
 import { buildTimeline } from "../domain/timeline";
-import type {
-  Item,
-  LogEntry,
-  Meeting,
-  TimelineEntry,
-  WikiPage,
-} from "../domain/types";
+import type { Item, LogEntry, Meeting, WikiPage } from "../domain/types";
 import { newString } from "../lib/hqid7";
 import { seedItems } from "../mock/data";
 import type {
@@ -37,7 +31,8 @@ function now(): string {
 
 export class MemoryStore implements TodoClient {
   private items: Item[];
-  private log: ItemEvent[] = [];
+  // The unified, day-scoped activity log (schema 5): one append-ordered array
+  // of `user` notes + `system` milestone lines, mirroring TodoService.
   private logs: LogEntry[] = [];
   // The day-scoped Meetings list (right-pane), mirroring TodoService.
   private meetings: Meeting[] = [];
@@ -69,7 +64,7 @@ export class MemoryStore implements TodoClient {
     // A task born in `waiting` starts its waiting clock now (mirrors `update`).
     if (item.status === "waiting" && !item.waitingSince) item.waitingSince = at;
     this.items.push(item);
-    this.log.push(...curatedEvents(null, item, at));
+    this.logs.push(...curatedSystemEntries(null, item, at));
     return clone(item);
   }
 
@@ -105,17 +100,18 @@ export class MemoryStore implements TodoClient {
         next.waitingSince = null;
     }
     this.items[idx] = next;
-    this.log.push(...curatedEvents(prev, next, at));
+    this.logs.push(...curatedSystemEntries(prev, next, at));
     return clone(next);
   }
 
-  // Cascades to sub-todos (single-level), logging a `deleted` event for each.
+  // Cascades to sub-todos (single-level), logging a `deleted` entry for each.
   async remove(id: string): Promise<void> {
     const at = now();
     const removed = this.items.filter((x) => x.id === id || x.parentId === id);
     if (removed.length === 0) return;
     this.items = this.items.filter((x) => x.id !== id && x.parentId !== id);
-    for (const it of removed) this.log.push(...curatedEvents(it, null, at));
+    for (const it of removed)
+      this.logs.push(...curatedSystemEntries(it, null, at));
   }
 
   // Reorder top-level items to match `orderedIds`, keeping each parent's
@@ -147,17 +143,17 @@ export class MemoryStore implements TodoClient {
     this.items = out;
   }
 
-  // --- Activity log (SPEC §3.7 / §5.10) — parity with TodoService ----------
-  // `logs` are their own stream; these do NOT emit `ItemEvent`s.
+  // --- Activity log (PLAN-UNIFIED-LOG, SPEC §3.7 / §5.10) — parity with
+  // TodoService. One unified `logs[]`: `user` notes here, `system` milestone
+  // lines appended by the mutation methods; system entries are immutable.
 
-  async timeline(): Promise<TimelineEntry[]> {
-    return buildTimeline(this.logs, this.log, this.items, {
-      meetings: this.meetings,
-    });
+  async timeline(): Promise<LogEntry[]> {
+    return buildTimeline(this.logs);
   }
 
   async appendLog(body: string): Promise<LogEntry> {
     const entry: LogEntry = {
+      kind: "user",
       id: newString(),
       body,
       createdAt: now(),
@@ -168,17 +164,19 @@ export class MemoryStore implements TodoClient {
     return clone(entry);
   }
 
+  // Edit a user note; system entries are immutable (rejected).
   async editLog(id: string, body: string): Promise<LogEntry> {
     const entry = this.logs.find((l) => l.id === id);
-    if (!entry) throw new Error(`MemoryStore.editLog: unknown log ${id}`);
+    if (entry?.kind !== "user")
+      throw new Error(`MemoryStore.editLog: unknown user log ${id}`);
     entry.body = body;
     entry.editedAt = now();
     return clone(entry);
   }
 
-  // Physical delete for the first cut (SPEC §8).
+  // Physical delete for the first cut (SPEC §8); only `user` entries removable.
   async removeLog(id: string): Promise<void> {
-    this.logs = this.logs.filter((l) => l.id !== id);
+    this.logs = this.logs.filter((l) => !(l.id === id && l.kind === "user"));
   }
 
   // --- Meetings (right-pane Meetings list) — parity with TodoService -------
@@ -222,10 +220,13 @@ export class MemoryStore implements TodoClient {
       createdAt: prev.createdAt,
       updatedAt: at,
     };
-    // Stamp/clear `completedAt` on the done transition (parity with TodoService).
-    if (!("completedAt" in patch)) {
-      if (next.done && !prev.done) next.completedAt = at;
-      else if (!next.done && prev.done) next.completedAt = null;
+    // Append-once `meeting.done` system entry (parity with TodoService): on the
+    // first false→true completion (guarded by `completedAt == null`), stamp
+    // `completedAt` and append one immutable system line. Never cleared; never
+    // re-fired by unchecking/re-checking.
+    if (next.done && !prev.done && next.completedAt == null) {
+      next.completedAt = at;
+      this.logs.push(meetingDoneEntry(next, at));
     }
     this.meetings[idx] = next;
     return clone(next);
@@ -266,13 +267,12 @@ export class MemoryStore implements TodoClient {
     return { name, body };
   }
 
-  // Clear the day's notes AND curated events (both are day-scoped — the blob
-  // only holds the current day's, PLAN-FILE-STORAGE Phase 5). No filesystem to
-  // export to, so the daily-Markdown file is skipped and this resolves to `null`
-  // (SPEC §6.4) — but the day's streams are still cleared.
+  // Clear the day's activity log (user + system entries) AND meetings (both
+  // day-scoped — the blob only holds the current day's, PLAN-FILE-STORAGE Phase
+  // 5). No filesystem to export to, so the daily-Markdown file is skipped and
+  // this resolves to `null` (SPEC §6.4) — but the day's streams are still cleared.
   async endOfDay(): Promise<ExportSummary | null> {
     this.logs = [];
-    this.log = [];
     this.meetings = [];
     return null;
   }
