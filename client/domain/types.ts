@@ -4,8 +4,6 @@
 // the Electron main process can import it (see PLAN-ELECTRON §8 "shared-bundle
 // discipline"). Presentation helpers live in client/lib/visuals.ts, not here.
 
-import type { ItemEvent } from "./events";
-
 export type Status = "inbox" | "ongoing" | "doing" | "waiting" | "done";
 // `archived` is a terminal, mutually-exclusive horizon (an archived item has no
 // active horizon). It is NOT part of HORIZON_ORDER below — the board tabs,
@@ -66,7 +64,7 @@ export type NewItem = Omit<Item, "id" | "createdAt" | "updatedAt">;
 // links to its minutes page (long-form `wiki` Markdown + threaded `comments`,
 // mirroring an item's note surface). Day-scoped — the end-of-day pipeline mirrors
 // each meeting to a `meeting/YYYYMM/<created> <title>.md` vault file and then
-// clears the day's list (like `logs` / `events`). `comments` reuses the item
+// clears the day's list (like `logs`). `comments` reuses the item
 // Comment shape; the store mints `id` and stamps `createdAt` / `updatedAt`.
 export interface Meeting {
   id: string;
@@ -74,9 +72,10 @@ export interface Meeting {
   // Manual completion flag toggled by the row's leading checkbox — a human marks
   // a meeting done (deliberately not derived from the clock).
   done: boolean;
-  // ISO, stamped when `done` transitions false→true, cleared when it goes back
-  // (mirrors `archivedAt` / `waitingSince`). Drives the "Completed meeting" system
-  // message in the activity-log timeline — recording *when* it was checked.
+  // ISO, stamped on the first false→true completion and then **never cleared** —
+  // it doubles as the append-once idempotency guard for the `meeting.done` system
+  // log entry (the store appends one entry the first time `completedAt` is set; see
+  // PLAN-UNIFIED-LOG §5.2). Unchecking and re-checking never re-fires the entry.
   completedAt: string | null;
   wiki: string; // Markdown minutes body (Lexical-edited)
   comments: Comment[];
@@ -87,44 +86,56 @@ export interface Meeting {
 // A new meeting before the store assigns the owned fields (mirrors `NewItem`).
 export type NewMeeting = Omit<Meeting, "id" | "createdAt" | "updatedAt">;
 
-// A user-authored note in the activity-log timeline (SPEC §3.7). Distinct from
-// `ItemEvent` (system, immutable) and per-item `Comment` (scoped to one item):
-// a free, global, editable note. Day-scoped — the end-of-day export removes the
-// day's entries from the blob (SPEC §5.10).
-export interface LogEntry {
+// The unified activity log (PLAN-UNIFIED-LOG §1). One append-only array `logs[]`
+// holds both **user** lines (typed, editable) and **system** lines (generated,
+// immutable). They live and sort the same way; only presentation and editability
+// differ. Day-scoped — the end-of-day export removes the day's entries from the
+// blob (SPEC §5.10).
+
+// A click target for a system line — feature-agnostic (resolved by `kind`).
+export interface LogLink {
+  kind: "item" | "meeting"; // extend as features are added
+  id: string;
+}
+
+// Namespaced machine category, so consumers (e.g. the daily-log Created/
+// Completed sections) can filter without parsing `message`. String-typed at the
+// boundary so a new feature adds values without a central edit.
+export type LogType =
+  | "item.created"
+  | "item.done"
+  | "item.archived"
+  | "item.deleted"
+  | "meeting.done";
+
+// A user-authored note (SPEC §3.7) — a free, global, editable line. Distinct
+// from a per-item `Comment` (scoped to one item).
+export interface UserLogEntry {
+  kind: "user";
   id: string; // hqid7 newString()
-  body: string; // Markdown (Lexical-edited)
   createdAt: string; // ISO 8601
+  body: string; // Markdown (Lexical-edited)
   editedAt: string | null; // set when edited; null if never edited
   // Reserved for a later logical-delete switch (SPEC §8). The first cut deletes
   // physically (drop from logs[]), so this stays null in practice for now.
   deletedAt: string | null;
 }
 
-// A merged, time-ordered timeline entry (SPEC §5.10). A tagged union so the UI
-// renders user notes (`log`) differently from curated system messages (`event`).
-// `at` is hoisted onto both arms so sorting / day-scoping never reaches inside.
-export type TimelineEntry =
-  | { kind: "log"; at: string; entry: LogEntry }
-  | {
-      kind: "event";
-      at: string;
-      event: ItemEvent;
-      itemId: string;
-      // Pre-rendered human-readable system-message line (e.g. "Marked 'Buy
-      // milk' as Done"); built in the domain layer so the UI stays dumb and the
-      // wording is unit-tested.
-      text: string;
-    }
-  // A meeting completion (the row's checkbox), derived from `Meeting.completedAt`
-  // (no separate event stream — the day-scoped meetings already carry the time).
-  // Renders like an `event` line but links to the meeting's minutes page.
-  | {
-      kind: "meeting-event";
-      at: string;
-      meetingId: string;
-      text: string;
-    };
+// A generated, immutable milestone line (item create/done/archive/delete, meeting
+// completion, …). Never edited or removed; survives its subject being changed or
+// deleted (the entry is its own record). `message` is pre-rendered at emit time so
+// the timeline and renderer stay dumb.
+export interface SystemLogEntry {
+  kind: "system";
+  id: string; // hqid7 newString()
+  createdAt: string; // ISO 8601 — when it happened
+  type: LogType; // machine category
+  message: string; // pre-rendered human line ("Completed meeting 'Standup'")
+  link: LogLink | null; // where a click navigates
+  subjectTitle: string | null; // subject's title at event time (deleted-subject fallback)
+}
+
+export type LogEntry = UserLogEntry | SystemLogEntry;
 
 export const STATUS_ORDER: Status[] = [
   "inbox",

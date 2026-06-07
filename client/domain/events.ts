@@ -1,68 +1,41 @@
-// Curated milestone events (SPEC §3.5).
+// Curated milestone emit factories (PLAN-UNIFIED-LOG §4.2).
 //
-// The full-field audit log was dropped (PLAN-FILE-STORAGE Phase 1): the only
-// events ever produced are the four curated milestones the timeline surfaces,
-// emitted directly at the mutation point with no full diff. Both MemoryStore
-// and the Electron main `service` call `curatedEvents`, so "same behavior in
-// every mode" holds. Pure TS — shared across the renderer/main bundles.
+// System log entries are minted here, at the mutation point, with their human
+// `message` pre-rendered. Both MemoryStore and the Electron main `service` call
+// `curatedSystemEntries` / `meetingDoneEntry`, so "same behavior in every mode"
+// holds. Pure TS — shared across the renderer/main bundles. There is no full-field
+// audit log; only the curated milestones the timeline surfaces are produced.
 //
-// Events are day-scoped like `logs[]`: the blob only ever holds the current
-// day's events (cleared on end-of-day alongside `logs`, PLAN-FILE-STORAGE
-// Phase 5). `timeline.ts`'s day filter is a safety net, not the primary scoper.
+// Entries are day-scoped like the rest of `logs[]` (cleared on end-of-day,
+// PLAN-UNIFIED-LOG §5). `timeline.ts`'s day filter is a safety net, not the
+// primary scoper.
 
-import type { Item } from "./types";
+import { newString } from "../lib/hqid7";
+import type { Item, Meeting, SystemLogEntry } from "./types";
 
-// The four curated milestone fields. `created` / `deleted` fire unconditionally
-// on insert / delete; `status` fires only on → done, `horizon` only on →
-// archived (see `curatedEvents`). There is no longer a per-field diff.
-export type ItemEventField = "created" | "deleted" | "status" | "horizon";
-
-export interface ItemEvent {
-  id: number; // monotonic
-  itemId: string;
-  field: ItemEventField;
-  // For `created` / `deleted` these carry the item's **title** (so the timeline
-  // can resolve a deleted item's title without a separate audit trail); for
-  // `status` / `horizon` they carry the previous / new scalar value.
-  oldValue: string | null;
-  newValue: string | null;
-  at: string; // ISO 8601
-}
-
-// Monotonic id source. Kept module-local; a store that persists events should
-// `seedEventId(maxExistingId)` after load so ids stay unique across a reload.
-let lastEventId = 0;
-
-export function seedEventId(from: number): void {
-  if (from > lastEventId) lastEventId = from;
-}
-
-function nextEventId(): number {
-  lastEventId += 1;
-  return lastEventId;
-}
-
-// Emit the curated milestone events a `prev` → `next` change produced, stamped
-// `at`. Only milestones surface — no general field diff:
+// Emit the curated milestone system entries a `prev` → `next` item change
+// produced, stamped `at`. Only milestones surface — no general field diff:
 //
-// - prev null, next present → one `created`, carrying the title in `newValue`.
-// - prev present, next null → one `deleted`, carrying the title in `oldValue`.
-// - both present → a `status` event iff the item just became `done`, and a
-//   `horizon` event iff it just became `archived`. Nothing else.
-export function curatedEvents(
+// - prev null, next present → `item.created`, `Created '<title>'`.
+// - prev present, next null → `item.deleted`, `Deleted '<title>'` (the item is
+//   gone, but the link/id are still recorded).
+// - both present, → done    → `item.done`, `Marked '<title>' as Done`.
+// - both present, → archived → `item.archived`, `Archived '<title>'`.
+export function curatedSystemEntries(
   prev: Item | null,
   next: Item | null,
   at: string,
-): ItemEvent[] {
+): SystemLogEntry[] {
   if (!prev && next) {
     return [
       {
-        id: nextEventId(),
-        itemId: next.id,
-        field: "created",
-        oldValue: null,
-        newValue: next.title,
-        at,
+        kind: "system",
+        id: newString(),
+        createdAt: at,
+        type: "item.created",
+        message: `Created '${next.title}'`,
+        link: { kind: "item", id: next.id },
+        subjectTitle: next.title,
       },
     ];
   }
@@ -70,41 +43,59 @@ export function curatedEvents(
   if (prev && !next) {
     return [
       {
-        id: nextEventId(),
-        itemId: prev.id,
-        field: "deleted",
-        oldValue: prev.title,
-        newValue: null,
-        at,
+        kind: "system",
+        id: newString(),
+        createdAt: at,
+        type: "item.deleted",
+        message: `Deleted '${prev.title}'`,
+        link: { kind: "item", id: prev.id },
+        subjectTitle: prev.title,
       },
     ];
   }
 
   if (!prev || !next) return [];
 
-  const events: ItemEvent[] = [];
+  const entries: SystemLogEntry[] = [];
 
   if (next.status === "done" && prev.status !== "done") {
-    events.push({
-      id: nextEventId(),
-      itemId: next.id,
-      field: "status",
-      oldValue: prev.status,
-      newValue: next.status,
-      at,
+    entries.push({
+      kind: "system",
+      id: newString(),
+      createdAt: at,
+      type: "item.done",
+      message: `Marked '${next.title}' as Done`,
+      link: { kind: "item", id: next.id },
+      subjectTitle: next.title,
     });
   }
 
   if (next.horizon === "archived" && prev.horizon !== "archived") {
-    events.push({
-      id: nextEventId(),
-      itemId: next.id,
-      field: "horizon",
-      oldValue: prev.horizon,
-      newValue: next.horizon,
-      at,
+    entries.push({
+      kind: "system",
+      id: newString(),
+      createdAt: at,
+      type: "item.archived",
+      message: `Archived '${next.title}'`,
+      link: { kind: "item", id: next.id },
+      subjectTitle: next.title,
     });
   }
 
-  return events;
+  return entries;
+}
+
+// The system entry for a meeting completion (the row's checkbox). Appended once,
+// the first time the meeting is checked (see PLAN-UNIFIED-LOG §5.2 — the store
+// guards on `Meeting.completedAt`).
+export function meetingDoneEntry(meeting: Meeting, at: string): SystemLogEntry {
+  return {
+    kind: "system",
+    id: newString(),
+    createdAt: at,
+    type: "meeting.done",
+    message: `Completed meeting '${meeting.title}'`,
+    link: { kind: "meeting", id: meeting.id },
+    subjectTitle: meeting.title,
+  };
 }

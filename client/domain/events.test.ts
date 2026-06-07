@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { curatedEvents } from "./events";
-import type { Item } from "./types";
+import { curatedSystemEntries, meetingDoneEntry } from "./events";
+import type { Item, Meeting } from "./types";
 
 const AT = "2026-06-06T12:00:00+09:00";
 
@@ -25,34 +25,51 @@ function makeItem(overrides: Partial<Item> = {}): Item {
   };
 }
 
-describe("curatedEvents", () => {
-  test("created → single created event carrying the title", () => {
-    const events = curatedEvents(null, makeItem(), AT);
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
-      itemId: "i1",
-      field: "created",
-      oldValue: null,
-      newValue: "Title",
-      at: AT,
+function makeMeeting(overrides: Partial<Meeting> = {}): Meeting {
+  return {
+    id: "m1",
+    title: "Standup",
+    done: false,
+    completedAt: null,
+    wiki: "",
+    comments: [],
+    createdAt: AT,
+    updatedAt: AT,
+    ...overrides,
+  };
+}
+
+describe("curatedSystemEntries", () => {
+  test("created → item.created entry carrying the title and link", () => {
+    const entries = curatedSystemEntries(null, makeItem(), AT);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      kind: "system",
+      type: "item.created",
+      message: "Created 'Title'",
+      link: { kind: "item", id: "i1" },
+      subjectTitle: "Title",
+      createdAt: AT,
+    });
+    expect(entries[0]?.id).toBeTruthy();
+  });
+
+  test("deleted → item.deleted entry carrying the title and link", () => {
+    const entries = curatedSystemEntries(makeItem(), null, AT);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      type: "item.deleted",
+      message: "Deleted 'Title'",
+      link: { kind: "item", id: "i1" },
+      subjectTitle: "Title",
     });
   });
 
-  test("deleted → single deleted event carrying the title", () => {
-    const events = curatedEvents(makeItem(), null, AT);
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
-      field: "deleted",
-      oldValue: "Title",
-      newValue: null,
-    });
+  test("no milestone change → no entries", () => {
+    expect(curatedSystemEntries(makeItem(), makeItem(), AT)).toEqual([]);
   });
 
-  test("no milestone change → no events", () => {
-    expect(curatedEvents(makeItem(), makeItem(), AT)).toEqual([]);
-  });
-
-  test("non-milestone field edits produce no events", () => {
+  test("non-milestone field edits produce no entries", () => {
     const prev = makeItem();
     const next = makeItem({
       title: "Renamed",
@@ -65,62 +82,84 @@ describe("curatedEvents", () => {
       comments: [{ id: "c1", body: "x", createdAt: AT }],
       updatedAt: "2026-06-07T00:00:00+09:00",
     });
-    expect(curatedEvents(prev, next, AT)).toEqual([]);
+    expect(curatedSystemEntries(prev, next, AT)).toEqual([]);
   });
 
-  test("status → done emits a single status milestone", () => {
-    const events = curatedEvents(makeItem(), makeItem({ status: "done" }), AT);
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
-      field: "status",
-      oldValue: "inbox",
-      newValue: "done",
+  test("status → done emits a single item.done entry", () => {
+    const entries = curatedSystemEntries(
+      makeItem(),
+      makeItem({ status: "done" }),
+      AT,
+    );
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      type: "item.done",
+      message: "Marked 'Title' as Done",
     });
   });
 
   test("status change other than → done emits nothing", () => {
     expect(
-      curatedEvents(makeItem(), makeItem({ status: "ongoing" }), AT),
+      curatedSystemEntries(makeItem(), makeItem({ status: "ongoing" }), AT),
     ).toEqual([]);
   });
 
   test("already-done item leaving done emits nothing", () => {
     const prev = makeItem({ status: "done" });
-    expect(curatedEvents(prev, makeItem({ status: "inbox" }), AT)).toEqual([]);
+    expect(
+      curatedSystemEntries(prev, makeItem({ status: "inbox" }), AT),
+    ).toEqual([]);
   });
 
-  test("horizon → archived emits a single horizon milestone", () => {
-    const events = curatedEvents(
+  test("horizon → archived emits a single item.archived entry", () => {
+    const entries = curatedSystemEntries(
       makeItem(),
       makeItem({ horizon: "archived" }),
       AT,
     );
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
-      field: "horizon",
-      oldValue: "today",
-      newValue: "archived",
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      type: "item.archived",
+      message: "Archived 'Title'",
     });
   });
 
   test("horizon change other than → archived emits nothing", () => {
     expect(
-      curatedEvents(makeItem(), makeItem({ horizon: "week" }), AT),
+      curatedSystemEntries(makeItem(), makeItem({ horizon: "week" }), AT),
     ).toEqual([]);
   });
 
   test("done + archived in one update emits both milestones", () => {
-    const events = curatedEvents(
+    const entries = curatedSystemEntries(
       makeItem(),
       makeItem({ status: "done", horizon: "archived" }),
       AT,
     );
-    expect(events.map((e) => e.field).sort()).toEqual(["horizon", "status"]);
+    expect(entries.map((e) => e.type).sort()).toEqual([
+      "item.archived",
+      "item.done",
+    ]);
   });
 
-  test("ids are monotonic across calls", () => {
-    const a = curatedEvents(null, makeItem(), AT)[0];
-    const b = curatedEvents(null, makeItem(), AT)[0];
-    expect(b.id).toBeGreaterThan(a.id);
+  test("ids are unique across calls", () => {
+    const a = curatedSystemEntries(null, makeItem(), AT)[0];
+    const b = curatedSystemEntries(null, makeItem(), AT)[0];
+    expect(a?.id).not.toBe(b?.id);
+  });
+});
+
+describe("meetingDoneEntry", () => {
+  test("renders a meeting.done system entry linking the meeting", () => {
+    const entry = meetingDoneEntry(makeMeeting(), AT);
+    expect(entry).toMatchObject({
+      kind: "system",
+      type: "meeting.done",
+      message: "Completed meeting 'Standup'",
+      link: { kind: "meeting", id: "m1" },
+      subjectTitle: "Standup",
+      createdAt: AT,
+    });
+    expect(entry.id).toBeTruthy();
   });
 });
