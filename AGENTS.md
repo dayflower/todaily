@@ -24,9 +24,10 @@ non-trivial changes.
 
 > Scope expansion (built): Todaily grew from a pure TODO app into TODO **+ a
 > Slack-style activity log** (a day-scoped timeline mixing user notes with curated
-> task "milestone" events) in a two-pane window; a standalone Wiki is deferred
-> (long-form notes stay in `item.wiki`). Folded into SPEC.md (§3.7, §5.10,
-> `LogEntry` / `logs[]` / `timeline()`); the decision record is in
+> task "milestone" events) in a two-pane window. (A standalone Wiki was deferred
+> here but has since been **built**, and a day-scoped **Meetings** pane was added —
+> see the Wiki / Meetings / unified-log notes below.) Folded into SPEC.md (§3.7,
+> §5.10, `LogEntry` / `logs[]` / `timeline()`); the decision record is in
 > [notes/PLAN-ACTIVITY-LOG.ja.md](notes/PLAN-ACTIVITY-LOG.ja.md) and the phased
 > build plan in [notes/PLAN-ACTIVITY.md](notes/PLAN-ACTIVITY.md).
 
@@ -36,7 +37,7 @@ non-trivial changes.
 > build is **electron-vite** — `electron/main/` opens a `BrowserWindow` that loads
 > the React renderer. The authoritative, persisted `TodoService` + `FileStore`
 > ([electron/main/store/](electron/main/store/)) boot in the main process and own
-> `userData/data.json` (atomic, debounced writes; shared `diffItem` event log;
+> `userData/data.json` (atomic, debounced writes; shared curated system-entry log;
 > single-level parent guard; `archiveDone`). **`ipc` mode is now live** (default):
 > [electron/main/ipc.ts](electron/main/ipc.ts) registers the `todaily:*` invoke
 > channels, [electron/preload/index.ts](electron/preload/index.ts) exposes the
@@ -60,13 +61,15 @@ non-trivial changes.
 > fired on archive-done). All PLAN-ELECTRON phases (1–6) are complete.
 
 > Activity log (PLAN-ACTIVITY Phases A–E done): the Slack-style, day-scoped
-> timeline is **built**. The pure domain layer adds `LogEntry` / `TimelineEntry`
+> timeline is **built**. The pure domain layer adds `LogEntry`
 > ([client/domain/types.ts](client/domain/types.ts)), the curated-event →
-> system-message mapping + merge ([client/domain/timeline.ts](client/domain/timeline.ts)),
+> system-message mapping ([client/domain/timeline.ts](client/domain/timeline.ts)),
 > and the send-time note-vs-task Markdown parse
-> ([client/domain/parseMessage.ts](client/domain/parseMessage.ts)). Persistence is
-> **schema 2** — a third `logs[]` array in the blob, with a 1→2 migration that
+> ([client/domain/parseMessage.ts](client/domain/parseMessage.ts)). Persistence put
+> a third `logs[]` array in the blob, with a 1→2 migration that
 > backfills `logs: []` ([electron/main/store/fileStore.ts](electron/main/store/fileStore.ts));
+> (this `LogEntry`/`TimelineEntry` split was later unified — see the unified-log
+> note below);
 > `TodoService` owns log CRUD + `timeline()` + `endOfDay()`
 > ([electron/main/store/service.ts](electron/main/store/service.ts)). New `todaily:*`
 > channels (`timeline` / `log-append` / `log-edit` / `log-remove` / `end-of-day`)
@@ -86,9 +89,11 @@ non-trivial changes.
 > items + the day's events/logs) plus a human-/agent-readable **Markdown file
 > tree** under a user-configurable `vault` root. **Curated-only events:** the
 > full-field audit log + per-item `events(itemId)` API were dropped;
-> `client/domain/events.ts` now exports `curatedEvents` (created / deleted /
-> status→done / horizon→archived only, carrying titles), and `events`/`logs` are
-> both day-scoped (cleared at end-of-day). **Per-item Markdown:** the pure
+> `client/domain/events.ts` exports the curated system-entry factory (created /
+> deleted / status→done / horizon→archived only, carrying titles; named
+> `curatedEvents` at the time, later `curatedSystemEntries` — see the unified-log
+> note below), and the day-scoped event/log stream is cleared at end-of-day.
+> **Per-item Markdown:** the pure
 > `client/domain/itemMarkdown.ts` (`serializeItem` / `parseItem`) backs
 > `todo/YYYYMM/<YYYYMMDD> <title>.md` files; `electron/main/store/` gains
 > `vault.ts` (path resolver, files pinned to the creation month — archive/restore
@@ -128,6 +133,40 @@ non-trivial changes.
 > resolution; a page created in Obsidian (in its own new-note folder) won't be
 > found by Todaily. Page rename/delete, a Wiki index view, vault-wide resolution
 > + a configurable creation folder are not built yet.
+
+> Meetings (built — SPEC §3.8/§5.11): a day-scoped right pane alongside the
+> activity log. The `Meeting` entity ([client/domain/types.ts](client/domain/types.ts))
+> carries `title` / `done` / `completedAt` / `wiki` (minutes) / `comments[]`; it
+> has no status/horizon and is never archived (the file is the durable record).
+> `client/domain/meetingMarkdown.ts` (`serializeMeeting`, write-only — no parser)
+> backs `meeting/YYYYMM/<YYYYMMDD> <slug>.md`, written **only at end-of-day** and
+> then cleared with the day's logs. `TodoService`/`MemoryStore` own
+> `listMeetings` / `getMeeting` / `addMeetings` / `updateMeeting` / `removeMeeting`
+> over the `todaily:meeting*` channels (renderer-driven, no `store-changed`
+> broadcast); the renderer adds [MeetingsPane](client/components/MeetingsPane.tsx)
+> (list + registration popover) + a `#/meeting/:id`
+> [MeetingPage](client/components/MeetingPage.tsx) (minutes + comments). The daily
+> log gains a `## Meetings` section. **`removeMeeting` is JSON-only — it never
+> touches the file tree** (a same-day delete predates any file; a meeting already
+> exported at a prior EOD has left `meetings[]` and is unreachable, so finalized
+> files are intentionally kept).
+
+> Unified log (built — SPEC §3.5/§3.7, notes/PLAN-UNIFIED-LOG.md): the earlier
+> three streams (user notes `logs[]`, item milestones `events[]`/`ItemEvent`, and
+> a derived meeting-completion event) were collapsed into **one append-only
+> `logs[]`** of `LogEntry = UserLogEntry | SystemLogEntry` (discriminated by
+> `kind`). `events.ts` exports `curatedSystemEntries(prev, next, at)` +
+> `meetingDoneEntry` (emitting `item.created` / `item.deleted` / `item.done` /
+> `item.archived` / `meeting.done` system entries with a pre-rendered `message`);
+> `ItemEvent`, `TimelineEntry`, the `events[]` blob array, `curatedEvents`, and the
+> `buildTimeline` merge/title-lookup are **gone** — `buildTimeline` now just
+> filters `logs[]` by local day and sorts. `store.timeline()` returns `LogEntry[]`;
+> `editLog`/`removeLog` reject `kind: "system"`. **Schema 5** is the current blob
+> (`{ schema, items, logs, meetings }`, no `events`): schema 4 added the day-scoped
+> `meetings[]`, schema 5 unified the log (the 3/4→5 migration tags pre-5 entries
+> `kind:"user"` and drops `events[]`). Meeting completion appends one immutable
+> `meeting.done` entry on the first `done: false→true` (guarded by
+> `completedAt == null`).
 
 ## Tech stack
 
@@ -179,8 +218,8 @@ npx biome check --write    # apply lint/format fixes
 ```
 client/                # renderer (Vite root)
   App.tsx              # root: state, mutators, hash routing, two-pane shell, send pipeline
-  components/          # List/Kanban views, DetailPage, WikiPage, pills, MarkdownEditor, ActivityLog + Composer
-  domain/              # pure-TS model + selectors + diffItem (events) + timeline merge + parseMessage
+  components/          # List/Kanban views, DetailPage, WikiPage, MeetingsPane + MeetingPage, pills, MarkdownEditor, ActivityLog + Composer
+  domain/              # pure-TS model + selectors + curatedSystemEntries + timeline filter + parseMessage + item/meetingMarkdown
   store/               # TodoStore/TodoClient + IpcStore (ipc) / MemoryStore / LocalStore + selectStore
   lib/hqid7.ts         # id generator: UUIDv7 → 23-char Base58. newString()
   lib/lexical-markdown/ # vendored Lexical Markdown editor (patched: onEnter hook + generic extension seams)
@@ -188,9 +227,9 @@ client/                # renderer (Vite root)
   mock/data.ts         # seed data (in-memory)
 electron/
   main/index.ts        # Electron entry: boots TodoService, BrowserWindow loads renderer
-  main/store/          # FileStore (atomic+debounced JSON, schema 2 + 1→2 migration) + TodoService
+  main/store/          # FileStore (atomic+debounced JSON, schema 5 + migrations) + TodoService + vault/itemFiles/meetingFiles/archivedIndex
   main/store/wikiFiles.ts # standalone Wiki page IO (wiki/<slug>.md, plain Markdown — no frontmatter)
-  main/ipc.ts          # ipcMain.handle todaily:* channels (items + logs/timeline/end-of-day + wiki) → TodoService
+  main/ipc.ts          # ipcMain.handle todaily:* channels (items + logs/timeline/end-of-day + meetings + wiki) → TodoService
   main/export/         # dailyLog.ts: timeline → daily Markdown (end-of-day)
   main/integrations/   # OS glue: tray, global hotkey (shortcuts), notifications
   preload/index.ts     # contextBridge → whitelisted window.todaily bridge

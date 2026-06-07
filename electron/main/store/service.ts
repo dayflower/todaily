@@ -382,6 +382,13 @@ export class TodoService implements TodoStore {
     return clone(next);
   }
 
+  // Delete is JSON-only and never touches the file tree (matching `remove`
+  // above). Meeting `.md` files are written **only** at end-of-day; deleting a
+  // meeting during the day removes it before any file exists, so there is
+  // nothing to unlink. A meeting that already survived an end-of-day has been
+  // cleared from `meetings[]` and is no longer reachable here — its exported
+  // `meeting/YYYYMM/*.md` is a finalized artifact and is intentionally left in
+  // place (cleanup of finalized files is out of scope; see notes/IDEA.ja.md).
   async removeMeeting(id: string): Promise<void> {
     const before = this.meetings.length;
     this.meetings = this.meetings.filter((m) => m.id !== id);
