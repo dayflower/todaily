@@ -290,6 +290,8 @@ export function DetailPage({
             editable={!readOnly}
             onChange={(md) => onChangeDetail(item.id, md)}
             placeholder="Write details…"
+            minHeight="1.25rem"
+            maxHeight="3.75rem"
           />
         </section>
 

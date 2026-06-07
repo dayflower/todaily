@@ -81,6 +81,12 @@ interface Props {
   placeholder?: string;
   minHeight?: string;
   /**
+   * Cap the editor's height. When set, the content area grows from `minHeight`
+   * up to `maxHeight` and then scrolls. DetailPage uses this to keep Details
+   * compact (1 line, expanding to ~3 before scrolling).
+   */
+  maxHeight?: string;
+  /**
    * Intercept Enter (return `true` to consume it). Used by the activity-log
    * composer for Enter-to-send (PLAN-ACTIVITY D1).
    */
@@ -123,6 +129,7 @@ export function MarkdownEditor({
   editable = true,
   placeholder = "",
   minHeight = "6rem",
+  maxHeight,
   onEnter,
   onChangeDebounceMs,
   bordered = true,
@@ -130,8 +137,12 @@ export function MarkdownEditor({
   onWikiLinkClick = navigateToWiki,
 }: Props) {
   const contentEditableProps = useMemo(
-    () => ({ style: { minHeight } }),
-    [minHeight],
+    () => ({
+      style: maxHeight
+        ? { minHeight, maxHeight, overflowY: "auto" as const }
+        : { minHeight },
+    }),
+    [minHeight, maxHeight],
   );
 
   const wikiLinkPlugin = useMemo(
