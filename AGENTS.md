@@ -211,3 +211,6 @@ notes/SPEC.md          # canonical spec — start here
 ## Git workflow
 
 - Commit directly to `main`; no per-change feature branches.
+- **Commit messages are a single line** — a Conventional-Commit-style subject
+  only, no body paragraphs. Trailers (e.g. `Co-Authored-By:`) are fine. Put the
+  detail in the code/PR, not the commit body.
