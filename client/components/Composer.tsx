@@ -17,6 +17,8 @@ export interface ComposerHandle {
 interface Props {
   /** Send the current Markdown draft (the send-time parse runs in App, §5.10). */
   onSend: (markdown: string) => void;
+  /** Editor placeholder. Defaults to the activity-log note/task prompt. */
+  placeholder?: string;
 }
 
 // The Slack-style composer pinned at the bottom of the activity-log pane (SPEC
@@ -30,7 +32,7 @@ interface Props {
 // a 0ms debounce so the latest draft is in `draftRef` synchronously when Enter
 // fires.
 export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
-  { onSend },
+  { onSend, placeholder = "Write a note, or `- [ ] a task`…  (Enter to send)" },
   ref,
 ) {
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -99,7 +101,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           onChange={handleChange}
           onEnter={onEnter}
           onChangeDebounceMs={0}
-          placeholder="Write a note, or `- [ ] a task`…  (Enter to send)"
+          placeholder={placeholder}
           minHeight="2.5rem"
         />
       </div>

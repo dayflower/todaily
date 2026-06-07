@@ -717,7 +717,7 @@ export function App() {
             <span className="text-sm">Loading…</span>
           </div>
         ) : detailId && detailItem ? (
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="flex min-h-0 flex-1 flex-col">
             <DetailPage
               item={detailItem}
               parent={detailParent}
