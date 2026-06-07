@@ -130,14 +130,19 @@ if (!gotLock) {
 }
 
 // Graceful quit: flush any debounced write so the last edits reach disk, THEN
-// quit for real. `before-quit` runs synchronously and can't await us, so the
-// first quit attempt is cancelled (preventDefault), we flush, then re-issue the
-// quit — this time `isQuitting` lets it through. `flush()` is wrapped so a write
-// error still lets the app exit (otherwise preventDefault would strand it in the
-// Dock with no second quit).
+// terminate the process for real. `before-quit` runs synchronously and can't
+// await us, so the first quit attempt is cancelled (preventDefault) while we
+// flush. We then end the process with `app.exit(0)` rather than re-issuing
+// `app.quit()`: a re-entrant `app.quit()` goes back through `before-quit` /
+// `will-quit` and can be vetoed or stall there, leaving the window closed but
+// the process alive (stranded in the Dock). `app.exit()` skips those events and
+// unconditionally exits, so we run the `will-quit` cleanup ourselves first.
+// `flush()` is wrapped so a write error still lets the app exit.
 let isQuitting = false;
 
 async function gracefulQuit(): Promise<void> {
+  if (isQuitting) return; // a quit is already in flight — don't flush twice
+  isQuitting = true;
   const pending = service;
   service = null;
   if (pending) {
@@ -147,18 +152,22 @@ async function gracefulQuit(): Promise<void> {
       console.error("[todaily] flush on quit failed", err);
     }
   }
-  isQuitting = true;
-  app.quit();
+  // `app.exit()` bypasses `will-quit`, so do its cleanup here.
+  unregisterShortcuts();
+  tray?.destroy();
+  tray = null;
+  app.exit(0);
 }
 
 app.on("before-quit", (event) => {
-  if (isQuitting) return; // the re-issued quit — let it proceed
+  if (isQuitting) return; // cleanup is underway — let the exit proceed
   event.preventDefault();
   void gracefulQuit();
 });
 
-// Release the global hotkey on the way out so it doesn't linger system-wide,
-// and tear down the tray icon.
+// Fallback cleanup for any quit path that reaches `will-quit` without going
+// through `gracefulQuit` (e.g. the single-instance-lock early quit). Idempotent
+// with the cleanup in `gracefulQuit`.
 app.on("will-quit", () => {
   unregisterShortcuts();
   tray?.destroy();
