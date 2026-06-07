@@ -1,6 +1,6 @@
 // Per-item Markdown file IO (PLAN-FILE-STORAGE Phase 3.2).
 //
-// Writes/reads the `todo/YYYYMM/<created> <title>.md` files via the pure
+// Writes/reads the `todo/YYYYMM/<YYYYMMDD> <title>.md` files via the pure
 // `serializeItem` / `parseItem` (client/domain/itemMarkdown.ts) and the shared
 // crash-safe `atomicWrite`. The `id` in frontmatter is canonical: on a title
 // change the old slug file is removed before the new one is written (best

@@ -620,7 +620,7 @@ serializer):
 
 ```
 <root>/
-  todo/YYYYMM/<createdAt> <slug>.md    # one file per item (active + archived):
+  todo/YYYYMM/<YYYYMMDD> <slug>.md     # one file per item (active + archived):
                                        #   frontmatter (id = source of truth) +
                                        #   detail / wiki / comments sections
   todo/archived.md                     # index of archived items (link + archivedAt

@@ -90,7 +90,7 @@ non-trivial changes.
 > status→done / horizon→archived only, carrying titles), and `events`/`logs` are
 > both day-scoped (cleared at end-of-day). **Per-item Markdown:** the pure
 > `client/domain/itemMarkdown.ts` (`serializeItem` / `parseItem`) backs
-> `todo/YYYY/MM/<created> <title>.md` files; `electron/main/store/` gains
+> `todo/YYYYMM/<YYYYMMDD> <title>.md` files; `electron/main/store/` gains
 > `vault.ts` (path resolver, files pinned to the creation month — archive/restore
 > is index-only, no `fs` rename), `itemFiles.ts`, `archivedIndex.ts`
 > (`todo/archived.md` — link + `archivedAt` + `title` + `id`), and a shared

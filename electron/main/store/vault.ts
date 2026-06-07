@@ -4,7 +4,9 @@
 // layout pins each per-item file to its **creation month** (todo/YYYYMM/), so
 // archive/restore never moves a file — it is index-only. `id` (frontmatter) is
 // the canonical identity; the filename is a best-effort human label, so a title
-// rename or a same-second collision is tolerated (resolve by id on read).
+// rename is tolerated (resolve by id on read). The filename is day-precision
+// (YYYYMMDD <slug>), so two items created the same day with the same title share
+// a path — the later write wins (single-user, same-day same-title is rare).
 //
 // Local time is used for path day-keys (matching `localDayKey` in timeline.ts);
 // the ISO timestamps stored *inside* the file keep their original offset.
@@ -21,13 +23,13 @@ function localParts(iso: string): {
   year: string;
   month: string;
   day: string;
-  stamp: string; // YYYYMMDDTHHMMSS
+  stamp: string; // YYYYMMDD (creation local day)
 } {
   const d = new Date(iso);
   const year = `${d.getFullYear()}`;
   const month = pad(d.getMonth() + 1);
   const day = pad(d.getDate());
-  const stamp = `${year}${month}${day}T${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  const stamp = `${year}${month}${day}`;
   return { year, month, day, stamp };
 }
 
@@ -70,7 +72,7 @@ export class Vault {
     return `${stamp} ${slug(item.title)}`;
   }
 
-  // <root>/todo/YYYYMM/<YYYYMMDDTHHMMSS> <slug>.md (creation local day/time).
+  // <root>/todo/YYYYMM/<YYYYMMDD> <slug>.md (creation local day).
   itemPath(item: Item): string {
     return join(this.itemMonthDir(item), `${this.itemLinkTarget(item)}.md`);
   }
@@ -93,7 +95,7 @@ export class Vault {
     return `${stamp} ${slug(meeting.title)}`;
   }
 
-  // <root>/meeting/YYYYMM/<YYYYMMDDTHHMMSS> <slug>.md (creation local day/time).
+  // <root>/meeting/YYYYMM/<YYYYMMDD> <slug>.md (creation local day).
   meetingPath(meeting: Meeting): string {
     return join(
       this.meetingMonthDir(meeting),
