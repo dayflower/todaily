@@ -1,33 +1,32 @@
-// Daily activity-log export (PLAN-ACTIVITY Phase C, SPEC §3.7 / §5.10 / §8).
+// Daily activity-log export (PLAN-ACTIVITY Phase C, SPEC §3.7 / §5.10 / §8;
+// rewired by PLAN-UNIFIED-LOG §6 onto the unified `logs[]`).
 //
 // On end-of-day, render the day's record to a single Obsidian daily-note-style
-// file, then the caller clears that day's `logs` / `events`. The file is now
+// file, then the caller clears that day's `logs` / `meetings`. The file is
 // sectioned (not a single flat list):
 //
 //   # YYYY-MM-DD
 //   ## Created     — items created today, as Obsidian wikilinks
 //   ## Completed   — items marked Done today, as Obsidian wikilinks
 //   ## Meetings    — the day's meetings, as Obsidian wikilinks to their files
-//   ## Activity    — the full chronological timeline (notes + curated events),
+//   ## Activity    — the full chronological timeline (user notes + system lines),
 //                    each entry prefixed with its local time of day
 //
-// Created / Completed are derived from the day's curated events; links use
-// `[[stem]]` wikilinks (resolved by filename across the vault). The Activity
-// section keeps the whole merged timeline (`buildTimeline`), so a Created/Done
-// milestone appears both in its section and inline. Meetings link the per-meeting
-// files the EOD pipeline mirrors alongside this log. One-way (SPEC §1) — reading
-// back is a non-goal.
+// Created / Completed are derived from the day's **system** log entries
+// (`item.created` / `item.done`); links use `[[stem|title]]` wikilinks resolved
+// from the live item by `link.id` (falling back to the entry's `subjectTitle`
+// when the item is gone — created and deleted the same day). The Activity section
+// keeps the whole day-scoped timeline (`buildTimeline`), so a Created/Done line
+// appears both in its section and inline. Meetings link the per-meeting files the
+// EOD pipeline mirrors alongside this log. One-way (SPEC §1) — reading back is a
+// non-goal.
 
-import type { ItemEvent } from "../../../client/domain/events";
-import {
-  buildTimeline,
-  makeTitleLookup,
-} from "../../../client/domain/timeline";
+import { buildTimeline } from "../../../client/domain/timeline";
 import type {
   Item,
   LogEntry,
+  LogType,
   Meeting,
-  TimelineEntry,
 } from "../../../client/domain/types";
 import { atomicWrite } from "../store/atomicWrite";
 
@@ -48,15 +47,15 @@ function timeOfDay(iso: string): string {
   return `${h}:${m}`;
 }
 
-// One Markdown block per timeline entry: a time-prefixed bullet. System messages
-// (curated events) get a ✓ marker; user notes render their (possibly multi-line)
-// body with continuation lines indented under the bullet.
-function entryToMarkdown(entry: TimelineEntry): string {
-  const time = timeOfDay(entry.at);
-  if (entry.kind === "event" || entry.kind === "meeting-event") {
-    return `- ${time} ✓ ${entry.text}`;
+// One Markdown block per timeline entry: a time-prefixed bullet. System lines get
+// a ✓ marker and their pre-rendered `message`; user notes render their (possibly
+// multi-line) body with continuation lines indented under the bullet.
+function entryToMarkdown(entry: LogEntry): string {
+  const time = timeOfDay(entry.createdAt);
+  if (entry.kind === "system") {
+    return `- ${time} ✓ ${entry.message}`;
   }
-  const lines = entry.entry.body.trimEnd().split("\n");
+  const lines = entry.body.trimEnd().split("\n");
   const [first = "", ...rest] = lines;
   const head = `- ${time} ${first}`;
   if (rest.length === 0) return head;
@@ -70,27 +69,32 @@ function aliasText(title: string): string {
   return title.replace(/\n/g, " ").replace(/]/g, ")").replace(/\|/g, "/");
 }
 
-// One "Created" / "Completed" row: a `[[stem|title]]` wikilink (aliased so only
-// the title shows) to the item's per-item file when the item still exists, else
-// the bare title (an item created and deleted on the same day has no file to
+// One "Created" / "Completed" row, sourced from the day's system log entries of
+// the given `type`: a `[[stem|title]]` wikilink (aliased so only the title shows)
+// to the subject item's per-item file when the item still exists, else the bare
+// `subjectTitle` (an item created and deleted on the same day has no file to
 // link). `linkTarget` resolves the wikilink stem from a live item (the caller
 // wires it to `vault.itemLinkTarget`).
 function itemRows(
-  events: ItemEvent[],
-  match: (e: ItemEvent) => boolean,
+  logs: LogEntry[],
+  type: LogType,
   items: Item[],
-  titleOf: (itemId: string) => string,
   linkTarget: (item: Item) => string,
 ): string[] {
   const byId = new Map(items.map((it) => [it.id, it] as const));
-  return events
-    .filter(match)
-    .sort((a, b) => (a.at === b.at ? a.id - b.id : a.at < b.at ? -1 : 1))
+  return logs
+    .filter(
+      (e): e is Extract<LogEntry, { kind: "system" }> =>
+        e.kind === "system" && e.type === type,
+    )
+    .sort((a, b) =>
+      a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0,
+    )
     .map((e) => {
-      const item = byId.get(e.itemId);
+      const item = e.link?.kind === "item" ? byId.get(e.link.id) : undefined;
       return item
         ? `- [[${linkTarget(item)}|${aliasText(item.title)}]]`
-        : `- ${titleOf(e.itemId)}`;
+        : `- ${e.subjectTitle ?? ""}`;
     });
 }
 
@@ -111,7 +115,6 @@ function pushSection(body: string[], heading: string, rows: string[]): void {
 // `YYYY-MM-DD` day key.
 export async function exportDailyLog(
   logs: LogEntry[],
-  events: ItemEvent[],
   items: Item[],
   meetings: Meeting[],
   filePath: string,
@@ -120,13 +123,12 @@ export async function exportDailyLog(
   day: Date = new Date(),
 ): Promise<number> {
   const dayKey = localDayKey(day);
-  const timeline = buildTimeline(logs, events, items, { day, meetings });
-  const titleOf = makeTitleLookup(items, events);
+  const timeline = buildTimeline(logs, { day });
 
   // Scope the section sources to the day, matching the timeline's day filter
-  // (in production `events` already holds only today's, but stay robust).
-  const dayEvents = events.filter(
-    (e) => localDayKey(new Date(e.at)) === dayKey,
+  // (in production `logs` already holds only today's, but stay robust).
+  const dayLogs = logs.filter(
+    (e) => localDayKey(new Date(e.createdAt)) === dayKey,
   );
 
   const body: string[] = [`# ${dayKey}`, ""];
@@ -134,24 +136,12 @@ export async function exportDailyLog(
   pushSection(
     body,
     "Created",
-    itemRows(
-      dayEvents,
-      (e) => e.field === "created",
-      items,
-      titleOf,
-      linkTarget,
-    ),
+    itemRows(dayLogs, "item.created", items, linkTarget),
   );
   pushSection(
     body,
     "Completed",
-    itemRows(
-      dayEvents,
-      (e) => e.field === "status" && e.newValue === "done",
-      items,
-      titleOf,
-      linkTarget,
-    ),
+    itemRows(dayLogs, "item.done", items, linkTarget),
   );
   pushSection(
     body,
