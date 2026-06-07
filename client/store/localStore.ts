@@ -14,7 +14,6 @@ import type {
   LogEntry,
   Meeting,
   NewItem,
-  TimelineEntry,
   TodoClient,
   WikiPage,
 } from "./types";
@@ -65,7 +64,7 @@ export class LocalStore implements TodoClient {
     return Promise.reject(new Error(SPEC_OUT));
   }
   // Activity log (SPEC §3.7 / §5.10) — spec'd out with the rest of the demo.
-  timeline(): Promise<TimelineEntry[]> {
+  timeline(): Promise<LogEntry[]> {
     return Promise.reject(new Error(SPEC_OUT));
   }
   appendLog(_body: string): Promise<LogEntry> {

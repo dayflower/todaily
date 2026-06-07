@@ -9,7 +9,6 @@ import type {
   LogEntry,
   Meeting,
   NewItem,
-  TimelineEntry,
   WikiPage,
 } from "../domain/types";
 import type { AppSettings, ArchivedRef, ExportSummary } from "./types";
@@ -25,7 +24,7 @@ export interface TodaiilyBridge {
   reorder(orderedIds: string[]): Promise<void>;
 
   // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10).
-  timeline(): Promise<TimelineEntry[]>;
+  timeline(): Promise<LogEntry[]>;
   appendLog(body: string): Promise<LogEntry>;
   editLog(id: string, body: string): Promise<LogEntry>;
   removeLog(id: string): Promise<void>;

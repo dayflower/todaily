@@ -11,7 +11,6 @@ import type {
   LogEntry,
   Meeting,
   NewItem,
-  TimelineEntry,
   WikiPage,
 } from "../domain/types";
 import type { TodaiilyBridge } from "./ipcBridge";
@@ -64,7 +63,7 @@ export class IpcStore implements TodoClient {
   }
   // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10) — pass-throughs over the
   // bridge.
-  timeline(): Promise<TimelineEntry[]> {
+  timeline(): Promise<LogEntry[]> {
     return bridge().timeline();
   }
   appendLog(body: string): Promise<LogEntry> {

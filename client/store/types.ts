@@ -2,25 +2,25 @@
 // at build time (memory now; `ipc` / `local` later). The renderer talks ONLY to
 // this — never to fetch / localStorage / ipcRenderer directly (SPEC §4.4).
 
-import type { ItemEvent } from "../domain/events";
 import type {
   Item,
   LogEntry,
   Meeting,
   NewItem,
   NewMeeting,
-  TimelineEntry,
+  SystemLogEntry,
+  UserLogEntry,
   WikiPage,
 } from "../domain/types";
 
 export type {
   Item,
-  ItemEvent,
   LogEntry,
   Meeting,
   NewItem,
   NewMeeting,
-  TimelineEntry,
+  SystemLogEntry,
+  UserLogEntry,
   WikiPage,
 };
 
@@ -30,8 +30,9 @@ export interface TodoStore {
   list(): Promise<Item[]>;
   get(id: string): Promise<Item | null>;
 
-  // Writes — each write also records the appropriate curated ItemEvent(s) via
-  // the shared domain `curatedEvents`, so behavior matches across every mode.
+  // Writes — each write also appends the appropriate curated `SystemLogEntry`(s)
+  // to `logs[]` via the shared domain `curatedSystemEntries`, so behavior matches
+  // across every mode.
   create(input: NewItem): Promise<Item>;
   update(id: string, patch: Partial<Item>): Promise<Item>;
   remove(id: string): Promise<void>;
@@ -40,12 +41,14 @@ export interface TodoStore {
   // a full rewrite per drop is fine for a single user).
   reorder(orderedIds: string[]): Promise<void>;
 
-  // Activity log (SPEC §3.7 / §5.10). `logs` are their own stream, separate
-  // from the item audit log: these do NOT emit `ItemEvent`s.
+  // Activity log (SPEC §3.7 / §5.10). One unified `logs[]` stream holds both
+  // user notes (`UserLogEntry`) and curated system lines (`SystemLogEntry`,
+  // appended by the writes above); `appendLog`/`editLog`/`removeLog` only touch
+  // user entries (system lines are immutable).
   //
-  // The merged, time-ordered, day-scoped view of user notes + curated item
-  // events (built via the shared `buildTimeline`, so every mode agrees).
-  timeline(): Promise<TimelineEntry[]>;
+  // The time-ordered, day-scoped view of the unified log (built via the shared
+  // `buildTimeline`, so every mode agrees).
+  timeline(): Promise<LogEntry[]>;
   // Append a user note; the store mints the id / `createdAt`.
   appendLog(body: string): Promise<LogEntry>;
   editLog(id: string, body: string): Promise<LogEntry>;
@@ -105,9 +108,9 @@ export interface ExportSummary {
 // the renderer never reaches for `window.todaily` directly (SPEC §4.4).
 export interface TodoClient extends TodoStore {
   // Single end-of-day pipeline (SPEC §3.7 / §5.10 / §5.1): mirror today's items
-  // to per-item files, export the day's notes + curated events to a daily
-  // Markdown file, archive done items into the file tree, then clear the day's
-  // `logs` AND `events`. Main-initiated (touches the filesystem); resolves to
+  // to per-item files, export the day's unified `logs` (notes + curated system
+  // lines) to a daily Markdown file, archive done items into the file tree, then
+  // clear the day's `logs` and `meetings`. Main-initiated (touches the filesystem); resolves to
   // `null` in modes with no vault (the day's streams are still cleared). The
   // standalone Archive-done action folded in here (PLAN-FILE-STORAGE Phase 5).
   endOfDay(): Promise<ExportSummary | null>;
