@@ -44,10 +44,6 @@ export class LocalStore implements TodoClient {
   archiveDone(): Promise<Item[]> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  // Export is a no-op in the `local` demo (no filesystem) — SPEC §6.4 / §8.
-  export(): Promise<ExportSummary | null> {
-    return Promise.resolve(null);
-  }
   // Activity log (SPEC §3.7 / §5.10) — spec'd out with the rest of the demo.
   timeline(): Promise<TimelineEntry[]> {
     return Promise.reject(new Error(SPEC_OUT));

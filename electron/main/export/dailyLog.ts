@@ -4,8 +4,8 @@
 // merged via the shared `buildTimeline`) to a single Obsidian daily-note-style
 // `YYYY-MM-DD.md` file, then the caller clears that day's `logs`. This is the
 // first cut: a flat, chronological list, each entry prefixed with its local
-// time of day. Richer grouping/threading is deferred (SPEC §8). One-way, like
-// obsidian.ts (SPEC §1) — reading these files back is a non-goal.
+// time of day. Richer grouping/threading is deferred (SPEC §8). One-way
+// (SPEC §1) — reading these files back is a non-goal.
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";

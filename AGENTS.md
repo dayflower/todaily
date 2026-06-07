@@ -43,8 +43,9 @@ non-trivial changes.
 > whitelisted `window.todaily` bridge, and the renderer's `IpcStore`
 > ([client/store/ipcStore.ts](client/store/ipcStore.ts)) round-trips to it.
 > `App.tsx` re-syncs on main-initiated changes via `store.subscribe`
-> (`todaily:store-changed`), and the toolbar wires **Archive done** + one-way
-> **Export** ([electron/main/export/obsidian.ts](electron/main/export/obsidian.ts)).
+> (`todaily:store-changed`). (The earlier per-item **Search** filter and one-way
+> **Export-items-to-folder** button — `obsidian.ts` — have been dropped; daily
+> export now happens only via **End of day**, below.)
 > `MemoryStore` is now test/fallback-only; `LocalStore` stays spec'd out. **Phase 6
 > (OS integration) is now done:** a single-instance lock + window lifecycle
 > ([electron/main/index.ts](electron/main/index.ts)), a tray (show/hide/quit +
@@ -137,7 +138,7 @@ electron/
   main/index.ts        # Electron entry: boots TodoService, BrowserWindow loads renderer
   main/store/          # FileStore (atomic+debounced JSON, schema 2 + 1→2 migration) + TodoService
   main/ipc.ts          # ipcMain.handle todaily:* channels (items + logs/timeline/end-of-day) → TodoService
-  main/export/         # obsidian.ts: Item[] → Markdown/JSON; dailyLog.ts: timeline → daily Markdown (end-of-day)
+  main/export/         # dailyLog.ts: timeline → daily Markdown (end-of-day)
   main/integrations/   # OS glue: tray, global hotkey (shortcuts), notifications
   preload/index.ts     # contextBridge → whitelisted window.todaily bridge
 electron.vite.config.ts  # main/preload/renderer build config

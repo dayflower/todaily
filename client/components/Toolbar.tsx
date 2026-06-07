@@ -1,4 +1,4 @@
-import { Archive, CalendarCheck, Upload } from "lucide-react";
+import { Archive, CalendarCheck } from "lucide-react";
 import type { Filters } from "../domain/selectors";
 import {
   HORIZON_LABEL,
@@ -23,8 +23,6 @@ interface Props {
   /** Whether the read-only Archived view is active. */
   archived: boolean;
   onToggleArchived: () => void;
-  /** One-way export of the current items to disk (SPEC §8). */
-  onExport: () => void;
   /**
    * End-of-day (SPEC §5.10 / §5.1): export the day's activity log, clear it, and
    * archive all done items (the former standalone Archive-done is folded in).
@@ -41,7 +39,6 @@ export function Toolbar({
   onFilters,
   archived,
   onToggleArchived,
-  onExport,
   onEndOfDay,
 }: Props) {
   // Task capture now lives in the activity-log composer (SPEC §5.10), so the
@@ -126,22 +123,7 @@ export function Toolbar({
           <CalendarCheck size={16} />
           <span>End of day</span>
         </button>
-        <button
-          type="button"
-          onClick={onExport}
-          aria-label="Export"
-          title="Export items to a folder"
-          className="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"
-        >
-          <Upload size={16} />
-        </button>
         <span className="h-5 w-px bg-slate-200" />
-        <input
-          value={filters.search}
-          onChange={(e) => onFilters({ ...filters, search: e.target.value })}
-          placeholder="Search…"
-          className="w-40 rounded-lg border border-slate-200 px-3 py-1 text-sm focus:border-blue-300 focus:outline-none"
-        />
         {/* Archived view — a selection peer of the horizon tabs (not a filter),
             placed left of the star. Click again to return. See SPEC §5.1. */}
         <button

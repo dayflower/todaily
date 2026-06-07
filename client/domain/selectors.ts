@@ -2,21 +2,12 @@ import type { Horizon, Item, Status } from "./types";
 import { STATUS_ORDER } from "./types";
 
 export interface Filters {
-  search: string;
   starredOnly: boolean;
 }
 
 export function applyFilters(items: Item[], f: Filters): Item[] {
   return items.filter((it) => {
     if (f.starredOnly && !it.starred) return false;
-    if (f.search) {
-      const q = f.search.toLowerCase();
-      if (
-        !it.title.toLowerCase().includes(q) &&
-        !it.detail.toLowerCase().includes(q)
-      )
-        return false;
-    }
     return true;
   });
 }

@@ -169,11 +169,6 @@ export class MemoryStore implements TodoClient {
     return updated;
   }
 
-  // No filesystem here — export is `ipc`-only (SPEC §6.3 / §8).
-  async export(): Promise<ExportSummary | null> {
-    return null;
-  }
-
   // Clear the day's notes (pure mutation; the blob only holds the current day's
   // logs). No filesystem to export to, so the daily-Markdown file is skipped and
   // this resolves to `null` (SPEC §6.4) — but the logs are still cleared.

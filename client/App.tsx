@@ -72,7 +72,7 @@ export function App() {
   const itemsRef = useRef<Item[]>(items);
   itemsRef.current = items;
 
-  // Transient notification (write-failure rollback, export result). Auto-clears.
+  // Transient notification (write-failure rollback, end-of-day result). Auto-clears.
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const notify = useCallback(
     (text: string, tone: "info" | "error" = "info") => {
@@ -158,7 +158,6 @@ export function App() {
   const [view, setView] = useState<View>("list");
   const [horizon, setHorizon] = useState<Horizon>("today");
   const [filters, setFilters] = useState<Filters>({
-    search: "",
     starredOnly: false,
   });
   // The read-only Archived view is a separate lens, orthogonal to list/kanban.
@@ -253,23 +252,6 @@ export function App() {
 
   // Archiving done items is no longer a standalone action — it's folded into
   // `endOfDay` below (the Archive-done button was removed, SPEC §5.1 / §5.10).
-
-  // One-way export to disk (SPEC §8). `ipc`-only — resolves to null elsewhere.
-  const exportAll = useCallback(() => {
-    store
-      .export()
-      .then((summary) => {
-        if (!summary) {
-          notify("Export is only available in the desktop app.");
-          return;
-        }
-        notify(`Exported ${summary.itemCount} items to ${summary.dir}.`);
-      })
-      .catch((err) => {
-        console.error("Todaily: export failed", err);
-        notify("Export failed.", "error");
-      });
-  }, [notify]);
 
   // Manual end-of-day (SPEC §3.7 / §5.10 / §5.1): export today's notes + curated
   // events to a daily-Markdown file, clear the day's `logs`, and archive all done
@@ -627,7 +609,7 @@ export function App() {
   const detailItem = items.find((x) => x.id === detailId) ?? null;
 
   // A fixed transient notification, shared across the loading / detail / board
-  // returns so a rollback or export message shows wherever the user is.
+  // returns so a rollback or end-of-day message shows wherever the user is.
   const toastEl = toast ? (
     <div
       className={[
@@ -701,7 +683,6 @@ export function App() {
         onFilters={setFilters}
         archived={archived}
         onToggleArchived={() => setArchived((a) => !a)}
-        onExport={exportAll}
         onEndOfDay={endOfDay}
       />
 

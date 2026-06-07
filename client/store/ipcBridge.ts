@@ -19,7 +19,6 @@ export interface TodaiilyBridge {
   remove(id: string): Promise<void>;
   reorder(orderedIds: string[]): Promise<void>;
   archiveDone(): Promise<Item[]>;
-  export(): Promise<ExportSummary | null>;
 
   // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10). The main-process handlers
   // are registered in Phase C (electron/main/ipc.ts); this contract lands now so

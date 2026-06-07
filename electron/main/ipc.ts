@@ -12,7 +12,6 @@ import {
   type OpenDialogOptions,
 } from "electron";
 import type { Item, NewItem } from "../../client/domain/types";
-import { exportItems } from "./export/obsidian";
 import { notify } from "./integrations/notifications";
 import type { TodoService } from "./store/service";
 
@@ -26,12 +25,12 @@ function broadcastStoreChanged(): void {
   }
 }
 
-// Ask the user for an export destination folder; `null` if they cancel. Anchored
-// to the focused window so the dialog is modal to the app.
+// Ask the user for a destination folder for the end-of-day daily-log export;
+// `null` if they cancel. Anchored to the focused window so the dialog is modal.
 async function pickExportDir(): Promise<string | null> {
   const win = BrowserWindow.getFocusedWindow() ?? undefined;
   const opts: OpenDialogOptions = {
-    title: "Export Todaily items to folder",
+    title: "Export Todaily daily log to folder",
     properties: ["openDirectory", "createDirectory"],
   };
   const result = win
@@ -73,13 +72,6 @@ export function registerIpc(service: TodoService): void {
       notify("Todaily", `Archived ${updated.length} done item(s).`);
     }
     return updated;
-  });
-
-  // One-way export (SPEC §8) — pick a folder, render the current items into it.
-  ipcMain.handle("todaily:export", async () => {
-    const dir = await pickExportDir();
-    if (!dir) return null;
-    return exportItems(await service.list(), dir);
   });
 
   // --- Activity log (PLAN-ACTIVITY Phase C, SPEC §3.7 / §5.10) ------------

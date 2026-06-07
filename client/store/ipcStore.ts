@@ -57,9 +57,6 @@ export class IpcStore implements TodoClient {
   archiveDone(): Promise<Item[]> {
     return bridge().archiveDone();
   }
-  export(): Promise<ExportSummary | null> {
-    return bridge().export();
-  }
   // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10) — pass-throughs over the
   // bridge. The main-process handlers are wired in Phase C.
   timeline(): Promise<TimelineEntry[]> {

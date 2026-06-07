@@ -37,9 +37,9 @@ export interface TodoStore {
   removeLog(id: string): Promise<void>;
 }
 
-// Summary returned by a one-way export (SPEC §6.3 / §8). `null` from
-// `TodoClient.export` means "not available in this mode" (the `local` demo and
-// the in-memory store have no filesystem to write to).
+// Summary returned by the end-of-day daily-log export (SPEC §3.7 / §5.10).
+// `null` from `TodoClient.endOfDay` means "no filesystem in this mode" (the
+// `local` demo and the in-memory store have nowhere to write the daily file).
 export interface ExportSummary {
   dir: string;
   itemCount: number;
@@ -55,14 +55,10 @@ export interface TodoClient extends TodoStore {
   // updated items.
   archiveDone(): Promise<Item[]>;
 
-  // One-way export to Markdown / JSON on disk (SPEC §8). `ipc`-only; resolves to
-  // `null` in modes with no filesystem (the in-memory store, the `local` demo).
-  export(): Promise<ExportSummary | null>;
-
   // Manual end-of-day (SPEC §3.7 / §5.10): export today's notes + curated
   // events to a daily-Markdown file, then clear the day's `logs` from the blob
-  // (`items` / `events` untouched). Main-initiated, like `export`; resolves to
-  // `null` in modes with no filesystem (the day's logs are still cleared).
+  // (`items` / `events` untouched). Main-initiated; resolves to `null` in modes
+  // with no filesystem (the day's logs are still cleared).
   endOfDay(): Promise<ExportSummary | null>;
 
   // Subscribe to main-initiated mutations (archive-done, future import): the
