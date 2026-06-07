@@ -26,11 +26,11 @@ import {
   HORIZON_LABEL,
   type Horizon,
   type Item,
+  type LogEntry,
   type Meeting,
   type NewItem,
   type Size,
   type Status,
-  type TimelineEntry,
   type View,
   type WikiPage as WikiPageModel,
 } from "./domain/types";
@@ -55,10 +55,11 @@ function navigate(hash: string) {
 
 export function App() {
   const [items, setItems] = useState<Item[]>([]);
-  // The merged, day-scoped activity-log timeline (user notes + curated item
-  // events, SPEC §3.7 / §5.10). Loaded on mount and refreshed after sends, item
-  // mutations that surface as system messages, and main-initiated changes.
-  const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
+  // The day-scoped activity-log timeline: one unified `LogEntry[]` (user notes
+  // interleaved with system milestone lines, PLAN-UNIFIED-LOG §1). Loaded on
+  // mount and refreshed after sends, item mutations that surface as system
+  // messages, and main-initiated changes.
+  const [timeline, setTimeline] = useState<LogEntry[]>([]);
   // The day-scoped Meetings list shown in the right pane. Loaded on mount and
   // refreshed alongside `items` (end-of-day clears it via the store broadcast).
   const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -692,8 +693,8 @@ export function App() {
     [refresh, notify],
   );
 
-  // Activity-log note edits (SPEC §5.10). `editLog`/`removeLog` are their own
-  // stream (no ItemEvents), so only the timeline needs re-syncing.
+  // Activity-log note edits (SPEC §5.10). `editLog`/`removeLog` only touch user
+  // entries in the unified log, so only the timeline needs re-syncing.
   const editNote = useCallback(
     (id: string, body: string) => {
       store

@@ -1,12 +1,12 @@
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import { forwardRef, type ReactNode, useEffect, useRef, useState } from "react";
-import type { LogEntry, TimelineEntry } from "../domain/types";
+import type { LogEntry, UserLogEntry } from "../domain/types";
 import { formatTime } from "../lib/visuals";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
 
 interface Props {
-  timeline: TimelineEntry[];
+  timeline: LogEntry[];
   /** Open an item's detail page (system lines link to the item, SPEC §5.10). */
   onOpenItem: (id: string) => void;
   /** Open a meeting's minutes page (a meeting-completion system line links here). */
@@ -26,11 +26,12 @@ interface Props {
 }
 
 // The activity-log pane (SPEC §3.7 / §5.10): a flat, chronological timeline
-// (newest at the bottom, auto-scrolled) of user notes interleaved with curated
-// item "milestone" events, with the composer pinned at the bottom. User notes
-// are editable/deletable bubbles; system event lines are read-only and link to
-// their item. The composer's `focus()` is forwarded (App wires the global
-// quick-capture hotkey to it, SPEC §6.3).
+// (newest at the bottom, auto-scrolled) over one unified `LogEntry[]`
+// (PLAN-UNIFIED-LOG §1) — user notes interleaved with system "milestone" lines,
+// with the composer pinned at the bottom. User entries are editable/deletable
+// bubbles; system entries are read-only and link (per `entry.link.kind`) to
+// their item / meeting. The composer's `focus()` is forwarded (App wires the
+// global quick-capture hotkey to it, SPEC §6.3).
 export const ActivityLog = forwardRef<ComposerHandle, Props>(
   function ActivityLog(
     {
@@ -77,46 +78,52 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                   // single block instead of repeating the same HH:MM.
                   const showTime =
                     i === 0 ||
-                    formatTime(entry.at) !== formatTime(timeline[i - 1].at);
-                  if (entry.kind === "log") {
+                    formatTime(entry.createdAt) !==
+                      formatTime(timeline[i - 1].createdAt);
+                  if (entry.kind === "user") {
                     return (
                       <LogBubble
-                        key={`log-${entry.entry.id}`}
-                        entry={entry.entry}
+                        key={`user-${entry.id}`}
+                        entry={entry}
                         showTime={showTime}
                         onEdit={onEditLog}
                         onRemove={onRemoveLog}
                       />
                     );
                   }
-                  // System message lines (item events + meeting completions):
-                  // read-only, italic, linking to the item / meeting page.
-                  const key =
-                    entry.kind === "meeting-event"
-                      ? `meeting-${entry.meetingId}-${entry.at}`
-                      : `event-${entry.event.id}`;
-                  const onClick =
-                    entry.kind === "meeting-event"
-                      ? () => onOpenMeeting(entry.meetingId)
-                      : () => onOpenItem(entry.itemId);
+                  // System message lines (item milestones + meeting completions):
+                  // read-only, italic, linking via `entry.link.kind` to the item
+                  // / meeting page. A null link is not clickable (subject gone).
+                  const link = entry.link;
+                  const onClick = !link
+                    ? undefined
+                    : link.kind === "meeting"
+                      ? () => onOpenMeeting(link.id)
+                      : () => onOpenItem(link.id);
                   return (
                     <li
-                      key={key}
+                      key={`system-${entry.id}`}
                       className="flex items-baseline gap-2 rounded bg-slate-100/70 px-2 py-1 text-sm hover:bg-slate-200/70"
                     >
-                      <TimeGutter at={entry.at} show={showTime} />
-                      <button
-                        type="button"
-                        onClick={onClick}
-                        className="min-w-0 cursor-pointer truncate text-left text-slate-500 italic hover:text-slate-700 hover:underline"
-                        title={
-                          entry.kind === "meeting-event"
-                            ? "Open meeting"
-                            : "Open item"
-                        }
-                      >
-                        {entry.text}
-                      </button>
+                      <TimeGutter at={entry.createdAt} show={showTime} />
+                      {onClick ? (
+                        <button
+                          type="button"
+                          onClick={onClick}
+                          className="min-w-0 cursor-pointer truncate text-left text-slate-500 italic hover:text-slate-700 hover:underline"
+                          title={
+                            entry.link?.kind === "meeting"
+                              ? "Open meeting"
+                              : "Open item"
+                          }
+                        >
+                          {entry.message}
+                        </button>
+                      ) : (
+                        <span className="min-w-0 truncate text-slate-500 italic">
+                          {entry.message}
+                        </span>
+                      )}
                     </li>
                   );
                 })}
@@ -153,7 +160,7 @@ function TimeGutter({
 }
 
 interface LogBubbleProps {
-  entry: LogEntry;
+  entry: UserLogEntry;
   showTime: boolean;
   onEdit: (id: string, body: string) => void;
   onRemove: (id: string) => void;
