@@ -4,7 +4,13 @@
 // its bridge object against it, and the renderer's IpcStore consumes it. If the
 // two ever drift, the type error surfaces at build time.
 
-import type { Item, LogEntry, NewItem, TimelineEntry } from "../domain/types";
+import type {
+  Item,
+  LogEntry,
+  NewItem,
+  TimelineEntry,
+  WikiPage,
+} from "../domain/types";
 import type { AppSettings, ArchivedRef, ExportSummary } from "./types";
 
 export interface TodaiilyBridge {
@@ -33,6 +39,10 @@ export interface TodaiilyBridge {
   // Settings (PLAN-FILE-STORAGE Phase 5.1).
   getSettings(): Promise<AppSettings>;
   setVaultRoot(): Promise<AppSettings>;
+
+  // Standalone Wiki pages (SPEC §6.7).
+  getWiki(name: string): Promise<WikiPage | null>;
+  saveWiki(name: string, body: string): Promise<WikiPage>;
 
   // send channels (main → renderer), each a subscription returning an
   // unsubscribe fn so React effects can clean up without leaking listeners.

@@ -1,3 +1,4 @@
+import type { Transformer } from "@lexical/markdown";
 import { CheckListPlugin } from "@lexical/react/LexicalCheckListPlugin";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import {
@@ -10,7 +11,12 @@ import { ListPlugin } from "@lexical/react/LexicalListPlugin";
 import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { TabIndentationPlugin } from "@lexical/react/LexicalTabIndentationPlugin";
-import type { EditorThemeClasses } from "lexical";
+import type {
+  EditorThemeClasses,
+  Klass,
+  LexicalNode,
+  LexicalNodeReplacement,
+} from "lexical";
 import { type ReactNode, useMemo, useRef } from "react";
 import {
   createInitialConfig,
@@ -107,6 +113,25 @@ export interface LexicalMarkdownEditorProps {
    * command registration is stable.
    */
   onEnter?: (event: KeyboardEvent | null) => boolean;
+  /**
+   * Host-supplied Lexical nodes registered alongside the built-in Markdown
+   * nodes. Generic extension seam (VENDOR.md local change #3) — must be a
+   * stable reference so the composer config stays memoized.
+   */
+  extraNodes?: ReadonlyArray<Klass<LexicalNode> | LexicalNodeReplacement>;
+  /**
+   * Host-supplied Markdown transformers appended to both the round-trip and the
+   * typing-shortcut transformer lists, so a custom syntax (e.g. `[[wikilink]]`)
+   * both round-trips through `value`/`onChange` and converts live as the user
+   * types. Generic extension seam; pair with `extraNodes` + `extraPlugins`.
+   */
+  extraTransformers?: Transformer[];
+  /**
+   * Host-supplied plugins rendered inside the composer (so they can use
+   * `useLexicalComposerContext`). Generic extension seam for behavior the
+   * editor doesn't ship (e.g. the wikilink node transform + click handler).
+   */
+  extraPlugins?: ReactNode;
 }
 
 export default function LexicalMarkdownEditor({
@@ -127,6 +152,9 @@ export default function LexicalMarkdownEditor({
   blockquoteExitOnEmptyEnter = true,
   editable = true,
   onEnter,
+  extraNodes,
+  extraTransformers,
+  extraPlugins,
 }: LexicalMarkdownEditorProps) {
   const resolvedFeatures = useMemo(
     () => resolveMarkdownFeatures(features),
@@ -141,18 +169,25 @@ export default function LexicalMarkdownEditor({
         classNames,
         theme,
         editable,
+        extraNodes,
       }),
-    [namespace, resolvedFeatures, classNames, theme, editable],
+    [namespace, resolvedFeatures, classNames, theme, editable, extraNodes],
   );
 
   const transformers = useMemo(
-    () => createMarkdownTransformers(resolvedFeatures),
-    [resolvedFeatures],
+    () => [
+      ...createMarkdownTransformers(resolvedFeatures),
+      ...(extraTransformers ?? []),
+    ],
+    [resolvedFeatures, extraTransformers],
   );
 
   const shortcutTransformers = useMemo(
-    () => createMarkdownShortcutTransformers(resolvedFeatures),
-    [resolvedFeatures],
+    () => [
+      ...createMarkdownShortcutTransformers(resolvedFeatures),
+      ...(extraTransformers ?? []),
+    ],
+    [resolvedFeatures, extraTransformers],
   );
 
   // Force re-mount of the LexicalComposer when the set of enabled features
@@ -233,6 +268,7 @@ export default function LexicalMarkdownEditor({
             debounceMs={onChangeDebounceMs}
           />
         )}
+        {extraPlugins}
       </div>
     </LexicalComposer>
   );

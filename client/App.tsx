@@ -9,6 +9,7 @@ import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
 import { ListView } from "./components/ListView";
 import { Rail } from "./components/Rail";
+import { WikiPage } from "./components/WikiPage";
 import { parseMessage } from "./domain/parseMessage";
 import {
   applyFilters,
@@ -27,6 +28,7 @@ import {
   type Status,
   type TimelineEntry,
   type View,
+  type WikiPage as WikiPageModel,
 } from "./domain/types";
 import { newString } from "./lib/hqid7";
 import { store } from "./store";
@@ -180,6 +182,10 @@ export function App() {
   const [archivedRefs, setArchivedRefs] = useState<ArchivedRef[]>([]);
   const [archivedDetail, setArchivedDetail] = useState<Item | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  // The standalone Wiki page for the active `#/wiki/:name` route (SPEC §6.7),
+  // loaded on demand; `null` means not-yet-created (the editor opens empty).
+  const [wikiPage, setWikiPage] = useState<WikiPageModel | null>(null);
+  const [wikiLoading, setWikiLoading] = useState(false);
 
   // Remember the last list/kanban view so leaving the all-horizons board
   // returns to whichever board the user was last on.
@@ -202,6 +208,11 @@ export function App() {
   const hash = useHashRoute();
   const detailId = hash.startsWith("#/item/")
     ? hash.slice("#/item/".length)
+    : null;
+  // Standalone Wiki route (SPEC §6.7): `#/wiki/<name>`, name URL-encoded so it
+  // survives spaces / punctuation in the hash.
+  const wikiName = hash.startsWith("#/wiki/")
+    ? decodeURIComponent(hash.slice("#/wiki/".length))
     : null;
 
   // Load the archived index when the Archived view opens (Phase 6). Re-runs on
@@ -231,6 +242,51 @@ export function App() {
       alive = false;
     };
   }, [detailId, items]);
+
+  // Load the standalone Wiki page for the active `#/wiki/:name` route (SPEC
+  // §6.7). A page that doesn't exist yet resolves to `null` — the editor opens
+  // empty and `saveWiki` creates it on first edit (Obsidian-style).
+  useEffect(() => {
+    if (!wikiName) {
+      setWikiPage(null);
+      setWikiLoading(false);
+      return;
+    }
+    let alive = true;
+    setWikiLoading(true);
+    store
+      .getWiki(wikiName)
+      .then((page) => {
+        if (!alive) return;
+        setWikiPage(page);
+        setWikiLoading(false);
+      })
+      .catch((err) => {
+        if (!alive) return;
+        console.error("Todaily: wiki load failed", err);
+        setWikiLoading(false);
+        notify("Failed to load the wiki page.", "error");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [wikiName, notify]);
+
+  // Persist a Wiki page body edit (SPEC §6.7). Optimistic like `patch`: the
+  // editor already holds the latest body, so reconcile state with the
+  // authoritative page the store returns (it owns timestamps / creation).
+  const saveWiki = useCallback(
+    (name: string, body: string) => {
+      store
+        .saveWiki(name, body)
+        .then((page) => setWikiPage(page))
+        .catch((err) => {
+          console.error("Todaily: wiki save failed", err);
+          notify("Could not save the wiki page.", "error");
+        });
+    },
+    [notify],
+  );
 
   // Once the board is showing (not loading, not on a detail page), honor a
   // pending quick-capture focus request from the global hotkey by focusing the
@@ -808,6 +864,16 @@ export function App() {
               onRemoveComment={removeComment}
               onRestore={restoreItem}
               readOnly={detailItem.horizon === "archived"}
+            />
+          </div>
+        ) : wikiName ? (
+          <div className="flex min-h-0 flex-1 flex-col">
+            <WikiPage
+              name={wikiName}
+              page={wikiPage}
+              loading={wikiLoading}
+              onBack={backToBoard}
+              onChangeBody={(body) => saveWiki(wikiName, body)}
             />
           </div>
         ) : (

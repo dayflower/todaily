@@ -42,6 +42,10 @@ const bridge: TodaiilyBridge = {
   restore: (id: string) => ipcRenderer.invoke("todaily:restore", id),
   getSettings: () => ipcRenderer.invoke("todaily:get-settings"),
   setVaultRoot: () => ipcRenderer.invoke("todaily:set-vault-root"),
+  // Standalone Wiki pages (SPEC §6.7).
+  getWiki: (name: string) => ipcRenderer.invoke("todaily:wiki-get", name),
+  saveWiki: (name: string, body: string) =>
+    ipcRenderer.invoke("todaily:wiki-save", name, body),
   onFocusCapture: (cb: () => void) => subscribe("todaily:focus-capture", cb),
   onStoreChanged: (cb: () => void) => subscribe("todaily:store-changed", cb),
   onExternalChange: (cb: () => void) =>

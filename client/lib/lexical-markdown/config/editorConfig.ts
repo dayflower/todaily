@@ -1,5 +1,10 @@
 import type { InitialConfigType } from "@lexical/react/LexicalComposer";
-import type { EditorThemeClasses } from "lexical";
+import type {
+  EditorThemeClasses,
+  Klass,
+  LexicalNode,
+  LexicalNodeReplacement,
+} from "lexical";
 import {
   DEFAULT_MARKDOWN_FEATURES,
   type MarkdownFeatureFlags,
@@ -177,6 +182,12 @@ interface CreateInitialConfigParams {
   theme?: EditorThemeClasses;
   features?: MarkdownFeatureFlags;
   editable?: boolean;
+  /**
+   * Host-supplied Lexical nodes registered alongside the built-in Markdown
+   * nodes (generic extension seam — Todaily wires its `[[wikilink]]` node in
+   * here without forking the editor; see VENDOR.md local change #3).
+   */
+  extraNodes?: ReadonlyArray<Klass<LexicalNode> | LexicalNodeReplacement>;
 }
 
 export function createInitialConfig({
@@ -186,11 +197,12 @@ export function createInitialConfig({
   theme,
   features = DEFAULT_MARKDOWN_FEATURES,
   editable = true,
+  extraNodes = [],
 }: CreateInitialConfigParams): InitialConfigType {
   return {
     namespace,
     editable,
-    nodes: createMarkdownNodes(features),
+    nodes: [...createMarkdownNodes(features), ...extraNodes],
     theme: createMarkdownTheme(classNames, theme),
     onError: onError ?? defaultOnError,
   };

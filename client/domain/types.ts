@@ -41,6 +41,18 @@ export interface Item {
   updatedAt: string; // ISO
 }
 
+// A standalone Wiki page (SPEC §6.7). Named long-form notes, addressed by
+// `name` (the `[[Name]]` wikilink target) and backed by a single **plain
+// Markdown** file in the vault (`wiki/<slug(name)>.md`) — no Todaily frontmatter,
+// so the file interoperates cleanly with Obsidian (the filename is the identity,
+// like an Obsidian note). Distinct from an item's `wiki` field: these are global,
+// not attached to any task. Not day-scoped, never archived. `name` is supplied by
+// the caller (the route / wikilink), not stored in the file.
+export interface WikiPage {
+  name: string; // the page name (wikilink target); == the file's slug on disk
+  body: string; // the file's Markdown content (Lexical-edited)
+}
+
 // A new item before the store assigns the server-owned fields. The store mints
 // `id` (via hqid7's newString) and stamps `createdAt`/`updatedAt` (SPEC §4.1).
 export type NewItem = Omit<Item, "id" | "createdAt" | "updatedAt">;

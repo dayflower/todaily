@@ -3,9 +3,15 @@
 // this — never to fetch / localStorage / ipcRenderer directly (SPEC §4.4).
 
 import type { ItemEvent } from "../domain/events";
-import type { Item, LogEntry, NewItem, TimelineEntry } from "../domain/types";
+import type {
+  Item,
+  LogEntry,
+  NewItem,
+  TimelineEntry,
+  WikiPage,
+} from "../domain/types";
 
-export type { Item, ItemEvent, LogEntry, NewItem, TimelineEntry };
+export type { Item, ItemEvent, LogEntry, NewItem, TimelineEntry, WikiPage };
 
 export interface TodoStore {
   // Reads — the app loads everything and filters/sorts client-side (fine for a
@@ -97,6 +103,15 @@ export interface TodoClient extends TodoStore {
   // resolve to `{ vaultRoot: null }`.
   getSettings(): Promise<AppSettings>;
   setVaultRoot(): Promise<AppSettings>;
+
+  // Standalone Wiki pages (SPEC §6.7). Addressed by `name` (the `[[Name]]`
+  // wikilink target) and backed by `wiki/<slug>.md` in the vault. `getWiki`
+  // returns null for a page that doesn't exist yet (the renderer opens an empty
+  // editor); `saveWiki` creates or overwrites the file (created on first save,
+  // Obsidian-style). In modes without a filesystem the in-memory store keeps
+  // them in memory; `local` resolves to null / a transient page.
+  getWiki(name: string): Promise<WikiPage | null>;
+  saveWiki(name: string, body: string): Promise<WikiPage>;
 
   // Subscribe to main-initiated mutations (end-of-day, future import): the
   // callback fires after main pushes `todaily:store-changed` (SPEC §4.4). Returns

@@ -8,7 +8,7 @@
 
 import { curatedEvents, type ItemEvent } from "../domain/events";
 import { buildTimeline } from "../domain/timeline";
-import type { Item, LogEntry, TimelineEntry } from "../domain/types";
+import type { Item, LogEntry, TimelineEntry, WikiPage } from "../domain/types";
 import { newString } from "../lib/hqid7";
 import { seedItems } from "../mock/data";
 import type {
@@ -33,6 +33,9 @@ export class MemoryStore implements TodoClient {
   private items: Item[];
   private log: ItemEvent[] = [];
   private logs: LogEntry[] = [];
+  // Standalone Wiki page bodies, keyed by name (SPEC §6.7). In-memory only —
+  // no vault, so no file; the filename-is-identity model still holds in spirit.
+  private wikis = new Map<string, string>();
 
   constructor(seed: Item[] = seedItems) {
     this.items = clone(seed);
@@ -175,6 +178,17 @@ export class MemoryStore implements TodoClient {
   }
   async setVaultRoot(): Promise<AppSettings> {
     return { vaultRoot: null };
+  }
+
+  // Standalone Wiki pages (SPEC §6.7) — kept in memory (no vault), body only,
+  // mirroring the plain-Markdown file-backed TodoService.
+  async getWiki(name: string): Promise<WikiPage | null> {
+    const body = this.wikis.get(name);
+    return body === undefined ? null : { name, body };
+  }
+  async saveWiki(name: string, body: string): Promise<WikiPage> {
+    this.wikis.set(name, body);
+    return { name, body };
   }
 
   // Clear the day's notes AND curated events (both are day-scoped — the blob

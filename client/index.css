@@ -56,6 +56,18 @@
   opacity: 0.5;
 }
 
+/* ---------- wikilink ([[Name]] → standalone Wiki page) ---------- */
+/* Todaily wikilink extension (client/lexical-wikilink). The node keeps the
+ * literal [[...]] text and only emits the data-wikilink attribute, so styling
+ * lives here (mirrors the md-link convention). */
+[data-wikilink] {
+  color: #7c3aed;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 2px;
+}
+
 /* ---------- markdown code block ---------- */
 .md-code-fence {
   color: #94a3b8;

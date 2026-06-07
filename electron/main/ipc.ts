@@ -116,4 +116,14 @@ export function registerIpc(
     if (!root) return settings.load();
     return settings.setVaultRoot(root);
   });
+
+  // --- Standalone Wiki pages, backed by the file tree (SPEC §6.7) ---------
+  // Thin pass-throughs; the service reads/writes `wiki/<slug>.md` (no data.json
+  // mutation), so no store-changed broadcast is needed.
+  ipcMain.handle("todaily:wiki-get", (_e, name: string) =>
+    service.getWiki(name),
+  );
+  ipcMain.handle("todaily:wiki-save", (_e, name: string, body: string) =>
+    service.saveWiki(name, body),
+  );
 }

@@ -6,8 +6,9 @@ management**. Tasks live on two orthogonal axes — **status** (workflow) and
 **horizon** (when) — presented as two interchangeable board views (list /
 kanban) plus a full-page detail view. The main window is a Slack-style shell —
 an icon rail plus an activity-log base with the TODO board floating over it as a
-collapsible overlay; see §5.10. A standalone Wiki is a future
-goal — for now long-form notes live in each item's `wiki` field (§3.1).
+collapsible overlay; see §5.10. A standalone Wiki — named pages linked by
+`[[Name]]` from any Markdown editor — is now built (§6.7); each item also keeps
+its own `wiki` field for task-scoped long-form notes (§3.1).
 
 This document is the implementation spec. The current code under
 [client/mock/](../client/) is a **throwaway UX prototype** with in-memory dummy
@@ -50,8 +51,10 @@ prototype to a real, persisted app.
   items live only as Markdown files (evicted from the working-set JSON), so the
   app reads those files back to browse / restore them — an app-internal read
   path, not general external-edit sync (§5.9 / §6.2 / PLAN-FILE-STORAGE.ja.md).
-- A standalone Wiki (named pages, `[[links]]`, files as the source of truth).
-  Deferred — long-form notes use each item's `wiki` field (§3.1) for now.
+- Two-way reconciliation of externally-edited Wiki files. The standalone Wiki
+  is **built** (§6.7), but writing/reading is app-driven (`wiki/<slug>.md` is the
+  store, not a synced external doc); editing those files outside the app is not a
+  supported round-trip.
 - Mobile/touch-optimized drag & drop.
 - Arbitrary sub-todo nesting (single level only — see §3.4).
 
@@ -623,6 +626,10 @@ serializer):
   todo/archived.md                     # index of archived items (link + archivedAt
                                        #   + title); item bodies stay in their files
   daily/YYYY/MM/DD/YYYYMMDD.md         # the day's activity log (end-of-day, §8)
+  wiki/<...dirs>/<slug>.md             # one standalone Wiki page (§6.7): PLAIN
+                                       #   Markdown, no frontmatter (filename is
+                                       #   the identity). `/` nests (subdir/foo →
+                                       #   wiki/subdir/foo.md)
 ```
 
 - **Write timing:** per-item files are (re)written at **end-of-day** for items
@@ -636,8 +643,10 @@ serializer):
 - **Mostly one-way.** Writing the tree is an export; the one read-back path is
   **archived** items (browse / restore reads `archived.md` + the per-item file).
   General external-edit reconciliation stays a non-goal (§1).
-- `wiki/` (standalone wiki) and `daily/.../meetings/` appear in the sketch but are
-  **out of scope** for now (§1; long-form notes stay in `item.wiki`).
+- `wiki/` (standalone Wiki) is **now built** (§6.7): one `wiki/<slug>.md` per
+  named page, written on edit (not deferred to end-of-day) since pages are not
+  day-scoped. `daily/.../meetings/` still appears in the sketch but is **out of
+  scope** for now (no `meeting` model concept yet).
 
 ### 6.3 IPC channels
 
@@ -748,6 +757,48 @@ The static GitHub Pages demo keeps the **same blob** (§6.2) under a namespaced
   `src/` is copied in so it can be patched in place (see §5.5 and the dir's
   `VENDOR.md`).
 
+### 6.7 Standalone Wiki + `[[wikilink]]` (implemented)
+
+Named long-form pages, distinct from each item's `wiki` field: global, not
+attached to any task. See PLAN-WIKILINK.ja.md for the decision record.
+
+- **`[[Name]]` syntax** is recognized in **every** Markdown editor (detail,
+  item-wiki, composer, read-only notes). `[[Name|alias]]` is also accepted
+  (target = the part before `|`, matching the daily-log export's `[[stem|title]]`
+  shape). Clicking a wikilink navigates to `#/wiki/<name>`; a page that doesn't
+  exist yet opens empty and is created on first edit (Obsidian-style). No input
+  autocomplete in the first cut.
+- **Model:** `WikiPage { name, body }` (`client/domain/types.ts`). The file is
+  **plain Markdown — no Todaily frontmatter**: the filename is the identity (like
+  an Obsidian note) and the whole file is the body. `name` is supplied by the
+  caller (route / wikilink), not stored in the file.
+- **Persistence:** one file per page under the vault (`vault.wikiPath`), written
+  on edit via `TodoService.saveWiki` / read via `getWiki` (`wikiFiles.ts` — raw
+  read/write, no parser). A `/` in the name is a **directory separator**
+  (Obsidian-style nested pages): `[[subdir/foo]]` → `wiki/subdir/foo.md`,
+  `[[foo]]` → `wiki/foo.md`. Each path segment is slugged independently. **No
+  `data.json` schema change** — Wiki pages live only as files, are not day-scoped,
+  and are never archived. The slug is a lossy filename, so two display-names that
+  slug to the same file share storage (accepted limitation — matches how Obsidian
+  filenames can't hold those chars). In memory/`local` modes the in-memory store
+  keeps page bodies in a map.
+- **Obsidian interop (first-cut decision — see PLAN-WIKILINK.ja.md):** placement
+  stays a fixed `wiki/<…>.md` and reading relies on Obsidian resolving `[[Name]]`
+  by basename / path-suffix across the vault (so a vault rooted at or above the
+  Todaily root still resolves Todaily-authored links). Plain-Markdown files (no
+  frontmatter) keep the notes clean for Obsidian. **Known asymmetry:** a page
+  *created in Obsidian* lands in Obsidian's "new note" folder, not Todaily's
+  `wiki/`, so Todaily (which always looks under `wiki/<name>.md`) won't find it;
+  symmetric vault-wide resolution + a configurable creation folder are deferred.
+- **Store seam:** `getWiki(name)` / `saveWiki(name, body)` added to `TodoStore`/
+  the bridge / `IpcStore` / `MemoryStore` and the `todaily:wiki-get` /
+  `todaily:wiki-save` IPC channels.
+- **Editor integration:** the wikilink node/transformer/plugin live Todaily-side
+  in `client/lexical-wikilink/`; the vendored editor only gained generic
+  `extraNodes` / `extraTransformers` / `extraPlugins` seams (VENDOR.md local
+  change #3), so it ships no wikilink-specific code.
+- **Not yet:** page rename / delete / a Wiki index (browse) view.
+
 ---
 
 ## 7. Suggested module layout (target)
@@ -847,9 +898,11 @@ The current prototype is intentionally rough in spots. Known areas to revisit
 - **`LogEntry` delete (first cut decided):** `removeLog` is a **physical** delete
   (the entry is dropped from `logs[]`); `LogEntry.deletedAt` stays a reserved
   field so switching to logical delete later is additive (§3.7).
-- **Standalone Wiki (deferred):** named pages with `[[links]]` and files as the
-  source of truth (which would require two-way sync — currently a non-goal, §1).
-  For now long-form notes use each item's `wiki` field.
+- **Standalone Wiki (built — see §6.7 / PLAN-WIKILINK.ja.md):** named pages
+  linked by `[[Name]]` from any editor, each backed by `wiki/<slug>.md`. Open
+  follow-ups: page rename / delete, a Wiki index (browse) view, `[[` input
+  autocomplete, and slug-collision handling. Each item also keeps its own `wiki`
+  field for task-scoped notes.
 
 > TODO(user): list any remaining specific dissatisfactions so they can be folded
 > into the spec before implementation.

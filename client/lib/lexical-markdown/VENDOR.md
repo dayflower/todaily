@@ -13,6 +13,13 @@ This directory is a vendored copy of the `src/` of
      `plugins/EnterKeyPlugin.tsx`, letting the host intercept Enter before the
      list/markdown behaviors (the activity-log composer's Enter-to-send,
      PLAN-ACTIVITY D1).
+  3. Generic extension seams: `LexicalMarkdownEditor` gained `extraNodes` /
+     `extraTransformers` / `extraPlugins` props (and `createInitialConfig` an
+     `extraNodes` param), so a host can register custom nodes + transformers +
+     plugins without forking the editor. Todaily uses these to add `[[wikilink]]`
+     support, whose feature code lives Todaily-side in `client/lexical-wikilink/`
+     (see notes/PLAN-WIKILINK.ja.md). The seams are feature-agnostic; the editor
+     ships no wikilink knowledge.
   Everything else is byte-for-byte upstream.
 - Todaily's `tsconfig.json` intentionally leaves `noUncheckedIndexedAccess` and
   `noImplicitOverride` off so this vendored code type-checks as-is (upstream
@@ -21,7 +28,9 @@ This directory is a vendored copy of the `src/` of
 
 Consumed through the thin adapter at
 [`client/components/MarkdownEditor.tsx`](../../components/MarkdownEditor.tsx),
-which supplies Todaily's Tailwind `classNames` and Prism languages. Styling
-hooks (`md-link`, `md-code-block`, `hr`) live in `client/index.css`.
+which supplies Todaily's Tailwind `classNames` and Prism languages, and plugs
+the wikilink node/transformer/plugin into the extension seams. Styling hooks
+(`md-link`, `md-code-block`, `hr`, `[data-wikilink]`) live in `client/index.css`.
 
-To re-sync with upstream, re-copy `src/` and re-apply the `editable` change.
+To re-sync with upstream, re-copy `src/` and re-apply the three local changes
+above (`editable`, `onEnter`, and the generic extension seams).

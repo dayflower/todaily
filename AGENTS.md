@@ -105,6 +105,30 @@ non-trivial changes.
 > `someday`); per-item archive UI was removed (archiving is EOD-only). The
 > `todaily:events` / `todaily:archive-done` channels were removed.
 
+> Standalone Wiki + `[[wikilink]]` (built — SPEC §6.7, notes/PLAN-WIKILINK.ja.md):
+> `[[Name]]` (and `[[Name|alias]]`) is recognized in **every** Markdown editor and
+> links to a standalone Wiki page (`#/wiki/<name>` — distinct from each item's
+> `wiki` field). The wikilink node/transformer/plugin live Todaily-side in
+> [client/lexical-wikilink/](client/lexical-wikilink/); the vendored editor only
+> gained **generic** `extraNodes` / `extraTransformers` / `extraPlugins` seams
+> (VENDOR.md local change #3), wired through
+> [MarkdownEditor](client/components/MarkdownEditor.tsx) (its `onWikiLinkClick`
+> defaults to hash-navigation, so every editor gets clickable links for free).
+> Each page is a `WikiPage { name, body }` backed by **one plain-Markdown file**
+> (no Todaily frontmatter — the filename is the identity, so the files stay clean
+> for Obsidian; `wikiFiles.ts` does raw read/write). A `/` in the name nests
+> (`subdir/foo` → `wiki/subdir/foo.md`, Obsidian-style); slug is lossy, so
+> same-slug names share a file. `electron/main/store/` gains `wikiFiles.ts` +
+> `vault.wikiPath`; `TodoService.getWiki` / `saveWiki` (also on `MemoryStore`)
+> read/write on edit via the `todaily:wiki-get` / `todaily:wiki-save` channels —
+> **no `data.json` schema change** (pages are file-only, not day-scoped, never
+> archived). The renderer adds a `#/wiki/:name` route +
+> [WikiPage](client/components/WikiPage.tsx). **Obsidian interop is first-cut
+> (decision C):** fixed `wiki/` placement, relying on Obsidian's basename/suffix
+> resolution; a page created in Obsidian (in its own new-note folder) won't be
+> found by Todaily. Page rename/delete, a Wiki index view, vault-wide resolution
+> + a configurable creation folder are not built yet.
+
 ## Tech stack
 
 - **Runtime / bundler:** Electron, built with `electron-vite` (three bundles:
@@ -119,8 +143,11 @@ non-trivial changes.
 - **Drag & drop:** `@dnd-kit/*`.
 - **Rich text:** Lexical (`@lexical/*`) Markdown editor —
   [client/components/MarkdownEditor.tsx](client/components/MarkdownEditor.tsx).
-  Markdown round-trips, so stored content stays plain text.
-- **Routing:** tiny hash router in [client/App.tsx](client/App.tsx) (`#/item/:id`)
+  Markdown round-trips, so stored content stays plain text. `[[wikilink]]`
+  support is a Todaily-side extension ([client/lexical-wikilink/](client/lexical-wikilink/))
+  plugged into the editor's generic seams (SPEC §6.7).
+- **Routing:** tiny hash router in [client/App.tsx](client/App.tsx) (`#/item/:id`,
+  `#/wiki/:name`)
   — chosen so the static GitHub Pages demo needs no server rewrites.
 - **Lint / format:** Biome (`biome.json`) — double quotes, space indent,
   organize-imports on.
@@ -152,16 +179,18 @@ npx biome check --write    # apply lint/format fixes
 ```
 client/                # renderer (Vite root)
   App.tsx              # root: state, mutators, hash routing, two-pane shell, send pipeline
-  components/          # List/Kanban views, DetailPage, pills, MarkdownEditor, ActivityLog + Composer
+  components/          # List/Kanban views, DetailPage, WikiPage, pills, MarkdownEditor, ActivityLog + Composer
   domain/              # pure-TS model + selectors + diffItem (events) + timeline merge + parseMessage
   store/               # TodoStore/TodoClient + IpcStore (ipc) / MemoryStore / LocalStore + selectStore
   lib/hqid7.ts         # id generator: UUIDv7 → 23-char Base58. newString()
-  lib/lexical-markdown/ # vendored Lexical Markdown editor (patched: onEnter hook for the composer)
+  lib/lexical-markdown/ # vendored Lexical Markdown editor (patched: onEnter hook + generic extension seams)
+  lexical-wikilink/    # Todaily-side [[wikilink]] node/transformer/plugin (plugs into the editor's seams)
   mock/data.ts         # seed data (in-memory)
 electron/
   main/index.ts        # Electron entry: boots TodoService, BrowserWindow loads renderer
   main/store/          # FileStore (atomic+debounced JSON, schema 2 + 1→2 migration) + TodoService
-  main/ipc.ts          # ipcMain.handle todaily:* channels (items + logs/timeline/end-of-day) → TodoService
+  main/store/wikiFiles.ts # standalone Wiki page IO (wiki/<slug>.md, plain Markdown — no frontmatter)
+  main/ipc.ts          # ipcMain.handle todaily:* channels (items + logs/timeline/end-of-day + wiki) → TodoService
   main/export/         # dailyLog.ts: timeline → daily Markdown (end-of-day)
   main/integrations/   # OS glue: tray, global hotkey (shortcuts), notifications
   preload/index.ts     # contextBridge → whitelisted window.todaily bridge

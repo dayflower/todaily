@@ -6,7 +6,13 @@
 // connected to main — swapping MemoryStore for this in selectStore() is the only
 // renderer-facing change (SPEC §4.4).
 
-import type { Item, LogEntry, NewItem, TimelineEntry } from "../domain/types";
+import type {
+  Item,
+  LogEntry,
+  NewItem,
+  TimelineEntry,
+  WikiPage,
+} from "../domain/types";
 import type { TodaiilyBridge } from "./ipcBridge";
 import type {
   AppSettings,
@@ -88,6 +94,13 @@ export class IpcStore implements TodoClient {
   }
   setVaultRoot(): Promise<AppSettings> {
     return bridge().setVaultRoot();
+  }
+  // Standalone Wiki pages (SPEC §6.7).
+  getWiki(name: string): Promise<WikiPage | null> {
+    return bridge().getWiki(name);
+  }
+  saveWiki(name: string, body: string): Promise<WikiPage> {
+    return bridge().saveWiki(name, body);
   }
   // Re-sync trigger for main-initiated mutations (SPEC §4.4).
   subscribe(onChange: () => void): () => void {

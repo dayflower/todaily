@@ -79,6 +79,29 @@ export class Vault {
     return join(this.root, "todo", "archived.md");
   }
 
+  // The standalone Wiki directory (SPEC §6.7).
+  wikiDir(): string {
+    return join(this.root, "wiki");
+  }
+
+  // <root>/wiki/<...dirs>/<file>.md. A `/` in the page name is a directory
+  // separator (Obsidian-style nested pages): `subdir/foo` → `wiki/subdir/foo.md`.
+  // Each path segment is slugged independently (so `/` survives as a separator
+  // while other illegal chars within a segment are sanitized); empty segments
+  // (leading/trailing/doubled slashes) are dropped. The slug is a lossy
+  // human-readable filename — the canonical page name lives in the file's
+  // frontmatter (resolve by name on read), so a slug collision is tolerated.
+  wikiPath(name: string): string {
+    const segments = name
+      .split("/")
+      .map((s) => s.trim())
+      .filter((s) => s !== "")
+      .map((s) => slug(s));
+    if (segments.length === 0) segments.push("untitled");
+    const file = segments.pop() as string;
+    return join(this.wikiDir(), ...segments, `${file}.md`);
+  }
+
   // The directory holding a given day's daily log.
   dailyDir(day: Date): string {
     const { year, month, day: d } = dayParts(day);

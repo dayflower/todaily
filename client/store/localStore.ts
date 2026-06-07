@@ -15,6 +15,7 @@ import type {
   NewItem,
   TimelineEntry,
   TodoClient,
+  WikiPage,
 } from "./types";
 
 const SPEC_OUT =
@@ -54,6 +55,13 @@ export class LocalStore implements TodoClient {
   }
   setVaultRoot(): Promise<AppSettings> {
     return Promise.resolve({ vaultRoot: null });
+  }
+  // Standalone Wiki pages (SPEC §6.7) — spec'd out with the rest of the demo.
+  getWiki(_name: string): Promise<WikiPage | null> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  saveWiki(_name: string, _body: string): Promise<WikiPage> {
+    return Promise.reject(new Error(SPEC_OUT));
   }
   // Activity log (SPEC §3.7 / §5.10) — spec'd out with the rest of the demo.
   timeline(): Promise<TimelineEntry[]> {

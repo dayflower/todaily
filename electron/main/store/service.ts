@@ -17,6 +17,7 @@ import type {
   LogEntry,
   NewItem,
   TimelineEntry,
+  WikiPage,
 } from "../../../client/domain/types";
 import { newString } from "../../../client/lib/hqid7";
 import type {
@@ -37,6 +38,7 @@ import {
 } from "./fileStore";
 import { readItemFileByPath, writeItemFile } from "./itemFiles";
 import type { Vault } from "./vault";
+import { readWikiByName, writeWikiFile } from "./wikiFiles";
 
 // The minimal index row for an archived item (PLAN-FILE-STORAGE §3.3). Falls
 // back to `updatedAt` when an older (schema ≤ 2) archived item has no
@@ -418,6 +420,26 @@ export class TodoService implements TodoStore {
     this.items.push(restored);
     this.persist();
     return clone(restored);
+  }
+
+  // --- Standalone Wiki pages, backed by the file tree (SPEC §6.7) -----------
+  //
+  // Wiki pages live ONLY as plain `wiki/<slug>.md` files (no frontmatter, the
+  // filename is the identity) — never in `data.json` — so they need no schema
+  // change and are not day-scoped or archived. `getWiki` returns null with no
+  // vault (memory/test fallback) or for a not-yet-created page; `saveWiki`
+  // creates/overwrites the file on edit.
+
+  async getWiki(name: string): Promise<WikiPage | null> {
+    if (!this.vault) return null;
+    return readWikiByName(this.vault, name);
+  }
+
+  async saveWiki(name: string, body: string): Promise<WikiPage> {
+    if (!this.vault) throw new Error("TodoService.saveWiki: no vault");
+    const page: WikiPage = { name, body };
+    await writeWikiFile(this.vault, page);
+    return clone(page);
   }
 
   // Flush any pending debounced write (call on app quit).

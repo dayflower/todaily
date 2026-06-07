@@ -1,4 +1,9 @@
 import { useMemo } from "react";
+import {
+  WIKILINK_TRANSFORMER,
+  WikiLinkNode,
+  WikiLinkPlugin,
+} from "../lexical-wikilink";
 import type { MarkdownClassNames } from "../lib/lexical-markdown/config/editorConfig";
 import LexicalMarkdownEditor from "../lib/lexical-markdown/LexicalMarkdownEditor";
 import { PRISM_LANGUAGES } from "../lib/prism";
@@ -56,6 +61,19 @@ const CLASS_NAMES: MarkdownClassNames = {
 
 const noop = () => {};
 
+// Stable references so the editor's initial config / transformer lists stay
+// memoized across renders (the wikilink node + transformer never change).
+const WIKILINK_NODES = [WikiLinkNode];
+const WIKILINK_TRANSFORMERS = [WIKILINK_TRANSFORMER];
+
+// Default wikilink navigation: route to the standalone Wiki page via the hash
+// router (App.tsx `#/wiki/:name`). Every editor gets this for free, so `[[…]]`
+// links are clickable everywhere (detail / wiki / composer / read-only notes)
+// without each call site wiring a handler. Overridable via `onWikiLinkClick`.
+function navigateToWiki(name: string): void {
+  window.location.hash = `#/wiki/${encodeURIComponent(name)}`;
+}
+
 interface Props {
   value: string;
   onChange?: (markdown: string) => void;
@@ -83,6 +101,12 @@ interface Props {
    * comfortably in the timeline.
    */
   textClassName?: string;
+  /**
+   * Handle a click on a `[[wikilink]]` token. Defaults to navigating to the
+   * standalone Wiki page (`#/wiki/:name`) via the hash router, so wikilinks are
+   * clickable in every editor without extra wiring.
+   */
+  onWikiLinkClick?: (name: string) => void;
 }
 
 // Thin adapter over the vendored etude-lexical-markdown editor
@@ -103,10 +127,16 @@ export function MarkdownEditor({
   onChangeDebounceMs,
   bordered = true,
   textClassName = "text-sm text-slate-700",
+  onWikiLinkClick = navigateToWiki,
 }: Props) {
   const contentEditableProps = useMemo(
     () => ({ style: { minHeight } }),
     [minHeight],
+  );
+
+  const wikiLinkPlugin = useMemo(
+    () => <WikiLinkPlugin onWikiLinkClick={onWikiLinkClick} />,
+    [onWikiLinkClick],
   );
 
   return (
@@ -128,6 +158,9 @@ export function MarkdownEditor({
         contentEditableProps={contentEditableProps}
         onEnter={onEnter}
         onChangeDebounceMs={onChangeDebounceMs}
+        extraNodes={WIKILINK_NODES}
+        extraTransformers={WIKILINK_TRANSFORMERS}
+        extraPlugins={wikiLinkPlugin}
         ariaPlaceholder={placeholder}
         placeholder={
           placeholder ? (
