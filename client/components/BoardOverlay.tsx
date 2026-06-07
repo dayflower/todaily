@@ -70,11 +70,14 @@ export function BoardOverlay({
   return (
     <div
       className={[
-        "absolute inset-x-0 top-0 z-20 flex flex-col border-slate-200 border-b bg-white shadow-md",
+        "absolute inset-x-0 top-0 z-20 flex flex-col border-slate-200 border-b bg-white shadow-xs",
         !collapsed && maximized ? "bottom-0" : "",
       ].join(" ")}
     >
-      <div className="flex flex-wrap items-center gap-3 px-4 py-2">
+      {/* Fixed min-height so the collapse handle's chevron sits at the same
+          vertical position whether the controls row is shown (expanded) or not
+          (collapsed) — otherwise the handle jumps as the row height changes. */}
+      <div className="flex min-h-12 flex-wrap items-center gap-3 px-4 py-2">
         {/* Collapse handle + horizon-scoped summary. */}
         <button
           type="button"

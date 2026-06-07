@@ -58,7 +58,9 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                 <p className="text-sm">No activity yet.</p>
               </div>
             ) : (
-              <ul className="space-y-0.5">
+              // Bottom-aligned (Slack-style): a short timeline sits just above
+              // the composer; once it overflows the region it scrolls normally.
+              <ul className="flex min-h-full flex-col justify-end space-y-0.5">
                 {timeline.map((entry, i) => {
                   // Collapse the time gutter when this entry shares its minute
                   // with the one above it, so a burst of activity reads as a
