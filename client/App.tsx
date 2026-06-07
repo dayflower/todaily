@@ -862,11 +862,7 @@ export function App() {
   // ActivityLog, stays exposed; the global hotkey focuses it via `composerRef`).
   return (
     <div className="flex h-screen bg-white text-slate-800">
-      <Rail
-        onHome={backToBoard}
-        onEndOfDay={endOfDay}
-        onSettings={openSettings}
-      />
+      <Rail onEndOfDay={endOfDay} onSettings={openSettings} />
       <main className="relative flex min-w-0 flex-1 flex-col">
         {loading ? (
           // Initial load (SPEC §8) — the `ipc` store starts empty and

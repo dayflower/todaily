@@ -1,8 +1,6 @@
 import { ListChecks, Settings, Sunset } from "lucide-react";
 
 interface Props {
-  /** Go home / back to the board (the app-mark click target). */
-  onHome: () => void;
   /**
    * End-of-day (SPEC §5.10 / §5.1): export the day's activity log, clear it, and
    * archive all done items (moved here from the old toolbar).
@@ -13,20 +11,22 @@ interface Props {
 }
 
 // The thin left icon rail (SPEC §5.10): always present — including loading and
-// detail routes. App mark on top (home); settings + End of day on the bottom.
-// Icons are placeholders; no text labels — icon + tooltip only.
-export function Rail({ onHome, onEndOfDay, onSettings }: Props) {
+// detail routes. App mark on top (static brand, not a control); settings +
+// End of day on the bottom. Icons are placeholders; no text labels — icon +
+// tooltip only.
+export function Rail({ onEndOfDay, onSettings }: Props) {
   return (
-    <nav className="flex w-14 shrink-0 flex-col items-center justify-between border-r border-slate-200 bg-slate-100 py-3">
-      <button
-        type="button"
-        onClick={onHome}
-        aria-label="Todaily"
-        title="Todaily"
-        className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-600 hover:bg-slate-200"
-      >
-        <ListChecks size={20} />
-      </button>
+    <nav className="relative z-30 flex w-14 shrink-0 flex-col items-center justify-between border-r border-slate-200 bg-slate-100 py-3">
+      {/* App mark: a static brand badge, not a button — hover reveals the name
+          via a styled tooltip (native `title` is unreliable in Electron). */}
+      <div className="group relative">
+        <div className="grid size-9 place-items-center rounded-lg bg-slate-900 text-white">
+          <ListChecks size={20} />
+        </div>
+        <span className="pointer-events-none absolute top-1/2 left-full z-50 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
+          Todaily
+        </span>
+      </div>
       <div className="flex flex-col items-center gap-1">
         <button
           type="button"
