@@ -108,7 +108,7 @@ describe("diffItem", () => {
       makeItem(),
       makeItem({
         title: "New",
-        status: "active",
+        status: "ongoing",
         starred: true,
         tags: ["work", "new"],
       }),

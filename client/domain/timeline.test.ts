@@ -65,7 +65,7 @@ describe("isCuratedEvent", () => {
       isCuratedEvent(makeEvent({ field: "status", newValue: "done" })),
     ).toBe(true);
     expect(
-      isCuratedEvent(makeEvent({ field: "status", newValue: "active" })),
+      isCuratedEvent(makeEvent({ field: "status", newValue: "ongoing" })),
     ).toBe(false);
   });
   test("horizon surfaces only when → archived", () => {

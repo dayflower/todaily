@@ -6,7 +6,7 @@
 
 import type { ItemEvent } from "./events";
 
-export type Status = "inbox" | "active" | "focus" | "waiting" | "done";
+export type Status = "inbox" | "ongoing" | "doing" | "waiting" | "done";
 // `archived` is a terminal, mutually-exclusive horizon (an archived item has no
 // active horizon). It is NOT part of HORIZON_ORDER below — the board tabs,
 // kanban columns, and horizon pills only ever offer the three active horizons;
@@ -77,8 +77,8 @@ export type TimelineEntry =
 
 export const STATUS_ORDER: Status[] = [
   "inbox",
-  "active",
-  "focus",
+  "ongoing",
+  "doing",
   "waiting",
   "done",
 ];
@@ -88,8 +88,8 @@ export const HORIZON_ORDER: ActiveHorizon[] = ["today", "week", "someday"];
 
 export const STATUS_LABEL: Record<Status, string> = {
   inbox: "Inbox",
-  active: "Active",
-  focus: "Focus",
+  ongoing: "Ongoing",
+  doing: "Doing",
   waiting: "Waiting",
   done: "Done",
 };

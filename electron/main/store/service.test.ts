@@ -57,7 +57,7 @@ describe("TodoService", () => {
     const created = await service.create(newItem());
     await service.update(created.id, {
       title: "Renamed",
-      status: "active",
+      status: "ongoing",
       starred: true,
     });
     const fields = (await service.events(created.id)).map((e) => e.field);

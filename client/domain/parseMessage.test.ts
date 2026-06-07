@@ -32,8 +32,10 @@ describe("parseMessage", () => {
       ["[ ]", "inbox"],
       ["[]", "inbox"],
       ["[inbox]", "inbox"],
-      ["[active]", "active"],
-      ["[focus]", "focus"],
+      ["[ongoing]", "ongoing"],
+      ["[active]", "ongoing"],
+      ["[doing]", "doing"],
+      ["[focus]", "doing"],
       ["[waiting]", "waiting"],
       ["[x]", "done"],
       ["[done]", "done"],
@@ -50,7 +52,7 @@ describe("parseMessage", () => {
     test("case-insensitive: [X] / [DONE] / [Active]", () => {
       expect(parseMessage("- [X] a").items[0].status).toBe("done");
       expect(parseMessage("- [DONE] a").items[0].status).toBe("done");
-      expect(parseMessage("- [Active] a").items[0].status).toBe("active");
+      expect(parseMessage("- [Active] a").items[0].status).toBe("ongoing");
     });
 
     test("unknown bracket content stays a note", () => {
@@ -68,11 +70,11 @@ describe("parseMessage", () => {
 
   describe("structure", () => {
     test("multi-line → N items", () => {
-      const r = parseMessage("- [ ] one\n- [x] two\n- [active] three");
+      const r = parseMessage("- [ ] one\n- [x] two\n- [ongoing] three");
       expect(r.items.map((i) => [i.title, i.status])).toEqual([
         ["one", "inbox"],
         ["two", "done"],
-        ["three", "active"],
+        ["three", "ongoing"],
       ]);
       expect(r.note).toBeNull();
     });
@@ -128,10 +130,10 @@ describe("parseMessage", () => {
       expect(r.note).toBeNull();
     });
 
-    test("each bracket token works tight (`-[x]`, `*[active]`, `1.[ ]`)", () => {
+    test("each bracket token works tight (`-[x]`, `*[ongoing]`, `1.[ ]`)", () => {
       expect(parseMessage("-[x] a").items[0]).toMatchObject({ status: "done" });
-      expect(parseMessage("*[active] b").items[0]).toMatchObject({
-        status: "active",
+      expect(parseMessage("*[ongoing] b").items[0]).toMatchObject({
+        status: "ongoing",
       });
       expect(parseMessage("1.[ ] c").items[0]).toMatchObject({
         status: "inbox",

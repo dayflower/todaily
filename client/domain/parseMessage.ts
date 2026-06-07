@@ -11,11 +11,16 @@ import type { Status } from "./types";
 // Bracket token → status (case-insensitive, exact tokens only — SPEC §5.10).
 // Empty / whitespace (`[ ]`, `[]`) is `inbox`. Anything not listed here (e.g.
 // `[foo]`, `[wait]`) is NOT a task — the line stays prose.
+//
+// `ongoing` / `doing` are the canonical tokens; the old `active` / `focus`
+// spellings remain accepted as aliases for the same statuses.
 const STATUS_BY_BRACKET: Record<string, Status> = {
   "": "inbox",
   inbox: "inbox",
-  active: "active",
-  focus: "focus",
+  ongoing: "ongoing",
+  active: "ongoing",
+  doing: "doing",
+  focus: "doing",
   waiting: "waiting",
   x: "done",
   done: "done",
