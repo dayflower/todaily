@@ -8,6 +8,8 @@ import { DetailPage } from "./components/DetailPage";
 import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
 import { ListView } from "./components/ListView";
+import { MeetingPage } from "./components/MeetingPage";
+import { MeetingsPane } from "./components/MeetingsPane";
 import { Rail } from "./components/Rail";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { WikiPage } from "./components/WikiPage";
@@ -24,6 +26,7 @@ import {
   HORIZON_LABEL,
   type Horizon,
   type Item,
+  type Meeting,
   type NewItem,
   type Size,
   type Status,
@@ -56,6 +59,9 @@ export function App() {
   // events, SPEC §3.7 / §5.10). Loaded on mount and refreshed after sends, item
   // mutations that surface as system messages, and main-initiated changes.
   const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
+  // The day-scoped Meetings list shown in the right pane. Loaded on mount and
+  // refreshed alongside `items` (end-of-day clears it via the store broadcast).
+  const [meetings, setMeetings] = useState<Meeting[]>([]);
   // Collapse the TODO board so the activity log gets full height (SPEC §5.10).
   const [boardCollapsed, setBoardCollapsed] = useState(false);
   // The store is genuinely async in `ipc` mode (round-trips to main), so the
@@ -75,6 +81,10 @@ export function App() {
   // stale closure, and capture a precise snapshot for optimistic rollback.
   const itemsRef = useRef<Item[]>(items);
   itemsRef.current = items;
+  // A live mirror of `meetings` so the optimistic meeting mutators read the
+  // current record (and snapshot for rollback) without a stale closure.
+  const meetingsRef = useRef<Meeting[]>(meetings);
+  meetingsRef.current = meetings;
 
   // Transient notification (write-failure rollback, end-of-day result). Auto-clears.
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -93,10 +103,11 @@ export function App() {
   // refresh it too.
   const refresh = useCallback(
     () =>
-      Promise.all([store.list(), store.timeline()])
-        .then(([loaded, tl]) => {
+      Promise.all([store.list(), store.timeline(), store.listMeetings()])
+        .then(([loaded, tl, ms]) => {
           setItems(loaded);
           setTimeline(tl);
+          setMeetings(ms);
         })
         .catch((err) => {
           console.error("Todaily: load failed", err);
@@ -145,11 +156,12 @@ export function App() {
   // no-ops; with IpcStore they listen on store-changed / focus-capture.
   useEffect(() => {
     let alive = true;
-    Promise.all([store.list(), store.timeline()]).then(
-      ([loaded, tl]) => {
+    Promise.all([store.list(), store.timeline(), store.listMeetings()]).then(
+      ([loaded, tl, ms]) => {
         if (!alive) return;
         setItems(loaded);
         setTimeline(tl);
+        setMeetings(ms);
         setLoading(false);
       },
       (err) => {
@@ -219,6 +231,10 @@ export function App() {
   // survives spaces / punctuation in the hash.
   const wikiName = hash.startsWith("#/wiki/")
     ? decodeURIComponent(hash.slice("#/wiki/".length))
+    : null;
+  // Meeting minutes route (`#/meeting/<id>`); the id is plain (hqid7 Base58).
+  const meetingId = hash.startsWith("#/meeting/")
+    ? hash.slice("#/meeting/".length)
     : null;
 
   // Load the archived index when the Archived view opens (Phase 6). Re-runs on
@@ -512,6 +528,111 @@ export function App() {
     [patch],
   );
 
+  // Meetings (right-pane Meetings list) -------------------------------------
+  // Append new meetings from the popover draft. Not optimistic — the store mints
+  // ids — so reconcile with the authoritative list it returns.
+  const addMeetingsList = useCallback(
+    (titles: string[]) => {
+      if (titles.length === 0) return;
+      store
+        .addMeetings(titles)
+        .then(setMeetings)
+        .catch((err) => {
+          console.error("Todaily: add meetings failed", err);
+          notify("Could not add meetings.", "error");
+        });
+    },
+    [notify],
+  );
+
+  // Optimistic meeting field write (mirrors `patch` for items): apply locally,
+  // send to the store, reconcile with the authoritative Meeting, roll back on
+  // failure.
+  const patchMeeting = useCallback(
+    (id: string, change: Partial<Meeting>) => {
+      const prev = meetingsRef.current.find((m) => m.id === id);
+      if (!prev) return;
+      setMeetings((ms) =>
+        ms.map((m) => (m.id === id ? { ...m, ...change } : m)),
+      );
+      store
+        .updateMeeting(id, change)
+        .then((authoritative) => {
+          setMeetings((ms) => ms.map((m) => (m.id === id ? authoritative : m)));
+          // A done-toggle surfaces as a "Completed meeting" system message, so
+          // re-sync the timeline (cheap; mirrors item `patch`).
+          void refreshTimeline();
+        })
+        .catch((err) => {
+          console.error("Todaily: meeting update failed — rolling back", err);
+          setMeetings((ms) => ms.map((m) => (m.id === id ? prev : m)));
+          notify("Change failed — reverted.", "error");
+        });
+    },
+    [notify, refreshTimeline],
+  );
+
+  const changeMeetingWiki = useCallback(
+    (id: string, wiki: string) => patchMeeting(id, { wiki }),
+    [patchMeeting],
+  );
+
+  const addMeetingComment = useCallback(
+    (id: string, body: string) => {
+      const m = meetingsRef.current.find((x) => x.id === id);
+      if (!m) return;
+      // Comments are embedded objects (the store mints item ids; meetings reuse
+      // the shape), so the renderer mints their id + timestamp like item comments.
+      const comment = {
+        id: newString(),
+        body,
+        createdAt: new Date().toISOString(),
+      };
+      patchMeeting(id, { comments: [...m.comments, comment] });
+    },
+    [patchMeeting],
+  );
+
+  const removeMeetingComment = useCallback(
+    (id: string, commentId: string) => {
+      const m = meetingsRef.current.find((x) => x.id === id);
+      if (m)
+        patchMeeting(id, {
+          comments: m.comments.filter((c) => c.id !== commentId),
+        });
+    },
+    [patchMeeting],
+  );
+
+  const toggleMeetingDone = useCallback(
+    (id: string) => {
+      const m = meetingsRef.current.find((x) => x.id === id);
+      if (m) patchMeeting(id, { done: !m.done });
+    },
+    [patchMeeting],
+  );
+
+  const renameMeeting = useCallback(
+    (id: string, title: string) => patchMeeting(id, { title }),
+    [patchMeeting],
+  );
+
+  // Delete a meeting (optimistic, like `deleteItem`): drop it locally, remove it
+  // through the store, roll back on failure. If we were viewing its minutes page,
+  // leave it.
+  const deleteMeeting = useCallback(
+    (id: string) => {
+      const snapshot = meetingsRef.current;
+      setMeetings((ms) => ms.filter((m) => m.id !== id));
+      store.removeMeeting(id).catch((err) => {
+        console.error("Todaily: remove meeting failed — rolling back", err);
+        setMeetings(snapshot);
+        notify("Delete failed — reverted.", "error");
+      });
+    },
+    [notify],
+  );
+
   // Composer send pipeline (SPEC §5.10): parse the Markdown draft into TODO
   // item(s) and/or a note, then dispatch — `store.create` per parsed item (and
   // its sub-items, fixed to the Today horizon) and `store.appendLog` for the
@@ -724,6 +845,10 @@ export function App() {
   );
 
   const openDetail = useCallback((id: string) => navigate(`#/item/${id}`), []);
+  const openMeeting = useCallback(
+    (id: string) => navigate(`#/meeting/${id}`),
+    [],
+  );
   const backToBoard = useCallback(() => navigate("#/"), []);
 
   // Board data ---------------------------------------------------------------
@@ -776,6 +901,10 @@ export function App() {
   const detailItem =
     items.find((x) => x.id === detailId) ??
     (archivedDetail?.id === detailId ? archivedDetail : null);
+
+  // The meeting for the active `#/meeting/:id` route, from the day-scoped list.
+  // `null` once it has left the list (end-of-day) — MeetingPage shows a notice.
+  const meetingItem = meetings.find((m) => m.id === meetingId) ?? null;
 
   // A fixed transient notification shown in the main column regardless of which
   // state it's in, so a rollback or end-of-day message surfaces wherever the
@@ -917,11 +1046,22 @@ export function App() {
               onChangeBody={(body) => saveWiki(wikiName, body)}
             />
           </div>
+        ) : meetingId ? (
+          <div className="flex min-h-0 flex-1 flex-col">
+            <MeetingPage
+              meeting={meetingItem}
+              onBack={backToBoard}
+              onChangeWiki={changeMeetingWiki}
+              onAddComment={addMeetingComment}
+              onRemoveComment={removeMeetingComment}
+            />
+          </div>
         ) : (
           <ActivityLog
             ref={composerRef}
             timeline={timeline}
             onOpenItem={openDetail}
+            onOpenMeeting={openMeeting}
             onSend={onSend}
             onEditLog={editNote}
             onRemoveLog={removeNote}
@@ -947,6 +1087,16 @@ export function App() {
         )}
         {toastEl}
       </main>
+      {/* Right pane: the day-scoped Meetings list. Always present (like the icon
+          rail), alongside whatever the main column is showing. */}
+      <MeetingsPane
+        meetings={meetings}
+        onOpen={openMeeting}
+        onAddMeetings={addMeetingsList}
+        onToggleDone={toggleMeetingDone}
+        onRename={renameMeeting}
+        onDelete={deleteMeeting}
+      />
     </div>
   );
 }

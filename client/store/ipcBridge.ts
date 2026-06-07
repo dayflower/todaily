@@ -7,6 +7,7 @@
 import type {
   Item,
   LogEntry,
+  Meeting,
   NewItem,
   TimelineEntry,
   WikiPage,
@@ -29,6 +30,13 @@ export interface TodaiilyBridge {
   editLog(id: string, body: string): Promise<LogEntry>;
   removeLog(id: string): Promise<void>;
   endOfDay(): Promise<ExportSummary | null>;
+
+  // Meetings (right-pane Meetings list).
+  listMeetings(): Promise<Meeting[]>;
+  getMeeting(id: string): Promise<Meeting | null>;
+  addMeetings(titles: string[]): Promise<Meeting[]>;
+  updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting>;
+  removeMeeting(id: string): Promise<void>;
 
   // Archived items, sourced from the Markdown file tree (PLAN-FILE-STORAGE
   // Phase 6): list the index, fetch one full item, restore one to the board.

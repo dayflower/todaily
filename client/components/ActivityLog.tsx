@@ -9,6 +9,8 @@ interface Props {
   timeline: TimelineEntry[];
   /** Open an item's detail page (system lines link to the item, SPEC §5.10). */
   onOpenItem: (id: string) => void;
+  /** Open a meeting's minutes page (a meeting-completion system line links here). */
+  onOpenMeeting: (id: string) => void;
   /** Send a composer draft (App runs the note-vs-task parse, §5.10). */
   onSend: (markdown: string) => void;
   /** Edit a user note (`store.editLog`). */
@@ -31,7 +33,15 @@ interface Props {
 // quick-capture hotkey to it, SPEC §6.3).
 export const ActivityLog = forwardRef<ComposerHandle, Props>(
   function ActivityLog(
-    { timeline, onOpenItem, onSend, onEditLog, onRemoveLog, overlay },
+    {
+      timeline,
+      onOpenItem,
+      onOpenMeeting,
+      onSend,
+      onEditLog,
+      onRemoveLog,
+      overlay,
+    },
     composerRef,
   ) {
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -68,25 +78,42 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                   const showTime =
                     i === 0 ||
                     formatTime(entry.at) !== formatTime(timeline[i - 1].at);
-                  return entry.kind === "log" ? (
-                    <LogBubble
-                      key={`log-${entry.entry.id}`}
-                      entry={entry.entry}
-                      showTime={showTime}
-                      onEdit={onEditLog}
-                      onRemove={onRemoveLog}
-                    />
-                  ) : (
+                  if (entry.kind === "log") {
+                    return (
+                      <LogBubble
+                        key={`log-${entry.entry.id}`}
+                        entry={entry.entry}
+                        showTime={showTime}
+                        onEdit={onEditLog}
+                        onRemove={onRemoveLog}
+                      />
+                    );
+                  }
+                  // System message lines (item events + meeting completions):
+                  // read-only, italic, linking to the item / meeting page.
+                  const key =
+                    entry.kind === "meeting-event"
+                      ? `meeting-${entry.meetingId}-${entry.at}`
+                      : `event-${entry.event.id}`;
+                  const onClick =
+                    entry.kind === "meeting-event"
+                      ? () => onOpenMeeting(entry.meetingId)
+                      : () => onOpenItem(entry.itemId);
+                  return (
                     <li
-                      key={`event-${entry.event.id}`}
+                      key={key}
                       className="flex items-baseline gap-2 rounded bg-slate-100/70 px-2 py-1 text-sm hover:bg-slate-200/70"
                     >
                       <TimeGutter at={entry.at} show={showTime} />
                       <button
                         type="button"
-                        onClick={() => onOpenItem(entry.itemId)}
+                        onClick={onClick}
                         className="min-w-0 cursor-pointer truncate text-left text-slate-500 italic hover:text-slate-700 hover:underline"
-                        title="Open item"
+                        title={
+                          entry.kind === "meeting-event"
+                            ? "Open meeting"
+                            : "Open item"
+                        }
                       >
                         {entry.text}
                       </button>

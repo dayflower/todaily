@@ -7,15 +7,16 @@
 //   # YYYY-MM-DD
 //   ## Created     — items created today, as Obsidian wikilinks
 //   ## Completed   — items marked Done today, as Obsidian wikilinks
+//   ## Meetings    — the day's meetings, as Obsidian wikilinks to their files
 //   ## Activity    — the full chronological timeline (notes + curated events),
 //                    each entry prefixed with its local time of day
 //
 // Created / Completed are derived from the day's curated events; links use
 // `[[stem]]` wikilinks (resolved by filename across the vault). The Activity
 // section keeps the whole merged timeline (`buildTimeline`), so a Created/Done
-// milestone appears both in its section and inline. A `meeting` section is
-// deferred (no model concept yet). One-way (SPEC §1) — reading back is a
-// non-goal.
+// milestone appears both in its section and inline. Meetings link the per-meeting
+// files the EOD pipeline mirrors alongside this log. One-way (SPEC §1) — reading
+// back is a non-goal.
 
 import type { ItemEvent } from "../../../client/domain/events";
 import {
@@ -25,6 +26,7 @@ import {
 import type {
   Item,
   LogEntry,
+  Meeting,
   TimelineEntry,
 } from "../../../client/domain/types";
 import { atomicWrite } from "../store/atomicWrite";
@@ -51,7 +53,7 @@ function timeOfDay(iso: string): string {
 // body with continuation lines indented under the bullet.
 function entryToMarkdown(entry: TimelineEntry): string {
   const time = timeOfDay(entry.at);
-  if (entry.kind === "event") {
+  if (entry.kind === "event" || entry.kind === "meeting-event") {
     return `- ${time} ✓ ${entry.text}`;
   }
   const lines = entry.entry.body.trimEnd().split("\n");
@@ -111,12 +113,14 @@ export async function exportDailyLog(
   logs: LogEntry[],
   events: ItemEvent[],
   items: Item[],
+  meetings: Meeting[],
   filePath: string,
   linkTarget: (item: Item) => string,
+  meetingLinkTarget: (meeting: Meeting) => string,
   day: Date = new Date(),
 ): Promise<number> {
   const dayKey = localDayKey(day);
-  const timeline = buildTimeline(logs, events, items, { day });
+  const timeline = buildTimeline(logs, events, items, { day, meetings });
   const titleOf = makeTitleLookup(items, events);
 
   // Scope the section sources to the day, matching the timeline's day filter
@@ -148,6 +152,13 @@ export async function exportDailyLog(
       titleOf,
       linkTarget,
     ),
+  );
+  pushSection(
+    body,
+    "Meetings",
+    // Each meeting links its mirrored file via a `[[stem|title]]` wikilink
+    // (aliased so only the title shows), matching the Created/Completed rows.
+    meetings.map((m) => `- [[${meetingLinkTarget(m)}|${aliasText(m.title)}]]`),
   );
 
   body.push("## Activity", "");

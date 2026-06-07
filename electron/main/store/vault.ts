@@ -10,7 +10,7 @@
 // the ISO timestamps stored *inside* the file keep their original offset.
 
 import { join, relative, sep } from "node:path";
-import type { Item } from "../../../client/domain/types";
+import type { Item, Meeting } from "../../../client/domain/types";
 
 function pad(n: number): string {
   return `${n}`.padStart(2, "0");
@@ -77,6 +77,28 @@ export class Vault {
 
   archivedIndexPath(): string {
     return join(this.root, "todo", "archived.md");
+  }
+
+  // The month folder a per-meeting file lives in (creation month, local time) —
+  // mirrors `itemMonthDir`, under `meeting/` instead of `todo/`.
+  meetingMonthDir(meeting: Meeting): string {
+    const { year, month } = localParts(meeting.createdAt);
+    return join(this.root, "meeting", `${year}${month}`);
+  }
+
+  // The Obsidian wikilink target (filename stem, no dir / `.md`) for a meeting's
+  // file — lets the daily log link a meeting without a relative path.
+  meetingLinkTarget(meeting: Meeting): string {
+    const { stamp } = localParts(meeting.createdAt);
+    return `${stamp} ${slug(meeting.title)}`;
+  }
+
+  // <root>/meeting/YYYYMM/<YYYYMMDDTHHMMSS> <slug>.md (creation local day/time).
+  meetingPath(meeting: Meeting): string {
+    return join(
+      this.meetingMonthDir(meeting),
+      `${this.meetingLinkTarget(meeting)}.md`,
+    );
   }
 
   // The standalone Wiki directory (SPEC §6.7).

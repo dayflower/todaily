@@ -1,0 +1,255 @@
+import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { parseMeetingLines } from "../domain/parseMeetings";
+import type { Meeting } from "../domain/types";
+
+interface Props {
+  meetings: Meeting[];
+  /** Open a meeting's minutes page (`#/meeting/:id`). */
+  onOpen: (id: string) => void;
+  /** Append new meetings from the popover draft (parsed → titles). */
+  onAddMeetings: (titles: string[]) => void;
+  /** Toggle a meeting's manual completion flag. */
+  onToggleDone: (id: string) => void;
+  /** Rename a meeting in place. */
+  onRename: (id: string, title: string) => void;
+  /** Delete a meeting. */
+  onDelete: (id: string) => void;
+}
+
+// The right-pane Meetings list (day-scoped). A header with an add button that
+// opens the registration popover (a multi-line textarea — one meeting per line,
+// markers like `- ` / `- [ ] ` stripped — that *appends* new meetings), over a
+// list of rows. Each row has a leading checkbox (manual completion), a title that
+// opens its minutes page, and hover-revealed rename / delete.
+export function MeetingsPane({
+  meetings,
+  onOpen,
+  onAddMeetings,
+  onToggleDone,
+  onRename,
+  onDelete,
+}: Props) {
+  const [adding, setAdding] = useState(false);
+
+  return (
+    <aside className="relative z-20 flex w-60 shrink-0 flex-col border-l border-slate-200 bg-slate-50">
+      <header className="flex shrink-0 items-center justify-between px-3 py-2">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+          Meetings
+        </h2>
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          aria-label="Add meetings"
+          title="Register meetings"
+          className="grid size-7 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+        >
+          <Plus size={16} />
+        </button>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+        {meetings.length === 0 ? (
+          <div className="grid h-full place-items-center px-3 text-center text-slate-400">
+            <p className="text-sm">No meetings today.</p>
+          </div>
+        ) : (
+          <ul className="space-y-0.5">
+            {meetings.map((m) => (
+              <MeetingRow
+                key={m.id}
+                meeting={m}
+                onOpen={onOpen}
+                onToggleDone={onToggleDone}
+                onRename={onRename}
+                onDelete={onDelete}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {adding && (
+        <MeetingComposer
+          onCancel={() => setAdding(false)}
+          onAdd={(text) => {
+            onAddMeetings(parseMeetingLines(text));
+            setAdding(false);
+          }}
+        />
+      )}
+    </aside>
+  );
+}
+
+interface MeetingRowProps {
+  meeting: Meeting;
+  onOpen: (id: string) => void;
+  onToggleDone: (id: string) => void;
+  onRename: (id: string, title: string) => void;
+  onDelete: (id: string) => void;
+}
+
+// One meeting row: a leading completion checkbox, the title (click → minutes
+// page; the rename pencil swaps it for an inline input), and a hover delete.
+function MeetingRow({
+  meeting,
+  onOpen,
+  onToggleDone,
+  onRename,
+  onDelete,
+}: MeetingRowProps) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(meeting.title);
+
+  const startEdit = () => {
+    setDraft(meeting.title);
+    setEditing(true);
+  };
+  const commit = () => {
+    const t = draft.trim();
+    if (t && t !== meeting.title) onRename(meeting.id, t);
+    setEditing(false);
+  };
+
+  return (
+    <li className="group flex items-center gap-1.5 rounded px-1.5 py-1 hover:bg-slate-200/60">
+      <button
+        type="button"
+        onClick={() => onToggleDone(meeting.id)}
+        className={[
+          "grid size-4 shrink-0 cursor-pointer place-items-center rounded border-2",
+          meeting.done
+            ? "border-emerald-500 bg-emerald-500 text-white"
+            : "border-slate-300 hover:border-slate-400",
+        ].join(" ")}
+        aria-label="toggle done"
+      >
+        {meeting.done && <Check size={11} strokeWidth={3} />}
+      </button>
+
+      {editing ? (
+        <input
+          // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the rename action
+          autoFocus
+          spellCheck={false}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
+            if (e.key === "Escape") setEditing(false);
+          }}
+          className="min-w-0 flex-1 rounded border border-blue-300 px-1 py-0.5 text-sm text-slate-800 focus:outline-none"
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => onOpen(meeting.id)}
+          title={meeting.title}
+          className={[
+            "min-w-0 flex-1 cursor-pointer truncate rounded px-1 py-0.5 text-left text-sm hover:underline",
+            meeting.done
+              ? "text-slate-400 line-through"
+              : "text-slate-700 hover:text-slate-900",
+          ].join(" ")}
+        >
+          {meeting.title}
+        </button>
+      )}
+
+      {!editing && (
+        <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+          <button
+            type="button"
+            onClick={startEdit}
+            aria-label="Rename meeting"
+            className="grid size-5 cursor-pointer place-items-center rounded text-slate-400 hover:bg-slate-300/60 hover:text-slate-600"
+          >
+            <Pencil size={12} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm(`Delete "${meeting.title}"?`))
+                onDelete(meeting.id);
+            }}
+            aria-label="Delete meeting"
+            className="grid size-5 cursor-pointer place-items-center rounded text-slate-400 hover:bg-slate-300/60 hover:text-red-600"
+          >
+            <Trash2 size={12} />
+          </button>
+        </span>
+      )}
+    </li>
+  );
+}
+
+interface MeetingComposerProps {
+  onCancel: () => void;
+  onAdd: (text: string) => void;
+}
+
+// The registration popover: an empty textarea (one meeting per line). Saving
+// *appends* the parsed titles. Escape / a backdrop click cancels; Cmd/Ctrl+Enter
+// saves.
+function MeetingComposer({ onCancel, onAdd }: MeetingComposerProps) {
+  const [draft, setDraft] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    textareaRef.current?.focus();
+  }, []);
+
+  return (
+    <div
+      className="absolute inset-0 z-30 bg-slate-900/10"
+      onClick={onCancel}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onCancel();
+      }}
+      role="presentation"
+    >
+      <div
+        className="absolute top-10 right-2 left-2 rounded-lg border border-slate-200 bg-white p-2 shadow-lg"
+        onClick={(e) => e.stopPropagation()}
+        role="presentation"
+      >
+        <p className="mb-1.5 px-0.5 text-xs text-slate-400">
+          One meeting per line. Leading <code>- </code> / <code>- [ ] </code> is
+          ignored.
+        </p>
+        <textarea
+          ref={textareaRef}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") onAdd(draft);
+            if (e.key === "Escape") onCancel();
+          }}
+          spellCheck={false}
+          rows={6}
+          placeholder={"Standup\nDesign review\n…"}
+          className="w-full resize-y rounded border border-slate-200 px-2 py-1.5 text-sm focus:border-blue-300 focus:outline-none"
+        />
+        <div className="mt-1.5 flex justify-end gap-1.5 text-xs">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-slate-500 hover:bg-slate-100"
+          >
+            <X size={13} /> Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => onAdd(draft)}
+            className="flex cursor-pointer items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1 text-white hover:bg-slate-700"
+          >
+            <Check size={13} /> Add
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

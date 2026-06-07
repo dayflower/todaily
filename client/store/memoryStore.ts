@@ -8,7 +8,13 @@
 
 import { curatedEvents, type ItemEvent } from "../domain/events";
 import { buildTimeline } from "../domain/timeline";
-import type { Item, LogEntry, TimelineEntry, WikiPage } from "../domain/types";
+import type {
+  Item,
+  LogEntry,
+  Meeting,
+  TimelineEntry,
+  WikiPage,
+} from "../domain/types";
 import { newString } from "../lib/hqid7";
 import { seedItems } from "../mock/data";
 import type {
@@ -33,6 +39,8 @@ export class MemoryStore implements TodoClient {
   private items: Item[];
   private log: ItemEvent[] = [];
   private logs: LogEntry[] = [];
+  // The day-scoped Meetings list (right-pane), mirroring TodoService.
+  private meetings: Meeting[] = [];
   // Standalone Wiki page bodies, keyed by name (SPEC §6.7). In-memory only —
   // no vault, so no file; the filename-is-identity model still holds in spirit.
   private wikis = new Map<string, string>();
@@ -143,7 +151,9 @@ export class MemoryStore implements TodoClient {
   // `logs` are their own stream; these do NOT emit `ItemEvent`s.
 
   async timeline(): Promise<TimelineEntry[]> {
-    return buildTimeline(this.logs, this.log, this.items);
+    return buildTimeline(this.logs, this.log, this.items, {
+      meetings: this.meetings,
+    });
   }
 
   async appendLog(body: string): Promise<LogEntry> {
@@ -169,6 +179,60 @@ export class MemoryStore implements TodoClient {
   // Physical delete for the first cut (SPEC §8).
   async removeLog(id: string): Promise<void> {
     this.logs = this.logs.filter((l) => l.id !== id);
+  }
+
+  // --- Meetings (right-pane Meetings list) — parity with TodoService -------
+
+  async listMeetings(): Promise<Meeting[]> {
+    return clone(this.meetings);
+  }
+
+  async getMeeting(id: string): Promise<Meeting | null> {
+    const m = this.meetings.find((x) => x.id === id);
+    return m ? clone(m) : null;
+  }
+
+  // Append new meetings from the popover's titles (see TodoService.addMeetings).
+  async addMeetings(titles: string[]): Promise<Meeting[]> {
+    const at = now();
+    for (const title of titles) {
+      this.meetings.push({
+        id: newString(),
+        title,
+        done: false,
+        completedAt: null,
+        wiki: "",
+        comments: [],
+        createdAt: at,
+        updatedAt: at,
+      });
+    }
+    return clone(this.meetings);
+  }
+
+  async updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting> {
+    const idx = this.meetings.findIndex((x) => x.id === id);
+    if (idx < 0) throw new Error(`MemoryStore.updateMeeting: unknown ${id}`);
+    const prev = this.meetings[idx];
+    const at = now();
+    const next: Meeting = {
+      ...prev,
+      ...clone(patch),
+      id: prev.id,
+      createdAt: prev.createdAt,
+      updatedAt: at,
+    };
+    // Stamp/clear `completedAt` on the done transition (parity with TodoService).
+    if (!("completedAt" in patch)) {
+      if (next.done && !prev.done) next.completedAt = at;
+      else if (!next.done && prev.done) next.completedAt = null;
+    }
+    this.meetings[idx] = next;
+    return clone(next);
+  }
+
+  async removeMeeting(id: string): Promise<void> {
+    this.meetings = this.meetings.filter((m) => m.id !== id);
   }
 
   // Archived items live in the Markdown file tree (PLAN-FILE-STORAGE Phase 6);
@@ -209,6 +273,7 @@ export class MemoryStore implements TodoClient {
   async endOfDay(): Promise<ExportSummary | null> {
     this.logs = [];
     this.log = [];
+    this.meetings = [];
     return null;
   }
 

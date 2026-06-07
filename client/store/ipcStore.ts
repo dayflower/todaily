@@ -9,6 +9,7 @@
 import type {
   Item,
   LogEntry,
+  Meeting,
   NewItem,
   TimelineEntry,
   WikiPage,
@@ -77,6 +78,22 @@ export class IpcStore implements TodoClient {
   }
   endOfDay(): Promise<ExportSummary | null> {
     return bridge().endOfDay();
+  }
+  // Meetings (right-pane Meetings list) — pass-throughs over the bridge.
+  listMeetings(): Promise<Meeting[]> {
+    return bridge().listMeetings();
+  }
+  getMeeting(id: string): Promise<Meeting | null> {
+    return bridge().getMeeting(id);
+  }
+  addMeetings(titles: string[]): Promise<Meeting[]> {
+    return bridge().addMeetings(titles);
+  }
+  updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting> {
+    return bridge().updateMeeting(id, patch);
+  }
+  removeMeeting(id: string): Promise<void> {
+    return bridge().removeMeeting(id);
   }
   // Archived items, sourced from the file tree (PLAN-FILE-STORAGE Phase 6).
   archivedRefs(): Promise<ArchivedRef[]> {

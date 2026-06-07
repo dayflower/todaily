@@ -61,6 +61,32 @@ export interface WikiPage {
 // `id` (via hqid7's newString) and stamps `createdAt`/`updatedAt` (SPEC §4.1).
 export type NewItem = Omit<Item, "id" | "createdAt" | "updatedAt">;
 
+// A meeting in the day-scoped right-pane list. Each line of the registration
+// popover (markers like `- ` / `- [ ] ` stripped) becomes one Meeting; the title
+// links to its minutes page (long-form `wiki` Markdown + threaded `comments`,
+// mirroring an item's note surface). Day-scoped — the end-of-day pipeline mirrors
+// each meeting to a `meeting/YYYYMM/<created> <title>.md` vault file and then
+// clears the day's list (like `logs` / `events`). `comments` reuses the item
+// Comment shape; the store mints `id` and stamps `createdAt` / `updatedAt`.
+export interface Meeting {
+  id: string;
+  title: string;
+  // Manual completion flag toggled by the row's leading checkbox — a human marks
+  // a meeting done (deliberately not derived from the clock).
+  done: boolean;
+  // ISO, stamped when `done` transitions false→true, cleared when it goes back
+  // (mirrors `archivedAt` / `waitingSince`). Drives the "Completed meeting" system
+  // message in the activity-log timeline — recording *when* it was checked.
+  completedAt: string | null;
+  wiki: string; // Markdown minutes body (Lexical-edited)
+  comments: Comment[];
+  createdAt: string; // ISO
+  updatedAt: string; // ISO
+}
+
+// A new meeting before the store assigns the owned fields (mirrors `NewItem`).
+export type NewMeeting = Omit<Meeting, "id" | "createdAt" | "updatedAt">;
+
 // A user-authored note in the activity-log timeline (SPEC §3.7). Distinct from
 // `ItemEvent` (system, immutable) and per-item `Comment` (scoped to one item):
 // a free, global, editable note. Day-scoped — the end-of-day export removes the
@@ -88,6 +114,15 @@ export type TimelineEntry =
       // Pre-rendered human-readable system-message line (e.g. "Marked 'Buy
       // milk' as Done"); built in the domain layer so the UI stays dumb and the
       // wording is unit-tested.
+      text: string;
+    }
+  // A meeting completion (the row's checkbox), derived from `Meeting.completedAt`
+  // (no separate event stream — the day-scoped meetings already carry the time).
+  // Renders like an `event` line but links to the meeting's minutes page.
+  | {
+      kind: "meeting-event";
+      at: string;
+      meetingId: string;
       text: string;
     };
 

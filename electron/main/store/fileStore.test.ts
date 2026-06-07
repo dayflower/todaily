@@ -34,16 +34,18 @@ const blob = (items: Item[]): PersistedBlob => ({
   items,
   events: [],
   logs: [],
+  meetings: [],
 });
 
 describe("FileStore", () => {
   test("load on a missing file starts empty at the current schema", async () => {
     const fs = new FileStore(await tmpFile());
     expect(await fs.load()).toEqual({
-      schema: 3,
+      schema: 4,
       items: [],
       events: [],
       logs: [],
+      meetings: [],
     });
   });
 
@@ -80,6 +82,53 @@ describe("FileStore", () => {
     expect(loaded.items).toHaveLength(1);
   });
 
+  test("a schema-3 file upgrades to schema 4 with an empty meetings array", async () => {
+    const path = await tmpFile();
+    // A pre-meetings file: schema 3, no `meetings` field. Its archived items were
+    // already relocated when it was written at 3, so no vault is needed — the
+    // 3→4 bump is pure shape (backfill meetings).
+    await writeFile(
+      path,
+      JSON.stringify({
+        schema: 3,
+        items: [item({ id: "a" })],
+        events: [],
+        logs: [],
+      }),
+    );
+    const loaded = await new FileStore(path).load();
+    expect(loaded.schema).toBe(4);
+    expect(loaded.meetings).toEqual([]);
+    expect(loaded.items).toHaveLength(1);
+  });
+
+  test("meetings round-trip through disk", async () => {
+    const path = await tmpFile();
+    const fs = new FileStore(path);
+    fs.save({
+      schema: 4,
+      items: [],
+      events: [],
+      logs: [],
+      meetings: [
+        {
+          id: "m1",
+          title: "Standup",
+          done: false,
+          completedAt: null,
+          wiki: "notes",
+          comments: [],
+          createdAt: "2026-06-06T09:00:00Z",
+          updatedAt: "2026-06-06T09:00:00Z",
+        },
+      ],
+    });
+    await fs.flush();
+    const reloaded = await new FileStore(path).load();
+    expect(reloaded.meetings).toHaveLength(1);
+    expect(reloaded.meetings[0].title).toBe("Standup");
+  });
+
   test("logs round-trip through disk", async () => {
     const path = await tmpFile();
     const fs = new FileStore(path);
@@ -96,6 +145,7 @@ describe("FileStore", () => {
           deletedAt: null,
         },
       ],
+      meetings: [],
     });
     await fs.flush();
     const reloaded = await new FileStore(path).load();

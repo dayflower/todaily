@@ -11,7 +11,7 @@ import {
   ipcMain,
   type OpenDialogOptions,
 } from "electron";
-import type { Item, NewItem } from "../../client/domain/types";
+import type { Item, Meeting, NewItem } from "../../client/domain/types";
 import { notify } from "./integrations/notifications";
 import type { SettingsStore } from "./settings";
 import type { TodoService } from "./store/service";
@@ -75,6 +75,26 @@ export function registerIpc(
   );
   ipcMain.handle("todaily:log-remove", (_e, id: string) =>
     service.removeLog(id),
+  );
+
+  // --- Meetings (right-pane Meetings list) -------------------------------
+  // Day-scoped, renderer-driven (like the log channels), so no store-changed
+  // broadcast — the renderer applies its own optimistic update. The EOD pipeline
+  // (which mirrors + clears meetings) already broadcasts.
+  ipcMain.handle("todaily:meetings-list", () => service.listMeetings());
+  ipcMain.handle("todaily:meeting-get", (_e, id: string) =>
+    service.getMeeting(id),
+  );
+  ipcMain.handle("todaily:meetings-add", (_e, titles: string[]) =>
+    service.addMeetings(titles),
+  );
+  ipcMain.handle(
+    "todaily:meeting-update",
+    (_e, id: string, patch: Partial<Meeting>) =>
+      service.updateMeeting(id, patch),
+  );
+  ipcMain.handle("todaily:meeting-remove", (_e, id: string) =>
+    service.removeMeeting(id),
   );
 
   // End-of-day (SPEC §3.7 / §5.10, PLAN-FILE-STORAGE Phase 5) — the single

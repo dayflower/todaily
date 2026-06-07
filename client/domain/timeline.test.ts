@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { ItemEvent } from "./events";
 import { buildTimeline, eventToText, isCuratedEvent } from "./timeline";
-import type { Item, LogEntry } from "./types";
+import type { Item, LogEntry, Meeting } from "./types";
 
 // Build `at` strings from local-time Date parts so localDayKey() recovers the
 // same calendar day regardless of the test runner's timezone.
@@ -31,6 +31,20 @@ function makeLog(over: Partial<LogEntry> = {}): LogEntry {
     createdAt: at(11, 0),
     editedAt: null,
     deletedAt: null,
+    ...over,
+  };
+}
+
+function makeMeeting(over: Partial<Meeting> = {}): Meeting {
+  return {
+    id: "m1",
+    title: "Standup",
+    done: false,
+    completedAt: null,
+    wiki: "",
+    comments: [],
+    createdAt: at(9, 0),
+    updatedAt: at(9, 0),
     ...over,
   };
 }
@@ -172,5 +186,45 @@ describe("buildTimeline", () => {
     ];
     const tl = buildTimeline([], events, [], { day: DAY });
     expect(tl[0].kind === "event" && tl[0].text).toBe("Deleted 'ghost'");
+  });
+
+  test("a completed meeting surfaces as a meeting-event, an open one does not", () => {
+    const meetings = [
+      makeMeeting({
+        id: "m1",
+        title: "Standup",
+        done: true,
+        completedAt: at(10, 0),
+      }),
+      makeMeeting({
+        id: "m2",
+        title: "Open one",
+        done: false,
+        completedAt: null,
+      }),
+    ];
+    const tl = buildTimeline([], [], [], { day: DAY, meetings });
+    expect(tl).toHaveLength(1);
+    const sys = tl[0];
+    expect(sys.kind).toBe("meeting-event");
+    if (sys.kind === "meeting-event") {
+      expect(sys.meetingId).toBe("m1");
+      expect(sys.text).toBe("Completed meeting 'Standup'");
+    }
+  });
+
+  test("orders item events before meeting events before logs on an equal timestamp", () => {
+    const tl = buildTimeline(
+      [makeLog({ createdAt: at(10, 0) })],
+      [makeEvent({ field: "created", at: at(10, 0) })],
+      [makeItem()],
+      {
+        day: DAY,
+        meetings: [
+          makeMeeting({ id: "m1", done: true, completedAt: at(10, 0) }),
+        ],
+      },
+    );
+    expect(tl.map((e) => e.kind)).toEqual(["event", "meeting-event", "log"]);
   });
 });

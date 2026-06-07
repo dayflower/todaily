@@ -12,6 +12,7 @@ import type {
   ExportSummary,
   Item,
   LogEntry,
+  Meeting,
   NewItem,
   TimelineEntry,
   TodoClient,
@@ -74,6 +75,22 @@ export class LocalStore implements TodoClient {
     return Promise.reject(new Error(SPEC_OUT));
   }
   removeLog(_id: string): Promise<void> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  // Meetings (right-pane Meetings list) — spec'd out with the rest of the demo.
+  listMeetings(): Promise<Meeting[]> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  getMeeting(_id: string): Promise<Meeting | null> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  addMeetings(_titles: string[]): Promise<Meeting[]> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  updateMeeting(_id: string, _patch: Partial<Meeting>): Promise<Meeting> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  removeMeeting(_id: string): Promise<void> {
     return Promise.reject(new Error(SPEC_OUT));
   }
   // No filesystem in the demo — clears nothing, returns null (SPEC §6.4).

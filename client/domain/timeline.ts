@@ -9,7 +9,7 @@
 // names which events surface as system messages.
 
 import type { ItemEvent } from "./events";
-import type { Item, LogEntry, TimelineEntry } from "./types";
+import type { Item, LogEntry, Meeting, TimelineEntry } from "./types";
 
 // Every curated event surfaces as a timeline system message — `curatedEvents`
 // (events.ts) only ever produces the four milestones, so this is now a
@@ -55,6 +55,12 @@ export function makeTitleLookup(
     live.get(itemId) ?? fromEvents.get(itemId) ?? itemId;
 }
 
+// The system-message line for a completed meeting (the row's checkbox). Kept
+// here beside `eventToText` so all timeline wording lives in one place.
+export function meetingEventToText(title: string): string {
+  return `Completed meeting '${title}'`;
+}
+
 // Render a curated event into its human-readable system-message line. No emoji
 // or time prefix — those are presentation concerns added by the UI / export.
 export function eventToText(event: ItemEvent, title: string): string {
@@ -86,6 +92,10 @@ export interface BuildTimelineOptions {
   // Reference day; entries on the same local calendar day are kept. Defaults to
   // now (the current day).
   day?: Date;
+  // Day-scoped meetings — each with a `completedAt` surfaces as a `meeting-event`
+  // system message (derived, no separate event stream). Omitted by callers that
+  // don't track meetings (e.g. older tests).
+  meetings?: Meeting[];
 }
 
 // Merge `logs` + curated `events` into a single time-ordered timeline for one
@@ -123,6 +133,16 @@ export function buildTimeline(
     });
   }
 
+  for (const meeting of opts.meetings ?? []) {
+    if (!meeting.completedAt) continue;
+    entries.push({
+      kind: "meeting-event",
+      at: meeting.completedAt,
+      meetingId: meeting.id,
+      text: meetingEventToText(meeting.title),
+    });
+  }
+
   for (const entry of logs) {
     entries.push({ kind: "log", at: entry.createdAt, entry });
   }
@@ -132,15 +152,26 @@ export function buildTimeline(
     .sort(compareEntries);
 }
 
-// Ascending by `at`; ties broken deterministically. Events tie-break by their
-// monotonic numeric id; logs keep their relative order (stable sort), and a log
-// vs event tie keeps events first (events carry a strict ordinal).
+// Ascending by `at`; ties broken deterministically. On an equal timestamp,
+// system messages sort before user notes (item events first, then meeting
+// events), then logs; item-event ties break by their monotonic numeric id, and
+// everything else keeps its relative order (stable sort).
+function rank(entry: TimelineEntry): number {
+  switch (entry.kind) {
+    case "event":
+      return 0;
+    case "meeting-event":
+      return 1;
+    default:
+      return 2; // log
+  }
+}
+
 function compareEntries(a: TimelineEntry, b: TimelineEntry): number {
   if (a.at !== b.at) return a.at < b.at ? -1 : 1;
+  if (rank(a) !== rank(b)) return rank(a) - rank(b);
   if (a.kind === "event" && b.kind === "event") {
     return a.event.id - b.event.id;
   }
-  if (a.kind === "event") return -1;
-  if (b.kind === "event") return 1;
   return 0;
 }

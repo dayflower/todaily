@@ -6,12 +6,23 @@ import type { ItemEvent } from "../domain/events";
 import type {
   Item,
   LogEntry,
+  Meeting,
   NewItem,
+  NewMeeting,
   TimelineEntry,
   WikiPage,
 } from "../domain/types";
 
-export type { Item, ItemEvent, LogEntry, NewItem, TimelineEntry, WikiPage };
+export type {
+  Item,
+  ItemEvent,
+  LogEntry,
+  Meeting,
+  NewItem,
+  NewMeeting,
+  TimelineEntry,
+  WikiPage,
+};
 
 export interface TodoStore {
   // Reads — the app loads everything and filters/sorts client-side (fine for a
@@ -40,6 +51,18 @@ export interface TodoStore {
   editLog(id: string, body: string): Promise<LogEntry>;
   // Physical delete for the first cut (SPEC §8).
   removeLog(id: string): Promise<void>;
+
+  // Meetings (right-pane Meetings list). Day-scoped like `logs`: the EOD pipeline
+  // mirrors each to a `meeting/YYYYMM/` file and clears the list. `addMeetings`
+  // appends new meetings from the registration popover's titles (existing rows
+  // untouched); `updateMeeting` edits a meeting's `title` / `done` / minutes
+  // (`wiki`) / `comments`; `removeMeeting` deletes one. Returns the full list
+  // from `addMeetings` so the renderer can reconcile its state.
+  listMeetings(): Promise<Meeting[]>;
+  getMeeting(id: string): Promise<Meeting | null>;
+  addMeetings(titles: string[]): Promise<Meeting[]>;
+  updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting>;
+  removeMeeting(id: string): Promise<void>;
 }
 
 // A lightweight reference to an archived item, read from `todo/archived.md`
@@ -74,6 +97,7 @@ export interface ExportSummary {
   // (PLAN-FILE-STORAGE Phase 5); these count that work for the toast.
   archivedCount: number; // done items moved to the archived index
   itemFileCount: number; // per-item Markdown files written / refreshed
+  meetingCount: number; // per-meeting Markdown files written (the day's meetings)
 }
 
 // What `App.tsx` actually talks to: the storage interface (above) plus the two

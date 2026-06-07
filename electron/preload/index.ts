@@ -8,7 +8,7 @@
 // contract so the preload and the renderer's IpcStore can't drift.
 
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
-import type { Item, NewItem } from "../../client/domain/types";
+import type { Item, Meeting, NewItem } from "../../client/domain/types";
 import type { TodaiilyBridge } from "../../client/store/ipcBridge";
 
 // Subscribe to a main→renderer `send` channel, returning an unsubscribe fn so
@@ -36,6 +36,15 @@ const bridge: TodaiilyBridge = {
     ipcRenderer.invoke("todaily:log-edit", id, body),
   removeLog: (id: string) => ipcRenderer.invoke("todaily:log-remove", id),
   endOfDay: () => ipcRenderer.invoke("todaily:end-of-day"),
+  // Meetings (right-pane Meetings list).
+  listMeetings: () => ipcRenderer.invoke("todaily:meetings-list"),
+  getMeeting: (id: string) => ipcRenderer.invoke("todaily:meeting-get", id),
+  addMeetings: (titles: string[]) =>
+    ipcRenderer.invoke("todaily:meetings-add", titles),
+  updateMeeting: (id: string, patch: Partial<Meeting>) =>
+    ipcRenderer.invoke("todaily:meeting-update", id, patch),
+  removeMeeting: (id: string) =>
+    ipcRenderer.invoke("todaily:meeting-remove", id),
   // Archived items + settings (PLAN-FILE-STORAGE).
   archivedRefs: () => ipcRenderer.invoke("todaily:archived-refs"),
   getArchived: (id: string) => ipcRenderer.invoke("todaily:get-archived", id),

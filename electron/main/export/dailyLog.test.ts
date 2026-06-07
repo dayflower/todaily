@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ItemEvent } from "../../../client/domain/events";
-import type { Item, LogEntry } from "../../../client/domain/types";
+import type { Item, LogEntry, Meeting } from "../../../client/domain/types";
 import { exportDailyLog } from "./dailyLog";
 
 async function tmpDir(): Promise<string> {
@@ -21,8 +21,10 @@ function at(hour: number, minute: number): string {
 }
 const DAY = new Date(2026, 5, 6, 12, 0);
 
-// Stub wikilink-stem resolver (the real one is Vault.itemLinkTarget).
+// Stub wikilink-stem resolvers (the real ones are Vault.itemLinkTarget /
+// Vault.meetingLinkTarget).
 const linkTarget = (it: Item): string => `link-${it.id}`;
+const meetingLinkTarget = (m: Meeting): string => `mlink-${m.id}`;
 
 const log = (over: Partial<LogEntry> = {}): LogEntry => ({
   id: "l1",
@@ -69,8 +71,10 @@ describe("exportDailyLog", () => {
       [log({ id: "l1", body: "morning thoughts", createdAt: at(9, 30) })],
       [event({ id: 1, field: "created", at: at(9, 0) })],
       [item()],
+      [],
       dailyFile(dir),
       linkTarget,
+      meetingLinkTarget,
       DAY,
     );
 
@@ -95,8 +99,10 @@ describe("exportDailyLog", () => {
       [],
       [event({ id: 1, field: "created", itemId: "i1", at: at(9, 0) })],
       [item({ id: "i1", title: "Buy milk" })],
+      [],
       dailyFile(dir),
       linkTarget,
+      meetingLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -118,8 +124,10 @@ describe("exportDailyLog", () => {
         }),
       ],
       [item({ id: "i2", title: "Ship release", status: "done" })],
+      [],
       dailyFile(dir),
       linkTarget,
+      meetingLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -132,8 +140,10 @@ describe("exportDailyLog", () => {
       [],
       [event({ id: 1, field: "created", itemId: "i3", at: at(9, 0) })],
       [item({ id: "i3", title: "fix [a] | b" })],
+      [],
       dailyFile(dir),
       linkTarget,
+      meetingLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -154,8 +164,10 @@ describe("exportDailyLog", () => {
         }),
       ],
       [], // item no longer present — deleted same day
+      [],
       dailyFile(dir),
       linkTarget,
+      meetingLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -168,8 +180,10 @@ describe("exportDailyLog", () => {
       [log({ body: "just a note" })],
       [],
       [],
+      [],
       dailyFile(dir),
       linkTarget,
+      meetingLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -183,8 +197,10 @@ describe("exportDailyLog", () => {
       [log({ body: "line one\nline two" })],
       [],
       [],
+      [],
       dailyFile(dir),
       linkTarget,
+      meetingLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -197,8 +213,10 @@ describe("exportDailyLog", () => {
       [],
       [event({ id: 2, field: "status", newValue: "waiting", at: at(10, 0) })],
       [item()],
+      [],
       dailyFile(dir),
       linkTarget,
+      meetingLinkTarget,
       DAY,
     );
     expect(count).toBe(0);
@@ -213,8 +231,10 @@ describe("exportDailyLog", () => {
       [],
       [event({ id: 1, field: "created", at: yesterday })],
       [item()],
+      [],
       dailyFile(dir),
       linkTarget,
+      meetingLinkTarget,
       DAY,
     );
     expect(count).toBe(0);

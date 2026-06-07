@@ -73,9 +73,10 @@ describe("schema 2 → 3 archived-out migration", () => {
     const first = await TodoService.open(new FileStore(path, 1), vault);
     await first.flush();
 
-    // The persisted file is now schema 3 with only the active item.
+    // The persisted file is now at the current schema with only the active item
+    // (the archived-out relocation also bumps past the additive meetings upgrade).
     const persisted = JSON.parse(await readFile(path, "utf8"));
-    expect(persisted.schema).toBe(3);
+    expect(persisted.schema).toBe(4);
     expect(persisted.items.map((i: Item) => i.id)).toEqual(["b"]);
 
     // Re-open: still one active item, still exactly one archived index row.
@@ -84,7 +85,7 @@ describe("schema 2 → 3 archived-out migration", () => {
     expect((await readArchivedIndex(vault)).map((r) => r.id)).toEqual(["a"]);
   });
 
-  test("a fresh (schema-3) store needs no migration", async () => {
+  test("a fresh (current-schema) store needs no migration", async () => {
     const dir = await mkdtemp(join(tmpdir(), "todaily-migration-fresh-"));
     const path = join(dir, "data.json");
     const vault = new Vault(join(dir, "vault"));
@@ -92,7 +93,7 @@ describe("schema 2 → 3 archived-out migration", () => {
     await service.create(item({ title: "New" }));
     await service.flush();
     const persisted = JSON.parse(await readFile(path, "utf8"));
-    expect(persisted.schema).toBe(3);
+    expect(persisted.schema).toBe(4);
     expect(await readArchivedIndex(vault)).toEqual([]);
   });
 });

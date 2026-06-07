@@ -15,6 +15,7 @@ import { buildTimeline } from "../../../client/domain/timeline";
 import type {
   Item,
   LogEntry,
+  Meeting,
   NewItem,
   TimelineEntry,
   WikiPage,
@@ -37,6 +38,7 @@ import {
   type PersistedBlob,
 } from "./fileStore";
 import { readItemFileByPath, writeItemFile } from "./itemFiles";
+import { writeMeetingFile } from "./meetingFiles";
 import type { Vault } from "./vault";
 import { readWikiByName, writeWikiFile } from "./wikiFiles";
 
@@ -73,6 +75,9 @@ export class TodoService implements TodoStore {
   private items: Item[];
   private log: ItemEvent[];
   private logs: LogEntry[];
+  // The day-scoped Meetings list (schema 4). Mirrored to `meeting/YYYYMM/` files
+  // and cleared at end-of-day, like `logs` / `log`.
+  private meetings: Meeting[];
   private schema: number;
 
   private constructor(
@@ -86,6 +91,7 @@ export class TodoService implements TodoStore {
     this.items = blob.items;
     this.log = blob.events;
     this.logs = blob.logs;
+    this.meetings = blob.meetings;
     this.schema = blob.schema;
   }
 
@@ -130,6 +136,7 @@ export class TodoService implements TodoStore {
       items: this.items,
       events: this.log,
       logs: this.logs,
+      meetings: this.meetings,
     });
   }
 
@@ -267,7 +274,9 @@ export class TodoService implements TodoStore {
   // The merged, time-ordered, day-scoped view (default day = today). Main does
   // the merge via the shared pure fn so `local`/memory share the exact logic.
   async timeline(): Promise<TimelineEntry[]> {
-    return buildTimeline(this.logs, this.log, this.items);
+    return buildTimeline(this.logs, this.log, this.items, {
+      meetings: this.meetings,
+    });
   }
 
   async appendLog(body: string): Promise<LogEntry> {
@@ -298,6 +307,76 @@ export class TodoService implements TodoStore {
     const before = this.logs.length;
     this.logs = this.logs.filter((l) => l.id !== id);
     if (this.logs.length !== before) this.persist();
+  }
+
+  // --- Meetings (right-pane Meetings list) ---------------------------------
+  //
+  // Day-scoped, like `logs`: `setMeetings` reconciles the day's list against a
+  // fresh set of titles (from the registration popover); `updateMeeting` edits a
+  // meeting's minutes (`wiki`) / `comments`. The EOD pipeline mirrors each to a
+  // file and clears the list. No `ItemEvent`s — meetings are their own stream.
+
+  async listMeetings(): Promise<Meeting[]> {
+    return clone(this.meetings);
+  }
+
+  async getMeeting(id: string): Promise<Meeting | null> {
+    const m = this.meetings.find((x) => x.id === id);
+    return m ? clone(m) : null;
+  }
+
+  // Append new meetings from the popover's titles (existing rows untouched —
+  // title edits / deletion / done are per-row actions). New meetings start
+  // not-done with empty minutes. Returns the full list.
+  async addMeetings(titles: string[]): Promise<Meeting[]> {
+    const at = now();
+    for (const title of titles) {
+      this.meetings.push({
+        id: newString(),
+        title,
+        done: false,
+        completedAt: null,
+        wiki: "",
+        comments: [],
+        createdAt: at,
+        updatedAt: at,
+      });
+    }
+    if (titles.length > 0) this.persist();
+    return clone(this.meetings);
+  }
+
+  // Patch a meeting's editable fields (`title` / `done` / `wiki` / `comments`).
+  // `id` / `createdAt` are owned and never patched; `updatedAt` is stamped here.
+  async updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting> {
+    const idx = this.meetings.findIndex((x) => x.id === id);
+    if (idx < 0)
+      throw new Error(`TodoService.updateMeeting: unknown meeting ${id}`);
+    const prev = this.meetings[idx];
+    const at = now();
+    const next: Meeting = {
+      ...prev,
+      ...clone(patch),
+      id: prev.id,
+      createdAt: prev.createdAt,
+      updatedAt: at,
+    };
+    // Stamp/clear `completedAt` on the done transition (unless the caller set it
+    // explicitly), mirroring `archivedAt` on items — this is what surfaces the
+    // "Completed meeting" system message in the timeline.
+    if (!("completedAt" in patch)) {
+      if (next.done && !prev.done) next.completedAt = at;
+      else if (!next.done && prev.done) next.completedAt = null;
+    }
+    this.meetings[idx] = next;
+    this.persist();
+    return clone(next);
+  }
+
+  async removeMeeting(id: string): Promise<void> {
+    const before = this.meetings.length;
+    this.meetings = this.meetings.filter((m) => m.id !== id);
+    if (this.meetings.length !== before) this.persist();
   }
 
   // Single end-of-day pipeline (PLAN-FILE-STORAGE Phase 5.2), collapsing the old
@@ -352,8 +431,10 @@ export class TodoService implements TodoStore {
       this.logs,
       this.log,
       this.items,
+      this.meetings,
       vault.dailyPath(day),
       (it) => vault.itemLinkTarget(it),
+      (m) => vault.meetingLinkTarget(m),
       day,
     );
 
@@ -371,6 +452,13 @@ export class TodoService implements TodoStore {
     }
     this.items = this.items.filter((it) => !doneIds.has(it.id));
 
+    // Step 3.5 — mirror the day's meetings to `meeting/YYYYMM/` files (their
+    // minutes survive the day; the list itself is cleared in step 4).
+    for (const meeting of this.meetings) {
+      await writeMeetingFile(vault, meeting);
+    }
+    const meetingCount = this.meetings.length;
+
     // Step 4 — clear the day's streams and persist.
     this.clearDay();
 
@@ -380,16 +468,24 @@ export class TodoService implements TodoStore {
       fileCount: 1,
       archivedCount: doneToArchive.length,
       itemFileCount,
+      meetingCount,
     };
   }
 
-  // Clear the day's notes AND curated events (both are day-scoped — the blob only
-  // holds the current day's, §3.7 / Phase 5). Kept separate so tests can exercise
-  // the mutation without a vault, and so the no-filesystem EOD path reuses it.
+  // Clear the day's notes, curated events, AND meetings (all day-scoped — the
+  // blob only holds the current day's, §3.7 / Phase 5). Kept separate so tests
+  // can exercise the mutation without a vault, and so the no-filesystem EOD path
+  // reuses it.
   clearDay(): void {
-    if (this.logs.length === 0 && this.log.length === 0) return;
+    if (
+      this.logs.length === 0 &&
+      this.log.length === 0 &&
+      this.meetings.length === 0
+    )
+      return;
     this.logs = [];
     this.log = [];
+    this.meetings = [];
     this.persist();
   }
 
