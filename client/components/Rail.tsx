@@ -8,7 +8,7 @@ interface Props {
    * archive all done items (moved here from the old toolbar).
    */
   onEndOfDay: () => void;
-  /** Open settings — pick the vault folder (PLAN-FILE-STORAGE Phase 5.1). */
+  /** Open the settings page (PLAN-FILE-STORAGE Phase 5.1). */
   onSettings: () => void;
 }
 
@@ -32,7 +32,7 @@ export function Rail({ onHome, onEndOfDay, onSettings }: Props) {
           type="button"
           onClick={onSettings}
           aria-label="Settings"
-          title="Choose the vault folder"
+          title="Settings"
           className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-200"
         >
           <Settings size={20} />

@@ -9,6 +9,7 @@ import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
 import { ListView } from "./components/ListView";
 import { Rail } from "./components/Rail";
+import { SettingsModal } from "./components/SettingsModal";
 import { WikiPage } from "./components/WikiPage";
 import { parseMessage } from "./domain/parseMessage";
 import {
@@ -32,7 +33,7 @@ import {
 } from "./domain/types";
 import { newString } from "./lib/hqid7";
 import { store } from "./store";
-import type { ArchivedRef } from "./store/types";
+import type { AppSettings, ArchivedRef } from "./store/types";
 
 // Tiny hash router so the detail view is a real, back-button-able page.
 function useHashRoute(): string {
@@ -186,6 +187,11 @@ export function App() {
   // loaded on demand; `null` means not-yet-created (the editor opens empty).
   const [wikiPage, setWikiPage] = useState<WikiPageModel | null>(null);
   const [wikiLoading, setWikiLoading] = useState(false);
+  // Settings modal (PLAN-FILE-STORAGE Phase 5.1): `settingsOpen` toggles the
+  // dialog; its contents are loaded on demand when it opens.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [settingsLoading, setSettingsLoading] = useState(false);
 
   // Remember the last list/kanban view so leaving the all-horizons board
   // returns to whichever board the user was last on.
@@ -271,6 +277,30 @@ export function App() {
       alive = false;
     };
   }, [wikiName, notify]);
+
+  // Load settings when the modal opens (Phase 5.1). Re-fetched on each open so
+  // the dialog reflects an externally edited `settings.json`.
+  useEffect(() => {
+    if (!settingsOpen) return;
+    let alive = true;
+    setSettingsLoading(true);
+    store
+      .getSettings()
+      .then((s) => {
+        if (!alive) return;
+        setSettings(s);
+        setSettingsLoading(false);
+      })
+      .catch((err) => {
+        if (!alive) return;
+        console.error("Todaily: settings load failed", err);
+        setSettingsLoading(false);
+        notify("Failed to load settings.", "error");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [settingsOpen, notify]);
 
   // Persist a Wiki page body edit (SPEC §6.7). Optimistic like `patch`: the
   // editor already holds the latest body, so reconcile state with the
@@ -384,17 +414,19 @@ export function App() {
       });
   }, [refresh, refreshArchived, notify]);
 
-  // Settings (PLAN-FILE-STORAGE Phase 5.1): pick the vault folder. The change
-  // takes effect on the next launch (the main process binds the vault at boot),
-  // so the toast says so. A no-op in modes without a filesystem.
-  const openSettings = useCallback(() => {
+  // Settings (PLAN-FILE-STORAGE Phase 5.1): the gear opens the settings modal.
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+
+  // Pick the vault folder from the settings page. The change takes effect on the
+  // next launch (the main process binds the vault at boot), so the toast says
+  // so. A no-op in modes without a filesystem.
+  const changeVault = useCallback(() => {
     store
       .setVaultRoot()
-      .then((settings) => {
-        if (settings.vaultRoot) {
-          notify(
-            `Vault folder set to ${settings.vaultRoot} (restart to apply).`,
-          );
+      .then((next) => {
+        setSettings(next);
+        if (next.vaultRoot) {
+          notify(`Vault folder set to ${next.vaultRoot} (restart to apply).`);
         }
       })
       .catch((err) => {
@@ -906,6 +938,14 @@ export function App() {
         )}
         {toastEl}
       </main>
+      {settingsOpen && (
+        <SettingsModal
+          settings={settings}
+          loading={settingsLoading}
+          onClose={() => setSettingsOpen(false)}
+          onChangeVault={changeVault}
+        />
+      )}
     </div>
   );
 }
