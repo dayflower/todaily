@@ -821,12 +821,20 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   The old standalone `todaily:export` "Export items to folder" action +
   `obsidian.ts` were **dropped** in favor of this. Reading the tree back is a
   non-goal except the archived restore path (§1).
-- **Activity-log daily Markdown format (first cut decided, refinable):**
-  `todaily:end-of-day` (§6.3) writes the day's `LogEntry`s + curated milestone
-  events (§5.10, §3.7) to `daily/YYYY/MM/DD/YYYYMMDD.md` (Obsidian daily-note
-  style) and then clears that day's `logs` **and `events`** from JSON. **First
-  cut: a flat, chronological list — one entry per line/block, each prefixed with
-  its time of day** (e.g. `- 14:32 …`). Richer grouping / threading can come later.
+- **Activity-log daily Markdown format (sectioned, refinable):**
+  `todaily:end-of-day` (§6.3) writes the day's record to
+  `daily/YYYY/MM/DD/YYYYMMDD.md` (Obsidian daily-note style) and then clears that
+  day's `logs` **and `events`** from JSON. The file is **sectioned**: a
+  `# YYYY-MM-DD` heading, then **`## Created`** (items created today) and
+  **`## Completed`** (items marked Done today) — each an Obsidian
+  **`[[stem|title]]`** wikilink to the item's per-item file (aliased so only the
+  title shows; resolved by filename across the vault; bare title when the item
+  was created-then-deleted same day and has no file), with `_None._` when empty — then **`## Activity`**, the full chronological
+  timeline (user notes + curated milestone events, §5.10 / §3.7), one entry per
+  line/block prefixed with its time of day (e.g. `- 14:32 …`). A Created/Done
+  milestone therefore appears both in its section and inline in Activity. A
+  `## Meetings` section is **deferred** (no `meeting` model concept yet). Richer
+  grouping / threading can come later.
 - **File-tree storage (target, decided — see PLAN-FILE-STORAGE.ja.md):** move
   from a single `data.json` to the hybrid of §6.2 — a working-set JSON (active
   items + the current day's events/logs) plus a Markdown file tree

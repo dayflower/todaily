@@ -340,6 +340,7 @@ export class TodoService implements TodoStore {
       this.log,
       this.items,
       vault.dailyPath(day),
+      (it) => vault.itemLinkTarget(it),
       day,
     );
 

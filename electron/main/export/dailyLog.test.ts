@@ -21,6 +21,9 @@ function at(hour: number, minute: number): string {
 }
 const DAY = new Date(2026, 5, 6, 12, 0);
 
+// Stub wikilink-stem resolver (the real one is Vault.itemLinkTarget).
+const linkTarget = (it: Item): string => `link-${it.id}`;
+
 const log = (over: Partial<LogEntry> = {}): LogEntry => ({
   id: "l1",
   body: "a note",
@@ -66,6 +69,7 @@ describe("exportDailyLog", () => {
       [event({ id: 1, field: "created", at: at(9, 0) })],
       [item()],
       dailyFile(dir),
+      linkTarget,
       DAY,
     );
 
@@ -77,10 +81,99 @@ describe("exportDailyLog", () => {
 
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     expect(md).toContain("# 2026-06-06");
-    // event (09:00) before note (09:30), each time-prefixed
+    // Activity section keeps the full timeline: event (09:00) before note (09:30)
+    expect(md).toContain("## Activity");
     expect(md).toContain("- 09:00 ✓ Created 'Buy milk'");
     expect(md).toContain("- 09:30 morning thoughts");
     expect(md.indexOf("09:00")).toBeLessThan(md.indexOf("09:30"));
+  });
+
+  test("lists items created today as wikilinks under Created", async () => {
+    const dir = await tmpDir();
+    await exportDailyLog(
+      [],
+      [event({ id: 1, field: "created", itemId: "i1", at: at(9, 0) })],
+      [item({ id: "i1", title: "Buy milk" })],
+      dailyFile(dir),
+      linkTarget,
+      DAY,
+    );
+    const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
+    expect(md).toContain("## Created\n\n- [[link-i1|Buy milk]]");
+  });
+
+  test("lists items marked Done today as wikilinks under Completed", async () => {
+    const dir = await tmpDir();
+    await exportDailyLog(
+      [],
+      [
+        event({
+          id: 1,
+          field: "status",
+          itemId: "i2",
+          oldValue: "active",
+          newValue: "done",
+          at: at(15, 0),
+        }),
+      ],
+      [item({ id: "i2", title: "Ship release", status: "done" })],
+      dailyFile(dir),
+      linkTarget,
+      DAY,
+    );
+    const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
+    expect(md).toContain("## Completed\n\n- [[link-i2|Ship release]]");
+  });
+
+  test("neutralizes ] and | in the wikilink alias", async () => {
+    const dir = await tmpDir();
+    await exportDailyLog(
+      [],
+      [event({ id: 1, field: "created", itemId: "i3", at: at(9, 0) })],
+      [item({ id: "i3", title: "fix [a] | b" })],
+      dailyFile(dir),
+      linkTarget,
+      DAY,
+    );
+    const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
+    expect(md).toContain("- [[link-i3|fix [a) / b]]");
+  });
+
+  test("falls back to the title (no link) for an item created then deleted today", async () => {
+    const dir = await tmpDir();
+    await exportDailyLog(
+      [],
+      [
+        event({
+          id: 1,
+          field: "created",
+          itemId: "gone",
+          newValue: "Ephemeral task",
+          at: at(9, 0),
+        }),
+      ],
+      [], // item no longer present — deleted same day
+      dailyFile(dir),
+      linkTarget,
+      DAY,
+    );
+    const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
+    expect(md).toContain("## Created\n\n- Ephemeral task");
+  });
+
+  test("renders _None._ under empty Created / Completed sections", async () => {
+    const dir = await tmpDir();
+    await exportDailyLog(
+      [log({ body: "just a note" })],
+      [],
+      [],
+      dailyFile(dir),
+      linkTarget,
+      DAY,
+    );
+    const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
+    expect(md).toContain("## Created\n\n_None._");
+    expect(md).toContain("## Completed\n\n_None._");
   });
 
   test("indents continuation lines of a multi-line note under the bullet", async () => {
@@ -90,6 +183,7 @@ describe("exportDailyLog", () => {
       [],
       [],
       dailyFile(dir),
+      linkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -103,11 +197,12 @@ describe("exportDailyLog", () => {
       [event({ id: 2, field: "status", newValue: "waiting", at: at(10, 0) })],
       [item()],
       dailyFile(dir),
+      linkTarget,
       DAY,
     );
     expect(count).toBe(0);
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
-    expect(md).toContain("_No activity._");
+    expect(md).toContain("## Activity\n\n_No activity._");
   });
 
   test("scopes to the given day, excluding other days' events", async () => {
@@ -118,6 +213,7 @@ describe("exportDailyLog", () => {
       [event({ id: 1, field: "created", at: yesterday })],
       [item()],
       dailyFile(dir),
+      linkTarget,
       DAY,
     );
     expect(count).toBe(0);

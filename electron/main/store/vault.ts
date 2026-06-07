@@ -61,10 +61,18 @@ export class Vault {
     return join(this.root, "todo", year, month);
   }
 
+  // The Obsidian wikilink target for an item's per-item file: the filename stem
+  // (no directory, no `.md` extension). Obsidian resolves `[[stem]]` by filename
+  // across the whole vault, so the daily log can link an item without computing
+  // a relative path back to its (creation-month-pinned) folder.
+  itemLinkTarget(item: Item): string {
+    const { stamp } = localParts(item.createdAt);
+    return `${stamp} ${slug(item.title)}`;
+  }
+
   // <root>/todo/YYYY/MM/<YYYYMMDDTHHMMSS> <slug>.md (creation local day/time).
   itemPath(item: Item): string {
-    const { stamp } = localParts(item.createdAt);
-    return join(this.itemMonthDir(item), `${stamp} ${slug(item.title)}.md`);
+    return join(this.itemMonthDir(item), `${this.itemLinkTarget(item)}.md`);
   }
 
   archivedIndexPath(): string {
