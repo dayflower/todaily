@@ -68,17 +68,32 @@ export function ageLabel(iso: string): string {
   return `${d}d ago`;
 }
 
-// Absolute timestamp to the minute, e.g. "2026-02-23 12:22". Uses the authored
-// ISO prefix directly so it stays timezone-stable (no Date() conversion drift).
-export function formatDate(iso: string): string {
-  return iso.slice(0, 16).replace("T", " ");
+// Local two-digit clock parts (HH, MM) for an instant. Timestamps are authored
+// in UTC (`new Date().toISOString()`), so we convert to the host's local time
+// here — matching the timeline's local-calendar-day scoping (timeline.ts).
+function localHM(iso: string): { hh: string; mm: string } {
+  const d = new Date(iso);
+  return {
+    hh: `${d.getHours()}`.padStart(2, "0"),
+    mm: `${d.getMinutes()}`.padStart(2, "0"),
+  };
 }
 
-// Time of day to the minute, e.g. "12:22". The activity-log timeline prefixes
-// each entry with this (PLAN-ACTIVITY D2). Slices the ISO directly like
-// `formatDate`, so it stays timezone-stable.
+// Absolute timestamp to the minute, e.g. "2026-02-23 12:22", in local time.
+export function formatDate(iso: string): string {
+  const d = new Date(iso);
+  const y = d.getFullYear();
+  const mo = `${d.getMonth() + 1}`.padStart(2, "0");
+  const day = `${d.getDate()}`.padStart(2, "0");
+  const { hh, mm } = localHM(iso);
+  return `${y}-${mo}-${day} ${hh}:${mm}`;
+}
+
+// Time of day to the minute, e.g. "12:22", in local time. The activity-log
+// timeline prefixes each entry with this (PLAN-ACTIVITY D2).
 export function formatTime(iso: string): string {
-  return iso.slice(11, 16);
+  const { hh, mm } = localHM(iso);
+  return `${hh}:${mm}`;
 }
 
 // First line of a task's detail, plus whether any further non-blank lines

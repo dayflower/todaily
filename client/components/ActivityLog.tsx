@@ -46,34 +46,39 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
               <p className="text-sm">No activity yet.</p>
             </div>
           ) : (
-            <ul className="space-y-px">
-              {timeline.map((entry) =>
-                entry.kind === "log" ? (
+            <ul className="space-y-0.5">
+              {timeline.map((entry, i) => {
+                // Collapse the time gutter when this entry shares its minute
+                // with the one above it, so a burst of activity reads as a
+                // single block instead of repeating the same HH:MM.
+                const showTime =
+                  i === 0 ||
+                  formatTime(entry.at) !== formatTime(timeline[i - 1].at);
+                return entry.kind === "log" ? (
                   <LogBubble
                     key={`log-${entry.entry.id}`}
                     entry={entry.entry}
+                    showTime={showTime}
                     onEdit={onEditLog}
                     onRemove={onRemoveLog}
                   />
                 ) : (
                   <li
                     key={`event-${entry.event.id}`}
-                    className="flex items-baseline gap-2 rounded px-2 py-0.5 text-xs hover:bg-slate-100"
+                    className="flex items-baseline gap-2 rounded bg-slate-100/70 px-2 py-1 text-sm hover:bg-slate-200/70"
                   >
-                    <time className="w-9 shrink-0 text-right text-[11px] text-slate-400 tabular-nums">
-                      {formatTime(entry.at)}
-                    </time>
+                    <TimeGutter at={entry.at} show={showTime} />
                     <button
                       type="button"
                       onClick={() => onOpenItem(entry.itemId)}
-                      className="min-w-0 cursor-pointer truncate text-left text-slate-400 italic hover:text-slate-600 hover:underline"
+                      className="min-w-0 cursor-pointer truncate text-left text-slate-500 italic hover:text-slate-700 hover:underline"
                       title="Open item"
                     >
                       {entry.text}
                     </button>
                   </li>
-                ),
-              )}
+                );
+              })}
             </ul>
           )}
         </div>
@@ -83,8 +88,30 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
   },
 );
 
+// Fixed-width time gutter shared by note and event lines. Renders blank (but
+// keeps its width) when `show` is false, so consecutive same-minute entries
+// align without repeating the timestamp.
+function TimeGutter({
+  at,
+  show,
+  className = "",
+}: {
+  at: string;
+  show: boolean;
+  className?: string;
+}) {
+  return (
+    <time
+      className={`w-10 shrink-0 text-right text-xs text-slate-400 tabular-nums ${className}`}
+    >
+      {show ? formatTime(at) : ""}
+    </time>
+  );
+}
+
 interface LogBubbleProps {
   entry: LogEntry;
+  showTime: boolean;
   onEdit: (id: string, body: string) => void;
   onRemove: (id: string) => void;
 }
@@ -93,7 +120,7 @@ interface LogBubbleProps {
 // note text (read-only Markdown, no box), and hover-revealed edit/delete
 // actions. Editing swaps the line for an inline bordered editor seeded with the
 // body (the remount-to-clear pattern, SPEC §5.5).
-function LogBubble({ entry, onEdit, onRemove }: LogBubbleProps) {
+function LogBubble({ entry, showTime, onEdit, onRemove }: LogBubbleProps) {
   const [editing, setEditing] = useState(false);
   // Latest edited Markdown (kept in a ref so Save reads it without a stale
   // closure). Seeded from the entry body each time editing starts.
@@ -115,9 +142,7 @@ function LogBubble({ entry, onEdit, onRemove }: LogBubbleProps) {
   if (editing) {
     return (
       <li className="flex items-start gap-2 px-2 py-1">
-        <time className="w-9 shrink-0 pt-1.5 text-right text-[11px] text-slate-400 tabular-nums">
-          {formatTime(entry.createdAt)}
-        </time>
+        <TimeGutter at={entry.createdAt} show={showTime} className="pt-1.5" />
         <div className="min-w-0 flex-1 space-y-1.5">
           <MarkdownEditor
             key={`edit-${entry.id}`}
@@ -128,6 +153,7 @@ function LogBubble({ entry, onEdit, onRemove }: LogBubbleProps) {
             onChangeDebounceMs={0}
             placeholder="Edit note…"
             minHeight="2rem"
+            textClassName="text-base text-slate-700"
           />
           <div className="flex gap-1.5 text-xs">
             <button
@@ -152,9 +178,7 @@ function LogBubble({ entry, onEdit, onRemove }: LogBubbleProps) {
 
   return (
     <li className="group flex items-baseline gap-2 rounded px-2 py-0.5 hover:bg-slate-100">
-      <time className="w-9 shrink-0 text-right text-[11px] text-slate-400 tabular-nums">
-        {formatTime(entry.createdAt)}
-      </time>
+      <TimeGutter at={entry.createdAt} show={showTime} />
       <div className="min-w-0 flex-1">
         <MarkdownEditor
           key={`view-${entry.id}-${entry.editedAt ?? ""}`}
@@ -162,12 +186,11 @@ function LogBubble({ entry, onEdit, onRemove }: LogBubbleProps) {
           editable={false}
           bordered={false}
           minHeight="0"
+          textClassName="text-base text-slate-700"
         />
       </div>
       {entry.editedAt && (
-        <span className="shrink-0 text-[11px] text-slate-300 italic">
-          edited
-        </span>
+        <span className="shrink-0 text-xs text-slate-300 italic">edited</span>
       )}
       <span className="shrink-0 flex gap-0.5 self-start opacity-0 transition-opacity group-hover:opacity-100">
         <button

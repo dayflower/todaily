@@ -77,6 +77,12 @@ interface Props {
    * log passes `false` to render notes as bare, dense text (PLAN-ACTIVITY D2).
    */
   bordered?: boolean;
+  /**
+   * Tailwind classes for the editor's base font size / color. Default
+   * `text-sm text-slate-700`; the activity log bumps this up so notes read
+   * comfortably in the timeline.
+   */
+  textClassName?: string;
 }
 
 // Thin adapter over the vendored etude-lexical-markdown editor
@@ -96,6 +102,7 @@ export function MarkdownEditor({
   onEnter,
   onChangeDebounceMs,
   bordered = true,
+  textClassName = "text-sm text-slate-700",
 }: Props) {
   const contentEditableProps = useMemo(
     () => ({ style: { minHeight } }),
@@ -106,8 +113,8 @@ export function MarkdownEditor({
     <div
       className={
         bordered
-          ? "relative rounded border border-slate-200 px-3 py-2 text-sm text-slate-700 focus-within:border-blue-300"
-          : "relative text-sm text-slate-700"
+          ? `relative rounded border border-slate-200 px-3 py-2 ${textClassName} focus-within:border-blue-300`
+          : `relative ${textClassName}`
       }
     >
       <LexicalMarkdownEditor
