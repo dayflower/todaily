@@ -15,11 +15,12 @@ const VIEW_LABEL: Record<View, string> = {
 };
 
 // One-line summary shown on the collapse handle (SPEC §5.10), scoped to the
-// currently selected lens. `done` is null for the Archived lens (count only).
+// currently selected lens. `done` is null for the Archived lens (count only);
+// `all` is null for the Horizon view (label only, no count).
 export interface BoardSummary {
   label: string;
   done: number | null;
-  all: number;
+  all: number | null;
 }
 
 interface Props {
@@ -86,14 +87,20 @@ export function BoardOverlay({
           className="flex cursor-pointer items-center gap-1.5 font-medium text-slate-700 text-sm hover:text-slate-900"
         >
           {collapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
-          <span>{summary.label}</span>
-          <span className="text-slate-400">
-            (
-            {summary.done == null
-              ? summary.all
-              : `${summary.done}/${summary.all}`}
-            )
-          </span>
+          {collapsed && (
+            <>
+              <span>{summary.label}</span>
+              {summary.all != null && (
+                <span className="text-slate-400">
+                  (
+                  {summary.done == null
+                    ? summary.all
+                    : `${summary.done}/${summary.all}`}
+                  )
+                </span>
+              )}
+            </>
+          )}
         </button>
 
         {!collapsed && (

@@ -717,8 +717,8 @@ export function App() {
 
   // One-line board summary shown on the collapse handle (SPEC §5.10), scoped to
   // the currently selected lens: `{Horizon} ({done}/{all})` for a horizon board,
-  // the all-horizons active count for the Horizon view, and `Archived (N)` (no
-  // done count) when the Archived lens is active.
+  // a bare `Horizon` label (no count) for the all-horizons Horizon view, and
+  // `Archived (N)` (no done count) when the Archived lens is active.
   const boardSummary = useMemo(() => {
     if (archived) {
       return {
@@ -727,12 +727,12 @@ export function App() {
         all: archivedRefs.length,
       };
     }
-    const scoped =
-      view === "horizon"
-        ? items.filter((it) => !it.parentId && it.horizon !== "archived")
-        : byHorizon(items, horizon);
+    if (view === "horizon") {
+      return { label: "Horizon", done: null, all: null };
+    }
+    const scoped = byHorizon(items, horizon);
     return {
-      label: view === "horizon" ? "Horizon" : HORIZON_LABEL[horizon],
+      label: HORIZON_LABEL[horizon],
       done: scoped.filter((it) => it.status === "done").length,
       all: scoped.length,
     };
