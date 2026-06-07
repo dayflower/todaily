@@ -267,6 +267,7 @@ export function DetailPage({
             ))}
             {!readOnly && (
               <input
+                spellCheck={false}
                 value={tagDraft}
                 onChange={(e) => setTagDraft(e.target.value)}
                 onKeyDown={(e) => {

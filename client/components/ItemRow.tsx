@@ -166,6 +166,7 @@ export function ItemRow({
         <input
           // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
           autoFocus
+          spellCheck={false}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}

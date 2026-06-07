@@ -138,6 +138,7 @@ export function MarkdownEditor({
 }: Props) {
   const contentEditableProps = useMemo(
     () => ({
+      spellCheck: false,
       style: maxHeight
         ? { minHeight, maxHeight, overflowY: "auto" as const }
         : { minHeight },
