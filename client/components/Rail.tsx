@@ -17,15 +17,18 @@ interface Props {
 export function Rail({ onEndOfDay, onSettings }: Props) {
   return (
     <nav className="relative z-30 flex w-14 shrink-0 flex-col items-center justify-between border-r border-slate-200 bg-slate-100 py-3">
-      {/* App mark: a static brand badge, not a button — hover reveals the name
-          via a styled tooltip (native `title` is unreliable in Electron). */}
-      <div className="group relative">
-        <div className="grid size-9 place-items-center rounded-lg bg-slate-900 text-white">
-          <ListChecks size={20} />
+      {/* App mark: a static dark brand badge, not a button. The square holds its
+          place in the rail; on hover the badge slides out to the right, revealing
+          the "todaily" name (the icon stays put). */}
+      <div className="group relative size-9">
+        <div className="absolute top-0 left-0 z-50 flex h-9 w-9 items-center overflow-hidden rounded-lg bg-slate-900 text-white shadow-sm transition-all duration-300 ease-out group-hover:w-32 group-hover:shadow-lg">
+          <span className="grid size-9 shrink-0 place-items-center">
+            <ListChecks size={20} />
+          </span>
+          <span className="whitespace-nowrap pr-3 font-medium text-sm">
+            todaily
+          </span>
         </div>
-        <span className="pointer-events-none absolute top-1/2 left-full z-50 ml-2 -translate-y-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
-          Todaily
-        </span>
       </div>
       <div className="flex flex-col items-center gap-1">
         <button
