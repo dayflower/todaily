@@ -36,8 +36,8 @@ describe("TodoService", () => {
     expect(created.id).toBeTruthy();
     expect(created.createdAt).toBe(created.updatedAt);
     const tl = await service.timeline();
-    const ev = tl.find((e) => e.kind === "event");
-    expect(ev?.kind === "event" && ev.text).toBe("Created 'Hello'");
+    const ev = tl.find((e) => e.kind === "system");
+    expect(ev?.kind === "system" && ev.message).toBe("Created 'Hello'");
   });
 
   test("data survives a restart (flush, then reopen the same file)", async () => {
@@ -51,7 +51,7 @@ describe("TodoService", () => {
     expect(items[0].title).toBe("Persisted");
   });
 
-  test("only milestone changes surface as curated events", async () => {
+  test("only milestone changes surface as curated system entries", async () => {
     const { service } = await openService();
     const created = await service.create(newItem({ title: "Task" }));
     // Non-milestone edits (rename, ongoing status, star) surface nothing new…
@@ -62,14 +62,14 @@ describe("TodoService", () => {
       tags: ["x"],
     });
     let tl = await service.timeline();
-    expect(tl.filter((e) => e.kind === "event")).toHaveLength(1); // just `created`
+    expect(tl.filter((e) => e.kind === "system")).toHaveLength(1); // just `created`
     // …but → done does.
     await service.update(created.id, { status: "done" });
     tl = await service.timeline();
-    const texts = tl
-      .filter((e) => e.kind === "event")
-      .map((e) => (e.kind === "event" ? e.text : ""));
-    expect(texts).toContain("Marked 'Renamed' as Done");
+    const messages = tl
+      .filter((e) => e.kind === "system")
+      .map((e) => (e.kind === "system" ? e.message : ""));
+    expect(messages).toContain("Marked 'Renamed' as Done");
   });
 
   test("endOfDay returns null (clearing the day) when no vault is configured", async () => {
@@ -132,30 +132,44 @@ describe("TodoService", () => {
   test("appendLog / editLog / removeLog CRUD a note and persists it", async () => {
     const { service, path } = await openService();
     const entry = await service.appendLog("hello");
-    expect(entry.editedAt).toBeNull();
+    expect(entry.kind === "user" && entry.editedAt).toBeNull();
     await service.editLog(entry.id, "hello again");
     await service.flush();
 
     // The note survives a restart.
     const reopened = await TodoService.open(new FileStore(path, 1));
     let tl = await reopened.timeline();
-    const note = tl.find((e) => e.kind === "log");
-    expect(note?.kind === "log" && note.entry.body).toBe("hello again");
+    const note = tl.find((e) => e.kind === "user");
+    expect(note?.kind === "user" && note.body).toBe("hello again");
 
     await reopened.removeLog(entry.id);
     tl = await reopened.timeline();
-    expect(tl.some((e) => e.kind === "log")).toBe(false);
+    expect(tl.some((e) => e.kind === "user")).toBe(false);
   });
 
-  test("timeline interleaves a note and a curated event in time order", async () => {
+  test("editLog / removeLog reject a system (immutable) entry", async () => {
+    const { service } = await openService();
+    // A `create` mints an immutable `item.created` system entry.
+    await service.create(newItem({ title: "Task" }));
+    const sys = (await service.timeline()).find((e) => e.kind === "system");
+    expect(sys).toBeDefined();
+    if (!sys) throw new Error("expected a system entry");
+
+    await expect(service.editLog(sys.id, "tampered")).rejects.toThrow();
+    // removeLog silently ignores a system id — the entry must survive.
+    await service.removeLog(sys.id);
+    expect((await service.timeline()).some((e) => e.id === sys.id)).toBe(true);
+  });
+
+  test("timeline interleaves a note and a curated system entry in time order", async () => {
     const { service } = await openService();
     await service.create(newItem({ title: "Buy milk" }));
     await service.appendLog("a thought");
 
     const tl = await service.timeline();
-    expect(tl.map((e) => e.kind)).toContain("event");
-    expect(tl.map((e) => e.kind)).toContain("log");
-    const ats = tl.map((e) => e.at);
+    expect(tl.map((e) => e.kind)).toContain("system");
+    expect(tl.map((e) => e.kind)).toContain("user");
+    const ats = tl.map((e) => e.createdAt);
     expect([...ats].sort()).toEqual(ats);
   });
 

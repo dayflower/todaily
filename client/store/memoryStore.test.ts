@@ -61,8 +61,8 @@ describe("MemoryStore", () => {
     expect(created.createdAt).toBe(created.updatedAt);
     expect(await store.list()).toHaveLength(1);
     const tl = await store.timeline();
-    const ev = tl.find((e) => e.kind === "event");
-    expect(ev?.kind === "event" && ev.text).toBe("Created 'Hello'");
+    const ev = tl.find((e) => e.kind === "system");
+    expect(ev?.kind === "system" && ev.message).toBe("Created 'Hello'");
   });
 
   test("update returns the authoritative item and bumps updatedAt", async () => {
@@ -105,7 +105,7 @@ describe("MemoryStore", () => {
     expect(ids).not.toContain("a1");
     const tl = await store.timeline();
     const deleted = tl.filter(
-      (e) => e.kind === "event" && e.event.field === "deleted",
+      (e) => e.kind === "system" && e.type === "item.deleted",
     );
     expect(deleted).toHaveLength(2);
   });
@@ -122,15 +122,15 @@ describe("MemoryStore", () => {
     const store = new MemoryStore([]);
     const entry = await store.appendLog("hello");
     expect(entry.id).toBeTruthy();
-    expect(entry.editedAt).toBeNull();
+    expect(entry.kind === "user" && entry.editedAt).toBeNull();
 
     const edited = await store.editLog(entry.id, "hello again");
-    expect(edited.body).toBe("hello again");
-    expect(edited.editedAt).not.toBeNull();
+    expect(edited.kind === "user" && edited.body).toBe("hello again");
+    expect(edited.kind === "user" && edited.editedAt).not.toBeNull();
 
     await store.removeLog(entry.id);
     const tl = await store.timeline();
-    expect(tl.some((e) => e.kind === "log")).toBe(false);
+    expect(tl.some((e) => e.kind === "user")).toBe(false);
   });
 
   test("editLog rejects an unknown id", async () => {
@@ -146,10 +146,10 @@ describe("MemoryStore", () => {
 
     const tl = await store.timeline();
     const kinds = tl.map((e) => e.kind);
-    expect(kinds).toContain("event");
-    expect(kinds).toContain("log");
-    // Ascending by time: the created event came first.
-    const ats = tl.map((e) => e.at);
+    expect(kinds).toContain("system");
+    expect(kinds).toContain("user");
+    // Ascending by time: the created system entry came first.
+    const ats = tl.map((e) => e.createdAt);
     expect([...ats].sort()).toEqual(ats);
   });
 

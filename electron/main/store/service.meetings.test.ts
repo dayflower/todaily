@@ -58,7 +58,7 @@ describe("TodoService meetings", () => {
     expect((await service.listMeetings()).map((m) => m.id)).toEqual([b.id]);
   });
 
-  test("checking done stamps completedAt and surfaces a timeline system message", async () => {
+  test("checking done stamps completedAt and appends an immutable system entry", async () => {
     const { service } = await openService();
     const [m] = await service.addMeetings(["Standup"]);
     expect(m.completedAt).toBeNull();
@@ -67,22 +67,36 @@ describe("TodoService meetings", () => {
     expect(done.completedAt).not.toBeNull();
 
     const timeline = await service.timeline();
-    const sys = timeline.find((e) => e.kind === "meeting-event");
+    const sys = timeline.find(
+      (e) => e.kind === "system" && e.type === "meeting.done",
+    );
     expect(sys).toBeDefined();
-    if (sys?.kind === "meeting-event") {
-      expect(sys.meetingId).toBe(m.id);
-      expect(sys.text).toBe("Completed meeting 'Standup'");
+    if (sys?.kind === "system") {
+      expect(sys.link).toEqual({ kind: "meeting", id: m.id });
+      expect(sys.message).toBe("Completed meeting 'Standup'");
     }
   });
 
-  test("un-checking done clears completedAt and drops the system message", async () => {
+  test("meeting.done is append-once: unchecking/re-checking keeps one entry, never clears completedAt", async () => {
     const { service } = await openService();
     const [m] = await service.addMeetings(["Standup"]);
-    await service.updateMeeting(m.id, { done: true });
+
+    const done = await service.updateMeeting(m.id, { done: true });
+    const completedAt = done.completedAt;
+    expect(completedAt).not.toBeNull();
+    const isMeetingDone = (e: { kind: string; type?: string }) =>
+      e.kind === "system" && e.type === "meeting.done";
+    expect((await service.timeline()).filter(isMeetingDone)).toHaveLength(1);
+
+    // Unchecking keeps the (immutable) entry AND keeps `completedAt` set.
     const reopened = await service.updateMeeting(m.id, { done: false });
-    expect(reopened.completedAt).toBeNull();
-    const timeline = await service.timeline();
-    expect(timeline.some((e) => e.kind === "meeting-event")).toBe(false);
+    expect(reopened.completedAt).toBe(completedAt);
+    expect((await service.timeline()).filter(isMeetingDone)).toHaveLength(1);
+
+    // Re-checking does not append a second entry (append-once).
+    const rechecked = await service.updateMeeting(m.id, { done: true });
+    expect(rechecked.completedAt).toBe(completedAt);
+    expect((await service.timeline()).filter(isMeetingDone)).toHaveLength(1);
   });
 
   test("end-of-day mirrors meetings to files and clears the list", async () => {

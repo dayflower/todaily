@@ -74,9 +74,10 @@ describe("schema 2 → 3 archived-out migration", () => {
     await first.flush();
 
     // The persisted file is now at the current schema with only the active item
-    // (the archived-out relocation also bumps past the additive meetings upgrade).
+    // (the archived-out relocation bumps straight to CURRENT_SCHEMA, past the
+    // additive meetings + unified-log upgrades).
     const persisted = JSON.parse(await readFile(path, "utf8"));
-    expect(persisted.schema).toBe(4);
+    expect(persisted.schema).toBe(5);
     expect(persisted.items.map((i: Item) => i.id)).toEqual(["b"]);
 
     // Re-open: still one active item, still exactly one archived index row.
@@ -93,7 +94,7 @@ describe("schema 2 → 3 archived-out migration", () => {
     await service.create(item({ title: "New" }));
     await service.flush();
     const persisted = JSON.parse(await readFile(path, "utf8"));
-    expect(persisted.schema).toBe(4);
+    expect(persisted.schema).toBe(5);
     expect(await readArchivedIndex(vault)).toEqual([]);
   });
 });
