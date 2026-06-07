@@ -14,6 +14,7 @@ function makeItem(overrides: Partial<Item> = {}): Item {
     status: "inbox",
     horizon: "today",
     archivedAt: null,
+    waitingSince: null,
     starred: false,
     size: "M",
     tags: ["work"],

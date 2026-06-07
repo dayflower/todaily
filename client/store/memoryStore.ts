@@ -58,6 +58,8 @@ export class MemoryStore implements TodoClient {
       createdAt: at,
       updatedAt: at,
     };
+    // A task born in `waiting` starts its waiting clock now (mirrors `update`).
+    if (item.status === "waiting" && !item.waitingSince) item.waitingSince = at;
     this.items.push(item);
     this.log.push(...curatedEvents(null, item, at));
     return clone(item);
@@ -84,6 +86,15 @@ export class MemoryStore implements TodoClient {
         next.archivedAt = at;
       else if (next.horizon !== "archived" && prev.horizon === "archived")
         next.archivedAt = null;
+    }
+    // Stamp/clear `waitingSince` on status transitions into/out of `waiting`,
+    // unless the caller set it explicitly — so editing other fields while waiting
+    // does not reset the waiting clock (mirrors `archivedAt` above).
+    if (!("waitingSince" in patch)) {
+      if (next.status === "waiting" && prev.status !== "waiting")
+        next.waitingSince = at;
+      else if (next.status !== "waiting" && prev.status === "waiting")
+        next.waitingSince = null;
     }
     this.items[idx] = next;
     this.log.push(...curatedEvents(prev, next, at));

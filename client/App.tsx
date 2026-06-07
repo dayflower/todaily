@@ -531,6 +531,7 @@ export function App() {
         comments: [],
         horizon: "today",
         archivedAt: null,
+        waitingSince: null,
         starred: false,
         size: null,
         tags: [],

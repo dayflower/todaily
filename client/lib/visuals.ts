@@ -52,13 +52,12 @@ export const SIZE_LABEL: Record<NonNullable<Size>, string> = {
   XXL: "XXL",
 };
 
-// The mock pretends "now" is the IDEA's reference date so the relative ages of
-// the seed data stay stable regardless of when you run it.
-const NOW = new Date("2026-06-04T12:00:00+09:00");
-
 export function daysSince(iso: string): number {
   const then = new Date(iso);
-  const diffMs = NOW.getTime() - then.getTime();
+  // Evaluate "now" per call (not at module load) so a long-running window keeps
+  // the age labels current. Real wall-clock time — the old fixed reference date
+  // made every item edited after it read as a *negative* age.
+  const diffMs = Date.now() - then.getTime();
   return Math.floor(diffMs / (1000 * 60 * 60 * 24));
 }
 

@@ -1,8 +1,17 @@
 import type { Item } from "../domain/types";
 
-// Seed rows may omit wiki/comments/archivedAt/createdAt; defaults filled below.
-type Seed = Omit<Item, "wiki" | "comments" | "archivedAt" | "createdAt"> &
-  Partial<Pick<Item, "wiki" | "comments" | "archivedAt" | "createdAt">>;
+// Seed rows may omit wiki/comments/archivedAt/waitingSince/createdAt; defaults
+// filled below.
+type Seed = Omit<
+  Item,
+  "wiki" | "comments" | "archivedAt" | "waitingSince" | "createdAt"
+> &
+  Partial<
+    Pick<
+      Item,
+      "wiki" | "comments" | "archivedAt" | "waitingSince" | "createdAt"
+    >
+  >;
 
 // Hand-authored dummy data spread across horizons and statuses so both the
 // list and kanban views look "lived-in" when you open them.
@@ -197,6 +206,7 @@ export const seedItems: Item[] = raw.map((r) => ({
   wiki: "",
   comments: [],
   archivedAt: null,
+  waitingSince: null,
   // Default createdAt to updatedAt when a seed doesn't specify one.
   createdAt: r.updatedAt,
   ...r,

@@ -33,6 +33,10 @@ export interface Item {
   status: Status;
   horizon: Horizon;
   archivedAt: string | null; // ISO, set when horizon === "archived"
+  // ISO, stamped when status transitions *into* `waiting`, cleared when it leaves
+  // (mirrors `archivedAt`). Drives the "Nd waiting" age label — counting from when
+  // the item entered waiting, not from the last edit (which `updatedAt` tracks).
+  waitingSince: string | null;
   starred: boolean;
   size: Size;
   tags: string[];

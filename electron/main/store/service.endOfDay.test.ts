@@ -26,6 +26,7 @@ const newItem = (over: Partial<NewItem> = {}): NewItem => ({
   status: "inbox",
   horizon: "today",
   archivedAt: null,
+  waitingSince: null,
   starred: false,
   size: null,
   tags: [],

@@ -12,6 +12,7 @@ function makeItem(over: Partial<Item> = {}): Item {
     status: "doing",
     horizon: "today",
     archivedAt: null,
+    waitingSince: null,
     starred: false,
     size: "M",
     tags: ["foo", "bar"],

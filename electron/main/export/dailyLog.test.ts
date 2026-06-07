@@ -52,6 +52,7 @@ const item = (over: Partial<Item> = {}): Item => ({
   status: "inbox",
   horizon: "today",
   archivedAt: null,
+  waitingSince: null,
   starred: false,
   size: null,
   tags: [],

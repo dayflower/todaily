@@ -162,6 +162,7 @@ export function serializeItem(item: Item): string {
     `createdAt: ${item.createdAt}`,
     `updatedAt: ${item.updatedAt}`,
     `archivedAt: ${item.archivedAt === null ? "null" : item.archivedAt}`,
+    `waitingSince: ${item.waitingSince == null ? "null" : item.waitingSince}`,
     "---",
   ].join("\n");
 
@@ -237,6 +238,10 @@ export function parseItem(md: string): Item {
     status: decodeString(need("status")) as Status,
     horizon: decodeString(need("horizon")) as Horizon,
     archivedAt: decodeNullable(need("archivedAt")),
+    // Added after the first file-tree cut — tolerate older files that omit it.
+    waitingSince: fm.has("waitingSince")
+      ? decodeNullable(need("waitingSince"))
+      : null,
     starred: decodeString(need("starred")) === "true",
     size: (fm.get("size")?.trim() === "null"
       ? null

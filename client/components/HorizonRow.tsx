@@ -48,7 +48,10 @@ export function HorizonRow({
   drag,
 }: Props) {
   const done = item.status === "done";
-  const waitingDays = item.status === "waiting" ? daysSince(item.updatedAt) : 0;
+  const waitingDays =
+    item.status === "waiting"
+      ? daysSince(item.waitingSince ?? item.updatedAt)
+      : 0;
   const hasDetail = item.detail.trim() !== "";
 
   const titleHover = useHoverPopover(item.title, { whenTruncated: true });
