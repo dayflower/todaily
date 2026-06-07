@@ -1,18 +1,19 @@
-// Activity-log timeline: merge user notes (`logs`) with the curated subset of
-// the item audit log (`events`) into one time-ordered, day-scoped view (SPEC
-// §3.5 "Timeline surface", §5.10). Pure TS — both the renderer and the Electron
-// main process import it, so the merge is "the same in every mode" and is
-// unit-tested without React/Electron.
+// Activity-log timeline: merge user notes (`logs`) with the curated milestone
+// events (`events`) into one time-ordered, day-scoped view (SPEC §3.5 "Timeline
+// surface", §5.10). Pure TS — both the renderer and the Electron main process
+// import it, so the merge is "the same in every mode" and is unit-tested
+// without React/Electron.
 //
-// The full `ItemEvent` log stays an immutable audit trail; this module only
-// *views* it, deciding which events surface as system messages.
+// `events` now holds only curated milestones (PLAN-FILE-STORAGE Phase 1), so
+// `isCuratedEvent` is effectively a no-op filter — kept as the single place that
+// names which events surface as system messages.
 
 import type { ItemEvent } from "./events";
 import type { Item, LogEntry, TimelineEntry } from "./types";
 
-// The only events that become timeline system messages (SPEC §3.5). Everything
-// else (detail/size/tag/parent changes, status changes other than → done, …)
-// stays in the audit log but never surfaces here.
+// Every curated event surfaces as a timeline system message — `curatedEvents`
+// (events.ts) only ever produces the four milestones, so this is now a
+// near-tautology, kept as the single place that names "what surfaces".
 export function isCuratedEvent(event: ItemEvent): boolean {
   switch (event.field) {
     case "created":
@@ -29,8 +30,9 @@ export function isCuratedEvent(event: ItemEvent): boolean {
 
 // Resolve an item's title for a system message. Live items come from `items`;
 // a `deleted` event references an item no longer there, so fall back to the
-// most recent `title` event's value, then to the id. Keeping this here lets
-// `eventToText` stay pure (no lookups of its own).
+// title the `created` / `deleted` event itself carries (events.ts puts it in
+// `newValue` / `oldValue`), then to the id. Keeping this here lets `eventToText`
+// stay pure (no lookups of its own).
 export function makeTitleLookup(
   items: Item[],
   events: ItemEvent[],
@@ -38,17 +40,19 @@ export function makeTitleLookup(
   const live = new Map<string, string>();
   for (const it of items) live.set(it.id, it.title);
 
-  // Last-known title from the audit log, for items dropped from `items`. Walk
-  // in id (insertion) order so a later rename wins.
-  const lastTitle = new Map<string, string>();
+  // Title carried on the milestone events themselves, for items dropped from
+  // `items` (deleted). Walk in id (insertion) order so a later event wins.
+  const fromEvents = new Map<string, string>();
   for (const ev of events) {
-    if (ev.field === "title" && ev.newValue !== null) {
-      lastTitle.set(ev.itemId, ev.newValue);
+    if (ev.field === "created" && ev.newValue !== null) {
+      fromEvents.set(ev.itemId, ev.newValue);
+    } else if (ev.field === "deleted" && ev.oldValue !== null) {
+      fromEvents.set(ev.itemId, ev.oldValue);
     }
   }
 
   return (itemId: string): string =>
-    live.get(itemId) ?? lastTitle.get(itemId) ?? itemId;
+    live.get(itemId) ?? fromEvents.get(itemId) ?? itemId;
 }
 
 // Render a curated event into its human-readable system-message line. No emoji
@@ -93,9 +97,9 @@ export interface BuildTimelineOptions {
 //   4. sort by `at` ascending — newest at the bottom, matching the UI; ties
 //      broken by `ItemEvent.id` / log insertion order for determinism.
 //
-// Day-scoping note: the blob only holds the current day's `logs` (cleared on
-// end-of-day, §3.7), but `events[]` is the full historical audit log — so the
-// day filter is *required* for events and effectively a no-op for logs.
+// Day-scoping note: the blob holds only the current day's `logs` AND `events`
+// (both cleared on end-of-day, §3.7 / PLAN-FILE-STORAGE Phase 5), so this day
+// filter is now a safety net rather than the primary scoper for either stream.
 export function buildTimeline(
   logs: LogEntry[],
   events: ItemEvent[],

@@ -10,65 +10,67 @@
 //
 // Pure Node (fs only); shares the blob shape with the future `local` demo (§6.4).
 
-import { open, readFile, rename } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import type { ItemEvent } from "../../../client/domain/events";
 import type { Item, LogEntry } from "../../../client/domain/types";
+import { atomicWrite } from "./atomicWrite";
 
 // The current on-disk schema version. Bump it when the blob shape changes and
-// add an upgrade step in `load`.
-export const CURRENT_SCHEMA = 2 as const;
+// add an upgrade step in `load`. Schema 3 (PLAN-FILE-STORAGE) keeps the same
+// structure but changes the invariant: `items` is **active only**, and `events`
+// / `logs` are **today only** — archived items live in the Markdown file tree.
+export const CURRENT_SCHEMA = 3 as const;
 
-// The on-disk shape (SPEC §6.2). `schema` is the migration version; bump it when
-// the shape changes and add an upgrade step in `load`. Schema 2 added the
-// activity-log `logs[]` array (PLAN-ACTIVITY Phase B, SPEC §3.7 / §6.2).
+// The on-disk shape (SPEC §6.2). `schema` is the migration version. Structurally
+// unchanged since schema 2 (`{ schema, items, events, logs }`); the schema-3 jump
+// is *semantic* (archived items relocate out of `items` into the file tree), and
+// that move is vault-aware so it lives in `TodoService`, not here — `migrate`
+// only normalizes the byte/shape side (see `migrate`).
 export interface PersistedBlob {
-  schema: typeof CURRENT_SCHEMA;
+  schema: number;
   items: Item[];
   events: ItemEvent[];
   logs: LogEntry[];
 }
 
 export function emptyBlob(): PersistedBlob {
+  // A fresh install has no archived items, so it is born at the current schema
+  // — no relocation pending.
   return { schema: CURRENT_SCHEMA, items: [], events: [], logs: [] };
 }
 
-// Upgrade a loaded blob to the current schema. This is a real migration step,
-// not just a version flip: a schema-1 file predates the activity log, so it has
-// no `logs` field — backfill it with an empty array. Anything that is neither a
-// known nor an upgradable schema is a hard error (matching the "malformed = hard
-// error" stance: surface it rather than silently discard data).
+// Normalize a loaded blob's *shape* (not its semantics). A schema-1 file predates
+// the activity log, so it has no `logs` field — backfill it (the original 1→2
+// step). A schema-2 file passes through unchanged. **Neither is bumped to 3
+// here**: the 2→3 jump relocates archived items into the file tree, which needs
+// the vault, so `TodoService.open` does it and re-persists at schema 3. Keeping
+// the loaded version (≤ 2) is the signal that relocation is still pending.
+// Anything else is a hard error (surface it rather than silently discard data).
 function migrate(
   blob: { schema: number } & Omit<Partial<PersistedBlob>, "schema">,
 ): PersistedBlob {
   switch (blob.schema) {
     case 1:
-      // Schema 1 → 2: backfill the new activity-log array.
+      // Schema 1 → 2 (shape only): backfill the activity-log array. Stays at 2
+      // so the service still runs the archived-out relocation.
       return {
-        schema: CURRENT_SCHEMA,
+        schema: 2,
         items: blob.items ?? [],
         events: blob.events ?? [],
         logs: [],
+      };
+    case 2:
+      return {
+        schema: 2,
+        items: blob.items ?? [],
+        events: blob.events ?? [],
+        logs: blob.logs ?? [],
       };
     case CURRENT_SCHEMA:
       return blob as PersistedBlob;
     default:
       throw new Error(`FileStore: unsupported schema ${blob.schema}`);
   }
-}
-
-// Atomic replace: write to a sibling temp file, flush it to disk, then rename it
-// over the target. The rename is the only operation that touches `path`, and it
-// is atomic, so readers see either the old file or the new one — never a partial.
-async function atomicWrite(path: string, data: string): Promise<void> {
-  const tmp = `${path}.tmp`;
-  const handle = await open(tmp, "w");
-  try {
-    await handle.writeFile(data, "utf8");
-    await handle.sync(); // fsync — durability before the rename
-  } finally {
-    await handle.close();
-  }
-  await rename(tmp, path);
 }
 
 export class FileStore {

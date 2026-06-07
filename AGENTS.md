@@ -81,6 +81,30 @@ non-trivial changes.
 > note) and folds `store.timeline()` into `refresh()`. The toolbar's standalone
 > **Archive done** button was replaced by **End of day** (export + clear + archive).
 
+> File-tree persistence (PLAN-FILE-STORAGE Phases 1–7 done): persistence moved
+> from a single `data.json` blob to a **hybrid** — a working-set JSON (active
+> items + the day's events/logs) plus a human-/agent-readable **Markdown file
+> tree** under a user-configurable `vault` root. **Curated-only events:** the
+> full-field audit log + per-item `events(itemId)` API were dropped;
+> `client/domain/events.ts` now exports `curatedEvents` (created / deleted /
+> status→done / horizon→archived only, carrying titles), and `events`/`logs` are
+> both day-scoped (cleared at end-of-day). **Per-item Markdown:** the pure
+> `client/domain/itemMarkdown.ts` (`serializeItem` / `parseItem`) backs
+> `todo/YYYY/MM/<created> <title>.md` files; `electron/main/store/` gains
+> `vault.ts` (path resolver, files pinned to the creation month — archive/restore
+> is index-only, no `fs` rename), `itemFiles.ts`, `archivedIndex.ts`
+> (`todo/archived.md` — link + `archivedAt` + `title` + `id`), and a shared
+> `atomicWrite.ts`. **Schema 3:** `data.json` is `items` (active only) +
+> day-scoped `events`/`logs`; a one-shot 2→3 relocation in `TodoService.open`
+> evicts archived items to the tree. **End-of-day** is one
+> `service.endOfDay()` pipeline (mirror today's items → write `daily/YYYY/MM/DD/
+> YYYYMMDD.md` → archive done into the tree → clear the day). **Settings:**
+> `settings.json` (vault root) via `electron/main/settings.ts` + a Rail gear
+> (folder picker, applies on relaunch). **Archived view** reads `archived.md`
+> via `store.archivedRefs()` / `getArchived` / `restore` (restores to
+> `someday`); per-item archive UI was removed (archiving is EOD-only). The
+> `todaily:events` / `todaily:archive-done` channels were removed.
+
 ## Tech stack
 
 - **Runtime / bundler:** Electron, built with `electron-vite` (three bundles:

@@ -12,7 +12,6 @@ import { Rail } from "./components/Rail";
 import { parseMessage } from "./domain/parseMessage";
 import {
   applyFilters,
-  archivedItems,
   byHorizon,
   childMap,
   childStats,
@@ -31,6 +30,7 @@ import {
 } from "./domain/types";
 import { newString } from "./lib/hqid7";
 import { store } from "./store";
+import type { ArchivedRef } from "./store/types";
 
 // Tiny hash router so the detail view is a real, back-button-able page.
 function useHashRoute(): string {
@@ -86,7 +86,7 @@ export function App() {
 
   // Pull the full dataset (items + timeline) from the store into state — used
   // for the initial load and to re-sync after a main-initiated mutation (SPEC
-  // §4.4). The timeline is folded in here so end-of-day / archive-done broadcasts
+  // §4.4). The timeline is folded in here so end-of-day / restore broadcasts
   // refresh it too.
   const refresh = useCallback(
     () =>
@@ -114,6 +114,17 @@ export function App() {
     [],
   );
 
+  // Reload the archived index rows (PLAN-FILE-STORAGE Phase 6). Cheap; called on
+  // entering the Archived view and after end-of-day archives new items.
+  const refreshArchived = useCallback(
+    () =>
+      store
+        .archivedRefs()
+        .then(setArchivedRefs)
+        .catch((err) => console.error("Todaily: archived load failed", err)),
+    [],
+  );
+
   // Respond to the global quick-capture hotkey (SPEC §6.3): show the active
   // board (leaving the detail page / Archived view) and flag the composer — the
   // single capture surface (SPEC §5.10) — to be focused once it has rendered.
@@ -125,8 +136,8 @@ export function App() {
   }, []);
 
   // Load everything from the store on mount (SPEC §4.4), and subscribe to
-  // main-initiated changes (archive-done, future import) so the board re-syncs
-  // when main mutates the data itself (SPEC §4.4 / §6.3), plus the global
+  // main-initiated changes (end-of-day, restore, future import) so the board
+  // re-syncs when main mutates the data itself (SPEC §4.4 / §6.3), plus the global
   // quick-capture hotkey. With the in-memory store these subscriptions are
   // no-ops; with IpcStore they listen on store-changed / focus-capture.
   useEffect(() => {
@@ -163,6 +174,11 @@ export function App() {
   });
   // The read-only Archived view is a separate lens, orthogonal to list/kanban.
   const [archived, setArchived] = useState(false);
+  // Archived items live in the Markdown file tree, not in `items` (PLAN-FILE-
+  // STORAGE Phase 6): the Archived view lists these index rows, and an archived
+  // item's DetailPage is fetched on demand into `archivedDetail`.
+  const [archivedRefs, setArchivedRefs] = useState<ArchivedRef[]>([]);
+  const [archivedDetail, setArchivedDetail] = useState<Item | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   // Remember the last list/kanban view so leaving the all-horizons board
@@ -187,6 +203,34 @@ export function App() {
   const detailId = hash.startsWith("#/item/")
     ? hash.slice("#/item/".length)
     : null;
+
+  // Load the archived index when the Archived view opens (Phase 6). Re-runs on
+  // toggling into the view; restore/EOD update the rows alongside their refresh.
+  useEffect(() => {
+    if (archived) void refreshArchived();
+  }, [archived, refreshArchived]);
+
+  // When the detail route points at an item not in `items`, it is an archived
+  // item — fetch its full content from the file tree (read-only DetailPage).
+  // Cleared otherwise so a stale archived detail never lingers.
+  useEffect(() => {
+    if (!detailId || items.some((x) => x.id === detailId)) {
+      setArchivedDetail(null);
+      return;
+    }
+    let alive = true;
+    store
+      .getArchived(detailId)
+      .then((it) => {
+        if (alive) setArchivedDetail(it);
+      })
+      .catch((err) =>
+        console.error("Todaily: archived detail load failed", err),
+      );
+    return () => {
+      alive = false;
+    };
+  }, [detailId, items]);
 
   // Once the board is showing (not loading, not on a detail page), honor a
   // pending quick-capture focus request from the global hotkey by focusing the
@@ -237,47 +281,71 @@ export function App() {
     [patch],
   );
 
-  // Archiving is a horizon move to the terminal `archived` horizon, stamping
-  // `archivedAt`. Restoring brings it back to the active board (SPEC §3.3).
-  const archiveItem = useCallback(
-    // The store stamps `archivedAt` on the move into the archived horizon.
-    (id: string) => patch(id, { horizon: "archived" }),
-    [patch],
-  );
-
+  // Restore an archived item from the file tree back onto the board (lands on
+  // Someday, §6.2). The store removes its `archived.md` row and pushes it into
+  // `items`; we drop its index row locally and refresh the board + timeline. If
+  // we were viewing its (read-only) detail, leave the detail route — it's now an
+  // active item. Archiving is end-of-day only (no per-item archive, §6).
   const restoreItem = useCallback(
-    // Leaving the archived horizon clears `archivedAt` in the store.
-    (id: string) => patch(id, { status: "inbox", horizon: "today" }),
-    [patch],
+    (id: string) => {
+      setArchivedRefs((prev) => prev.filter((r) => r.id !== id));
+      store
+        .restore(id)
+        .then(() => {
+          if (detailId === id) navigate("#/");
+          return refresh();
+        })
+        .catch((err) => {
+          console.error("Todaily: restore failed", err);
+          notify("Restore failed.", "error");
+          void refreshArchived();
+        });
+    },
+    [detailId, refresh, notify, refreshArchived],
   );
 
-  // Archiving done items is no longer a standalone action — it's folded into
-  // `endOfDay` below (the Archive-done button was removed, SPEC §5.1 / §5.10).
-
-  // Manual end-of-day (SPEC §3.7 / §5.10 / §5.1): export today's notes + curated
-  // events to a daily-Markdown file, clear the day's `logs`, and archive all done
-  // items in one action (the standalone Archive-done button folded in here). In
-  // `ipc` mode a null summary means the folder dialog was cancelled — nothing was
-  // exported or cleared, so leave done items alone too. Main also broadcasts
+  // Manual end-of-day (SPEC §3.7 / §5.10 / §5.1, PLAN-FILE-STORAGE Phase 5): one
+  // call mirrors today's items to per-item files, exports the day's notes +
+  // curated events to the daily Markdown file, archives all done items into the
+  // file tree, and clears the day's logs + events. Main also broadcasts
   // store-changed (which re-syncs); the refresh here also covers no-filesystem
-  // modes where logs are cleared but no file is written.
+  // modes where the streams are cleared but nothing is written (summary null).
   const endOfDay = useCallback(() => {
     store
       .endOfDay()
-      .then(async (summary) => {
+      .then((summary) => {
         if (summary) {
-          await store.archiveDone();
           notify(
-            `Exported the day's log to ${summary.dir}; archived done items.`,
+            `Exported the day's log; archived ${summary.archivedCount} item(s).`,
           );
         }
+        void refreshArchived();
         return refresh();
       })
       .catch((err) => {
         console.error("Todaily: end-of-day failed", err);
         notify("End of day failed.", "error");
       });
-  }, [refresh, notify]);
+  }, [refresh, refreshArchived, notify]);
+
+  // Settings (PLAN-FILE-STORAGE Phase 5.1): pick the vault folder. The change
+  // takes effect on the next launch (the main process binds the vault at boot),
+  // so the toast says so. A no-op in modes without a filesystem.
+  const openSettings = useCallback(() => {
+    store
+      .setVaultRoot()
+      .then((settings) => {
+        if (settings.vaultRoot) {
+          notify(
+            `Vault folder set to ${settings.vaultRoot} (restart to apply).`,
+          );
+        }
+      })
+      .catch((err) => {
+        console.error("Todaily: set vault root failed", err);
+        notify("Could not change the vault folder.", "error");
+      });
+  }, [notify]);
 
   const changeSize = useCallback(
     (id: string, size: Size) => patch(id, { size }),
@@ -586,12 +654,6 @@ export function App() {
     [items, horizon, filters, view],
   );
 
-  // Archived items (read-only view), filtered + newest-archived first.
-  const archivedList = useMemo(
-    () => applyFilters(archivedItems(items), filters),
-    [items, filters],
-  );
-
   // Sub-todo counts (badge) and the children themselves (hover popover), both
   // from the full item set so filters don't skew them.
   const subStats = useMemo(() => childStats(items), [items]);
@@ -606,7 +668,7 @@ export function App() {
       return {
         label: HORIZON_LABEL.archived,
         done: null,
-        all: archivedList.length,
+        all: archivedRefs.length,
       };
     }
     const scoped =
@@ -618,9 +680,13 @@ export function App() {
       done: scoped.filter((it) => it.status === "done").length,
       all: scoped.length,
     };
-  }, [items, horizon, view, archived, archivedList]);
+  }, [items, horizon, view, archived, archivedRefs]);
 
-  const detailItem = items.find((x) => x.id === detailId) ?? null;
+  // The detail item is an active item (from `items`) or, for an archived route,
+  // the on-demand `archivedDetail` fetched from the file tree (read-only).
+  const detailItem =
+    items.find((x) => x.id === detailId) ??
+    (archivedDetail?.id === detailId ? archivedDetail : null);
 
   // A fixed transient notification shown in the main column regardless of which
   // state it's in, so a rollback or end-of-day message surfaces wherever the
@@ -649,7 +715,7 @@ export function App() {
       </div>
     ) : archived ? (
       <ArchivedView
-        items={archivedList}
+        refs={archivedRefs}
         onOpen={openDetail}
         onRestore={restoreItem}
       />
@@ -668,7 +734,6 @@ export function App() {
         onChangeSize={changeSize}
         onToggleStar={toggleStar}
         onDelete={deleteItem}
-        onArchive={archiveItem}
         onReorder={reorder}
       />
     ) : view === "kanban" ? (
@@ -708,7 +773,11 @@ export function App() {
   // ActivityLog, stays exposed; the global hotkey focuses it via `composerRef`).
   return (
     <div className="flex h-screen bg-white text-slate-800">
-      <Rail onHome={backToBoard} onEndOfDay={endOfDay} />
+      <Rail
+        onHome={backToBoard}
+        onEndOfDay={endOfDay}
+        onSettings={openSettings}
+      />
       <main className="relative flex min-w-0 flex-1 flex-col">
         {loading ? (
           // Initial load (SPEC §8) — the `ipc` store starts empty and
@@ -737,7 +806,6 @@ export function App() {
               onChangeWiki={changeWiki}
               onAddComment={addComment}
               onRemoveComment={removeComment}
-              onArchive={archiveItem}
               onRestore={restoreItem}
               readOnly={detailItem.horizon === "archived"}
             />

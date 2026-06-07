@@ -6,10 +6,14 @@
 // connected to main — swapping MemoryStore for this in selectStore() is the only
 // renderer-facing change (SPEC §4.4).
 
-import type { ItemEvent } from "../domain/events";
 import type { Item, LogEntry, NewItem, TimelineEntry } from "../domain/types";
 import type { TodaiilyBridge } from "./ipcBridge";
-import type { ExportSummary, TodoClient } from "./types";
+import type {
+  AppSettings,
+  ArchivedRef,
+  ExportSummary,
+  TodoClient,
+} from "./types";
 
 // The preload exposes exactly this surface; nothing else from main is reachable
 // (no raw ipcRenderer — security baseline, §6.1). Optional so a non-Electron host
@@ -39,9 +43,6 @@ export class IpcStore implements TodoClient {
   get(id: string): Promise<Item | null> {
     return bridge().get(id);
   }
-  events(itemId: string): Promise<ItemEvent[]> {
-    return bridge().events(itemId);
-  }
   create(input: NewItem): Promise<Item> {
     return bridge().create(input);
   }
@@ -54,11 +55,8 @@ export class IpcStore implements TodoClient {
   reorder(orderedIds: string[]): Promise<void> {
     return bridge().reorder(orderedIds);
   }
-  archiveDone(): Promise<Item[]> {
-    return bridge().archiveDone();
-  }
   // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10) — pass-throughs over the
-  // bridge. The main-process handlers are wired in Phase C.
+  // bridge.
   timeline(): Promise<TimelineEntry[]> {
     return bridge().timeline();
   }
@@ -73,6 +71,23 @@ export class IpcStore implements TodoClient {
   }
   endOfDay(): Promise<ExportSummary | null> {
     return bridge().endOfDay();
+  }
+  // Archived items, sourced from the file tree (PLAN-FILE-STORAGE Phase 6).
+  archivedRefs(): Promise<ArchivedRef[]> {
+    return bridge().archivedRefs();
+  }
+  getArchived(id: string): Promise<Item | null> {
+    return bridge().getArchived(id);
+  }
+  restore(id: string): Promise<Item> {
+    return bridge().restore(id);
+  }
+  // Settings (PLAN-FILE-STORAGE Phase 5.1).
+  getSettings(): Promise<AppSettings> {
+    return bridge().getSettings();
+  }
+  setVaultRoot(): Promise<AppSettings> {
+    return bridge().setVaultRoot();
   }
   // Re-sync trigger for main-initiated mutations (SPEC §4.4).
   subscribe(onChange: () => void): () => void {

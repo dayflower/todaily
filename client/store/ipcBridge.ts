@@ -4,30 +4,35 @@
 // its bridge object against it, and the renderer's IpcStore consumes it. If the
 // two ever drift, the type error surfaces at build time.
 
-import type { ItemEvent } from "../domain/events";
 import type { Item, LogEntry, NewItem, TimelineEntry } from "../domain/types";
-import type { ExportSummary } from "./types";
+import type { AppSettings, ArchivedRef, ExportSummary } from "./types";
 
 export interface TodaiilyBridge {
   // invoke channels (renderer → main, request/response) — mirror TodoStore plus
   // the main-initiated actions.
   list(): Promise<Item[]>;
   get(id: string): Promise<Item | null>;
-  events(itemId: string): Promise<ItemEvent[]>;
   create(input: NewItem): Promise<Item>;
   update(id: string, patch: Partial<Item>): Promise<Item>;
   remove(id: string): Promise<void>;
   reorder(orderedIds: string[]): Promise<void>;
-  archiveDone(): Promise<Item[]>;
 
-  // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10). The main-process handlers
-  // are registered in Phase C (electron/main/ipc.ts); this contract lands now so
-  // the preload and IpcStore stay in lockstep.
+  // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10).
   timeline(): Promise<TimelineEntry[]>;
   appendLog(body: string): Promise<LogEntry>;
   editLog(id: string, body: string): Promise<LogEntry>;
   removeLog(id: string): Promise<void>;
   endOfDay(): Promise<ExportSummary | null>;
+
+  // Archived items, sourced from the Markdown file tree (PLAN-FILE-STORAGE
+  // Phase 6): list the index, fetch one full item, restore one to the board.
+  archivedRefs(): Promise<ArchivedRef[]>;
+  getArchived(id: string): Promise<Item | null>;
+  restore(id: string): Promise<Item>;
+
+  // Settings (PLAN-FILE-STORAGE Phase 5.1).
+  getSettings(): Promise<AppSettings>;
+  setVaultRoot(): Promise<AppSettings>;
 
   // send channels (main → renderer), each a subscription returning an
   // unsubscribe fn so React effects can clean up without leaking listeners.

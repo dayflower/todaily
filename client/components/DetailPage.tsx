@@ -51,7 +51,8 @@ interface Props {
   onChangeWiki: (id: string, md: string) => void;
   onAddComment: (id: string, body: string) => void;
   onRemoveComment: (id: string, commentId: string) => void;
-  onArchive: (id: string) => void;
+  // Restore brings an archived item back to the active board (PLAN-FILE-STORAGE
+  // Phase 6). There is no per-item archive — archiving is end-of-day only.
   onRestore: (id: string) => void;
   /** Archived items render read-only — view notes without un-archiving. */
   readOnly?: boolean;
@@ -78,7 +79,6 @@ export function DetailPage({
   onChangeWiki,
   onAddComment,
   onRemoveComment,
-  onArchive,
   onRestore,
   readOnly = false,
 }: Props) {
@@ -112,7 +112,7 @@ export function DetailPage({
           >
             <ArrowLeft size={16} /> Back to list
           </button>
-          {readOnly ? (
+          {readOnly && (
             <button
               type="button"
               onClick={() => onRestore(item.id)}
@@ -120,16 +120,6 @@ export function DetailPage({
             >
               <RotateCcw size={14} /> Restore
             </button>
-          ) : (
-            item.status === "done" && (
-              <button
-                type="button"
-                onClick={() => onArchive(item.id)}
-                className="flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 px-3 py-1 text-sm text-slate-500 hover:bg-slate-100"
-              >
-                <Archive size={14} /> Archive
-              </button>
-            )
           )}
         </div>
 
@@ -354,7 +344,6 @@ export function DetailPage({
                   onChangeSize={onChangeSize}
                   onToggleStar={onToggleStar}
                   onDelete={onDelete}
-                  onArchive={onArchive}
                 />
               ))}
             </div>

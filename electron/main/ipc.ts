@@ -13,6 +13,7 @@ import {
 } from "electron";
 import type { Item, NewItem } from "../../client/domain/types";
 import { notify } from "./integrations/notifications";
+import type { SettingsStore } from "./settings";
 import type { TodoService } from "./store/service";
 
 // Tell every renderer to re-sync after main mutated the data itself (SPEC §4.4 /
@@ -25,12 +26,12 @@ function broadcastStoreChanged(): void {
   }
 }
 
-// Ask the user for a destination folder for the end-of-day daily-log export;
-// `null` if they cancel. Anchored to the focused window so the dialog is modal.
-async function pickExportDir(): Promise<string | null> {
+// Ask the user for the vault root folder; `null` if they cancel. Anchored to the
+// focused window so the dialog is modal.
+async function pickFolder(): Promise<string | null> {
   const win = BrowserWindow.getFocusedWindow() ?? undefined;
   const opts: OpenDialogOptions = {
-    title: "Export Todaily daily log to folder",
+    title: "Choose the Todaily vault folder",
     properties: ["openDirectory", "createDirectory"],
   };
   const result = win
@@ -41,15 +42,15 @@ async function pickExportDir(): Promise<string | null> {
     : result.filePaths[0];
 }
 
-export function registerIpc(service: TodoService): void {
+export function registerIpc(
+  service: TodoService,
+  settings: SettingsStore,
+): void {
   // Reads.
   ipcMain.handle("todaily:list", () => service.list());
   ipcMain.handle("todaily:get", (_e, id: string) => service.get(id));
-  ipcMain.handle("todaily:events", (_e, itemId: string) =>
-    service.events(itemId),
-  );
 
-  // Writes — each diffs + appends events atomically with the blob write.
+  // Writes — each appends curated events atomically with the blob write.
   ipcMain.handle("todaily:create", (_e, input: NewItem) =>
     service.create(input),
   );
@@ -60,19 +61,6 @@ export function registerIpc(service: TodoService): void {
   ipcMain.handle("todaily:reorder", (_e, orderedIds: string[]) =>
     service.reorder(orderedIds),
   );
-
-  // Manual end-of-day archive (SPEC §5.1) — a main-initiated mutation, so push a
-  // store-changed for every renderer to re-sync (besides the Item[] it returns).
-  ipcMain.handle("todaily:archive-done", async () => {
-    const updated = await service.archiveDone();
-    if (updated.length > 0) {
-      broadcastStoreChanged();
-      // An OS-level confirmation for the discrete batch action, beyond the
-      // renderer's transient toast (Phase 6 notifications).
-      notify("Todaily", `Archived ${updated.length} done item(s).`);
-    }
-    return updated;
-  });
 
   // --- Activity log (PLAN-ACTIVITY Phase C, SPEC §3.7 / §5.10) ------------
   // Thin pass-throughs to the service, like the item channels above. `logs` are
@@ -89,16 +77,43 @@ export function registerIpc(service: TodoService): void {
     service.removeLog(id),
   );
 
-  // End-of-day (SPEC §3.7 / §5.10) — pick a folder, export the day's timeline to
-  // `YYYY-MM-DD.md`, then clear the day's notes. A main-initiated mutation (it
-  // drops `logs`), so broadcast a store-changed for every renderer to re-sync the
-  // timeline (like archive-done). Cancelling the dialog aborts — nothing cleared.
+  // End-of-day (SPEC §3.7 / §5.10, PLAN-FILE-STORAGE Phase 5) — the single
+  // pipeline: mirror today's items to files, write the daily log under the vault,
+  // archive done items into the file tree, then clear the day's logs + events. A
+  // main-initiated mutation (it drops items + the day's streams), so broadcast a
+  // store-changed for every renderer to re-sync. `null` means no vault.
   ipcMain.handle("todaily:end-of-day", async () => {
-    const dir = await pickExportDir();
-    if (!dir) return null;
-    const summary = await service.endOfDay(dir);
+    const summary = await service.endOfDay();
     broadcastStoreChanged();
-    notify("Todaily", `Exported the day's log to ${summary.dir}.`);
+    if (summary) {
+      notify(
+        "Todaily",
+        `Exported the day's log; archived ${summary.archivedCount} item(s).`,
+      );
+    }
     return summary;
+  });
+
+  // --- Archived items, sourced from the file tree (Phase 6) --------------
+  ipcMain.handle("todaily:archived-refs", () => service.archivedRefs());
+  ipcMain.handle("todaily:get-archived", (_e, id: string) =>
+    service.getArchived(id),
+  );
+  // Restore is a main-initiated mutation (it pushes back into `items` and drops
+  // the index row), so broadcast a store-changed alongside the returned item.
+  ipcMain.handle("todaily:restore", async (_e, id: string) => {
+    const restored = await service.restore(id);
+    broadcastStoreChanged();
+    return restored;
+  });
+
+  // --- Settings (Phase 5.1) ----------------------------------------------
+  ipcMain.handle("todaily:get-settings", () => settings.load());
+  // Changing the vault root does not move existing files and takes effect on the
+  // next launch (documented first cut); `null` if the picker is cancelled.
+  ipcMain.handle("todaily:set-vault-root", async () => {
+    const root = await pickFolder();
+    if (!root) return settings.load();
+    return settings.setVaultRoot(root);
   });
 }

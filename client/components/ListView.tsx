@@ -25,7 +25,8 @@ interface RowHandlers {
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
   onDelete: (id: string) => void;
-  onArchive: (id: string) => void;
+  // No per-item archive: archiving happens only at end-of-day now
+  // (PLAN-FILE-STORAGE Phase 6). `ItemRow.onArchive` stays optional and unset.
 }
 
 interface Props extends RowHandlers {

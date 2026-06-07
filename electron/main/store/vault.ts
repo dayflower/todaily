@@ -1,0 +1,96 @@
+// Vault path resolver (PLAN-FILE-STORAGE Phase 3.1).
+//
+// Given a root directory, resolves every path in the Markdown file tree. The
+// layout pins each per-item file to its **creation month** (todo/YYYY/MM/), so
+// archive/restore never moves a file — it is index-only. `id` (frontmatter) is
+// the canonical identity; the filename is a best-effort human label, so a title
+// rename or a same-second collision is tolerated (resolve by id on read).
+//
+// Local time is used for path day-keys (matching `localDayKey` in timeline.ts);
+// the ISO timestamps stored *inside* the file keep their original offset.
+
+import { join, relative, sep } from "node:path";
+import type { Item } from "../../../client/domain/types";
+
+function pad(n: number): string {
+  return `${n}`.padStart(2, "0");
+}
+
+// Local-time calendar/clock parts of an ISO instant, for path components.
+function localParts(iso: string): {
+  year: string;
+  month: string;
+  day: string;
+  stamp: string; // YYYYMMDDTHHMMSS
+} {
+  const d = new Date(iso);
+  const year = `${d.getFullYear()}`;
+  const month = pad(d.getMonth() + 1);
+  const day = pad(d.getDate());
+  const stamp = `${year}${month}${day}T${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  return { year, month, day, stamp };
+}
+
+// Local-time parts of a Date (for daily-log paths).
+function dayParts(d: Date): { year: string; month: string; day: string } {
+  return {
+    year: `${d.getFullYear()}`,
+    month: pad(d.getMonth() + 1),
+    day: pad(d.getDate()),
+  };
+}
+
+// Best-effort human-readable filename slug: replace path-illegal and control
+// characters with a space, collapse runs, and trim. The `id` in frontmatter is
+// the real identity, so a lossy slug is fine.
+export function slug(title: string): string {
+  const cleaned = title
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping control chars from filenames is the point
+    .replace(/[/\\:*?"<>|\x00-\x1f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned === "" ? "untitled" : cleaned;
+}
+
+export class Vault {
+  constructor(readonly root: string) {}
+
+  // The month folder a per-item file lives in (creation month, local time).
+  itemMonthDir(item: Item): string {
+    const { year, month } = localParts(item.createdAt);
+    return join(this.root, "todo", year, month);
+  }
+
+  // <root>/todo/YYYY/MM/<YYYYMMDDTHHMMSS> <slug>.md (creation local day/time).
+  itemPath(item: Item): string {
+    const { stamp } = localParts(item.createdAt);
+    return join(this.itemMonthDir(item), `${stamp} ${slug(item.title)}.md`);
+  }
+
+  archivedIndexPath(): string {
+    return join(this.root, "todo", "archived.md");
+  }
+
+  // The directory holding a given day's daily log.
+  dailyDir(day: Date): string {
+    const { year, month, day: d } = dayParts(day);
+    return join(this.root, "daily", year, month, d);
+  }
+
+  // <root>/daily/YYYY/MM/DD/YYYYMMDD.md (local day).
+  dailyPath(day: Date): string {
+    const { year, month, day: d } = dayParts(day);
+    return join(this.dailyDir(day), `${year}${month}${d}.md`);
+  }
+
+  // Resolve a vault-relative path (as stored in archived.md links) to absolute.
+  resolve(relPath: string): string {
+    return join(this.root, relPath);
+  }
+
+  // The vault-relative path of an absolute path, with forward slashes so the
+  // archived-index Markdown links are platform-independent.
+  relative(absPath: string): string {
+    return relative(this.root, absPath).split(sep).join("/");
+  }
+}

@@ -23,21 +23,25 @@ function subscribe(channel: string, cb: () => void): () => void {
 const bridge: TodaiilyBridge = {
   list: () => ipcRenderer.invoke("todaily:list"),
   get: (id: string) => ipcRenderer.invoke("todaily:get", id),
-  events: (itemId: string) => ipcRenderer.invoke("todaily:events", itemId),
   create: (input: NewItem) => ipcRenderer.invoke("todaily:create", input),
   update: (id: string, patch: Partial<Item>) =>
     ipcRenderer.invoke("todaily:update", id, patch),
   remove: (id: string) => ipcRenderer.invoke("todaily:remove", id),
   reorder: (orderedIds: string[]) =>
     ipcRenderer.invoke("todaily:reorder", orderedIds),
-  archiveDone: () => ipcRenderer.invoke("todaily:archive-done"),
-  // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10). Main handlers land in Phase C.
+  // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10).
   timeline: () => ipcRenderer.invoke("todaily:timeline"),
   appendLog: (body: string) => ipcRenderer.invoke("todaily:log-append", body),
   editLog: (id: string, body: string) =>
     ipcRenderer.invoke("todaily:log-edit", id, body),
   removeLog: (id: string) => ipcRenderer.invoke("todaily:log-remove", id),
   endOfDay: () => ipcRenderer.invoke("todaily:end-of-day"),
+  // Archived items + settings (PLAN-FILE-STORAGE).
+  archivedRefs: () => ipcRenderer.invoke("todaily:archived-refs"),
+  getArchived: (id: string) => ipcRenderer.invoke("todaily:get-archived", id),
+  restore: (id: string) => ipcRenderer.invoke("todaily:restore", id),
+  getSettings: () => ipcRenderer.invoke("todaily:get-settings"),
+  setVaultRoot: () => ipcRenderer.invoke("todaily:set-vault-root"),
   onFocusCapture: (cb: () => void) => subscribe("todaily:focus-capture", cb),
   onStoreChanged: (cb: () => void) => subscribe("todaily:store-changed", cb),
   onExternalChange: (cb: () => void) =>

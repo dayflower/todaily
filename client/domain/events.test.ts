@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { diffItem } from "./events";
+import { curatedEvents } from "./events";
 import type { Item } from "./types";
 
 const AT = "2026-06-06T12:00:00+09:00";
@@ -24,104 +24,102 @@ function makeItem(overrides: Partial<Item> = {}): Item {
   };
 }
 
-describe("diffItem", () => {
-  test("created → single created event", () => {
-    const events = diffItem(null, makeItem(), AT);
+describe("curatedEvents", () => {
+  test("created → single created event carrying the title", () => {
+    const events = curatedEvents(null, makeItem(), AT);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       itemId: "i1",
       field: "created",
       oldValue: null,
-      newValue: null,
+      newValue: "Title",
       at: AT,
     });
   });
 
-  test("deleted → single deleted event", () => {
-    const events = diffItem(makeItem(), null, AT);
+  test("deleted → single deleted event carrying the title", () => {
+    const events = curatedEvents(makeItem(), null, AT);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       field: "deleted",
-      oldValue: null,
+      oldValue: "Title",
       newValue: null,
     });
   });
 
-  test("no change → no events", () => {
-    expect(diffItem(makeItem(), makeItem(), AT)).toEqual([]);
+  test("no milestone change → no events", () => {
+    expect(curatedEvents(makeItem(), makeItem(), AT)).toEqual([]);
   });
 
-  test("ignores wiki / comments / timestamps", () => {
+  test("non-milestone field edits produce no events", () => {
     const prev = makeItem();
     const next = makeItem({
+      title: "Renamed",
+      detail: "changed",
+      starred: true,
+      size: "L",
+      tags: ["work", "design"],
+      parentId: "p1",
       wiki: "changed",
       comments: [{ id: "c1", body: "x", createdAt: AT }],
       updatedAt: "2026-06-07T00:00:00+09:00",
     });
-    expect(diffItem(prev, next, AT)).toEqual([]);
+    expect(curatedEvents(prev, next, AT)).toEqual([]);
   });
 
-  describe("scalar field changes", () => {
-    const cases: Array<[string, Partial<Item>, string | null, string | null]> =
-      [
-        ["title", { title: "New" }, "Title", "New"],
-        ["detail", { detail: "New" }, "Detail", "New"],
-        ["status", { status: "done" }, "inbox", "done"],
-        ["horizon", { horizon: "archived" }, "today", "archived"],
-        ["starred", { starred: true }, "false", "true"],
-        ["size", { size: "L" }, "M", "L"],
-        ["size", { size: null }, "M", null],
-        ["parentId", { parentId: "p1" }, null, "p1"],
-      ];
-    for (const [field, patch, oldValue, newValue] of cases) {
-      test(`${field} → one event ${oldValue} → ${newValue}`, () => {
-        const events = diffItem(makeItem(), makeItem(patch), AT);
-        expect(events).toHaveLength(1);
-        expect(events[0]).toMatchObject({ field, oldValue, newValue });
-      });
-    }
+  test("status → done emits a single status milestone", () => {
+    const events = curatedEvents(makeItem(), makeItem({ status: "done" }), AT);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      field: "status",
+      oldValue: "inbox",
+      newValue: "done",
+    });
   });
 
-  test("tag added / removed → granular events", () => {
-    const prev = makeItem({ tags: ["work", "review"] });
-    const next = makeItem({ tags: ["work", "design"] });
-    const events = diffItem(prev, next, AT);
-    expect(events).toContainEqual(
-      expect.objectContaining({
-        field: "tag_added",
-        oldValue: null,
-        newValue: "design",
-      }),
-    );
-    expect(events).toContainEqual(
-      expect.objectContaining({
-        field: "tag_removed",
-        oldValue: "review",
-        newValue: null,
-      }),
-    );
-    expect(events).toHaveLength(2);
+  test("status change other than → done emits nothing", () => {
+    expect(
+      curatedEvents(makeItem(), makeItem({ status: "ongoing" }), AT),
+    ).toEqual([]);
   });
 
-  test("multiple field changes → one event each", () => {
-    const events = diffItem(
+  test("already-done item leaving done emits nothing", () => {
+    const prev = makeItem({ status: "done" });
+    expect(curatedEvents(prev, makeItem({ status: "inbox" }), AT)).toEqual([]);
+  });
+
+  test("horizon → archived emits a single horizon milestone", () => {
+    const events = curatedEvents(
       makeItem(),
-      makeItem({
-        title: "New",
-        status: "ongoing",
-        starred: true,
-        tags: ["work", "new"],
-      }),
+      makeItem({ horizon: "archived" }),
       AT,
     );
-    expect(events.map((e) => e.field as string).sort()).toEqual(
-      ["starred", "status", "tag_added", "title"].sort(),
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      field: "horizon",
+      oldValue: "today",
+      newValue: "archived",
+    });
+  });
+
+  test("horizon change other than → archived emits nothing", () => {
+    expect(
+      curatedEvents(makeItem(), makeItem({ horizon: "week" }), AT),
+    ).toEqual([]);
+  });
+
+  test("done + archived in one update emits both milestones", () => {
+    const events = curatedEvents(
+      makeItem(),
+      makeItem({ status: "done", horizon: "archived" }),
+      AT,
     );
+    expect(events.map((e) => e.field).sort()).toEqual(["horizon", "status"]);
   });
 
   test("ids are monotonic across calls", () => {
-    const a = diffItem(null, makeItem(), AT)[0];
-    const b = diffItem(null, makeItem(), AT)[0];
+    const a = curatedEvents(null, makeItem(), AT)[0];
+    const b = curatedEvents(null, makeItem(), AT)[0];
     expect(b.id).toBeGreaterThan(a.id);
   });
 });

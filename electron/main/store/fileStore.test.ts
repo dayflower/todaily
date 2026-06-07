@@ -36,10 +36,10 @@ const blob = (items: Item[]): PersistedBlob => ({
 });
 
 describe("FileStore", () => {
-  test("load on a missing file starts empty", async () => {
+  test("load on a missing file starts empty at the current schema", async () => {
     const fs = new FileStore(await tmpFile());
     expect(await fs.load()).toEqual({
-      schema: 2,
+      schema: 3,
       items: [],
       events: [],
       logs: [],

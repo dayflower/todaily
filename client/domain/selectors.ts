@@ -16,13 +16,9 @@ export function byHorizon(items: Item[], horizon: Horizon): Item[] {
   return items.filter((it) => it.horizon === horizon);
 }
 
-// Top-level archived items, newest-archived first. Children are not shown
-// independently here (the archived view is a flat, read-only list).
-export function archivedItems(items: Item[]): Item[] {
-  return items
-    .filter((it) => it.horizon === "archived" && !it.parentId)
-    .sort((a, b) => (b.archivedAt ?? "").localeCompare(a.archivedAt ?? ""));
-}
+// (Archived items no longer live in `items` — they are sourced from the
+// `archived.md` index via `store.archivedRefs()`, PLAN-FILE-STORAGE Phase 6 —
+// so the former `archivedItems(items)` selector was removed.)
 
 export function childMap(items: Item[]): Map<string, Item[]> {
   const map = new Map<string, Item[]>();

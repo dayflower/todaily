@@ -38,14 +38,18 @@ prototype to a real, persisted app.
     the JSON blob shape — see §4.3 / §6.4.
 - Mouse-first interaction; full keyboard control added later.
 - Native desktop integration (global-hotkey quick-capture, tray, notifications).
-- Track **when** things change (full-field audit history).
+- Track **when** key milestones happen — a curated event log (created / done /
+  archived / deleted) surfaced in the activity log (§3.5).
 
 **Non-goals (for now)**
 
 - Multi-user, accounts, real-time sync, sharing.
 - Sync/migration *between* storage modes (each mode owns its own data).
 - Two-way reconciliation with externally-edited files; export to Obsidian / AI
-  agents is **one-way** for now (§6.2 note, §8).
+  agents is **one-way** for now (§6.2 note, §8). **Narrow exception:** archived
+  items live only as Markdown files (evicted from the working-set JSON), so the
+  app reads those files back to browse / restore them — an app-internal read
+  path, not general external-edit sync (§5.9 / §6.2 / PLAN-FILE-STORAGE.ja.md).
 - A standalone Wiki (named pages, `[[links]]`, files as the source of truth).
   Deferred — long-form notes use each item's `wiki` field (§3.1) for now.
 - Mobile/touch-optimized drag & drop.
@@ -170,33 +174,42 @@ move). In practice only `done` items are archived.
 - "Break a sub-list out" (promote a child to its own top-level item) =
   set `parentId = null`. (Not yet wired in the prototype.)
 
-### 3.5 `ItemEvent` — full-field audit log
+### 3.5 `ItemEvent` — curated milestone log
 
-Every change to an item is recorded.
+Key task milestones are recorded as events; the activity log (§5.10) renders
+them as "system messages". This is a **curated** log, not a full-field audit. An
+earlier design recorded one event per changed field and let the timeline filter
+to a subset, but the full log was never surfaced anywhere (no audit UI was built)
+and only grew the blob — so it was dropped. The store now emits **only** the
+curated events, directly (PLAN-FILE-STORAGE.ja.md §3).
 
-| Field      | Type                | Notes                                                |
-| ---------- | ------------------- | ---------------------------------------------------- |
-| `id`       | number/string       | Auto / monotonic.                                    |
-| `itemId`   | string              | FK to item.                                          |
-| `field`    | string              | `created`, `deleted`, or a field name (see below).   |
-| `oldValue` | string \| null      | Serialized previous value (null for `created`).      |
-| `newValue` | string \| null      | Serialized new value (null for `deleted`).           |
-| `at`       | ISO 8601 string     | When it happened.                                    |
+| Field      | Type            | Notes                                                       |
+| ---------- | --------------- | ----------------------------------------------------------- |
+| `id`       | number          | Auto / monotonic; ties broken deterministically.            |
+| `itemId`   | string          | FK to item.                                                 |
+| `field`    | string          | One of `created` / `deleted` / `status` / `horizon`.        |
+| `oldValue` | string \| null  | For `created` / `deleted`, the item **title** (so a deleted item's title is resolvable without the item present); for `status` / `horizon`, the previous value. |
+| `newValue` | string \| null  | New value (`done` for `status`, `archived` for `horizon`; the title for `created`). |
+| `at`       | ISO 8601 string | When it happened.                                           |
 
-- **Scope: all fields.** On `update`, the store diffs old vs new and emits one
-  event **per changed field**: `title`, `detail`, `status`, `horizon`,
-  `starred`, `size`, `parentId`.
-- Tags emit granular events: `tag_added` / `tag_removed` (one per tag).
-- `created` is emitted on insert; `deleted` on delete.
-- Archiving / restoring is captured by the normal `horizon` event
-  (`today → archived` / `archived → today`); `archivedAt` is a derived stamp and
-  is **not** separately logged.
-- Diffing+writing MUST be atomic with the item write (one SQL transaction in the
-  API store; one synchronous block in the localStorage store).
-- **Timeline surface (curated).** The activity log (§5.10) renders only a curated
-  subset of events as "system messages": `created`, `status → done`,
-  `horizon → archived`, and `deleted`. The full per-field log is still recorded
-  for audit (`events(itemId)`) — it is just not all shown in the timeline.
+- **The only events recorded:**
+  - `created` — on insert (carries the title).
+  - `deleted` — on delete (carries the title, so the timeline can label an item
+    that is already gone).
+  - `status → done` — when an `update` sets `status` to `done`.
+  - `horizon → archived` — when an `update` moves an item to the `archived`
+    horizon (`archivedAt` is a derived stamp and is not separately logged).
+- **No full-field audit.** No per-field diffing; no `title` / `detail` / `size` /
+  `starred` / `parentId` events; no `tag_added` / `tag_removed`; no
+  `events(itemId)` read API (removed from `TodoStore` — §4.1).
+- Recording MUST be atomic with the item write (one synchronous block, same as
+  the blob write — §6.2).
+- **Day-scoped.** Like `logs` (§3.7), events are cleared on the end-of-day export
+  (§8) once the day's timeline has been written out; the working-set JSON only
+  ever holds the current day's events (§6.2).
+- **Timeline surface.** Every recorded event is a timeline "system message" (the
+  log is already curated at write time): `created`, `status → done`,
+  `horizon → archived`, `deleted`.
 
 ### 3.7 `LogEntry` — activity-log note
 
@@ -233,9 +246,11 @@ export interface TodoStore {
   // single-user dataset).
   list(): Promise<Item[]>;
   get(id: string): Promise<Item | null>;
-  events(itemId: string): Promise<ItemEvent[]>;
+  // (No `events(itemId)` audit read API — the milestone log is curated and is
+  // surfaced only through `timeline()`; the full-field audit log was removed,
+  // §3.5.)
 
-  // Writes — each write also records the appropriate ItemEvent(s).
+  // Writes — each write also records the appropriate curated ItemEvent(s) (§3.5).
   create(input: NewItem): Promise<Item>;
   update(id: string, patch: Partial<Item>): Promise<Item>;
   remove(id: string): Promise<void>;
@@ -257,10 +272,10 @@ export interface TodoStore {
 - `update` takes a partial patch; the store computes the diff for events.
 - `NewItem` = `Item` minus server-assigned fields (`id`, `createdAt`,
   `updatedAt`, `sortOrder` may be assigned by the store).
-- `timeline()` returns a time-ordered union of `LogEntry`s and the **curated**
-  subset of `ItemEvent`s (§3.5); a `TimelineEntry` is tagged (`kind: "log" |
-  "event"`) so the UI renders user notes vs system messages differently. The full
-  per-item audit log stays available via `events(itemId)`.
+- `timeline()` returns a time-ordered union of `LogEntry`s and the curated
+  `ItemEvent`s (§3.5); a `TimelineEntry` is tagged (`kind: "log" | "event"`) so
+  the UI renders user notes vs system messages differently. There is no separate
+  per-item audit read API — the event log is curated at write time (§3.5).
 
 ### 4.2 Implementations
 
@@ -328,10 +343,12 @@ the shell itself is described in §5.10.
 
 - **Icon rail (`Rail`)** — a thin column (~56px), always present (loading,
   detail, and board states alike). App mark on top (`title="Todaily"`, click →
-  `#/`, home); **End of day** on the bottom (§5.10 / §8) — it exports the day's
-  activity log to a daily-note Markdown file (`todaily:end-of-day`), clears that
-  day's `logs`, and archives all `done` items (`todaily:archive-done`) in one
-  step (`ipc`-only; a no-op notice in the `local` demo). Icon + tooltip only, no
+  `#/`, home); a **Settings** button (folder picker for the vault root, §6.2)
+  and **End of day** on the bottom (§5.10 / §8) — End of day is the single
+  `todaily:end-of-day` pipeline: mirror today's items to per-item files, export
+  the day's activity log to the daily Markdown file, archive all `done` items
+  into the file tree, and clear that day's `logs` + `events` in one step
+  (`ipc`-only; a no-op notice in the `local` demo). Icon + tooltip only, no
   text labels; the icons are placeholders.
 - **Overlay header (`BoardOverlay`, expanded only)** — **horizon tabs** (Today /
   Week / Someday) + an all-horizons **Horizon** button; **List/Kanban** toggle;
@@ -448,8 +465,15 @@ Reached via the Archived toggle in the toolbar (§5.1), not the horizon tabs.
 
 - **List only.** No kanban (status is frozen, so columns are meaningless). The
   horizon tabs and List/Kanban toggle are disabled while active.
-- **Read-only rows.** No inline rename, no status/size/horizon pills, no drag
-  reorder. Ordered by `archivedAt`, newest first.
+- **Source: the `archived.md` index.** Archived items are evicted from the
+  working-set JSON and live only as Markdown files (§6.2 /
+  PLAN-FILE-STORAGE.ja.md), so this list is built from the `archived.md` index
+  (link + minimal info per row), not from `list()`. Opening an item reads its
+  per-item file (parsing frontmatter → `Item`).
+- **Read-only rows, minimal meta.** No inline rename, no pills, no drag reorder.
+  Each row shows `title` + `archivedAt` only; the frozen `status` / `size` /
+  `tags` are **not** shown in the list (they stay in the item's file and are
+  visible on the read-only detail page). Ordered by `archivedAt`, newest first.
 - **Detail is reachable but read-only.** The `open ↗` affordance still navigates
   to `#/item/:id`; the detail page renders read-only (view title / details /
   wiki / comments / sub-todos, no editing) so the user can review an archived
@@ -554,37 +578,66 @@ bridge exposed by the preload script (§4.2, §4.4). Data lives in a single loca
 Security: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`.
 The preload exposes only a typed, whitelisted API — never raw `ipcRenderer`.
 
-### 6.2 Persisted shape (JSON)
+### 6.2 Persisted shape — working-set JSON + Markdown file tree
 
-A single namespaced, versioned blob — the **same shape** the `local` demo keeps
-in `localStorage` (§6.4), so the two modes share one serializer.
+Persistence is a **hybrid** (target model; PLAN-FILE-STORAGE.ja.md is the full
+decision record): a small **working-set JSON blob** is the source of truth for
+*active* data, and a **Markdown file tree** under a (settings-configurable) root
+holds the durable, Obsidian-readable content.
+
+**Working-set JSON** — a single namespaced, versioned blob (the **same shape**
+the `local` demo keeps in `localStorage`, §6.4, so the two modes share one
+serializer):
 
 ```jsonc
 // data.json
 {
-  "schema": 2,
-  "items":  [ /* Item — tags[] and comments[] inline */ ],
-  "events": [ /* ItemEvent */ ],
-  "logs":   [ /* LogEntry — activity-log user notes (§3.7) */ ]
+  "schema": 3,
+  "items":  [ /* Item — ACTIVE only; archived items are evicted to files */ ],
+  "events": [ /* curated milestone events — current day only (§3.5) */ ],
+  "logs":   [ /* LogEntry — activity-log notes, current day only (§3.7) */ ]
 }
 ```
 
 - **One file, whole-blob.** Main loads the blob on start, mutates it in memory,
-  and writes it back. Fine for a single-user dataset.
+  and writes it back. Fine for a single-user working set.
 - **Atomic, debounced writes:** serialize to a temp file then `rename` over
   `data.json` (crash-safe); debounce bursts of edits.
-- **Location:** `app.getPath('userData')/data.json` (a user-configurable path MAY
-  be added later).
+- **Location:** `app.getPath('userData')/data.json`.
+- **`items` holds active items only.** An item's state is derived from where it
+  lives: in `items` → active; listed in `archived.md` → archived (§5.9).
+- **`events` / `logs` are day-scoped:** the end-of-day export (§8) writes the
+  day's timeline out and clears both; the blob only ever holds the current day.
 - **Single-level rule** (§3.4) enforced in the main service layer: reject a
   `parentId` pointing at an item that itself has a non-null `parentId`.
 - `comments` live **inline** on each item (`item.comments[]`), each `body` a
   Markdown string (§6.6).
-- **`logs`** holds the activity-log user notes (§3.7). They are day-scoped: the
-  end-of-day export (§8) writes the day's notes to a Markdown file and removes
-  them from `logs`; `items` / `events` persist as usual.
-- **Export (one-way):** a manual action renders the items out as Markdown / JSON
-  for Obsidian / AI agents (§8). Reading those files back to reconcile internal
-  state is a non-goal for now (§1).
+
+**Markdown file tree** (root configurable via settings; first cut):
+
+```
+<root>/
+  todo/YYYY/MM/<createdAt> <slug>.md   # one file per item (active + archived):
+                                       #   frontmatter (id = source of truth) +
+                                       #   detail / wiki / comments sections
+  todo/archived.md                     # index of archived items (link + archivedAt
+                                       #   + title); item bodies stay in their files
+  daily/YYYY/MM/DD/YYYYMMDD.md         # the day's activity log (end-of-day, §8)
+```
+
+- **Write timing:** per-item files are (re)written at **end-of-day** for items
+  changed that day (and for `done` items being archived). During the day the JSON
+  is the live truth and the files are its mirror — **except** archived items,
+  which are evicted from JSON so the file becomes their only store.
+- **File placement is stable:** a per-item file stays in its creation-month
+  folder whether active or archived, so archiving / restoring never moves a file
+  (archive = freshen file + append to `archived.md` + drop from JSON; restore =
+  remove the `archived.md` line + parse the file back into `items`).
+- **Mostly one-way.** Writing the tree is an export; the one read-back path is
+  **archived** items (browse / restore reads `archived.md` + the per-item file).
+  General external-edit reconciliation stays a non-goal (§1).
+- `wiki/` (standalone wiki) and `daily/.../meetings/` appear in the sketch but are
+  **out of scope** for now (§1; long-form notes stay in `item.wiki`).
 
 ### 6.3 IPC channels
 
@@ -601,29 +654,41 @@ The preload maps each `TodoStore` method to an `ipcRenderer.invoke` channel
 | `todaily:update`       | `id, Partial<Item>` | `Item`             |
 | `todaily:remove`       | `id`                | —                  |
 | `todaily:reorder`      | `orderedIds`        | —                  |
-| `todaily:events`       | `itemId`            | `ItemEvent[]`      |
 | `todaily:timeline`     | —                   | `TimelineEntry[]`  |
 | `todaily:log-append`   | `body`              | `LogEntry`         |
 | `todaily:log-edit`     | `id, body`          | `LogEntry`         |
 | `todaily:log-remove`   | `id`                | —                  |
-| `todaily:archive-done` | —                   | `Item[]` (updated) |
-| `todaily:export`       | —                   | export summary     |
-| `todaily:end-of-day`   | —                   | export summary     |
+| `todaily:end-of-day`   | —                   | export summary \| null |
+| `todaily:archived-refs`| —                   | `ArchivedRef[]`    |
+| `todaily:get-archived` | `id`                | `Item \| null`     |
+| `todaily:restore`      | `id`                | `Item`             |
+| `todaily:get-settings` | —                   | `AppSettings`      |
+| `todaily:set-vault-root`| —                  | `AppSettings`      |
+
+> The earlier `todaily:events` (per-item audit read) and `todaily:archive-done`
+> (batch archive) channels were **removed** (PLAN-FILE-STORAGE): the full-field
+> audit log is gone (§3.5), and archiving happens only at end-of-day (§5.1).
 
 **send (main → renderer):**
 
 | Channel                   | When                                                          |
 | ------------------------- | ------------------------------------------------------------- |
 | `todaily:focus-capture`   | global hotkey pressed → bring window front, focus quick input |
-| `todaily:store-changed`   | main mutated data itself (archive-done, future import) → re-sync |
+| `todaily:store-changed`   | main mutated data itself (end-of-day, restore, future import) → re-sync |
 | `todaily:external-change` | only if two-way file sync is added later                      |
 
 - `Item` JSON carries `tags` and `comments` inline.
-- `update` / `archive-done` diff old vs new and append the `ItemEvent`(s) in the
-  same write — atomic with the blob write (§3.5).
-- `todaily:end-of-day` exports the current day's `logs` to a Markdown file
-  (§5.10, §8), then removes them from the blob and pushes `todaily:store-changed`.
-  Main-only (a no-op in `local`); the daily-file format is open (§8).
+- `update` appends the appropriate curated `ItemEvent`(s) (`status → done`,
+  `horizon → archived`) in the same write — atomic with the blob write (§3.5).
+- `todaily:end-of-day` is the single pipeline (§5.10, §8): mirror today's items
+  to per-item files, export the day's `logs` + curated events to the daily
+  Markdown file, archive `done` items into the file tree (`archived.md` + per-item
+  file), then clear the day's `logs` AND `events` and push `todaily:store-changed`.
+  Main-only (`null` in `local`).
+- `todaily:restore` removes an `archived.md` row, parses the per-item file back
+  into `items` (landing on `someday`), and pushes `todaily:store-changed`.
+- `todaily:set-vault-root` pops a folder picker and persists the choice to
+  `settings.json`; the change takes effect on the next launch (first cut).
 - The note-vs-task parse (§5.10) runs in the **renderer** (it owns the Lexical
   editor and the Markdown), mapping a message to `appendLog` and/or `create`
   calls. Main stays pure storage.
@@ -636,24 +701,27 @@ The static GitHub Pages demo keeps the **same blob** (§6.2) under a namespaced
 ```jsonc
 // key: "todaily/v1"
 {
-  "schema": 2,
-  "items":  [ /* Item — tags[] and comments[] inline */ ],
-  "events": [ /* ItemEvent */ ],
-  "logs":   [ /* LogEntry (§3.7) */ ]
+  "schema": 3,
+  "items":  [ /* Item — ACTIVE only; tags[] and comments[] inline */ ],
+  "events": [ /* curated milestone events — current day only (§3.5) */ ],
+  "logs":   [ /* LogEntry — current day only (§3.7) */ ]
 }
 ```
 
 - `LocalStore` loads the blob once, mutates in memory, writes back on each
-  operation, reusing the shared `domain/` diff→events logic in JS.
+  operation, reusing the shared `domain/` curated-event logic in JS. (The
+  Markdown file tree of §6.2 is `ipc`-only — `local` keeps just the JSON blob.)
 - A small seed (mirroring [data.ts](../client/mock/data.ts)) populates an empty
   store so the demo isn't blank.
 - **Status:** spec'd out for now (§4.3). Because the blob shape is identical to
   `ipc`, reviving the demo is purely additive — re-add `localStore.ts` + the
   static build; no change to the renderer or domain layer.
-- Main-only actions (`export` and anything touching `fs`) are no-ops in `local`;
-  `archive-done` and the activity-log CRUD (`appendLog` / `editLog` / `removeLog`
-  / `timeline`) work (pure data mutation). `end-of-day`'s Markdown file write is a
-  no-op there (the log clear, being pure mutation, still applies).
+- Main-only actions (anything touching `fs` — the file-tree mirror, archived
+  reads/restore, daily export) are no-ops in `local`; the activity-log CRUD
+  (`appendLog` / `editLog` / `removeLog` / `timeline`) works (pure data
+  mutation). `end-of-day`'s file writes are no-ops there, but the day's `logs` +
+  `events` clear (pure mutation) still applies (`archivedRefs` → `[]`,
+  `getArchived` → `null`, `restore` rejects).
 
 ### 6.5 Build & deploy
 
@@ -692,7 +760,8 @@ client/                 # renderer (React UI, unchanged in spirit)
     ipcStore.ts         #   IpcStore → window.todaily → main
     localStore.ts       #   LocalStore (demo only; spec'd out)
   domain/ (or shared/)  # types.ts (incl. LogEntry, TimelineEntry), selectors.ts,
-                        #   diff→events, timeline merge, message-parse (§5.10),
+                        #   curated event log, timeline merge, message-parse (§5.10),
+                        #   itemMarkdown.ts (Item ↔ Markdown serialize/parse),
                         #   status/horizon constants — pure TS shared by renderer + main
   components/           # existing UI incl. MarkdownEditor.tsx (Lexical);
                         #   ActivityLog (timeline + composer, §5.10), Rail +
@@ -700,14 +769,20 @@ client/                 # renderer (React UI, unchanged in spirit)
   App.tsx               # talks only to `store`
 electron/
   main/
-    index.ts            # app lifecycle, window, single-instance lock
-    ipc.ts              # ipcMain.handle → service
+    index.ts            # app lifecycle, window, single-instance lock; resolves
+                        #   the vault root + boots service with it
+    ipc.ts              # ipcMain.handle → service (incl. archived + settings)
+    settings.ts         #   settings.json (vaultRoot); folder picker channel
     store/
-      service.ts        #   CRUD, diff→events, reorder, single-level rule,
-                        #   archiveDone, log CRUD + timeline, endOfDay
-      fileStore.ts      #   JSON persistence (data.json, atomic write)
+      service.ts        #   CRUD, curated events, reorder, single-level rule,
+                        #   log CRUD + timeline, endOfDay pipeline, schema 2→3
+                        #   migration, archived read/restore
+      fileStore.ts      #   JSON working-set (data.json, atomic write, schema 3)
+      atomicWrite.ts    #   shared crash-safe temp-file + rename writer
+      vault.ts          #   file-tree path resolver (todo/ daily/ archived.md)
+      itemFiles.ts      #   per-item Markdown read/write (serializeItem/parseItem)
+      archivedIndex.ts  #   archived.md index: append / read / remove rows
     integrations/       # shortcuts (global hotkey), tray, notifications
-    export/obsidian.ts  # Item[] → Markdown/JSON (manual, one-way)
     export/dailyLog.ts  # LogEntry[] + curated events → daily Markdown (end-of-day)
   preload/index.ts      # contextBridge: window.todaily
 ```
@@ -734,20 +809,33 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   `IpcStore` write failure (with optimistic rollback) all ship (§5.10, §4.4).
 - GitHub Pages base path / asset `publicPath`.
 - **End-of-day archive (manual, decided — built):** archiving `done` items is a
-  **user-triggered action**, not an automatic timer. The toolbar's **End of day**
-  button (§5.1) invokes `todaily:end-of-day` (export the day's log + clear it),
-  then `todaily:archive-done` (§6.3), which moves all `done` items to `archived`
-  via the normal horizon change (§3.3) and stamps `archivedAt`. (Auto/scheduled
-  archiving was considered and dropped.)
-- **Export (manual, one-way):** a toolbar action invokes `todaily:export` to
-  write the current items out as Markdown / JSON for Obsidian / AI agents
-  (main-only; a no-op in `local`). Reading those files back is a non-goal (§1).
+  **user-triggered action**, not an automatic timer, and is now folded into the
+  single `todaily:end-of-day` pipeline (§5.1 / §6.3): it mirrors today's items to
+  per-item files, exports the day's log, archives all `done` items into the file
+  tree (`archived.md` row + per-item file, stamping `archivedAt`), and clears the
+  day's `logs` + `events`. The standalone `todaily:archive-done` channel was
+  removed. (Auto/scheduled archiving was considered and dropped.)
+- **Export to Markdown:** the deliverable is now the live `ipc` Markdown file
+  tree itself (§6.2) — per-item `todo/` files, `archived.md`, and the daily
+  `daily/` logs are written continuously (end-of-day) for Obsidian / AI agents.
+  The old standalone `todaily:export` "Export items to folder" action +
+  `obsidian.ts` were **dropped** in favor of this. Reading the tree back is a
+  non-goal except the archived restore path (§1).
 - **Activity-log daily Markdown format (first cut decided, refinable):**
   `todaily:end-of-day` (§6.3) writes the day's `LogEntry`s + curated milestone
-  events (§5.10, §3.7) to a Markdown file (Obsidian daily-note style) and then
-  clears them from JSON. **First cut: a flat, chronological list — one entry per
-  line/block, each prefixed with its time of day** (e.g. `- 14:32 …`). Richer
-  grouping / threading can come later.
+  events (§5.10, §3.7) to `daily/YYYY/MM/DD/YYYYMMDD.md` (Obsidian daily-note
+  style) and then clears that day's `logs` **and `events`** from JSON. **First
+  cut: a flat, chronological list — one entry per line/block, each prefixed with
+  its time of day** (e.g. `- 14:32 …`). Richer grouping / threading can come later.
+- **File-tree storage (target, decided — see PLAN-FILE-STORAGE.ja.md):** move
+  from a single `data.json` to the hybrid of §6.2 — a working-set JSON (active
+  items + the current day's events/logs) plus a Markdown file tree
+  (`todo/YYYY/MM/<item>.md`, `todo/archived.md`, `daily/YYYY/MM/DD/`). Open
+  sub-points: the `archived.md` index format (link + `archivedAt` + `title`); the
+  per-item file format and comments round-trip; the frontmatter → `Item` parse
+  used to restore archived items; a settings dialog for the tree root; and the
+  **schema 2 → 3 migration** (evict existing archived items to files, drop the
+  retired full-field event history).
 - **`LogEntry` delete (first cut decided):** `removeLog` is a **physical** delete
   (the entry is dropped from `logs[]`); `LogEntry.deletedAt` stays a reserved
   field so switching to logical delete later is additive (§3.7).

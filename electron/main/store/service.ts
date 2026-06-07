@@ -3,13 +3,14 @@
 // truth (SPEC §4.4): the renderer's IpcStore (Phase 5) round-trips here.
 //
 // Behavior intentionally mirrors client/store/memoryStore.ts — both run the same
-// shared `diffItem` (client/domain/events.ts), so "same behavior in every mode"
-// holds. The extras here are: persistence (write-through to FileStore), the
-// single-level parent guard enforced as the final authority (SPEC §3.4), and
-// `archiveDone()` for the manual end-of-day archive (SPEC §5.1 / §8).
+// shared `curatedEvents` (client/domain/events.ts), so "same behavior in every
+// mode" holds. The extras here are: persistence (write-through to FileStore), the
+// single-level parent guard enforced as the final authority (SPEC §3.4), the
+// schema-2→3 archived-out migration, the end-of-day file-tree pipeline, and the
+// archived-item read/restore path (PLAN-FILE-STORAGE).
 
 import type { ItemEvent } from "../../../client/domain/events";
-import { diffItem, seedEventId } from "../../../client/domain/events";
+import { curatedEvents, seedEventId } from "../../../client/domain/events";
 import { buildTimeline } from "../../../client/domain/timeline";
 import type {
   Item,
@@ -18,13 +19,36 @@ import type {
   TimelineEntry,
 } from "../../../client/domain/types";
 import { newString } from "../../../client/lib/hqid7";
-import type { ExportSummary, TodoStore } from "../../../client/store/types";
+import type {
+  ArchivedRef,
+  ExportSummary,
+  TodoStore,
+} from "../../../client/store/types";
 import { exportDailyLog } from "../export/dailyLog";
+import {
+  appendArchived,
+  readArchivedIndex,
+  removeArchived,
+} from "./archivedIndex";
 import {
   CURRENT_SCHEMA,
   type FileStore,
   type PersistedBlob,
 } from "./fileStore";
+import { readItemFileByPath, writeItemFile } from "./itemFiles";
+import type { Vault } from "./vault";
+
+// The minimal index row for an archived item (PLAN-FILE-STORAGE §3.3). Falls
+// back to `updatedAt` when an older (schema ≤ 2) archived item has no
+// `archivedAt` stamped.
+function toArchivedRef(vault: Vault, item: Item): ArchivedRef {
+  return {
+    id: item.id,
+    title: item.title,
+    archivedAt: item.archivedAt ?? item.updatedAt,
+    path: vault.relative(vault.itemPath(item)),
+  };
+}
 
 function clone<T>(value: T): T {
   return structuredClone(value);
@@ -34,33 +58,73 @@ function now(): string {
   return new Date().toISOString();
 }
 
+// Local calendar-day key (YYYY-MM-DD) — matches timeline.ts / dailyLog.ts so the
+// "changed today" detection and the day-scoped clear agree on the day boundary.
+function localDayKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = `${d.getMonth() + 1}`.padStart(2, "0");
+  const day = `${d.getDate()}`.padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export class TodoService implements TodoStore {
   private items: Item[];
   private log: ItemEvent[];
   private logs: LogEntry[];
+  private schema: number;
 
   private constructor(
     private readonly file: FileStore,
     blob: PersistedBlob,
+    // The Markdown file tree (PLAN-FILE-STORAGE). Optional so non-Electron
+    // callers / tests that don't exercise the file tree can omit it; when null,
+    // the schema-3 relocation and EOD file mirroring are skipped.
+    private readonly vault: Vault | null = null,
   ) {
     this.items = blob.items;
     this.log = blob.events;
     this.logs = blob.logs;
+    this.schema = blob.schema;
   }
 
   // Load the persisted blob and seed the event-id counter so freshly minted
-  // event ids stay unique across the reload (SPEC §3.5).
-  static async open(file: FileStore): Promise<TodoService> {
+  // event ids stay unique across the reload (SPEC §3.5), then run the one-shot
+  // schema-2→3 relocation (archived items → file tree) if it is still pending.
+  static async open(file: FileStore, vault?: Vault): Promise<TodoService> {
     const blob = await file.load();
     const maxEventId = blob.events.reduce((m, e) => Math.max(m, e.id), 0);
     seedEventId(maxEventId);
-    return new TodoService(file, blob);
+    const service = new TodoService(file, blob, vault ?? null);
+    await service.migrateArchivedOut();
+    return service;
   }
 
-  // Schedule a debounced, atomic write-through of the current state.
+  // Semantic schema 2→3 migration (PLAN-FILE-STORAGE Phase 4.2): move every
+  // archived item out of the JSON `items` and into the Markdown file tree —
+  // write its per-item file, append an `archived.md` index row — then drop it
+  // from `items` and stamp the blob as schema 3. Idempotent by construction:
+  // after persist, `items` holds no archived rows and `schema === 3`, so this
+  // never re-runs (the guard short-circuits on the next boot). `appendArchived`
+  // dedups on `id`, so a crash mid-migration is safe to re-run too.
+  private async migrateArchivedOut(): Promise<void> {
+    if (!this.vault || this.schema >= CURRENT_SCHEMA) return;
+    const archived = this.items.filter((it) => it.horizon === "archived");
+    for (const item of archived) {
+      await writeItemFile(this.vault, item); // body lands in the tree
+      await appendArchived(this.vault, toArchivedRef(this.vault, item));
+    }
+    this.items = this.items.filter((it) => it.horizon !== "archived");
+    this.schema = CURRENT_SCHEMA;
+    this.persist(); // next boot sees schema 3 — no archived inline
+  }
+
+  // Schedule a debounced, atomic write-through of the current state. Writes the
+  // service's *current* schema (not a hardcoded `CURRENT_SCHEMA`): without a
+  // vault the schema-3 relocation can't run, so the file stays at its loaded
+  // version and relocation remains pending until a vault is supplied.
   private persist(): void {
     this.file.save({
-      schema: CURRENT_SCHEMA,
+      schema: this.schema,
       items: this.items,
       events: this.log,
       logs: this.logs,
@@ -98,10 +162,6 @@ export class TodoService implements TodoStore {
     return it ? clone(it) : null;
   }
 
-  async events(itemId: string): Promise<ItemEvent[]> {
-    return clone(this.log.filter((e) => e.itemId === itemId));
-  }
-
   async create(input: NewItem): Promise<Item> {
     const at = now();
     const item: Item = {
@@ -112,7 +172,7 @@ export class TodoService implements TodoStore {
     };
     this.guardParent(item.id, item.parentId);
     this.items.push(item);
-    this.log.push(...diffItem(null, item, at));
+    this.log.push(...curatedEvents(null, item, at));
     this.persist();
     return clone(item);
   }
@@ -140,7 +200,7 @@ export class TodoService implements TodoStore {
         next.archivedAt = null;
     }
     this.items[idx] = next;
-    this.log.push(...diffItem(prev, next, at));
+    this.log.push(...curatedEvents(prev, next, at));
     this.persist();
     return clone(next);
   }
@@ -151,7 +211,7 @@ export class TodoService implements TodoStore {
     const removed = this.items.filter((x) => x.id === id || x.parentId === id);
     if (removed.length === 0) return;
     this.items = this.items.filter((x) => x.id !== id && x.parentId !== id);
-    for (const it of removed) this.log.push(...diffItem(it, null, at));
+    for (const it of removed) this.log.push(...curatedEvents(it, null, at));
     this.persist();
   }
 
@@ -182,21 +242,6 @@ export class TodoService implements TodoStore {
     for (const it of this.items) if (!out.includes(it)) out.push(it);
     this.items = out;
     this.persist();
-  }
-
-  // Manual end-of-day archive (SPEC §5.1 / §8): move every active `done` item to
-  // the archived horizon via the normal horizon mutation, so each logs a
-  // `horizon` event and gets its `archivedAt` stamped (§3.3). Returns the updated
-  // items so a `todaily:store-changed` push can re-sync the renderer (Phase 5).
-  async archiveDone(): Promise<Item[]> {
-    const doneIds = this.items
-      .filter((x) => x.status === "done" && x.horizon !== "archived")
-      .map((x) => x.id);
-    const updated: Item[] = [];
-    for (const id of doneIds) {
-      updated.push(await this.update(id, { horizon: "archived" }));
-    }
-    return updated;
   }
 
   // --- Activity log (PLAN-ACTIVITY Phase B, SPEC §3.7 / §5.10) -------------
@@ -242,25 +287,136 @@ export class TodoService implements TodoStore {
     if (this.logs.length !== before) this.persist();
   }
 
-  // Manual end-of-day (SPEC §3.7 / §5.10): export today's notes + curated events
-  // to a daily-Markdown file in `dir`, then clear the day's notes from the blob,
-  // leaving `items` / `events` untouched. The blob only ever holds the current
-  // day's logs (this is what clears them), so dropping all of `logs` is exactly
-  // "clear that day's logs". Main-only (it touches the filesystem); the renderer
-  // reaches it via the `todaily:end-of-day` IPC channel (Phase C).
-  async endOfDay(dir: string): Promise<ExportSummary> {
-    const summary = await exportDailyLog(this.logs, this.log, this.items, dir);
-    this.clearLogs();
-    return summary;
+  // Single end-of-day pipeline (PLAN-FILE-STORAGE Phase 5.2), collapsing the old
+  // split of `endOfDay` (export + clear) and `archiveDone` (archive) into one
+  // atomic-ish sequence:
+  //
+  //   1. Mirror to per-item files every item changed today (updatedAt local-day
+  //      is today, OR referenced by today's events), plus every done item about
+  //      to be archived (force-written so its file isn't stale).
+  //   2. Write daily/YYYY/MM/DD/YYYYMMDD.md from the day's timeline.
+  //   3. Archive done items: write the final archived file + an archived.md row,
+  //      then drop them from `items` (archive is index-only — no horizon mutation
+  //      event; `archivedAt` is stamped on the written file/row, §3.3).
+  //   4. Clear the day's `logs` AND `events`; persist.
+  //
+  // Ordering matters for crash-safety (cross-cutting "Partial-failure"): all
+  // files + the index are written BEFORE `items` is trimmed and the day's streams
+  // are cleared, so a crash mid-EOD leaves data recoverable from JSON (re-run EOD).
+  // Returns `null` when there is no vault (memory/test fallback) — the day's
+  // streams are still cleared.
+  async endOfDay(): Promise<ExportSummary | null> {
+    if (!this.vault) {
+      this.clearDay();
+      return null;
+    }
+    const vault = this.vault;
+    const day = new Date();
+    const todayKey = localDayKey(day);
+
+    const doneToArchive = this.items.filter(
+      (it) => it.status === "done" && it.horizon !== "archived",
+    );
+    const doneIds = new Set(doneToArchive.map((it) => it.id));
+    const touchedToday = new Set(this.log.map((e) => e.itemId));
+
+    // Step 1 — mirror items changed today that are NOT about to be archived
+    // (the archived ones get their final file in step 3).
+    let itemFileCount = 0;
+    for (const it of this.items) {
+      if (doneIds.has(it.id)) continue;
+      const changedToday =
+        localDayKey(new Date(it.updatedAt)) === todayKey ||
+        touchedToday.has(it.id);
+      if (changedToday) {
+        await writeItemFile(vault, it);
+        itemFileCount += 1;
+      }
+    }
+
+    // Step 2 — daily activity log.
+    const itemCount = await exportDailyLog(
+      this.logs,
+      this.log,
+      this.items,
+      vault.dailyPath(day),
+      day,
+    );
+
+    // Step 3 — archive done items (file + index row, then drop from JSON).
+    const at = now();
+    for (const it of doneToArchive) {
+      const archived: Item = {
+        ...it,
+        horizon: "archived",
+        archivedAt: it.archivedAt ?? at,
+      };
+      await writeItemFile(vault, archived);
+      await appendArchived(vault, toArchivedRef(vault, archived));
+      itemFileCount += 1;
+    }
+    this.items = this.items.filter((it) => !doneIds.has(it.id));
+
+    // Step 4 — clear the day's streams and persist.
+    this.clearDay();
+
+    return {
+      dir: vault.root,
+      itemCount,
+      fileCount: 1,
+      archivedCount: doneToArchive.length,
+      itemFileCount,
+    };
   }
 
-  // Clear the day's notes (pure mutation; the blob only holds the current day's
-  // logs) without touching the filesystem — the in-memory half of `endOfDay`,
-  // kept separate so tests can exercise the mutation without an export dir.
-  clearLogs(): void {
-    if (this.logs.length === 0) return;
+  // Clear the day's notes AND curated events (both are day-scoped — the blob only
+  // holds the current day's, §3.7 / Phase 5). Kept separate so tests can exercise
+  // the mutation without a vault, and so the no-filesystem EOD path reuses it.
+  clearDay(): void {
+    if (this.logs.length === 0 && this.log.length === 0) return;
     this.logs = [];
+    this.log = [];
     this.persist();
+  }
+
+  // --- Archived items, sourced from the file tree (PLAN-FILE-STORAGE Phase 6) -
+
+  // The `archived.md` index rows (newest-archived first, as stored).
+  async archivedRefs(): Promise<ArchivedRef[]> {
+    if (!this.vault) return [];
+    return readArchivedIndex(this.vault);
+  }
+
+  // Read one full archived item from its per-item file (read-only DetailPage).
+  async getArchived(id: string): Promise<Item | null> {
+    if (!this.vault) return null;
+    const ref = (await readArchivedIndex(this.vault)).find((r) => r.id === id);
+    if (!ref) return null;
+    return readItemFileByPath(this.vault, ref.path);
+  }
+
+  // Restore an archived item to the active board: read it back, drop its index
+  // row, refresh its file, and push it into `items`. The pre-archive horizon is
+  // not preserved (archive is index-only now), so it lands on `someday` — a
+  // neutral active horizon to re-triage (Phase 6.2) — with `archivedAt` cleared.
+  async restore(id: string): Promise<Item> {
+    if (!this.vault) throw new Error("TodoService.restore: no vault");
+    const ref = (await readArchivedIndex(this.vault)).find((r) => r.id === id);
+    if (!ref)
+      throw new Error(`TodoService.restore: unknown archived item ${id}`);
+    const item = await readItemFileByPath(this.vault, ref.path);
+    if (!item) throw new Error(`TodoService.restore: file missing for ${id}`);
+    const restored: Item = {
+      ...item,
+      horizon: "someday",
+      archivedAt: null,
+      updatedAt: now(),
+    };
+    await removeArchived(this.vault, id);
+    await writeItemFile(this.vault, restored); // keep the mirror current
+    this.items.push(restored);
+    this.persist();
+    return clone(restored);
   }
 
   // Flush any pending debounced write (call on app quit).

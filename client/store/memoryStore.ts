@@ -1,17 +1,23 @@
 // In-memory TodoStore — temporary (PLAN-ELECTRON Phase 2).
 //
 // Holds the blob in memory, seeded from client/mock/data.ts, runs the shared
-// `diffItem` on every write, and resolves immediately. This lets App.tsx move
+// `curatedEvents` on every write, and resolves immediately. This lets App.tsx move
 // onto the async TodoStore interface before any of Electron exists, so the
 // renderer is Electron-ready: swapping this for IpcStore in selectStore() is
 // the only renderer-facing change left (SPEC §4.4). Becomes test-only later.
 
-import { diffItem } from "../domain/events";
+import { curatedEvents, type ItemEvent } from "../domain/events";
 import { buildTimeline } from "../domain/timeline";
 import type { Item, LogEntry, TimelineEntry } from "../domain/types";
 import { newString } from "../lib/hqid7";
 import { seedItems } from "../mock/data";
-import type { ExportSummary, ItemEvent, NewItem, TodoClient } from "./types";
+import type {
+  AppSettings,
+  ArchivedRef,
+  ExportSummary,
+  NewItem,
+  TodoClient,
+} from "./types";
 
 // Defensive copy so callers can never mutate the store's internal records;
 // every read returns a snapshot and every write copies its input.
@@ -41,10 +47,6 @@ export class MemoryStore implements TodoClient {
     return it ? clone(it) : null;
   }
 
-  async events(itemId: string): Promise<ItemEvent[]> {
-    return clone(this.log.filter((e) => e.itemId === itemId));
-  }
-
   async create(input: NewItem): Promise<Item> {
     const at = now();
     const item: Item = {
@@ -54,7 +56,7 @@ export class MemoryStore implements TodoClient {
       updatedAt: at,
     };
     this.items.push(item);
-    this.log.push(...diffItem(null, item, at));
+    this.log.push(...curatedEvents(null, item, at));
     return clone(item);
   }
 
@@ -81,7 +83,7 @@ export class MemoryStore implements TodoClient {
         next.archivedAt = null;
     }
     this.items[idx] = next;
-    this.log.push(...diffItem(prev, next, at));
+    this.log.push(...curatedEvents(prev, next, at));
     return clone(next);
   }
 
@@ -91,7 +93,7 @@ export class MemoryStore implements TodoClient {
     const removed = this.items.filter((x) => x.id === id || x.parentId === id);
     if (removed.length === 0) return;
     this.items = this.items.filter((x) => x.id !== id && x.parentId !== id);
-    for (const it of removed) this.log.push(...diffItem(it, null, at));
+    for (const it of removed) this.log.push(...curatedEvents(it, null, at));
   }
 
   // Reorder top-level items to match `orderedIds`, keeping each parent's
@@ -155,25 +157,33 @@ export class MemoryStore implements TodoClient {
     this.logs = this.logs.filter((l) => l.id !== id);
   }
 
-  // Manual end-of-day archive (SPEC §5.1) — mirrors TodoService.archiveDone:
-  // move every active `done` item to the archived horizon via the normal
-  // horizon mutation, so each logs a `horizon` event and gets `archivedAt`.
-  async archiveDone(): Promise<Item[]> {
-    const doneIds = this.items
-      .filter((x) => x.status === "done" && x.horizon !== "archived")
-      .map((x) => x.id);
-    const updated: Item[] = [];
-    for (const id of doneIds) {
-      updated.push(await this.update(id, { horizon: "archived" }));
-    }
-    return updated;
+  // Archived items live in the Markdown file tree (PLAN-FILE-STORAGE Phase 6);
+  // the in-memory store has no vault, so it has nothing to list / read / restore.
+  async archivedRefs(): Promise<ArchivedRef[]> {
+    return [];
+  }
+  async getArchived(_id: string): Promise<Item | null> {
+    return null;
+  }
+  async restore(_id: string): Promise<Item> {
+    throw new Error("MemoryStore.restore: no vault in memory mode");
   }
 
-  // Clear the day's notes (pure mutation; the blob only holds the current day's
-  // logs). No filesystem to export to, so the daily-Markdown file is skipped and
-  // this resolves to `null` (SPEC §6.4) — but the logs are still cleared.
+  // Settings (Phase 5.1) — no filesystem, so no configurable vault root.
+  async getSettings(): Promise<AppSettings> {
+    return { vaultRoot: null };
+  }
+  async setVaultRoot(): Promise<AppSettings> {
+    return { vaultRoot: null };
+  }
+
+  // Clear the day's notes AND curated events (both are day-scoped — the blob
+  // only holds the current day's, PLAN-FILE-STORAGE Phase 5). No filesystem to
+  // export to, so the daily-Markdown file is skipped and this resolves to `null`
+  // (SPEC §6.4) — but the day's streams are still cleared.
   async endOfDay(): Promise<ExportSummary | null> {
     this.logs = [];
+    this.log = [];
     return null;
   }
 

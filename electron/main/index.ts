@@ -6,8 +6,10 @@ import {
 } from "./integrations/shortcuts";
 import { createTray } from "./integrations/tray";
 import { registerIpc } from "./ipc";
+import { SettingsStore } from "./settings";
 import { FileStore } from "./store/fileStore";
 import { TodoService } from "./store/service";
+import { Vault } from "./store/vault";
 
 // Electron shell. Creates one BrowserWindow and loads the renderer — the Vite
 // dev server in development, the built index.html otherwise.
@@ -99,16 +101,27 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     // Boot the persisted store before opening the window. `data.json` lives in
     // the OS app-data dir; absent on first run, the service starts empty (§6.2).
-    const dataPath = join(app.getPath("userData"), "data.json");
+    const userData = app.getPath("userData");
+    const dataPath = join(userData, "data.json");
+
+    // Settings + the Markdown file tree (PLAN-FILE-STORAGE Phase 5.1). The vault
+    // root defaults to <userData>/vault and is user-configurable via settings;
+    // the service is bound to it once at boot (a root change needs a relaunch).
+    const settings = new SettingsStore(join(userData, "settings.json"), {
+      vaultRoot: join(userData, "vault"),
+    });
+    const { vaultRoot } = await settings.load();
+    const vault = new Vault(vaultRoot ?? join(userData, "vault"));
+
     const fileStore = new FileStore(dataPath);
-    service = await TodoService.open(fileStore);
+    service = await TodoService.open(fileStore, vault);
     console.log(
-      `[todaily] store ready at ${dataPath} (${(await service.list()).length} items)`,
+      `[todaily] store ready at ${dataPath} (${(await service.list()).length} items); vault ${vault.root}`,
     );
 
     // Bind the IPC channels before opening the window so the renderer's first
     // `store.list()` invoke has a handler to hit (SPEC §6.3).
-    registerIpc(service);
+    registerIpc(service, settings);
 
     createWindow();
 

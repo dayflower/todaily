@@ -10,6 +10,10 @@ async function tmpDir(): Promise<string> {
   return mkdtemp(join(tmpdir(), "todaily-daily-"));
 }
 
+// The daily file path the tests write to (mirrors the vault convention loosely;
+// exportDailyLog now takes a resolved file path).
+const dailyFile = (dir: string): string => join(dir, "2026-06-06.md");
+
 // Build a local-time instant on the reference day so the timeline's local-day
 // filter (and the HH:MM prefix) are deterministic regardless of the host TZ.
 function at(hour: number, minute: number): string {
@@ -57,17 +61,16 @@ const item = (over: Partial<Item> = {}): Item => ({
 describe("exportDailyLog", () => {
   test("writes a YYYY-MM-DD.md with time-prefixed, chronological entries", async () => {
     const dir = await tmpDir();
-    const summary = await exportDailyLog(
+    const count = await exportDailyLog(
       [log({ id: "l1", body: "morning thoughts", createdAt: at(9, 30) })],
       [event({ id: 1, field: "created", at: at(9, 0) })],
       [item()],
-      dir,
+      dailyFile(dir),
       DAY,
     );
 
     // one log + one curated event survive into the timeline
-    expect(summary.itemCount).toBe(2);
-    expect(summary.fileCount).toBe(1);
+    expect(count).toBe(2);
 
     const files = await readdir(dir);
     expect(files).toEqual(["2026-06-06.md"]);
@@ -86,7 +89,7 @@ describe("exportDailyLog", () => {
       [log({ body: "line one\nline two" })],
       [],
       [],
-      dir,
+      dailyFile(dir),
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -95,14 +98,14 @@ describe("exportDailyLog", () => {
 
   test("only curated events surface; non-curated are skipped", async () => {
     const dir = await tmpDir();
-    const summary = await exportDailyLog(
+    const count = await exportDailyLog(
       [],
-      [event({ id: 2, field: "detail", at: at(10, 0) })],
+      [event({ id: 2, field: "status", newValue: "waiting", at: at(10, 0) })],
       [item()],
-      dir,
+      dailyFile(dir),
       DAY,
     );
-    expect(summary.itemCount).toBe(0);
+    expect(count).toBe(0);
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     expect(md).toContain("_No activity._");
   });
@@ -110,13 +113,13 @@ describe("exportDailyLog", () => {
   test("scopes to the given day, excluding other days' events", async () => {
     const dir = await tmpDir();
     const yesterday = new Date(2026, 5, 5, 9, 0).toISOString();
-    const summary = await exportDailyLog(
+    const count = await exportDailyLog(
       [],
       [event({ id: 1, field: "created", at: yesterday })],
       [item()],
-      dir,
+      dailyFile(dir),
       DAY,
     );
-    expect(summary.itemCount).toBe(0);
+    expect(count).toBe(0);
   });
 });

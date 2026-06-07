@@ -7,8 +7,6 @@
 // time of day. Richer grouping/threading is deferred (SPEC §8). One-way
 // (SPEC §1) — reading these files back is a non-goal.
 
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import type { ItemEvent } from "../../../client/domain/events";
 import { buildTimeline } from "../../../client/domain/timeline";
 import type {
@@ -16,7 +14,7 @@ import type {
   LogEntry,
   TimelineEntry,
 } from "../../../client/domain/types";
-import type { ExportSummary } from "../../../client/store/types";
+import { atomicWrite } from "../store/atomicWrite";
 
 // Local calendar-day key (YYYY-MM-DD) for the filename — mirrors timeline.ts's
 // internal `localDayKey`, kept local so this module stays self-contained.
@@ -51,18 +49,18 @@ function entryToMarkdown(entry: TimelineEntry): string {
   return [head, ...rest.map((l) => `  ${l}`)].join("\n");
 }
 
-// Render the day's timeline to `dir`/`YYYY-MM-DD.md` (dir created if needed) and
-// return a summary for the toolbar toast. `itemCount` is the number of timeline
-// entries written; `fileCount` is always 1.
+// Render the day's timeline to the resolved `filePath` (its directory is created
+// if needed; written atomically) and return the number of timeline entries
+// written. The caller owns the path convention — under the vault that is
+// `daily/YYYY/MM/DD/YYYYMMDD.md` (PLAN-FILE-STORAGE §8). The file's `# heading`
+// stays the readable `YYYY-MM-DD` day key.
 export async function exportDailyLog(
   logs: LogEntry[],
   events: ItemEvent[],
   items: Item[],
-  dir: string,
+  filePath: string,
   day: Date = new Date(),
-): Promise<ExportSummary> {
-  await mkdir(dir, { recursive: true });
-
+): Promise<number> {
   const dayKey = localDayKey(day);
   const timeline = buildTimeline(logs, events, items, { day });
 
@@ -73,7 +71,6 @@ export async function exportDailyLog(
     for (const entry of timeline) body.push(entryToMarkdown(entry));
   }
 
-  await writeFile(join(dir, `${dayKey}.md`), `${body.join("\n")}\n`, "utf8");
-
-  return { dir, itemCount: timeline.length, fileCount: 1 };
+  await atomicWrite(filePath, `${body.join("\n")}\n`);
+  return timeline.length;
 }

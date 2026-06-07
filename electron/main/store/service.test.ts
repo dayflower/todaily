@@ -29,65 +29,58 @@ const newItem = (over: Partial<NewItem> = {}): NewItem => ({
 });
 
 describe("TodoService", () => {
-  test("create mints id + timestamps and logs a created event", async () => {
+  test("create mints id + timestamps and surfaces a created milestone", async () => {
     const { service } = await openService();
     const created = await service.create(newItem({ title: "Hello" }));
     expect(created.id).toBeTruthy();
     expect(created.createdAt).toBe(created.updatedAt);
-    const events = await service.events(created.id);
-    expect(events).toHaveLength(1);
-    expect(events[0].field).toBe("created");
+    const tl = await service.timeline();
+    const ev = tl.find((e) => e.kind === "event");
+    expect(ev?.kind === "event" && ev.text).toBe("Created 'Hello'");
   });
 
   test("data survives a restart (flush, then reopen the same file)", async () => {
     const { service, path } = await openService();
-    const created = await service.create(newItem({ title: "Persisted" }));
+    await service.create(newItem({ title: "Persisted" }));
     await service.flush();
 
     const reopened = await TodoService.open(new FileStore(path, 1));
     const items = await reopened.list();
     expect(items).toHaveLength(1);
     expect(items[0].title).toBe("Persisted");
-    // The reloaded event log still answers per-item event queries.
-    expect(await reopened.events(created.id)).toHaveLength(1);
   });
 
-  test("editing N fields produces N field events", async () => {
+  test("only milestone changes surface as curated events", async () => {
     const { service } = await openService();
-    const created = await service.create(newItem());
+    const created = await service.create(newItem({ title: "Task" }));
+    // Non-milestone edits (rename, ongoing status, star) surface nothing new…
     await service.update(created.id, {
       title: "Renamed",
       status: "ongoing",
       starred: true,
+      tags: ["x"],
     });
-    const fields = (await service.events(created.id)).map((e) => e.field);
-    expect(fields).toContain("title");
-    expect(fields).toContain("status");
-    expect(fields).toContain("starred");
+    let tl = await service.timeline();
+    expect(tl.filter((e) => e.kind === "event")).toHaveLength(1); // just `created`
+    // …but → done does.
+    await service.update(created.id, { status: "done" });
+    tl = await service.timeline();
+    const texts = tl
+      .filter((e) => e.kind === "event")
+      .map((e) => (e.kind === "event" ? e.text : ""));
+    expect(texts).toContain("Marked 'Renamed' as Done");
   });
 
-  test("tag changes emit granular tag_added / tag_removed events", async () => {
+  test("endOfDay returns null (clearing the day) when no vault is configured", async () => {
     const { service } = await openService();
-    const created = await service.create(newItem({ tags: ["a"] }));
-    await service.update(created.id, { tags: ["b"] });
-    const fields = (await service.events(created.id)).map((e) => e.field);
-    expect(fields).toContain("tag_added"); // b
-    expect(fields).toContain("tag_removed"); // a
-  });
-
-  test("archiveDone moves done items and logs a horizon event", async () => {
-    const { service } = await openService();
-    const done = await service.create(newItem({ status: "done" }));
-    await service.create(newItem({ status: "inbox" }));
-
-    const updated = await service.archiveDone();
-    expect(updated).toHaveLength(1);
-    expect(updated[0].id).toBe(done.id);
-    expect(updated[0].horizon).toBe("archived");
-    expect(updated[0].archivedAt).toBe(updated[0].updatedAt);
-
-    const fields = (await service.events(done.id)).map((e) => e.field);
-    expect(fields).toContain("horizon");
+    await service.create(newItem({ status: "done" }));
+    await service.appendLog("a note");
+    // The test service has no vault, so EOD can't write files — but it still
+    // clears the day's streams (the archiving pipeline is covered in
+    // service.endOfDay.test.ts against a temp vault).
+    expect(await service.endOfDay()).toBeNull();
+    const tl = await service.timeline();
+    expect(tl).toHaveLength(0);
   });
 
   test("single-level parent guard rejects parenting to a child", async () => {
@@ -165,16 +158,16 @@ describe("TodoService", () => {
     expect([...ats].sort()).toEqual(ats);
   });
 
-  test("clearLogs clears the day's logs but keeps items and events", async () => {
+  test("clearDay clears the day's logs and events but keeps items", async () => {
     const { service } = await openService();
-    const created = await service.create(newItem({ title: "Keep me" }));
+    await service.create(newItem({ title: "Keep me" }));
     await service.appendLog("a note");
 
-    service.clearLogs();
+    service.clearDay();
 
     expect(await service.list()).toHaveLength(1);
-    expect(await service.events(created.id)).toHaveLength(1);
+    // Both day-scoped streams are gone (PLAN-FILE-STORAGE Phase 5).
     const tl = await service.timeline();
-    expect(tl.some((e) => e.kind === "log")).toBe(false);
+    expect(tl).toHaveLength(0);
   });
 });

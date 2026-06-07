@@ -76,10 +76,13 @@ describe("isCuratedEvent", () => {
       isCuratedEvent(makeEvent({ field: "horizon", newValue: "week" })),
     ).toBe(false);
   });
-  test("other fields never surface", () => {
-    expect(isCuratedEvent(makeEvent({ field: "title" }))).toBe(false);
-    expect(isCuratedEvent(makeEvent({ field: "detail" }))).toBe(false);
-    expect(isCuratedEvent(makeEvent({ field: "tag_added" }))).toBe(false);
+  test("status / horizon outside the milestone values never surface", () => {
+    expect(
+      isCuratedEvent(makeEvent({ field: "status", newValue: "waiting" })),
+    ).toBe(false);
+    expect(
+      isCuratedEvent(makeEvent({ field: "horizon", newValue: "someday" })),
+    ).toBe(false);
   });
 });
 
@@ -107,7 +110,7 @@ describe("buildTimeline", () => {
   test("only curated events surface as system messages", () => {
     const events = [
       makeEvent({ field: "created", at: at(10, 0) }),
-      makeEvent({ field: "detail", at: at(10, 5) }), // not curated
+      makeEvent({ field: "status", newValue: "waiting", at: at(10, 5) }), // not curated
       makeEvent({ field: "status", newValue: "done", at: at(10, 10) }),
     ];
     const tl = buildTimeline([], events, [makeItem()], { day: DAY });
@@ -144,12 +147,16 @@ describe("buildTimeline", () => {
     expect(tl[0].at).toBe(at(10, 0, 6));
   });
 
-  test("resolves a deleted item's title from the audit log", () => {
-    // The item is gone from `items`, but a prior `title` event recorded it.
+  test("resolves a deleted item's title from the event itself", () => {
+    // The item is gone from `items`, but the `deleted` event carries its title
+    // in `oldValue` (events.ts), so the lookup is self-contained.
     const events = [
-      makeEvent({ field: "title", newValue: "Old name", at: at(9, 30) }),
-      makeEvent({ field: "title", newValue: "Renamed", at: at(9, 45) }),
-      makeEvent({ field: "deleted", at: at(10, 0) }),
+      makeEvent({
+        field: "deleted",
+        oldValue: "Renamed",
+        newValue: null,
+        at: at(10, 0),
+      }),
     ];
     const tl = buildTimeline([], events, [], { day: DAY });
     const deleted = tl.find((e) => e.kind === "event");

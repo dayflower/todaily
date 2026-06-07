@@ -52,15 +52,15 @@ describe("MemoryStore", () => {
     expect(second[0].title).toBe("T");
   });
 
-  test("create mints id + timestamps and logs a created event", async () => {
+  test("create mints id + timestamps and surfaces a created milestone", async () => {
     const store = new MemoryStore([]);
     const created = await store.create(newItem({ title: "Hello" }));
     expect(created.id).toBeTruthy();
     expect(created.createdAt).toBe(created.updatedAt);
     expect(await store.list()).toHaveLength(1);
-    const events = await store.events(created.id);
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({ field: "created" });
+    const tl = await store.timeline();
+    const ev = tl.find((e) => e.kind === "event");
+    expect(ev?.kind === "event" && ev.text).toBe("Created 'Hello'");
   });
 
   test("update returns the authoritative item and bumps updatedAt", async () => {
@@ -70,8 +70,6 @@ describe("MemoryStore", () => {
     expect(updated.id).toBe("a");
     expect(updated.createdAt).toBe("2026-01-01T00:00:00Z");
     expect(updated.updatedAt).not.toBe("2026-01-01T00:00:00Z");
-    const events = await store.events("a");
-    expect(events.map((e) => e.field)).toContain("title");
   });
 
   test("update rejects an unknown id (so the renderer can roll back)", async () => {
@@ -97,14 +95,17 @@ describe("MemoryStore", () => {
     expect(updated.archivedAt).toBe(at);
   });
 
-  test("remove cascades to sub-todos and logs deleted events", async () => {
+  test("remove cascades to sub-todos and surfaces deleted milestones", async () => {
     const store = new MemoryStore(makeSeed());
     await store.remove("a"); // has child a1
     const ids = (await store.list()).map((i) => i.id);
     expect(ids).not.toContain("a");
     expect(ids).not.toContain("a1");
-    expect(await store.events("a")).toHaveLength(1);
-    expect(await store.events("a1")).toHaveLength(1);
+    const tl = await store.timeline();
+    const deleted = tl.filter(
+      (e) => e.kind === "event" && e.event.field === "deleted",
+    );
+    expect(deleted).toHaveLength(2);
   });
 
   test("reorder reorders top-level items, keeping children adjacent", async () => {
@@ -150,17 +151,17 @@ describe("MemoryStore", () => {
     expect([...ats].sort()).toEqual(ats);
   });
 
-  test("endOfDay clears the day's logs but keeps items and events", async () => {
+  test("endOfDay clears the day's logs and events but keeps items", async () => {
     const store = new MemoryStore([]);
-    const created = await store.create(newItem({ title: "Keep me" }));
+    await store.create(newItem({ title: "Keep me" }));
     await store.appendLog("a note");
 
     const summary = await store.endOfDay();
     expect(summary).toBeNull(); // no filesystem in memory mode
 
     expect(await store.list()).toHaveLength(1);
-    expect(await store.events(created.id)).toHaveLength(1);
     const tl = await store.timeline();
-    expect(tl.some((e) => e.kind === "log")).toBe(false);
+    // Both streams are day-scoped and cleared at EOD (PLAN-FILE-STORAGE P5).
+    expect(tl).toHaveLength(0);
   });
 });

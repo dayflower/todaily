@@ -2,14 +2,15 @@
 //
 // **Currently spec'd out** (PLAN-ELECTRON Phase 2 / §10): the GitHub Pages demo
 // is not built yet, so this is a compile-only stub that marks the seam. When the
-// demo is revived it becomes the real thing — same shared `diffItem` /
+// demo is revived it becomes the real thing — same shared `curatedEvents` /
 // event-append logic as the main `service`, persisting the JSON blob to a
 // namespaced localStorage key. Until then selectStore() never returns it.
 
 import type {
+  AppSettings,
+  ArchivedRef,
   ExportSummary,
   Item,
-  ItemEvent,
   LogEntry,
   NewItem,
   TimelineEntry,
@@ -26,9 +27,6 @@ export class LocalStore implements TodoClient {
   get(_id: string): Promise<Item | null> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  events(_itemId: string): Promise<ItemEvent[]> {
-    return Promise.reject(new Error(SPEC_OUT));
-  }
   create(_input: NewItem): Promise<Item> {
     return Promise.reject(new Error(SPEC_OUT));
   }
@@ -41,8 +39,21 @@ export class LocalStore implements TodoClient {
   reorder(_orderedIds: string[]): Promise<void> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  archiveDone(): Promise<Item[]> {
+  // Archived items + settings (PLAN-FILE-STORAGE) — spec'd out with the demo.
+  archivedRefs(): Promise<ArchivedRef[]> {
     return Promise.reject(new Error(SPEC_OUT));
+  }
+  getArchived(_id: string): Promise<Item | null> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  restore(_id: string): Promise<Item> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  getSettings(): Promise<AppSettings> {
+    return Promise.resolve({ vaultRoot: null });
+  }
+  setVaultRoot(): Promise<AppSettings> {
+    return Promise.resolve({ vaultRoot: null });
   }
   // Activity log (SPEC §3.7 / §5.10) — spec'd out with the rest of the demo.
   timeline(): Promise<TimelineEntry[]> {

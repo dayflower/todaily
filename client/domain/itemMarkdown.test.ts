@@ -1,0 +1,136 @@
+import { describe, expect, test } from "vitest";
+import { parseItem, serializeItem } from "./itemMarkdown";
+import type { Item } from "./types";
+
+function makeItem(over: Partial<Item> = {}): Item {
+  return {
+    id: "abc123",
+    title: "Do the hard work",
+    detail: "Some detail",
+    wiki: "Some wiki",
+    comments: [],
+    status: "doing",
+    horizon: "today",
+    archivedAt: null,
+    starred: false,
+    size: "M",
+    tags: ["foo", "bar"],
+    parentId: null,
+    createdAt: "2026-06-03T19:12:42+09:00",
+    updatedAt: "2026-06-07T11:38:42+09:00",
+    ...over,
+  };
+}
+
+// Round-trip is identity modulo comment ids (not serialized — minted fresh on
+// parse). Compare with comment ids stripped so the contract is precise.
+function stripCommentIds(item: Item): Item {
+  return {
+    ...item,
+    comments: item.comments.map((c) => ({ ...c, id: "" })),
+  };
+}
+
+function roundTrips(item: Item): void {
+  const parsed = parseItem(serializeItem(item));
+  expect(stripCommentIds(parsed)).toEqual(stripCommentIds(item));
+}
+
+describe("serializeItem / parseItem round-trip", () => {
+  test("a representative item", () => {
+    roundTrips(makeItem());
+  });
+
+  test("empty detail and wiki", () => {
+    roundTrips(makeItem({ detail: "", wiki: "" }));
+  });
+
+  test("multi-line detail", () => {
+    roundTrips(makeItem({ detail: "line one\nline two\n\nline four" }));
+  });
+
+  test("size: null", () => {
+    roundTrips(makeItem({ size: null }));
+  });
+
+  test("parentId set", () => {
+    roundTrips(makeItem({ parentId: "parent-xyz" }));
+  });
+
+  test("archived item", () => {
+    roundTrips(
+      makeItem({
+        horizon: "archived",
+        archivedAt: "2026-06-07T20:00:00+09:00",
+      }),
+    );
+  });
+
+  test("title with a colon and quotes", () => {
+    roundTrips(makeItem({ title: 'Fix: the "weird" bug' }));
+  });
+
+  test("empty tags", () => {
+    roundTrips(makeItem({ tags: [] }));
+  });
+
+  test("tags with special characters", () => {
+    roundTrips(makeItem({ tags: ["with space", "a,b", "plain", 'q"x'] }));
+  });
+
+  test("a title that looks like a literal", () => {
+    roundTrips(makeItem({ title: "null" }));
+    roundTrips(makeItem({ title: "true" }));
+    roundTrips(makeItem({ title: "42 things" }));
+  });
+
+  test("single comment", () => {
+    roundTrips(
+      makeItem({
+        comments: [
+          { id: "c1", body: "A comment", createdAt: "2026-06-05T10:00:00Z" },
+        ],
+      }),
+    );
+  });
+
+  test("multi-line and multiple comments", () => {
+    roundTrips(
+      makeItem({
+        comments: [
+          {
+            id: "c1",
+            body: "first line\nsecond line",
+            createdAt: "2026-06-05T10:00:00Z",
+          },
+          { id: "c2", body: "another", createdAt: "2026-06-05T11:00:00Z" },
+        ],
+      }),
+    );
+  });
+
+  test("comment ids are not preserved (minted fresh)", () => {
+    const item = makeItem({
+      comments: [
+        { id: "original", body: "x", createdAt: "2026-06-05T10:00:00Z" },
+      ],
+    });
+    const parsed = parseItem(serializeItem(item));
+    expect(parsed.comments[0].id).not.toBe("original");
+    expect(parsed.comments[0].id).toBeTruthy();
+  });
+});
+
+describe("serializeItem output shape", () => {
+  test("frontmatter uses bare scalars and human-readable tags", () => {
+    const md = serializeItem(makeItem());
+    expect(md).toContain("id: abc123");
+    expect(md).toContain("status: doing");
+    expect(md).toContain("tags: [foo, bar]");
+    expect(md).toContain("parentId: null");
+    expect(md).toContain("size: M");
+    expect(md).toContain("## Detail");
+    expect(md).toContain("## Wiki");
+    expect(md).toContain("## Comments");
+  });
+});
