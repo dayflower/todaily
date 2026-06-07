@@ -19,7 +19,7 @@ const ref = (over: Partial<ArchivedRef> = {}): ArchivedRef => ({
   id: "id-1",
   title: "Do the hard work",
   archivedAt: "2026-06-07T20:00:00+09:00",
-  path: "todo/2026/06/20260603T191242 Do the hard work.md",
+  path: "todo/202606/20260603T191242 Do the hard work.md",
   ...over,
 });
 

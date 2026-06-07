@@ -104,7 +104,7 @@ function pushSection(body: string[], heading: string, rows: string[]): void {
 // Render the day's record to the resolved `filePath` (its directory is created
 // if needed; written atomically) and return the number of timeline entries
 // written (the Activity section's size, used for the export summary). The caller
-// owns the path convention — under the vault that is `daily/YYYY/MM/DD/
+// owns the path convention — under the vault that is `daily/YYYYMM/
 // YYYYMMDD.md` (PLAN-FILE-STORAGE §8). The file's `# heading` stays the readable
 // `YYYY-MM-DD` day key.
 export async function exportDailyLog(

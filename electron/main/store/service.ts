@@ -307,7 +307,7 @@ export class TodoService implements TodoStore {
   //   1. Mirror to per-item files every item changed today (updatedAt local-day
   //      is today, OR referenced by today's events), plus every done item about
   //      to be archived (force-written so its file isn't stale).
-  //   2. Write daily/YYYY/MM/DD/YYYYMMDD.md from the day's timeline.
+  //   2. Write daily/YYYYMM/YYYYMMDD.md from the day's timeline.
   //   3. Archive done items: write the final archived file + an archived.md row,
   //      then drop them from `items` (archive is index-only — no horizon mutation
   //      event; `archivedAt` is stamped on the written file/row, §3.3).

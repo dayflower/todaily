@@ -1,7 +1,7 @@
 // Vault path resolver (PLAN-FILE-STORAGE Phase 3.1).
 //
 // Given a root directory, resolves every path in the Markdown file tree. The
-// layout pins each per-item file to its **creation month** (todo/YYYY/MM/), so
+// layout pins each per-item file to its **creation month** (todo/YYYYMM/), so
 // archive/restore never moves a file — it is index-only. `id` (frontmatter) is
 // the canonical identity; the filename is a best-effort human label, so a title
 // rename or a same-second collision is tolerated (resolve by id on read).
@@ -58,7 +58,7 @@ export class Vault {
   // The month folder a per-item file lives in (creation month, local time).
   itemMonthDir(item: Item): string {
     const { year, month } = localParts(item.createdAt);
-    return join(this.root, "todo", year, month);
+    return join(this.root, "todo", `${year}${month}`);
   }
 
   // The Obsidian wikilink target for an item's per-item file: the filename stem
@@ -70,7 +70,7 @@ export class Vault {
     return `${stamp} ${slug(item.title)}`;
   }
 
-  // <root>/todo/YYYY/MM/<YYYYMMDDTHHMMSS> <slug>.md (creation local day/time).
+  // <root>/todo/YYYYMM/<YYYYMMDDTHHMMSS> <slug>.md (creation local day/time).
   itemPath(item: Item): string {
     return join(this.itemMonthDir(item), `${this.itemLinkTarget(item)}.md`);
   }
@@ -104,11 +104,11 @@ export class Vault {
 
   // The directory holding a given day's daily log.
   dailyDir(day: Date): string {
-    const { year, month, day: d } = dayParts(day);
-    return join(this.root, "daily", year, month, d);
+    const { year, month } = dayParts(day);
+    return join(this.root, "daily", `${year}${month}`);
   }
 
-  // <root>/daily/YYYY/MM/DD/YYYYMMDD.md (local day).
+  // <root>/daily/YYYYMM/YYYYMMDD.md (local day).
   dailyPath(day: Date): string {
     const { year, month, day: d } = dayParts(day);
     return join(this.dailyDir(day), `${year}${month}${d}.md`);

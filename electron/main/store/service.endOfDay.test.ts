@@ -57,7 +57,7 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     const archivedFile = await readFile(vault.resolve(refs[0].path), "utf8");
     expect(archivedFile).toContain("horizon: archived");
 
-    // Step 2: a daily log was written under daily/YYYY/MM/DD/.
+    // Step 2: a daily log was written under daily/YYYYMM/.
     const dailyDir = vault.dailyDir(new Date());
     const dailyFiles = await readdir(dailyDir);
     expect(dailyFiles).toHaveLength(1);

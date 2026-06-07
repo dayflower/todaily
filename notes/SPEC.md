@@ -620,12 +620,12 @@ serializer):
 
 ```
 <root>/
-  todo/YYYY/MM/<createdAt> <slug>.md   # one file per item (active + archived):
+  todo/YYYYMM/<createdAt> <slug>.md    # one file per item (active + archived):
                                        #   frontmatter (id = source of truth) +
                                        #   detail / wiki / comments sections
   todo/archived.md                     # index of archived items (link + archivedAt
                                        #   + title); item bodies stay in their files
-  daily/YYYY/MM/DD/YYYYMMDD.md         # the day's activity log (end-of-day, §8)
+  daily/YYYYMM/YYYYMMDD.md             # the day's activity log (end-of-day, §8)
   wiki/<...dirs>/<slug>.md             # one standalone Wiki page (§6.7): PLAIN
                                        #   Markdown, no frontmatter (filename is
                                        #   the identity). `/` nests (subdir/foo →
@@ -645,8 +645,8 @@ serializer):
   General external-edit reconciliation stays a non-goal (§1).
 - `wiki/` (standalone Wiki) is **now built** (§6.7): one `wiki/<slug>.md` per
   named page, written on edit (not deferred to end-of-day) since pages are not
-  day-scoped. `daily/.../meetings/` still appears in the sketch but is **out of
-  scope** for now (no `meeting` model concept yet).
+  day-scoped. A top-level `meeting/YYYYMM/` tree still appears in the sketch but
+  is **out of scope** for now (no `meeting` model concept yet).
 
 ### 6.3 IPC channels
 
@@ -889,7 +889,7 @@ The current prototype is intentionally rough in spots. Known areas to revisit
 - **File-tree storage (target, decided — see PLAN-FILE-STORAGE.ja.md):** move
   from a single `data.json` to the hybrid of §6.2 — a working-set JSON (active
   items + the current day's events/logs) plus a Markdown file tree
-  (`todo/YYYY/MM/<item>.md`, `todo/archived.md`, `daily/YYYY/MM/DD/`). Open
+  (`todo/YYYYMM/<item>.md`, `todo/archived.md`, `daily/YYYYMM/`). Open
   sub-points: the `archived.md` index format (link + `archivedAt` + `title`); the
   per-item file format and comments round-trip; the frontmatter → `Item` parse
   used to restore archived items; a settings dialog for the tree root; and the
