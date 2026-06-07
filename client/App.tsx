@@ -9,7 +9,7 @@ import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
 import { ListView } from "./components/ListView";
 import { Rail } from "./components/Rail";
-import { SettingsModal } from "./components/SettingsModal";
+import { SettingsScreen } from "./components/SettingsScreen";
 import { WikiPage } from "./components/WikiPage";
 import { parseMessage } from "./domain/parseMessage";
 import {
@@ -874,6 +874,18 @@ export function App() {
           <div className="grid h-full place-items-center text-slate-400">
             <span className="text-sm">Loading…</span>
           </div>
+        ) : settingsOpen ? (
+          // Full-screen settings (Phase 5.1): takes over the content area like a
+          // modal that opened — closed via its X button or Escape, not a
+          // breadcrumb. It sits above the other routes so the gear always wins.
+          <div className="flex min-h-0 flex-1 flex-col">
+            <SettingsScreen
+              settings={settings}
+              loading={settingsLoading}
+              onClose={() => setSettingsOpen(false)}
+              onChangeVault={changeVault}
+            />
+          </div>
         ) : detailId && detailItem ? (
           <div className="flex min-h-0 flex-1 flex-col">
             <DetailPage
@@ -939,14 +951,6 @@ export function App() {
         )}
         {toastEl}
       </main>
-      {settingsOpen && (
-        <SettingsModal
-          settings={settings}
-          loading={settingsLoading}
-          onClose={() => setSettingsOpen(false)}
-          onChangeVault={changeVault}
-        />
-      )}
     </div>
   );
 }

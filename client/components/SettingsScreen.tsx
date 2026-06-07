@@ -11,12 +11,13 @@ interface Props {
   onChangeVault: () => void;
 }
 
-// Settings modal (PLAN-FILE-STORAGE Phase 5.1). Replaces the old
-// gear-opens-the-folder-picker shortcut with a proper dialog, so settings have
-// a place to grow. The only setting so far is the vault root; changing it does
-// not move existing files and takes effect on the next launch (documented
-// first-cut limitation — surfaced inline below the field).
-export function SettingsModal({
+// Full-screen settings (PLAN-FILE-STORAGE Phase 5.1). Replaces the old
+// gear-opens-the-folder-picker shortcut with a real screen. It reads as an
+// overlay that opened rather than a navigated page: dismissed by the top-right
+// close button or Escape (not a breadcrumb). The only setting so far is the
+// vault root; changing it does not move existing files and takes effect on the
+// next launch (documented first-cut limitation — surfaced inline below).
+export function SettingsScreen({
   settings,
   loading,
   onClose,
@@ -24,7 +25,7 @@ export function SettingsModal({
 }: Props) {
   const vaultRoot = settings?.vaultRoot ?? null;
 
-  // Close on Escape — the modal owns keyboard focus while open.
+  // Close on Escape — the screen behaves like a modal that took over.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -34,30 +35,22 @@ export function SettingsModal({
   }, [onClose]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center bg-slate-900/30 p-4"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Settings"
-        className="w-full max-w-lg rounded-xl bg-white shadow-xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-          <h1 className="text-base font-semibold text-slate-800">Settings</h1>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="grid size-8 cursor-pointer place-items-center rounded-md text-slate-500 hover:bg-slate-100"
-          >
-            <X size={18} />
-          </button>
-        </div>
+    <div className="flex h-full min-h-0 flex-col bg-white">
+      <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
+        <h1 className="text-xl font-semibold text-slate-800">Settings</h1>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          title="Close (Esc)"
+          className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
+        >
+          <X size={20} />
+        </button>
+      </div>
 
-        <div className="px-5 py-5">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-2xl px-6 py-6">
           {loading ? (
             <div className="text-sm text-slate-400">Loading…</div>
           ) : (
