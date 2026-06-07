@@ -1,5 +1,5 @@
 import { Check, Pencil, Trash2, X } from "lucide-react";
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { forwardRef, type ReactNode, useEffect, useRef, useState } from "react";
 import type { LogEntry, TimelineEntry } from "../domain/types";
 import { formatTime } from "../lib/visuals";
 import { Composer, type ComposerHandle } from "./Composer";
@@ -15,6 +15,12 @@ interface Props {
   onEditLog: (id: string, body: string) => void;
   /** Delete a user note (physical delete for the first cut, `store.removeLog`). */
   onRemoveLog: (id: string) => void;
+  /**
+   * The TODO board overlay (SPEC §5.10), floated over the log scroll region so
+   * the pinned composer below it is never covered. Rendered absolutely by the
+   * overlay itself; ActivityLog only provides the positioning context.
+   */
+  overlay?: ReactNode;
 }
 
 // The activity-log pane (SPEC §3.7 / §5.10): a flat, chronological timeline
@@ -25,7 +31,7 @@ interface Props {
 // quick-capture hotkey to it, SPEC §6.3).
 export const ActivityLog = forwardRef<ComposerHandle, Props>(
   function ActivityLog(
-    { timeline, onOpenItem, onSend, onEditLog, onRemoveLog },
+    { timeline, onOpenItem, onSend, onEditLog, onRemoveLog, overlay },
     composerRef,
   ) {
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -40,47 +46,55 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
 
     return (
       <section className="flex min-h-0 flex-1 flex-col bg-slate-50">
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-2 py-2">
-          {timeline.length === 0 ? (
-            <div className="grid h-full place-items-center text-slate-400">
-              <p className="text-sm">No activity yet.</p>
-            </div>
-          ) : (
-            <ul className="space-y-0.5">
-              {timeline.map((entry, i) => {
-                // Collapse the time gutter when this entry shares its minute
-                // with the one above it, so a burst of activity reads as a
-                // single block instead of repeating the same HH:MM.
-                const showTime =
-                  i === 0 ||
-                  formatTime(entry.at) !== formatTime(timeline[i - 1].at);
-                return entry.kind === "log" ? (
-                  <LogBubble
-                    key={`log-${entry.entry.id}`}
-                    entry={entry.entry}
-                    showTime={showTime}
-                    onEdit={onEditLog}
-                    onRemove={onRemoveLog}
-                  />
-                ) : (
-                  <li
-                    key={`event-${entry.event.id}`}
-                    className="flex items-baseline gap-2 rounded bg-slate-100/70 px-2 py-1 text-sm hover:bg-slate-200/70"
-                  >
-                    <TimeGutter at={entry.at} show={showTime} />
-                    <button
-                      type="button"
-                      onClick={() => onOpenItem(entry.itemId)}
-                      className="min-w-0 cursor-pointer truncate text-left text-slate-500 italic hover:text-slate-700 hover:underline"
-                      title="Open item"
+        {/* Relative wrapper scoping the floating board overlay to the log scroll
+            region only — the composer below stays exposed even when maximized. */}
+        <div className="relative min-h-0 flex-1">
+          <div
+            ref={scrollRef}
+            className="absolute inset-0 overflow-y-auto px-2 py-2"
+          >
+            {timeline.length === 0 ? (
+              <div className="grid h-full place-items-center text-slate-400">
+                <p className="text-sm">No activity yet.</p>
+              </div>
+            ) : (
+              <ul className="space-y-0.5">
+                {timeline.map((entry, i) => {
+                  // Collapse the time gutter when this entry shares its minute
+                  // with the one above it, so a burst of activity reads as a
+                  // single block instead of repeating the same HH:MM.
+                  const showTime =
+                    i === 0 ||
+                    formatTime(entry.at) !== formatTime(timeline[i - 1].at);
+                  return entry.kind === "log" ? (
+                    <LogBubble
+                      key={`log-${entry.entry.id}`}
+                      entry={entry.entry}
+                      showTime={showTime}
+                      onEdit={onEditLog}
+                      onRemove={onRemoveLog}
+                    />
+                  ) : (
+                    <li
+                      key={`event-${entry.event.id}`}
+                      className="flex items-baseline gap-2 rounded bg-slate-100/70 px-2 py-1 text-sm hover:bg-slate-200/70"
                     >
-                      {entry.text}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+                      <TimeGutter at={entry.at} show={showTime} />
+                      <button
+                        type="button"
+                        onClick={() => onOpenItem(entry.itemId)}
+                        className="min-w-0 cursor-pointer truncate text-left text-slate-500 italic hover:text-slate-700 hover:underline"
+                        title="Open item"
+                      >
+                        {entry.text}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+          {overlay}
         </div>
         <Composer ref={composerRef} onSend={onSend} />
       </section>

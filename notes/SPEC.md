@@ -4,8 +4,9 @@ A keyboard-friendly (eventually), mouse-first personal productivity app that
 combines an **activity log** (a Slack-style running timeline) with **TODO
 management**. Tasks live on two orthogonal axes — **status** (workflow) and
 **horizon** (when) — presented as two interchangeable board views (list /
-kanban) plus a full-page detail view. The main window stacks the TODO board
-(top) over the activity log (bottom); see §5.10. A standalone Wiki is a future
+kanban) plus a full-page detail view. The main window is a Slack-style shell —
+an icon rail plus an activity-log base with the TODO board floating over it as a
+collapsible overlay; see §5.10. A standalone Wiki is a future
 goal — for now long-form notes live in each item's `wiki` field (§3.1).
 
 This document is the implementation spec. The current code under
@@ -319,25 +320,26 @@ export const store: TodoStore =
 The prototype under [client/components/](../client/components/) is the
 reference. Summary of required behavior:
 
-### 5.1 Board chrome (`Toolbar`)
+### 5.1 Board chrome (`Rail` + `BoardOverlay`)
 
-- App name; **horizon tabs** (Today / Week / Someday); **List/Kanban** toggle.
-- **Search** box (matches title + detail), **★ starred-only** filter,
-  **Hide done** filter. Filters apply within the selected horizon.
-- **Archived toggle:** an archive-box icon in the right-hand filter cluster, next
-  to ★. It is deliberately **not** a 4th horizon tab — Archived behaves
-  differently (read-only, list-only, no kanban), so it sits apart from the
-  Today/Week/Someday tabs rather than implying the same interactions. Activating
-  it enters the Archived view (§5.9); the horizon tabs and List/Kanban toggle are
-  dimmed/disabled while it is active (same treatment as the all-horizons board).
-- **Actions:** an **End of day** button (§5.10 / §8) — it exports the day's
+The old top `Toolbar` is gone. Its responsibilities now split between a thin
+left **icon rail** (`Rail`) and the **board overlay header** (`BoardOverlay`);
+the shell itself is described in §5.10.
+
+- **Icon rail (`Rail`)** — a thin column (~56px), always present (loading,
+  detail, and board states alike). App mark on top (`title="Todaily"`, click →
+  `#/`, home); **End of day** on the bottom (§5.10 / §8) — it exports the day's
   activity log to a daily-note Markdown file (`todaily:end-of-day`), clears that
   day's `logs`, and archives all `done` items (`todaily:archive-done`) in one
-  step, folding in the former standalone Archive-done button — and an **Export**
-  action (one-way Markdown/JSON for Obsidian / AI, `todaily:export`, §8). Both are
-  `ipc`-only (a no-op notice in the `local` demo). Task **capture** is not here:
-  it moved to the activity-log composer (§5.10), so the toolbar no longer owns a
-  quick-capture input.
+  step (`ipc`-only; a no-op notice in the `local` demo). Icon + tooltip only, no
+  text labels; the icons are placeholders.
+- **Overlay header (`BoardOverlay`, expanded only)** — **horizon tabs** (Today /
+  Week / Someday) + an all-horizons **Horizon** button; **List/Kanban** toggle;
+  **★ starred-only** filter; and the **Archived toggle** (an archive-box icon, a
+  selection peer of the horizon tabs, **not** a 4th tab — Archived is read-only,
+  list-only, no kanban). The horizon tabs and List/Kanban toggle are
+  dimmed/disabled on the all-horizons board and while Archived is active.
+- Task **capture** is not here: it lives in the activity-log composer (§5.10).
 
 ### 5.2 List view
 
@@ -459,12 +461,24 @@ Reached via the Archived toggle in the toolbar (§5.1), not the horizon tabs.
 
 ### 5.10 Activity log (Slack-style timeline)
 
-The main window is a **vertical two-pane split**: the TODO board (§5.1–§5.4) on
-top, the activity log on the bottom. The detail page (§5.5) is a **full-window**
-view that replaces the split (the existing `#/item/:id` route).
+The main window is a **Slack-style two-column shell**: a thin left **icon rail**
+(`Rail`, §5.1) and a **main column**. The activity log is the always-present
+base of the main column (full height); the TODO board (§5.1–§5.4) is a
+**collapsible overlay** (`BoardOverlay`) that floats down from the top *over* the
+log (z-index, not layout flow), so collapsing it reveals the log fully
+underneath and the log's scroll position is never disturbed by open/close. The
+detail page (§5.5) renders **in the main column** (the rail stays), on the
+existing `#/item/:id` route.
 
-- **Collapsible TODO pane.** The top pane can be collapsed; collapsed, it shows a
-  summary — item count and how many are done — so the log gets full height.
+- **Collapsible TODO overlay.** Collapsed, it shows only a one-line handle —
+  `▼ {Horizon} ({done}/{all})`, scoped to the currently selected horizon (or
+  `Archived (N)` for the Archived lens) — so the log gets full height.
+- **Overlay height.** Expanded in **List** view, the overlay shrinks to
+  `min(content, 70vh)` and floats over the top of the log (content beyond 70vh
+  scrolls inside the overlay). **Kanban / Horizon / Archived** are full-screen
+  lenses: the overlay is **maximized**, filling the log scroll region (it covers
+  the log; collapsing restores it). The composer always stays exposed below — the
+  overlay only ever covers the log's scroll area, never the composer.
 - **Timeline (above the composer).** Newest at the bottom, auto-scrolled. It
   interleaves two kinds of entries, ordered by time:
   - **User notes** (`LogEntry`, §3.7): editable and deletable in place.
@@ -681,7 +695,8 @@ client/                 # renderer (React UI, unchanged in spirit)
                         #   diff→events, timeline merge, message-parse (§5.10),
                         #   status/horizon constants — pure TS shared by renderer + main
   components/           # existing UI incl. MarkdownEditor.tsx (Lexical);
-                        #   ActivityLog (timeline + composer, §5.10), two-pane shell
+                        #   ActivityLog (timeline + composer, §5.10), Rail +
+                        #   BoardOverlay (Slack-style shell, §5.1 / §5.10)
   App.tsx               # talks only to `store`
 electron/
   main/

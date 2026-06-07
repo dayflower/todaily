@@ -1,14 +1,14 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./index.css";
 import { ActivityLog } from "./components/ActivityLog";
 import { ArchivedView } from "./components/ArchivedView";
+import { BoardOverlay } from "./components/BoardOverlay";
 import type { ComposerHandle } from "./components/Composer";
 import { DetailPage } from "./components/DetailPage";
 import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
 import { ListView } from "./components/ListView";
-import { Toolbar } from "./components/Toolbar";
+import { Rail } from "./components/Rail";
 import { parseMessage } from "./domain/parseMessage";
 import {
   applyFilters,
@@ -19,14 +19,15 @@ import {
   type Filters,
   moveTopLevel,
 } from "./domain/selectors";
-import type {
-  Horizon,
-  Item,
-  NewItem,
-  Size,
-  Status,
-  TimelineEntry,
-  View,
+import {
+  HORIZON_LABEL,
+  type Horizon,
+  type Item,
+  type NewItem,
+  type Size,
+  type Status,
+  type TimelineEntry,
+  type View,
 } from "./domain/types";
 import { newString } from "./lib/hqid7";
 import { store } from "./store";
@@ -596,20 +597,34 @@ export function App() {
   const subStats = useMemo(() => childStats(items), [items]);
   const subItems = useMemo(() => childMap(items), [items]);
 
-  // One-line board summary shown on the collapse handle (SPEC §5.10) — active
-  // (non-archived) item count and how many are done.
+  // One-line board summary shown on the collapse handle (SPEC §5.10), scoped to
+  // the currently selected lens: `{Horizon} ({done}/{all})` for a horizon board,
+  // the all-horizons active count for the Horizon view, and `Archived (N)` (no
+  // done count) when the Archived lens is active.
   const boardSummary = useMemo(() => {
-    const active = items.filter((it) => it.horizon !== "archived");
+    if (archived) {
+      return {
+        label: HORIZON_LABEL.archived,
+        done: null,
+        all: archivedList.length,
+      };
+    }
+    const scoped =
+      view === "horizon"
+        ? items.filter((it) => !it.parentId && it.horizon !== "archived")
+        : byHorizon(items, horizon);
     return {
-      total: active.length,
-      done: active.filter((it) => it.status === "done").length,
+      label: view === "horizon" ? "Horizon" : HORIZON_LABEL[horizon],
+      done: scoped.filter((it) => it.status === "done").length,
+      all: scoped.length,
     };
-  }, [items]);
+  }, [items, horizon, view, archived, archivedList]);
 
   const detailItem = items.find((x) => x.id === detailId) ?? null;
 
-  // A fixed transient notification, shared across the loading / detail / board
-  // returns so a rollback or end-of-day message shows wherever the user is.
+  // A fixed transient notification shown in the main column regardless of which
+  // state it's in, so a rollback or end-of-day message surfaces wherever the
+  // user is.
   const toastEl = toast ? (
     <div
       className={[
@@ -623,156 +638,140 @@ export function App() {
     </div>
   ) : null;
 
-  // Initial load (SPEC §8) — the `ipc` store starts empty and round-trips to
-  // main, so show a spinner until the first list() resolves.
-  if (loading) {
-    return (
-      <div className="grid h-screen place-items-center bg-white text-slate-400">
-        <span className="text-sm">Loading…</span>
+  // The board body (List / Kanban / Horizon / Archived), hosted inside the
+  // floating overlay (SPEC §5.10). Built every render but only mounted when the
+  // board+log composite is shown (not loading, not on a detail page).
+  const boardBody =
+    !archived && items.length === 0 ? (
+      // Empty store (a fresh `ipc` install starts with no items) — SPEC §8.
+      <div className="grid place-items-center py-16 text-slate-400">
+        <p className="text-sm">No tasks yet.</p>
       </div>
+    ) : archived ? (
+      <ArchivedView
+        items={archivedList}
+        onOpen={openDetail}
+        onRestore={restoreItem}
+      />
+    ) : view === "list" ? (
+      <ListView
+        items={boardItems}
+        expanded={expanded}
+        subStats={subStats}
+        subItems={subItems}
+        onToggleExpand={toggleExpand}
+        onOpen={openDetail}
+        onRename={renameItem}
+        onToggleDone={toggleDone}
+        onChangeStatus={changeStatus}
+        onChangeHorizon={changeHorizon}
+        onChangeSize={changeSize}
+        onToggleStar={toggleStar}
+        onDelete={deleteItem}
+        onArchive={archiveItem}
+        onReorder={reorder}
+      />
+    ) : view === "kanban" ? (
+      <KanbanView
+        items={boardItems}
+        subStats={subStats}
+        subItems={subItems}
+        onOpen={openDetail}
+        onChangeStatus={changeStatus}
+        onChangeSize={changeSize}
+        onToggleStar={toggleStar}
+        onMoveCard={moveCard}
+      />
+    ) : (
+      <HorizonView
+        items={boardItems}
+        subStats={subStats}
+        subItems={subItems}
+        onOpen={openDetail}
+        onChangeStatus={changeStatus}
+        onChangeSize={changeSize}
+        onToggleStar={toggleStar}
+        onToggleDone={toggleDone}
+        onMoveHorizon={moveHorizon}
+      />
     );
-  }
 
-  // Detail page --------------------------------------------------------------
-  if (detailId && detailItem) {
-    const parent = detailItem.parentId
+  const detailParent =
+    detailItem?.parentId != null
       ? (items.find((x) => x.id === detailItem.parentId) ?? null)
       : null;
-    return (
-      <div className="min-h-screen bg-white text-slate-800">
-        <DetailPage
-          item={detailItem}
-          parent={parent}
-          subItems={items.filter((x) => x.parentId === detailItem.id)}
-          onBack={backToBoard}
-          onOpen={openDetail}
-          onChangeStatus={changeStatus}
-          onChangeHorizon={changeHorizon}
-          onChangeSize={changeSize}
-          onToggleStar={toggleStar}
-          onRename={renameItem}
-          onToggleDone={toggleDone}
-          onDelete={deleteItem}
-          onAddTag={addTag}
-          onRemoveTag={removeTag}
-          onChangeDetail={changeDetail}
-          onChangeWiki={changeWiki}
-          onAddComment={addComment}
-          onRemoveComment={removeComment}
-          onArchive={archiveItem}
-          onRestore={restoreItem}
-          readOnly={detailItem.horizon === "archived"}
-        />
-        {toastEl}
-      </div>
-    );
-  }
 
-  // Board --------------------------------------------------------------------
-  // Two-pane shell (SPEC §5.10): the (collapsible) TODO board sits over the
-  // activity log. The composer is hosted by ActivityLog; the global hotkey
-  // focuses it via `composerRef`.
+  // Persistent two-column shell (SPEC §5.10): the icon rail is always present
+  // (loading, detail, and board states alike); only the main column swaps. The
+  // board+log composite is the activity log as the always-full-height base with
+  // the TODO board floating over its scroll region (the composer, hosted by
+  // ActivityLog, stays exposed; the global hotkey focuses it via `composerRef`).
   return (
-    <div className="flex h-screen flex-col bg-white text-slate-800">
-      <Toolbar
-        horizon={horizon}
-        onHorizon={selectHorizon}
-        view={view}
-        onView={changeView}
-        filters={filters}
-        onFilters={setFilters}
-        archived={archived}
-        onToggleArchived={() => setArchived((a) => !a)}
-        onEndOfDay={endOfDay}
-      />
-
-      {!boardCollapsed && (
-        <main className="min-h-0 flex-1 overflow-y-auto">
-          {!archived && items.length === 0 ? (
-            // Empty store (a fresh `ipc` install starts with no items) — SPEC §8.
-            <div className="grid h-full place-items-center text-slate-400">
-              <p className="text-sm">No tasks yet.</p>
-            </div>
-          ) : archived ? (
-            <ArchivedView
-              items={archivedList}
+    <div className="flex h-screen bg-white text-slate-800">
+      <Rail onHome={backToBoard} onEndOfDay={endOfDay} />
+      <main className="relative flex min-w-0 flex-1 flex-col">
+        {loading ? (
+          // Initial load (SPEC §8) — the `ipc` store starts empty and
+          // round-trips to main, so show a spinner until list() resolves.
+          <div className="grid h-full place-items-center text-slate-400">
+            <span className="text-sm">Loading…</span>
+          </div>
+        ) : detailId && detailItem ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <DetailPage
+              item={detailItem}
+              parent={detailParent}
+              subItems={items.filter((x) => x.parentId === detailItem.id)}
+              onBack={backToBoard}
               onOpen={openDetail}
-              onRestore={restoreItem}
-            />
-          ) : view === "list" ? (
-            <ListView
-              items={boardItems}
-              expanded={expanded}
-              subStats={subStats}
-              subItems={subItems}
-              onToggleExpand={toggleExpand}
-              onOpen={openDetail}
-              onRename={renameItem}
-              onToggleDone={toggleDone}
               onChangeStatus={changeStatus}
               onChangeHorizon={changeHorizon}
               onChangeSize={changeSize}
               onToggleStar={toggleStar}
-              onDelete={deleteItem}
-              onArchive={archiveItem}
-              onReorder={reorder}
-            />
-          ) : view === "kanban" ? (
-            <KanbanView
-              items={boardItems}
-              subStats={subStats}
-              subItems={subItems}
-              onOpen={openDetail}
-              onChangeStatus={changeStatus}
-              onChangeSize={changeSize}
-              onToggleStar={toggleStar}
-              onMoveCard={moveCard}
-            />
-          ) : (
-            <HorizonView
-              items={boardItems}
-              subStats={subStats}
-              subItems={subItems}
-              onOpen={openDetail}
-              onChangeStatus={changeStatus}
-              onChangeSize={changeSize}
-              onToggleStar={toggleStar}
+              onRename={renameItem}
               onToggleDone={toggleDone}
-              onMoveHorizon={moveHorizon}
+              onDelete={deleteItem}
+              onAddTag={addTag}
+              onRemoveTag={removeTag}
+              onChangeDetail={changeDetail}
+              onChangeWiki={changeWiki}
+              onAddComment={addComment}
+              onRemoveComment={removeComment}
+              onArchive={archiveItem}
+              onRestore={restoreItem}
+              readOnly={detailItem.horizon === "archived"}
             />
-          )}
-        </main>
-      )}
-
-      {/* Collapse handle for the TODO pane (SPEC §5.10): collapsed, the board
-          hides and the one-line summary stands in so the log gets full height. */}
-      <button
-        type="button"
-        onClick={() => setBoardCollapsed((c) => !c)}
-        aria-expanded={!boardCollapsed}
-        className="flex w-full items-center gap-2 border-slate-200 border-y bg-slate-50 px-4 py-1 text-slate-500 text-xs hover:bg-slate-100"
-      >
-        {boardCollapsed ? (
-          <ChevronRight size={14} />
+          </div>
         ) : (
-          <ChevronDown size={14} />
+          <ActivityLog
+            ref={composerRef}
+            timeline={timeline}
+            onOpenItem={openDetail}
+            onSend={onSend}
+            onEditLog={editNote}
+            onRemoveLog={removeNote}
+            overlay={
+              <BoardOverlay
+                horizon={horizon}
+                onHorizon={selectHorizon}
+                view={view}
+                onView={changeView}
+                filters={filters}
+                onFilters={setFilters}
+                archived={archived}
+                onToggleArchived={() => setArchived((a) => !a)}
+                collapsed={boardCollapsed}
+                onToggleCollapsed={() => setBoardCollapsed((c) => !c)}
+                summary={boardSummary}
+                maximized={view !== "list" || archived}
+              >
+                {boardBody}
+              </BoardOverlay>
+            }
+          />
         )}
-        <span className="font-medium">Tasks</span>
-        <span className="text-slate-400">
-          {boardSummary.total} item{boardSummary.total === 1 ? "" : "s"} ·{" "}
-          {boardSummary.done} done
-        </span>
-      </button>
-
-      <ActivityLog
-        ref={composerRef}
-        timeline={timeline}
-        onOpenItem={openDetail}
-        onSend={onSend}
-        onEditLog={editNote}
-        onRemoveLog={removeNote}
-      />
-      {toastEl}
+        {toastEl}
+      </main>
     </div>
   );
 }
