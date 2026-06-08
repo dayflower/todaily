@@ -86,12 +86,10 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
         </div>
 
         {/* Bottom activity-log pane: a fixed-height region reusing the Todo-mode
-            ActivityLog (timeline + pinned composer), mirroring MeetingPage's
-            comment pane. The composer ref is forwarded to it. */}
+            ActivityLog (timeline + pinned composer, which renders its own
+            "Activity" header), mirroring MeetingPage's comment pane. The composer
+            ref is forwarded to it. */}
         <section className="flex h-[35vh] shrink-0 flex-col border-t border-slate-200">
-          <header className="shrink-0 bg-slate-50 px-4 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Activity
-          </header>
           <ActivityLog
             ref={composerRef}
             timeline={timeline}
