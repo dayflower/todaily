@@ -15,8 +15,8 @@ async function openService(): Promise<{ service: TodoService; path: string }> {
 
 const newItem = (over: Partial<NewItem> = {}): NewItem => ({
   title: "New",
-  detail: "",
-  wiki: "",
+  description: "",
+  notes: "",
   comments: [],
   status: "inbox",
   horizon: "today",

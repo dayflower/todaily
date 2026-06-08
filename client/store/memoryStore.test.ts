@@ -6,8 +6,8 @@ function makeSeed(): Item[] {
   const base = (over: Partial<Item>): Item => ({
     id: "x",
     title: "T",
-    detail: "",
-    wiki: "",
+    description: "",
+    notes: "",
     comments: [],
     status: "inbox",
     horizon: "today",
@@ -31,8 +31,8 @@ function makeSeed(): Item[] {
 
 const newItem = (over: Partial<NewItem> = {}): NewItem => ({
   title: "New",
-  detail: "",
-  wiki: "",
+  description: "",
+  notes: "",
   comments: [],
   status: "inbox",
   horizon: "today",

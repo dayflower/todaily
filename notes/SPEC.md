@@ -8,7 +8,7 @@ kanban) plus a full-page detail view. The main window is a Slack-style shell —
 an icon rail plus an activity-log base with the TODO board floating over it as a
 collapsible overlay; see §5.10. A standalone Wiki — named pages linked by
 `[[Name]]` from any Markdown editor — is now built (§6.7); each item also keeps
-its own `wiki` field for task-scoped long-form notes (§3.1).
+its own `notes` field for task-scoped long-form content (§3.1).
 
 This document is the implementation spec. The current code under
 [client/mock/](../client/) is a **throwaway UX prototype** with in-memory dummy
@@ -96,8 +96,8 @@ Markdown file at end-of-day (§8).
 | ------------ | -------------------------------------- | ------------------------------------------------------------ |
 | `id`         | string (hqid7)                         | Generated client-side via `client/lib/hqid7.ts` `newString()` — UUIDv7 as a 23-char sortable Base58 string. |
 | `title`      | string                                 | Required, non-empty.                                         |
-| `detail`     | string (Markdown)                      | Free-form; holds "done when" / acceptance criteria, etc. Edited via a **Lexical** (markdown) editor — see §5.5. |
-| `wiki`       | string (Markdown)                      | Long-form notes. Lexical (markdown) editor.                  |
+| `description` | string (Markdown)                      | Supplementary info shown under the title, like a subtitle. Edited via a **Lexical** (markdown) editor — see §5.5. |
+| `notes`      | string (Markdown)                      | The item's long-form body. Lexical (markdown) editor.        |
 | `comments`   | `Comment[]`                            | Threaded notes; each body is Markdown (Lexical). See §3.6.   |
 | `status`     | `Status`                               | See §3.2. Default `inbox`.                                   |
 | `horizon`    | `Horizon`                              | See §3.3. Default `today`.                                   |
@@ -110,8 +110,8 @@ Markdown file at end-of-day (§8).
 | `createdAt`  | ISO 8601 string                        |                                                              |
 | `updatedAt`  | ISO 8601 string                        | Touched on every field change.                               |
 
-`wiki` and `comments` are **separate** from `detail`. All three are edited with
-the same Lexical Markdown editor (§5.5); persistence in §6.6.
+`notes` and `comments` are **separate** from `description`. All three are edited
+with the same Lexical Markdown editor (§5.5); persistence in §6.6.
 
 ### 3.6 `Comment`
 
@@ -211,7 +211,7 @@ curated-only.)
   - `item.archived` — when an `update` moves an item to the `archived` horizon
     (`"Archived '<title>'"`; `archivedAt` is a derived stamp, not separately logged).
   - `meeting.done` — the first time a meeting is completed (§3.8).
-- **No full-field audit.** No per-field diffing; no `title` / `detail` / `size` /
+- **No full-field audit.** No per-field diffing; no `title` / `description` / `size` /
   `starred` / `parentId` / tag events; no per-item audit read API (removed from
   `TodoStore` — §4.1). The factory is `curatedSystemEntries(prev, next, at)` (plus
   `meetingDoneEntry`) in `client/domain/events.ts`.
@@ -307,7 +307,7 @@ to `""`.
 - Surfaced as the **Daily notes view** (§5.12), a full-page document (like the
   Meeting notes page, §5.11) that takes over the main column in Notes mode,
   toggled from the Rail (§5.1). It is distinct from `Meeting.notes` (§3.8,
-  per-meeting) and an item's `wiki` / `detail` (§3.1).
+  per-meeting) and an item's `notes` / `description` (§3.1).
 
 ---
 
@@ -469,8 +469,8 @@ Row anatomy, left → right:
 ```
 
 - **grip** (lucide `GripVertical`): drag handle, top-level rows only.
-- **chevron**: expand/collapse; present when the item has detail or children.
-  Expanding shows the `detail` text inline **and** the sub-todos. Collapsed by
+- **chevron**: expand/collapse; present when the item has a description or children.
+  Expanding shows the `description` text inline **and** the sub-todos. Collapsed by
   default.
 - **star**: click toggles `starred`.
 - **checkbox**: quick done toggle.
@@ -518,10 +518,15 @@ Row anatomy, left → right:
 
 - Route: `#/item/:id` (hash routing — chosen so the **GitHub Pages** demo works
   with no server rewrites; browser back/forward works).
-- Shows & edits: star, title, **Status** pill, **Horizon** selector, **Size**
-  pill, **Tags** (add via Enter, remove via ×), **Details**, and **Sub-todos**
-  (each navigable, with its own status pill).
-- **Details, Wiki, Comments all use a real Lexical editor.** The author's
+- **Layout mirrors the Meeting notes page (§5.11):** a fixed header bar (back +
+  a "Todo" label), then a fixed title band (star, title, the supplementary
+  **description** as a borderless muted subtitle, **Status** pill, **Horizon**
+  selector, **Size** pill, **Tags**), then a single scrolling body, then a
+  pinned comment pane. Only the body scrolls.
+- **Body:** the **Subitems** list (each navigable, with its own status pill),
+  a horizontal divider, then the **Notes** as a borderless, document-style
+  long-form editor with no heading.
+- **Description, Notes, Comments all use a real Lexical editor.** The author's
   `etude-lexical-markdown` is **vendored** under
   `client/lib/lexical-markdown/` (its `src/`, tests omitted; MIT — see that
   dir's `LICENSE` / `VENDOR.md`), built on the official `@lexical/*` packages.
@@ -577,8 +582,8 @@ Reached via the Archived toggle in the toolbar (§5.1), not the horizon tabs.
   `tags` are **not** shown in the list (they stay in the item's file and are
   visible on the read-only detail page). Ordered by `archivedAt`, newest first.
 - **Detail is reachable but read-only.** The `open ↗` affordance still navigates
-  to `#/item/:id`; the detail page renders read-only (view title / details /
-  wiki / comments / sub-todos, no editing) so the user can review an archived
+  to `#/item/:id`; the detail page renders read-only (view title / description /
+  notes / comments / subitems, no editing) so the user can review an archived
   item's notes without un-archiving it.
 - **Restore** is the one mutation available: a control per row (and on the
   read-only detail page) returns the item to the active board as `status = inbox`,
@@ -666,8 +671,8 @@ serialized Markdown, not raw keystrokes, because the Lexical editor turns
 - **Nested content under a checkbox:**
   - a nested **checkbox** → a **sub-item** (`parentId`). The single-level rule
     (§3.4) caps depth: anything deeper than one level is **flattened into the
-    sub-item's `detail`.**
-  - nested **non-checkbox** lines → appended to that item's **`wiki`** (default).
+    sub-item's `description`.**
+  - nested **non-checkbox** lines → appended to that item's **`notes`** (default).
 - **Mixed message.** If a message has top-level checkboxes AND top-level prose
   (prose that is not a child of any checkbox), the prose is posted as **one
   separate `LogEntry`** — so a single message can yield N items *and* one note.
@@ -795,7 +800,7 @@ serializer):
 <root>/
   todo/YYYYMM/<YYYYMMDD> <slug>.md     # one file per item (active + archived):
                                        #   frontmatter (id = source of truth) +
-                                       #   detail / wiki / comments sections
+                                       #   description / notes / comments sections
   todo/archived.md                     # index of archived items (link + archivedAt
                                        #   + title); item bodies stay in their files
   meeting/YYYYMM/<YYYYMMDD> <slug>.md  # one file per meeting (§3.8): frontmatter
@@ -948,8 +953,10 @@ The static GitHub Pages demo keeps the **same blob** (§6.2) under a namespaced
 
 ### 6.6 Lexical rich text (implemented)
 
-- `detail` and `wiki` are **Markdown strings** edited with `MarkdownEditor`
+- `description` and `notes` are **Markdown strings** edited with `MarkdownEditor`
   (Lexical round-trips Markdown, so storage stays plain text — no Lexical JSON).
+  On disk they are the `## Description` / `## Notes` sections of each item file
+  (legacy `## Detail` / `## Wiki` headers are still read).
 - Comments: stored **inline** on each item (`item.comments[]`), each `body` a
   Markdown string.
 - The editor is the author's `etude-lexical-markdown`, **vendored** under
@@ -960,11 +967,11 @@ The static GitHub Pages demo keeps the **same blob** (§6.2) under a namespaced
 
 ### 6.7 Standalone Wiki + `[[wikilink]]` (implemented)
 
-Named long-form pages, distinct from each item's `wiki` field: global, not
+Named long-form pages, distinct from each item's `notes` field: global, not
 attached to any task. See PLAN-WIKILINK.ja.md for the decision record.
 
-- **`[[Name]]` syntax** is recognized in **every** Markdown editor (detail,
-  item-wiki, composer, read-only notes). `[[Name|alias]]` is also accepted
+- **`[[Name]]` syntax** is recognized in **every** Markdown editor (description,
+  item-notes, composer, read-only notes). `[[Name|alias]]` is also accepted
   (target = the part before `|`, matching the daily-log export's `[[stem|title]]`
   shape). Clicking a wikilink navigates to `#/wiki/<name>`; a page that doesn't
   exist yet opens empty and is created on first edit (Obsidian-style). No input

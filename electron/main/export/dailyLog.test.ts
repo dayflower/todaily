@@ -55,8 +55,8 @@ const sys = (over: Partial<SystemLogEntry> = {}): LogEntry => ({
 const item = (over: Partial<Item> = {}): Item => ({
   id: "i1",
   title: "Buy milk",
-  detail: "",
-  wiki: "",
+  description: "",
+  notes: "",
   comments: [],
   status: "inbox",
   horizon: "today",

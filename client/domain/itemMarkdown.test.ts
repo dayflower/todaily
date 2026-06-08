@@ -6,8 +6,8 @@ function makeItem(over: Partial<Item> = {}): Item {
   return {
     id: "abc123",
     title: "Do the hard work",
-    detail: "Some detail",
-    wiki: "Some wiki",
+    description: "Some description",
+    notes: "Some notes",
     comments: [],
     status: "doing",
     horizon: "today",
@@ -42,12 +42,12 @@ describe("serializeItem / parseItem round-trip", () => {
     roundTrips(makeItem());
   });
 
-  test("empty detail and wiki", () => {
-    roundTrips(makeItem({ detail: "", wiki: "" }));
+  test("empty description and notes", () => {
+    roundTrips(makeItem({ description: "", notes: "" }));
   });
 
-  test("multi-line detail", () => {
-    roundTrips(makeItem({ detail: "line one\nline two\n\nline four" }));
+  test("multi-line description", () => {
+    roundTrips(makeItem({ description: "line one\nline two\n\nline four" }));
   });
 
   test("size: null", () => {
@@ -130,8 +130,19 @@ describe("serializeItem output shape", () => {
     expect(md).toContain("tags: [foo, bar]");
     expect(md).toContain("parentId: null");
     expect(md).toContain("size: M");
-    expect(md).toContain("## Detail");
-    expect(md).toContain("## Wiki");
+    expect(md).toContain("## Description");
+    expect(md).toContain("## Notes");
     expect(md).toContain("## Comments");
+  });
+});
+
+describe("parseItem reads legacy headers", () => {
+  test("`## Detail` / `## Wiki` map to description / notes", () => {
+    const legacy = serializeItem(makeItem())
+      .replace("## Description", "## Detail")
+      .replace("## Notes", "## Wiki");
+    const parsed = parseItem(legacy);
+    expect(parsed.description).toBe("Some description");
+    expect(parsed.notes).toBe("Some notes");
   });
 });

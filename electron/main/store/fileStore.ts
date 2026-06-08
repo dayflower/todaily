@@ -25,7 +25,10 @@ import { atomicWrite } from "./atomicWrite";
 // notes, not a wiki link) and adds a `tags[]` field — both shape-only changes
 // on `meetings[]`. Schema 7 (PLAN-DAILY-NOTES) adds the day-scoped, free-form
 // `notes` string (the daily-notes document) — a shape-only backfill of `""`.
-export const CURRENT_SCHEMA = 7 as const;
+// Schema 8 renames the per-item long-form fields — `detail`/`appendix` →
+// `description` and `wiki` → `notes` — normalized on load by `migrateItems`
+// (the old keys lingered in `items[]` since item fields weren't versioned before).
+export const CURRENT_SCHEMA = 8 as const;
 
 // The on-disk shape (SPEC §6.2). `schema` is the migration version. `logs`
 // (schema 5) is the unified activity-log union (user + system entries) and
@@ -84,6 +87,26 @@ function tagLogs(raw: unknown): LogEntry[] {
 // through untouched) and falls back to `wiki` (then ""). Day-scoped meetings
 // rarely outlive a day, but this preserves any in-flight notes/tags across the
 // upgrade rather than dropping them.
+// Bring items up to the schema-8 field names. The per-item long-form fields were
+// renamed `detail` → `appendix` → `description` and `wiki` → `notes`, but those
+// renames weren't versioned, so a persisted `items[]` can carry any historical
+// spelling (even at the current schema). Prefer the current key, fall back through
+// the older spellings, and drop the dead keys. Idempotent — a current-shape item
+// passes through unchanged. Without this, the renderer reads `item.description`
+// as `undefined` and crashes on `.trim()`.
+function migrateItems(raw: unknown): Item[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((entry) => {
+    const { detail, appendix, description, wiki, notes, ...rest } =
+      entry as Record<string, unknown>;
+    return {
+      ...rest,
+      description: (description ?? appendix ?? detail ?? "") as string,
+      notes: (notes ?? wiki ?? "") as string,
+    } as Item;
+  });
+}
+
 function migrateMeetings(raw: unknown): Meeting[] {
   if (!Array.isArray(raw)) return [];
   return raw.map((entry) => {
@@ -122,7 +145,7 @@ function migrate(
       // bumps it the rest of the way to CURRENT_SCHEMA).
       return {
         schema: 2,
-        items: blob.items ?? [],
+        items: migrateItems(blob.items),
         logs: [],
         meetings: [],
         notes: "",
@@ -130,53 +153,41 @@ function migrate(
     case 2:
       return {
         schema: 2,
-        items: blob.items ?? [],
+        items: migrateItems(blob.items),
         logs: tagLogs(blob.logs),
         meetings: [],
         notes: "",
       };
     case 3:
     case 4:
-      // Schema 3/4 → CURRENT: a schema-≥3 file already had its archived items
-      // relocated out, so no vault is needed. This is the union jump: tag every
-      // existing `logs[]` entry as `kind: "user"`, drop the old `events[]`,
-      // backfill the day-scoped `meetings[]`, and bring each meeting to the
-      // schema-6 shape (`wiki` → `notes`, backfill `tags`). Bumps straight to the
-      // current schema (the relocation guard in `TodoService` then short-circuits).
-      return {
-        schema: CURRENT_SCHEMA,
-        items: blob.items ?? [],
-        logs: tagLogs(blob.logs),
-        meetings: migrateMeetings(blob.meetings),
-        notes: blob.notes ?? "",
-      };
     case 5:
-      // Schema 5 → 6 (shape only): rename each meeting's `wiki` key to `notes`
-      // and backfill `tags`. (Continues to 7 here — daily `notes` backfilled.)
-      return {
-        schema: CURRENT_SCHEMA,
-        items: blob.items ?? [],
-        logs: tagLogs(blob.logs),
-        meetings: migrateMeetings(blob.meetings),
-        notes: blob.notes ?? "",
-      };
     case 6:
-      // Schema 6 → 7 (shape only): backfill the day-scoped daily-notes document.
+    case 7:
+      // Schema 3–7 → CURRENT: a schema-≥3 file already had its archived items
+      // relocated out, so no vault is needed. Tag every existing `logs[]` entry
+      // as `kind: "user"`, drop the old `events[]`, backfill the day-scoped
+      // `meetings[]` and bring each meeting to the schema-6 shape (`wiki` →
+      // `notes`, backfill `tags`), backfill the daily `notes` document (schema 7),
+      // and normalize each item's long-form fields to the schema-8 names
+      // (`detail`/`appendix` → `description`, `wiki` → `notes`). Bumps straight to
+      // the current schema (the relocation guard in `TodoService` short-circuits).
       return {
         schema: CURRENT_SCHEMA,
-        items: blob.items ?? [],
+        items: migrateItems(blob.items),
         logs: tagLogs(blob.logs),
         meetings: migrateMeetings(blob.meetings),
         notes: blob.notes ?? "",
       };
     case CURRENT_SCHEMA:
-      // Normalize meetings even at the current schema: `migrateMeetings` is
-      // idempotent and backfills any missing `notes` / `tags`, so a file written
-      // at an *earlier shape* of the same schema version (e.g. schema 6 before
-      // `tags` was added) still loads with the full Meeting shape. The daily
-      // `notes` is likewise defaulted in case it is absent.
+      // Normalize items + meetings even at the current schema: `migrateItems` /
+      // `migrateMeetings` are idempotent and backfill any missing fields, so a
+      // file written at an *earlier shape* of the same schema version (e.g. an
+      // item still carrying the old `detail`/`wiki` keys, or a meeting before
+      // `tags` was added) still loads with the full shape. The daily `notes` is
+      // likewise defaulted in case it is absent.
       return {
         ...(blob as PersistedBlob),
+        items: migrateItems(blob.items),
         meetings: migrateMeetings(blob.meetings),
         notes: blob.notes ?? "",
       };

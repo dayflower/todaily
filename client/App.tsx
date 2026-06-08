@@ -517,13 +517,13 @@ export function App() {
     [items, patch],
   );
 
-  const changeDetail = useCallback(
-    (id: string, detail: string) => patch(id, { detail }),
+  const changeDescription = useCallback(
+    (id: string, description: string) => patch(id, { description }),
     [patch],
   );
 
-  const changeWiki = useCallback(
-    (id: string, wiki: string) => patch(id, { wiki }),
+  const changeNotes = useCallback(
+    (id: string, notes: string) => patch(id, { notes }),
     [patch],
   );
 
@@ -710,8 +710,8 @@ export function App() {
       const draftOf = (
         over: Partial<NewItem> & { title: string; status: Status },
       ): NewItem => ({
-        detail: "",
-        wiki: "",
+        description: "",
+        notes: "",
         comments: [],
         horizon: "today",
         archivedAt: null,
@@ -729,7 +729,7 @@ export function App() {
               title: item.title,
               status: item.status,
               tags: item.tags,
-              wiki: item.wiki,
+              notes: item.notes,
             }),
           );
           for (const child of item.children) {
@@ -738,7 +738,7 @@ export function App() {
                 title: child.title,
                 status: child.status,
                 tags: child.tags,
-                detail: child.detail,
+                description: child.description,
                 parentId: created.id,
               }),
             );
@@ -1097,8 +1097,8 @@ export function App() {
               onDelete={deleteItem}
               onAddTag={addTag}
               onRemoveTag={removeTag}
-              onChangeDetail={changeDetail}
-              onChangeWiki={changeWiki}
+              onChangeDescription={changeDescription}
+              onChangeNotes={changeNotes}
               onAddComment={addComment}
               onRemoveComment={removeComment}
               onRestore={restoreItem}

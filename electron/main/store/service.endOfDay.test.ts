@@ -20,8 +20,8 @@ async function openService(): Promise<{ service: TodoService; vault: Vault }> {
 
 const newItem = (over: Partial<NewItem> = {}): NewItem => ({
   title: "New",
-  detail: "",
-  wiki: "",
+  description: "",
+  notes: "",
   comments: [],
   status: "inbox",
   horizon: "today",

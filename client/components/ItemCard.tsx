@@ -47,9 +47,11 @@ export function ItemCard({
     item.status === "waiting"
       ? daysSince(item.waitingSince ?? item.updatedAt)
       : 0;
-  const hasDetail = item.detail.trim() !== "";
+  const hasDetail = item.description.trim() !== "";
 
-  const detailHover = useHoverPopover(<DetailPreview text={item.detail} />);
+  const detailHover = useHoverPopover(
+    <DetailPreview text={item.description} />,
+  );
   const subHover = useHoverPopover(<SubItemList items={subItems ?? []} />);
 
   return (

@@ -8,8 +8,8 @@ function makeItem(overrides: Partial<Item> = {}): Item {
   return {
     id: "i1",
     title: "Title",
-    detail: "Detail",
-    wiki: "",
+    description: "Detail",
+    notes: "",
     comments: [],
     status: "inbox",
     horizon: "today",
@@ -74,12 +74,12 @@ describe("curatedSystemEntries", () => {
     const prev = makeItem();
     const next = makeItem({
       title: "Renamed",
-      detail: "changed",
+      description: "changed",
       starred: true,
       size: "L",
       tags: ["work", "design"],
       parentId: "p1",
-      wiki: "changed",
+      notes: "changed",
       comments: [{ id: "c1", body: "x", createdAt: AT }],
       updatedAt: "2026-06-07T00:00:00+09:00",
     });

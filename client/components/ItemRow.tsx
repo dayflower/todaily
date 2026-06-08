@@ -85,13 +85,15 @@ export function ItemRow({
     item.status === "waiting"
       ? daysSince(item.waitingSince ?? item.updatedAt)
       : 0;
-  const hasDetail = item.detail.trim() !== "";
+  const hasDetail = item.description.trim() !== "";
 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(item.title);
 
   const titleHover = useHoverPopover(item.title, { whenTruncated: true });
-  const detailHover = useHoverPopover(<DetailPreview text={item.detail} />);
+  const detailHover = useHoverPopover(
+    <DetailPreview text={item.description} />,
+  );
   const subHover = useHoverPopover(<SubItemList items={subItems ?? []} />);
 
   const startEdit = () => {

@@ -84,33 +84,33 @@ describe("parseMessage", () => {
       expect(r.items).toHaveLength(1);
       expect(r.items[0].title).toBe("parent");
       expect(r.items[0].children).toEqual([
-        { title: "child", status: "done", tags: [], detail: "" },
+        { title: "child", status: "done", tags: [], description: "" },
       ]);
     });
 
-    test("depth-3 checkbox is flattened into the sub-item detail", () => {
+    test("depth-3 checkbox is flattened into the sub-item description", () => {
       const r = parseMessage(
         "- [ ] parent\n    - [ ] child\n        - [ ] grandchild",
       );
       expect(r.items[0].children).toHaveLength(1);
       expect(r.items[0].children[0]).toMatchObject({
         title: "child",
-        detail: "grandchild",
+        description: "grandchild",
       });
     });
 
-    test("nested non-checkbox prose → item wiki", () => {
+    test("nested non-checkbox prose → item notes", () => {
       const r = parseMessage("- [ ] parent\n    some notes\n    more notes");
       expect(r.items[0].children).toEqual([]);
-      expect(r.items[0].wiki).toBe("some notes\nmore notes");
+      expect(r.items[0].notes).toBe("some notes\nmore notes");
     });
 
-    test("deeper non-checkbox prose → current sub-item detail", () => {
+    test("deeper non-checkbox prose → current sub-item description", () => {
       const r = parseMessage(
         "- [ ] parent\n    - [ ] child\n        detail line",
       );
-      expect(r.items[0].children[0].detail).toBe("detail line");
-      expect(r.items[0].wiki).toBe("");
+      expect(r.items[0].children[0].description).toBe("detail line");
+      expect(r.items[0].notes).toBe("");
     });
 
     test("mixed message → N items AND one note", () => {
@@ -155,7 +155,7 @@ describe("parseMessage", () => {
     test("nested no-space checkbox → sub-item", () => {
       const r = parseMessage("- [ ] parent\n    -[x] child");
       expect(r.items[0].children).toEqual([
-        { title: "child", status: "done", tags: [], detail: "" },
+        { title: "child", status: "done", tags: [], description: "" },
       ]);
     });
   });

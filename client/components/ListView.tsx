@@ -119,7 +119,8 @@ export function ListView({
           <div className="space-y-0.5">
             {tree.map((node) => {
               const isExpanded = expanded.has(node.item.id);
-              const expandable = node.children.length > 0 || !!node.item.detail;
+              const expandable =
+                node.children.length > 0 || !!node.item.description;
               return (
                 <div key={node.item.id}>
                   <SortableRow
@@ -134,10 +135,10 @@ export function ListView({
 
                   {isExpanded && (
                     <div className="mb-1">
-                      {node.item.detail &&
+                      {node.item.description &&
                         (() => {
                           const { firstLine, hasMore } = detailFirstLine(
-                            node.item.detail,
+                            node.item.description,
                           );
                           return (
                             <p className="ml-[5.5rem] mr-2 mb-1 whitespace-pre-wrap rounded bg-slate-50 px-3 py-2 text-xs text-slate-500">

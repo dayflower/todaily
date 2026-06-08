@@ -141,7 +141,7 @@ function parseComments(section: string): Comment[] {
 
 // Trim the framing blank lines a section is wrapped in (leading newlines after
 // the header, trailing whitespace before the next), leaving the content. Edge
-// whitespace inside detail/wiki is not preserved (documented lossiness).
+// whitespace inside description/notes is not preserved (documented lossiness).
 function trimSection(text: string): string {
   return text.replace(/^\n+/, "").replace(/\s+$/, "");
 }
@@ -171,13 +171,13 @@ export function serializeItem(item: Item): string {
   return [
     frontmatter,
     "",
-    "## Detail",
+    "## Description",
     "",
-    item.detail,
+    item.description,
     "",
-    "## Wiki",
+    "## Notes",
     "",
-    item.wiki,
+    item.notes,
     "",
     "## Comments",
     "",
@@ -218,8 +218,11 @@ export function parseItem(md: string): Item {
     if (currentHeader) sections[currentHeader] = buffer.join("\n");
     buffer = [];
   };
+  // `Detail` / `Wiki` are the pre-rename header spellings — still read so older
+  // vault files round-trip; serializeItem now emits `Description` / `Notes` (the
+  // next save rewrites the file to the new headers).
   for (const line of body.split("\n")) {
-    const h = /^## (Detail|Wiki|Comments)$/.exec(line);
+    const h = /^## (Description|Detail|Notes|Wiki|Comments)$/.exec(line);
     if (h) {
       commit();
       currentHeader = h[1];
@@ -232,8 +235,8 @@ export function parseItem(md: string): Item {
   return {
     id: need("id"),
     title: decodeString(need("title")),
-    detail: trimSection(sections.Detail ?? ""),
-    wiki: trimSection(sections.Wiki ?? ""),
+    description: trimSection(sections.Description ?? sections.Detail ?? ""),
+    notes: trimSection(sections.Notes ?? sections.Wiki ?? ""),
     comments: parseComments(trimSection(sections.Comments ?? "")),
     status: decodeString(need("status")) as Status,
     horizon: decodeString(need("horizon")) as Horizon,

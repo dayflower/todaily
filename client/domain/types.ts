@@ -30,8 +30,8 @@ export interface Comment {
 export interface Item {
   id: string;
   title: string;
-  detail: string; // Markdown (Lexical-edited)
-  wiki: string; // Markdown (Lexical-edited)
+  description: string; // Markdown (Lexical-edited) — supplementary info shown under the title
+  notes: string; // Markdown (Lexical-edited) — the item's long-form body
   comments: Comment[];
   status: Status;
   horizon: Horizon;

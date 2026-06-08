@@ -47,8 +47,8 @@ interface Props {
   onDelete: (id: string) => void;
   onAddTag: (id: string, tag: string) => void;
   onRemoveTag: (id: string, tag: string) => void;
-  onChangeDetail: (id: string, md: string) => void;
-  onChangeWiki: (id: string, md: string) => void;
+  onChangeDescription: (id: string, md: string) => void;
+  onChangeNotes: (id: string, md: string) => void;
   onAddComment: (id: string, body: string) => void;
   onRemoveComment: (id: string, commentId: string) => void;
   // Restore brings an archived item back to the active board (PLAN-FILE-STORAGE
@@ -58,8 +58,9 @@ interface Props {
   readOnly?: boolean;
 }
 
-// Full-page detail view. Details / Wiki / Comments are real Lexical editors
-// (Markdown round-trip) via MarkdownEditor.
+// Full-page detail view (mirrors MeetingPage's fixed-header / scrolling-body /
+// pinned-comments layout). The description, Notes, and Comments are real Lexical
+// editors (Markdown round-trip) via MarkdownEditor.
 export function DetailPage({
   item,
   parent,
@@ -75,8 +76,8 @@ export function DetailPage({
   onDelete,
   onAddTag,
   onRemoveTag,
-  onChangeDetail,
-  onChangeWiki,
+  onChangeDescription,
+  onChangeNotes,
   onAddComment,
   onRemoveComment,
   onRestore,
@@ -102,28 +103,35 @@ export function DetailPage({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Top pane: meta, details, sub-todos, and wiki — scrolls independently
-          of the comment pane below. */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 space-y-6">
-        <div className="flex items-center justify-between gap-3">
+      {/* Fixed header bar (mirrors MeetingPage): back + splitter + label, with
+          the Restore action right-aligned for archived items. Doesn't scroll. */}
+      <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-6 py-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="flex cursor-pointer items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
+        >
+          <ArrowLeft size={16} /> Back
+        </button>
+        <span className="h-4 w-px bg-slate-300" />
+        <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+          Todo
+        </span>
+        {readOnly && (
           <button
             type="button"
-            onClick={onBack}
-            className="flex cursor-pointer items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
+            onClick={() => onRestore(item.id)}
+            className="ml-auto flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-3 py-1 text-sm text-white hover:bg-primary-700"
           >
-            <ArrowLeft size={16} /> Back to list
+            <RotateCcw size={14} /> Restore
           </button>
-          {readOnly && (
-            <button
-              type="button"
-              onClick={() => onRestore(item.id)}
-              className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-3 py-1 text-sm text-white hover:bg-primary-700"
-            >
-              <RotateCcw size={14} /> Restore
-            </button>
-          )}
-        </div>
+        )}
+      </div>
 
+      {/* Fixed title band: breadcrumb, star + title, meta, the supplementary
+          description, the status/horizon/size controls, and tags — all stay put
+          with the header while the body below scrolls. */}
+      <div className="shrink-0 space-y-3 border-b border-slate-200 px-6 pt-5 pb-4">
         {readOnly && (
           <div className="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-500">
             <Archive size={14} className="shrink-0" />
@@ -169,12 +177,25 @@ export function DetailPage({
           <h1 className="flex-1 text-2xl font-semibold text-slate-800">
             {item.title}
           </h1>
+          <span className="shrink-0 pt-2 text-xs text-slate-400">
+            Created {formatDate(item.createdAt)} · Updated{" "}
+            {formatDate(item.updatedAt)}
+          </span>
         </div>
 
-        <div className="text-right text-xs text-slate-400">
-          Created {formatDate(item.createdAt)} · Updated{" "}
-          {formatDate(item.updatedAt)}
-        </div>
+        {/* Description: supplementary info shown like a subtitle right under the
+            title (borderless, muted) — not a labelled section. */}
+        <MarkdownEditor
+          key={`description-${item.id}`}
+          value={item.description}
+          editable={!readOnly}
+          onChange={(md) => onChangeDescription(item.id, md)}
+          placeholder="Add a description…"
+          minHeight="1.25rem"
+          maxHeight="3.75rem"
+          bordered={false}
+          textClassName="text-sm text-slate-500"
+        />
 
         {/* controls */}
         <div className="flex flex-wrap items-center gap-3">
@@ -240,66 +261,52 @@ export function DetailPage({
         </div>
 
         {/* tags */}
-        <section>
-          <h2 className="text-xs font-semibold uppercase text-slate-400 mb-1">
-            Tags
-          </h2>
-          <div className="flex flex-wrap items-center gap-2">
-            {item.tags.length === 0 && readOnly && (
-              <span className="text-sm text-slate-400">None</span>
-            )}
-            {item.tags.map((t) => (
-              <span
-                key={t}
-                className="flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-sm text-slate-600"
-              >
-                #{t}
-                {!readOnly && (
-                  <button
-                    type="button"
-                    onClick={() => onRemoveTag(item.id, t)}
-                    className="cursor-pointer text-slate-400 hover:text-slate-600"
-                    aria-label={`remove ${t}`}
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-              </span>
-            ))}
-            {!readOnly && (
-              <input
-                spellCheck={false}
-                value={tagDraft}
-                onChange={(e) => setTagDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") commitTag();
-                }}
-                onBlur={commitTag}
-                placeholder="Add tag…"
-                className="w-28 rounded border border-slate-200 px-2 py-0.5 text-sm focus:border-primary-300 focus:outline-none"
-              />
-            )}
-          </div>
-        </section>
+        <div className="flex flex-wrap items-center gap-2">
+          {item.tags.length === 0 && readOnly && (
+            <span className="text-sm text-slate-400">No tags</span>
+          )}
+          {item.tags.map((t) => (
+            <span
+              key={t}
+              className="flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-sm text-slate-600"
+            >
+              #{t}
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => onRemoveTag(item.id, t)}
+                  className="cursor-pointer text-slate-400 hover:text-slate-600"
+                  aria-label={`remove ${t}`}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </span>
+          ))}
+          {!readOnly && (
+            <input
+              spellCheck={false}
+              value={tagDraft}
+              onChange={(e) => setTagDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commitTag();
+              }}
+              onBlur={commitTag}
+              placeholder="Add tag…"
+              className="w-28 rounded border border-slate-200 px-2 py-0.5 text-sm focus:border-primary-300 focus:outline-none"
+            />
+          )}
+        </div>
+      </div>
 
+      {/* Scrolling body: the Subitems list, a divider, then the Notes as a
+          borderless, document-style long-form body with no heading (mirrors the
+          MeetingPage notes body). Only this region scrolls, between the fixed
+          title band and the comment pane. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
         <section>
           <h2 className="text-xs font-semibold uppercase text-slate-400 mb-1">
-            Details
-          </h2>
-          <MarkdownEditor
-            key={`detail-${item.id}`}
-            value={item.detail}
-            editable={!readOnly}
-            onChange={(md) => onChangeDetail(item.id, md)}
-            placeholder="Write details…"
-            minHeight="1.25rem"
-            maxHeight="3.75rem"
-          />
-        </section>
-
-        <section>
-          <h2 className="text-xs font-semibold uppercase text-slate-400 mb-1">
-            Sub-todos
+            Subitems
           </h2>
           {subItems.length === 0 ? (
             <p className="text-sm text-slate-400">None</p>
@@ -354,19 +361,22 @@ export function DetailPage({
           )}
         </section>
 
-        <section>
-          <h2 className="text-xs font-semibold uppercase text-slate-400 mb-1">
-            Wiki
-          </h2>
-          <MarkdownEditor
-            key={`wiki-${item.id}`}
-            value={item.wiki}
-            editable={!readOnly}
-            onChange={(md) => onChangeWiki(item.id, md)}
-            placeholder="Write wiki…"
-            minHeight="8rem"
-          />
-        </section>
+        {/* Divider between the Subitems list and the Notes body — stands in for
+            a "Notes" heading the user didn't want. */}
+        <hr className="my-5 border-slate-200" />
+
+        {/* Notes: the borderless, document-style long-form body (like the
+            MeetingPage notes), headingless. */}
+        <MarkdownEditor
+          key={`notes-${item.id}`}
+          value={item.notes}
+          editable={!readOnly}
+          onChange={(md) => onChangeNotes(item.id, md)}
+          placeholder="Write notes…"
+          minHeight="8rem"
+          bordered={false}
+          textClassName="text-base text-slate-700"
+        />
       </div>
 
       {/* Bottom comment pane: a fixed-height (~30vh) activity-log-style region

@@ -30,7 +30,7 @@ export interface ParsedChild {
   title: string;
   status: Status;
   tags: string[]; // `#tag` tokens lifted out of the title
-  detail: string; // Markdown; deeper-than-one-level lines flattened here (§3.4)
+  description: string; // Markdown; deeper-than-one-level lines flattened here (§3.4)
 }
 
 export interface ParsedItem {
@@ -38,7 +38,7 @@ export interface ParsedItem {
   status: Status;
   tags: string[]; // `#tag` tokens lifted out of the title
   children: ParsedChild[]; // nested checkbox lines → sub-items
-  wiki: string; // nested non-checkbox lines appended here
+  notes: string; // nested non-checkbox lines appended here
 }
 
 export interface ParsedDraft {
@@ -139,7 +139,7 @@ interface ChildBuilder {
   title: string;
   status: Status;
   tags: string[];
-  detail: string[];
+  description: string[];
 }
 
 interface ItemBuilder {
@@ -147,7 +147,7 @@ interface ItemBuilder {
   status: Status;
   tags: string[];
   children: ChildBuilder[];
-  wiki: string[];
+  notes: string[];
 }
 
 export function parseMessage(markdown: string): ParsedDraft {
@@ -171,7 +171,7 @@ export function parseMessage(markdown: string): ParsedDraft {
         status: tok.status,
         tags: tok.tags,
         children: [],
-        wiki: [],
+        notes: [],
       };
       items.push(currentItem);
       currentChild = null;
@@ -196,19 +196,19 @@ export function parseMessage(markdown: string): ParsedDraft {
         title: tok.title,
         status: tok.status,
         tags: tok.tags,
-        detail: [],
+        description: [],
       };
       currentItem.children.push(currentChild);
       continue;
     }
 
     // A deeper task, or any non-checkbox nested line. Deeper-than-level-1 lines
-    // flatten into the current sub-item's detail (§3.4); level-1 non-checkbox
-    // prose goes to the item's wiki.
+    // flatten into the current sub-item's description (§3.4); level-1 non-checkbox
+    // prose goes to the item's notes.
     if (currentChild && tok.indent > level1Indent) {
-      currentChild.detail.push(text);
+      currentChild.description.push(text);
     } else {
-      currentItem.wiki.push(text);
+      currentItem.notes.push(text);
     }
   }
 
@@ -216,12 +216,12 @@ export function parseMessage(markdown: string): ParsedDraft {
     title: it.title,
     status: it.status,
     tags: it.tags,
-    wiki: it.wiki.join("\n"),
+    notes: it.notes.join("\n"),
     children: it.children.map((c) => ({
       title: c.title,
       status: c.status,
       tags: c.tags,
-      detail: c.detail.join("\n"),
+      description: c.description.join("\n"),
     })),
   }));
 

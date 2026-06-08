@@ -18,8 +18,8 @@ async function tmpVault(): Promise<Vault> {
 const item = (over: Partial<Item> = {}): Item => ({
   id: "item-1",
   title: "Do the hard work",
-  detail: "detail body",
-  wiki: "",
+  description: "detail body",
+  notes: "",
   comments: [],
   status: "doing",
   horizon: "today",

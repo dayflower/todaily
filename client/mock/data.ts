@@ -1,15 +1,15 @@
 import type { Item } from "../domain/types";
 
-// Seed rows may omit wiki/comments/archivedAt/waitingSince/createdAt; defaults
+// Seed rows may omit notes/comments/archivedAt/waitingSince/createdAt; defaults
 // filled below.
 type Seed = Omit<
   Item,
-  "wiki" | "comments" | "archivedAt" | "waitingSince" | "createdAt"
+  "notes" | "comments" | "archivedAt" | "waitingSince" | "createdAt"
 > &
   Partial<
     Pick<
       Item,
-      "wiki" | "comments" | "archivedAt" | "waitingSince" | "createdAt"
+      "notes" | "comments" | "archivedAt" | "waitingSince" | "createdAt"
     >
   >;
 
@@ -19,9 +19,10 @@ const raw: Seed[] = [
   {
     id: "1",
     title: "Send back the manuscript review",
-    detail:
+    description:
       "## Done when\n\n- [x] Comments on every chapter\n- [ ] Typo pass\n- [ ] Pinged the author on Slack",
-    wiki: "Notes\n\n- Author prefers inline comments over a summary doc.\n- See the [style guide](https://example.com).",
+    notes:
+      "Notes\n\n- Author prefers inline comments over a summary doc.\n- See the [style guide](https://example.com).",
     comments: [
       {
         id: "c1",
@@ -40,7 +41,7 @@ const raw: Seed[] = [
   {
     id: "2",
     title: "File the expense report",
-    detail: "Collect the receipts and enter them into the expense system.",
+    description: "Collect the receipts and enter them into the expense system.",
     status: "inbox",
     horizon: "today",
     starred: false,
@@ -52,7 +53,7 @@ const raw: Seed[] = [
   {
     id: "3",
     title: "Waiting on a reply from Acme",
-    detail:
+    description:
       "Asked Tanaka at Acme to confirm the final quote. Move the contract forward once they reply.",
     status: "waiting",
     horizon: "today",
@@ -65,7 +66,7 @@ const raw: Seed[] = [
   {
     id: "4",
     title: "Write the design notes for feature X",
-    detail:
+    description:
       "Draft the data model and API. Feels like it could be broken into sub-todos.",
     status: "inbox",
     horizon: "week",
@@ -78,7 +79,7 @@ const raw: Seed[] = [
   {
     id: "4a",
     title: "Decide the table schema",
-    detail: "",
+    description: "",
     status: "inbox",
     horizon: "week",
     starred: false,
@@ -90,7 +91,7 @@ const raw: Seed[] = [
   {
     id: "4b",
     title: "List the endpoints",
-    detail: "",
+    description: "",
     status: "inbox",
     horizon: "week",
     starred: false,
@@ -102,7 +103,7 @@ const raw: Seed[] = [
   {
     id: "5",
     title: "Put together the team weekly report",
-    detail: "Aggregate everyone's progress and share it with the manager.",
+    description: "Aggregate everyone's progress and share it with the manager.",
     status: "ongoing",
     horizon: "week",
     starred: false,
@@ -114,7 +115,8 @@ const raw: Seed[] = [
   {
     id: "6",
     title: "Schedule the design review",
-    detail: "Check everyone's availability and propose three candidate dates.",
+    description:
+      "Check everyone's availability and propose three candidate dates.",
     status: "waiting",
     horizon: "week",
     starred: false,
@@ -126,7 +128,7 @@ const raw: Seed[] = [
   {
     id: "7",
     title: 'Read "Designing Data-Intensive Applications"',
-    detail: "A bit at a time on weekends. Reading notes go in the Wiki.",
+    description: "A bit at a time on weekends. Reading notes go in the Wiki.",
     status: "inbox",
     horizon: "someday",
     starred: false,
@@ -138,7 +140,7 @@ const raw: Seed[] = [
   {
     id: "8",
     title: "Redesign the blog theme",
-    detail: "Getting tired of the current look. Someday.",
+    description: "Getting tired of the current look. Someday.",
     status: "inbox",
     horizon: "someday",
     starred: false,
@@ -150,7 +152,7 @@ const raw: Seed[] = [
   {
     id: "9",
     title: "Archive old repositories",
-    detail: "Tidy up and archive personal repos I no longer use.",
+    description: "Tidy up and archive personal repos I no longer use.",
     status: "done",
     horizon: "today",
     starred: false,
@@ -162,7 +164,7 @@ const raw: Seed[] = [
   {
     id: "10",
     title: "Book a dentist appointment",
-    detail: "Twice-a-year checkup.",
+    description: "Twice-a-year checkup.",
     status: "done",
     horizon: "week",
     starred: false,
@@ -175,7 +177,7 @@ const raw: Seed[] = [
   {
     id: "11",
     title: "Renew the SSL certificate",
-    detail: "Done — archived after wrapping up.",
+    description: "Done — archived after wrapping up.",
     status: "done",
     horizon: "archived",
     archivedAt: "2026-06-02T18:00:00+09:00",
@@ -189,7 +191,7 @@ const raw: Seed[] = [
   {
     id: "12",
     title: "Submit Q1 tax documents",
-    detail: "Filed and confirmed. Kept for the record.",
+    description: "Filed and confirmed. Kept for the record.",
     status: "done",
     horizon: "archived",
     archivedAt: "2026-05-28T11:00:00+09:00",
@@ -203,7 +205,7 @@ const raw: Seed[] = [
 ];
 
 export const seedItems: Item[] = raw.map((r) => ({
-  wiki: "",
+  notes: "",
   comments: [],
   archivedAt: null,
   waitingSince: null,
