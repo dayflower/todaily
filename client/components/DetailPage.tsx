@@ -18,6 +18,7 @@ import {
   STATUS_LABEL,
   type Status,
 } from "../domain/types";
+import { isMac } from "../lib/platform";
 import {
   ageLabel,
   formatDate,
@@ -116,29 +117,37 @@ export function DetailPage({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Fixed header bar (mirrors MeetingPage): back + splitter + label, with
-          the Restore action right-aligned for archived items. Doesn't scroll. */}
-      <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-6 py-3">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex cursor-pointer items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
-        >
-          <ArrowLeft size={16} /> Back
-        </button>
-        <span className="h-4 w-px bg-slate-300" />
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-          Todo
-        </span>
-        {readOnly && (
-          <button
-            type="button"
-            onClick={() => onRestore(item.id)}
-            className="ml-auto flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-3 py-1 text-sm text-white hover:bg-primary-700"
-          >
-            <RotateCcw size={14} /> Restore
-          </button>
-        )}
-      </div>
+          the Restore action right-aligned for archived items. Doesn't scroll. On
+          macOS the back + label live in the unified titlebar (see TitleBar /
+          App), so this bar is dropped there — kept only to host Restore. */}
+      {(!isMac || readOnly) && (
+        <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-6 py-3">
+          {!isMac && (
+            <>
+              <button
+                type="button"
+                onClick={onBack}
+                className="flex cursor-pointer items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
+              >
+                <ArrowLeft size={16} /> Back
+              </button>
+              <span className="h-4 w-px bg-slate-300" />
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Todo
+              </span>
+            </>
+          )}
+          {readOnly && (
+            <button
+              type="button"
+              onClick={() => onRestore(item.id)}
+              className="ml-auto flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-3 py-1 text-sm text-white hover:bg-primary-700"
+            >
+              <RotateCcw size={14} /> Restore
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Fixed title band: breadcrumb, star + title, meta, the supplementary
           description, the status/horizon/size controls, and tags — all stay put

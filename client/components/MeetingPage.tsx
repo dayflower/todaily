@@ -1,6 +1,7 @@
 import { ArrowLeft, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Comment, Meeting } from "../domain/types";
+import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
 import { Composer } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -22,6 +23,8 @@ interface Props {
 // "Meeting notes" label that names the page (the body below it scrolls). Shared
 // by both the loaded and the "no longer in today's list" states.
 function Header({ onBack }: { onBack: () => void }) {
+  // On macOS this header lives in the unified titlebar (see TitleBar / App).
+  if (isMac) return null;
   return (
     <div className="flex h-11 shrink-0 items-center gap-3 border-b border-slate-200 px-6">
       <button

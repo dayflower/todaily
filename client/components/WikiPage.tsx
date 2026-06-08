@@ -1,6 +1,7 @@
 import { ArrowLeft, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Comment, WikiPage as WikiPageModel } from "../domain/types";
+import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
 import { Composer } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -24,6 +25,8 @@ interface Props {
 // "Wiki" label that names the page (the body below it scrolls). Shared by the
 // loading and loaded states (mirrors MeetingPage's Header).
 function Header({ onBack }: { onBack: () => void }) {
+  // On macOS this header lives in the unified titlebar (see TitleBar / App).
+  if (isMac) return null;
   return (
     <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-6 py-3">
       <button

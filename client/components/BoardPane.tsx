@@ -7,6 +7,7 @@ import {
   type Horizon,
   type View,
 } from "../domain/types";
+import { isMac } from "../lib/platform";
 
 const VIEW_LABEL: Record<View, string> = {
   list: "List",
@@ -80,12 +81,16 @@ export function BoardPane({
       ].join(" ")}
     >
       {/* Column header mirroring the right-pane "Meetings" label, so the left
-          and right columns share a same-height, same-styled top heading. */}
-      <div className="flex h-11 shrink-0 items-center border-slate-200 border-b px-6">
-        <h2 className="font-semibold text-slate-400 text-xs uppercase tracking-wide">
-          Todo
-        </h2>
-      </div>
+          and right columns share a same-height, same-styled top heading. On
+          macOS the label lives in the unified titlebar instead (see TitleBar),
+          so this in-pane header is dropped there. */}
+      {!isMac && (
+        <div className="flex h-11 shrink-0 items-center border-slate-200 border-b px-6">
+          <h2 className="font-semibold text-slate-400 text-xs uppercase tracking-wide">
+            Todo
+          </h2>
+        </div>
+      )}
 
       {/* Fixed min-height so the collapse handle's chevron sits at the same
           vertical position whether the controls row is shown (expanded) or not

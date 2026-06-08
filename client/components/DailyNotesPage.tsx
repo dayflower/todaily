@@ -1,5 +1,6 @@
 import { forwardRef } from "react";
 import type { LogEntry } from "../domain/types";
+import { isMac } from "../lib/platform";
 import { ActivityLog } from "./ActivityLog";
 import type { ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -52,12 +53,16 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
   ) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        {/* Fixed (non-scrolling) header naming the page — mirrors MeetingPage. */}
-        <div className="flex h-11 shrink-0 items-center gap-3 border-b border-slate-200 px-6">
-          <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-            Daily notes
-          </span>
-        </div>
+        {/* Fixed (non-scrolling) header naming the page — mirrors MeetingPage.
+            On macOS the label lives in the unified titlebar (see TitleBar), so
+            this in-pane header is dropped there. */}
+        {!isMac && (
+          <div className="flex h-11 shrink-0 items-center gap-3 border-b border-slate-200 px-6">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+              Daily notes
+            </span>
+          </div>
+        )}
 
         {/* Fixed title — today's date, like MeetingPage's meeting title. */}
         <h1 className="shrink-0 px-6 pt-6 pb-2 text-2xl font-semibold text-slate-800">
