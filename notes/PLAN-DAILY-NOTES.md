@@ -12,6 +12,14 @@ phased style of [PLAN-UNIFIED-LOG.md](PLAN-UNIFIED-LOG.md) /
 [PLAN-FILE-STORAGE.md](PLAN-FILE-STORAGE.md). The Japanese decision record is
 [PLAN-DAILY-NOTES.ja.md](PLAN-DAILY-NOTES.ja.md).
 
+> Revision (post-build): the renderer shape in §1.2 / §7.2 below — a *floating,
+> collapsible overlay over the log* — was **dropped** after build in favor of a
+> **full-page Daily notes view** (`DailyNotesPage`) that replaces the main column
+> in Notes mode, like the Meeting notes page (SPEC §5.12). The composer/log are
+> not shown in Notes mode; the Rail Todo toggle is the way back. Persistence /
+> IPC / export (Phases 1–3) are unchanged. The overlay-specific text below is kept
+> for the historical record only.
+
 > Baseline (current state): the main column is a two-column shell — a left icon
 > `Rail` + a main column whose base is the always-present `ActivityLog`, over
 > which the collapsible `BoardOverlay` (the TODO board) floats. A right

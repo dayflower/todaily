@@ -304,10 +304,10 @@ to `""`.
 - Read/written through `store.getDailyNotes()` / `saveDailyNotes(body)` (§4.1) —
   renderer-driven, autosaved (debounced) on edit like a Wiki page, with **no
   `store-changed` broadcast** (§6.3).
-- Surfaced as the **Daily notes overlay** (§5.12), the second occupant of the
-  board-overlay slot, toggled from the Rail (§5.1) so the activity log stays
-  referenceable beneath it. It is distinct from `Meeting.notes` (§3.8, per-meeting)
-  and an item's `wiki` / `detail` (§3.1).
+- Surfaced as the **Daily notes view** (§5.12), a full-page document (like the
+  Meeting notes page, §5.11) that takes over the main column in Notes mode,
+  toggled from the Rail (§5.1). It is distinct from `Meeting.notes` (§3.8,
+  per-meeting) and an item's `wiki` / `detail` (§3.1).
 
 ---
 
@@ -448,10 +448,10 @@ the shell itself is described in §5.10.
   day's `logs` + `meetings` in one step
   (`ipc`-only; a no-op notice in the `local` demo). Icon + tooltip only, no
   text labels; the icons are placeholders. A **Todo / Notes mode toggle** sits in
-  the middle of the rail (two icons, the selected one highlighted): it picks the
-  log's "companion" overlay — the TODO `BoardOverlay` (§5.10) or the **Daily
-  notes overlay** (§5.12). Mode is renderer state (not persisted; defaults to
-  `todo`).
+  the middle of the rail (two icons, the selected one highlighted): it picks what
+  fills the main column — the activity log with the floating TODO `BoardOverlay`
+  (§5.10), or the full-page **Daily notes view** (§5.12). Mode is renderer state
+  (not persisted; defaults to `todo`).
 - **Overlay header (`BoardOverlay`, expanded only)** — **horizon tabs** (Today /
   Week / Someday) + an all-horizons **Horizon** button; **List/Kanban** toggle;
   **★ starred-only** filter; and the **Archived toggle** (an archive-box icon, a
@@ -596,11 +596,11 @@ underneath and the log's scroll position is never disturbed by open/close. The
 detail page (§5.5) renders **in the main column** (the rail stays), on the
 existing `#/item/:id` route.
 
-The floating overlay slot has **two interchangeable occupants**, picked by the
-Rail's Todo/Notes toggle (§5.1): the TODO `BoardOverlay` (this section) in Todo
-mode, or the **Daily notes overlay** (§5.12) in Notes mode. The activity log is
-the common base beneath either, so switching modes swaps the log's companion
-without disturbing the log.
+The Rail's Todo/Notes toggle (§5.1) picks what fills the main column: in **Todo
+mode** the activity log with the floating TODO `BoardOverlay` (this section); in
+**Notes mode** the full-page **Daily notes view** (§5.12) replaces the log
+entirely (the composer/log are not shown there — like the Meeting notes page,
+§5.11).
 
 - **Collapsible TODO overlay.** Collapsed, it shows only a one-line handle —
   `▼ {Horizon} ({done}/{all})`, scoped to the currently selected horizon (or
@@ -702,23 +702,22 @@ A right-pane list of the day's meetings (§3.8), alongside the activity log.
   / `removeMeeting`) apply optimistically and roll back on store error (§6.3); a
   first completion re-loads the timeline to surface the new `meeting.done` line.
 
-### 5.12 Daily notes overlay
+### 5.12 Daily notes view
 
-The second occupant of the board-overlay slot (§5.10), shown in **Notes mode**
-(Rail toggle, §5.1) in place of the TODO board. It edits the day's free-form
-daily note (§3.9).
+A **full-page document view** that takes over the main column in **Notes mode**
+(Rail toggle, §5.1) in place of the activity log, modeled on the Meeting notes
+page (§5.5). It edits the day's free-form daily note (§3.9).
 
-- **Floats over the log, not maximized.** Like the List-view `BoardOverlay`, it
-  floats over the **top** of the log at a bounded height (`min(content, 70vh)`),
-  so log entries stay visible **beneath** it — keeping the activity log
-  referenceable while writing. It has its own collapse handle (collapsed →
-  one-line `▼ Daily notes`) that reveals the full log.
-- **Body: one borderless `MarkdownEditor`** (§5.5) bound to the day's `notes`
-  (`store.getDailyNotes` / `saveDailyNotes`), debounced autosave like a Wiki page;
-  `[[wikilink]]` (§6.7) works inside it.
-- The composer stays exposed below (as in Todo mode), so quick capture into the
-  log — and the global focus-capture hotkey (§6.3) — keeps working while writing
-  notes. The right-pane `MeetingsPane` (§5.11) stays present in both modes.
+- **Full-page, like Meeting notes.** A fixed "Daily notes" header and today's
+  date as the page title, over a borderless long-form `MarkdownEditor` (§5.5)
+  body that fills the column (the only scrolling pane). Switching back to **Todo**
+  on the Rail returns to the log, so there is no Back button (the Rail toggle is
+  the switcher). The composer/log are not shown in Notes mode.
+- **Body** bound to the day's `notes` (`store.getDailyNotes` / `saveDailyNotes`),
+  debounced autosave like a Wiki page; `[[wikilink]]` (§6.7) works inside it.
+- The global focus-capture hotkey (§6.3) switches back to Todo mode (where the
+  composer lives) before focusing it. The right-pane `MeetingsPane` (§5.11) stays
+  present in both modes.
 - **Day-scoped.** The note covers the current day; the end-of-day export (§8)
   writes it into the daily Markdown file (lede prose) and clears it (§3.9).
 
@@ -1015,7 +1014,7 @@ client/                 # renderer (React UI, unchanged in spirit)
   components/           # existing UI incl. MarkdownEditor.tsx (Lexical);
                         #   ActivityLog (timeline + composer, §5.10), Rail +
                         #   BoardOverlay (Slack-style shell, §5.1 / §5.10),
-                        #   DailyNotesOverlay (daily note, §5.12),
+                        #   DailyNotesPage (daily note, §5.12),
                         #   MeetingsPane + MeetingPage (meetings, §5.11)
   App.tsx               # talks only to `store`
 electron/
@@ -1109,12 +1108,12 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   follow-ups: page rename / delete, a Wiki index (browse) view, `[[` input
   autocomplete, and slug-collision handling. Each item also keeps its own `wiki`
   field for task-scoped notes.
-- **Daily notes (planned — see §3.9 / §5.12 / PLAN-DAILY-NOTES.md):** a
+- **Daily notes (built — see §3.9 / §5.12 / PLAN-DAILY-NOTES.md):** a
   day-scoped, free-form Markdown document (`notes`, schema 7) edited in a Notes
-  mode (Rail toggle, §5.1) whose overlay floats over the activity log so the log
-  stays referenceable; exported as lede prose into the daily Markdown file and
-  cleared at end-of-day. Open follow-ups: persisting the selected mode, a
-  user-adjustable overlay height, and multiple/templated notes per day.
+  mode (Rail toggle, §5.1) as a full-page view that replaces the activity log
+  (like the Meeting notes page); exported as lede prose into the daily Markdown
+  file and cleared at end-of-day. Open follow-ups: persisting the selected mode
+  and multiple/templated notes per day.
 
 > TODO(user): list any remaining specific dissatisfactions so they can be folded
 > into the spec before implementation.

@@ -4,7 +4,7 @@ import { ActivityLog } from "./components/ActivityLog";
 import { ArchivedView } from "./components/ArchivedView";
 import { BoardOverlay } from "./components/BoardOverlay";
 import type { ComposerHandle } from "./components/Composer";
-import { DailyNotesOverlay } from "./components/DailyNotesOverlay";
+import { DailyNotesPage } from "./components/DailyNotesPage";
 import { DetailPage } from "./components/DetailPage";
 import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
@@ -67,12 +67,11 @@ export function App() {
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   // Collapse the TODO board so the activity log gets full height (SPEC §5.10).
   const [boardCollapsed, setBoardCollapsed] = useState(false);
-  // The main column's companion overlay over the log (PLAN-DAILY-NOTES Phase 4):
-  // `todo` floats the TODO board, `notes` the daily-notes document. Renderer-only
+  // The main column's mode (PLAN-DAILY-NOTES Phase 4): `todo` shows the activity
+  // log with the floating TODO board, `notes` swaps the whole column for the
+  // full-page daily-notes document (like the Meeting notes view). Renderer-only
   // state — not persisted; defaults to `todo` on launch.
   const [mode, setMode] = useState<MainMode>("todo");
-  // Collapse the daily-notes overlay (its own handle, like `boardCollapsed`).
-  const [notesCollapsed, setNotesCollapsed] = useState(false);
   // The day-scoped daily-notes document (PLAN-DAILY-NOTES §1.1): one editable
   // Markdown string. Loaded alongside `timeline` / `meetings` so a post-EOD
   // re-sync clears it; edits autosave (debounced) through the store.
@@ -164,6 +163,9 @@ export function App() {
   const focusCapture = useCallback(() => {
     navigate("#/");
     setArchived(false);
+    // The composer (the single capture surface) only renders in Todo mode, so
+    // leave the full-page daily-notes view back to the log before focusing it.
+    setMode("todo");
     setBoardCollapsed(false);
     setPendingCapture(true);
   }, []);
@@ -1121,6 +1123,14 @@ export function App() {
               onRemoveComment={removeMeetingComment}
             />
           </div>
+        ) : mode === "notes" ? (
+          // Notes mode (PLAN-DAILY-NOTES Phase 4): the daily-notes document takes
+          // over the whole column as a full-page view (like Meeting notes),
+          // rather than floating over the log. Switch back via the Rail's Todo
+          // toggle. The composer/log aren't shown here.
+          <div className="flex min-h-0 flex-1 flex-col">
+            <DailyNotesPage value={dailyNotes} onChange={saveDailyNotes} />
+          </div>
         ) : (
           <ActivityLog
             ref={composerRef}
@@ -1131,31 +1141,22 @@ export function App() {
             onEditLog={editNote}
             onRemoveLog={removeNote}
             overlay={
-              mode === "notes" ? (
-                <DailyNotesOverlay
-                  value={dailyNotes}
-                  onChange={saveDailyNotes}
-                  collapsed={notesCollapsed}
-                  onToggleCollapsed={() => setNotesCollapsed((c) => !c)}
-                />
-              ) : (
-                <BoardOverlay
-                  horizon={horizon}
-                  onHorizon={selectHorizon}
-                  view={view}
-                  onView={changeView}
-                  filters={filters}
-                  onFilters={setFilters}
-                  archived={archived}
-                  onToggleArchived={() => setArchived((a) => !a)}
-                  collapsed={boardCollapsed}
-                  onToggleCollapsed={() => setBoardCollapsed((c) => !c)}
-                  summary={boardSummary}
-                  maximized={view !== "list" || archived}
-                >
-                  {boardBody}
-                </BoardOverlay>
-              )
+              <BoardOverlay
+                horizon={horizon}
+                onHorizon={selectHorizon}
+                view={view}
+                onView={changeView}
+                filters={filters}
+                onFilters={setFilters}
+                archived={archived}
+                onToggleArchived={() => setArchived((a) => !a)}
+                collapsed={boardCollapsed}
+                onToggleCollapsed={() => setBoardCollapsed((c) => !c)}
+                summary={boardSummary}
+                maximized={view !== "list" || archived}
+              >
+                {boardBody}
+              </BoardOverlay>
             }
           />
         )}
