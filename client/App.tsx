@@ -4,6 +4,7 @@ import { ActivityLog } from "./components/ActivityLog";
 import { ArchivedView } from "./components/ArchivedView";
 import { BoardOverlay } from "./components/BoardOverlay";
 import type { ComposerHandle } from "./components/Composer";
+import { DailyNotesOverlay } from "./components/DailyNotesOverlay";
 import { DetailPage } from "./components/DetailPage";
 import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
@@ -27,6 +28,7 @@ import {
   type Horizon,
   type Item,
   type LogEntry,
+  type MainMode,
   type Meeting,
   type NewItem,
   type Size,
@@ -65,6 +67,16 @@ export function App() {
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   // Collapse the TODO board so the activity log gets full height (SPEC §5.10).
   const [boardCollapsed, setBoardCollapsed] = useState(false);
+  // The main column's companion overlay over the log (PLAN-DAILY-NOTES Phase 4):
+  // `todo` floats the TODO board, `notes` the daily-notes document. Renderer-only
+  // state — not persisted; defaults to `todo` on launch.
+  const [mode, setMode] = useState<MainMode>("todo");
+  // Collapse the daily-notes overlay (its own handle, like `boardCollapsed`).
+  const [notesCollapsed, setNotesCollapsed] = useState(false);
+  // The day-scoped daily-notes document (PLAN-DAILY-NOTES §1.1): one editable
+  // Markdown string. Loaded alongside `timeline` / `meetings` so a post-EOD
+  // re-sync clears it; edits autosave (debounced) through the store.
+  const [dailyNotes, setDailyNotes] = useState("");
   // The store is genuinely async in `ipc` mode (round-trips to main), so the
   // first load has a real loading state; failures surface as a transient toast.
   const [loading, setLoading] = useState(true);
@@ -104,11 +116,17 @@ export function App() {
   // refresh it too.
   const refresh = useCallback(
     () =>
-      Promise.all([store.list(), store.timeline(), store.listMeetings()])
-        .then(([loaded, tl, ms]) => {
+      Promise.all([
+        store.list(),
+        store.timeline(),
+        store.listMeetings(),
+        store.getDailyNotes(),
+      ])
+        .then(([loaded, tl, ms, notes]) => {
           setItems(loaded);
           setTimeline(tl);
           setMeetings(ms);
+          setDailyNotes(notes);
         })
         .catch((err) => {
           console.error("Todaily: load failed", err);
@@ -157,12 +175,18 @@ export function App() {
   // no-ops; with IpcStore they listen on store-changed / focus-capture.
   useEffect(() => {
     let alive = true;
-    Promise.all([store.list(), store.timeline(), store.listMeetings()]).then(
-      ([loaded, tl, ms]) => {
+    Promise.all([
+      store.list(),
+      store.timeline(),
+      store.listMeetings(),
+      store.getDailyNotes(),
+    ]).then(
+      ([loaded, tl, ms, notes]) => {
         if (!alive) return;
         setItems(loaded);
         setTimeline(tl);
         setMeetings(ms);
+        setDailyNotes(notes);
         setLoading(false);
       },
       (err) => {
@@ -331,6 +355,21 @@ export function App() {
           console.error("Todaily: wiki save failed", err);
           notify("Could not save the wiki page.", "error");
         });
+    },
+    [notify],
+  );
+
+  // Persist a daily-notes edit (PLAN-DAILY-NOTES Phase 4). Optimistic like
+  // `saveWiki`: the editor already holds the latest body (this onChange is
+  // debounced by the editor), so set it locally and round-trip to the store,
+  // surfacing a toast on failure. Day-scoped — end-of-day clears it via refresh.
+  const saveDailyNotes = useCallback(
+    (body: string) => {
+      setDailyNotes(body);
+      store.saveDailyNotes(body).catch((err) => {
+        console.error("Todaily: daily notes save failed", err);
+        notify("Could not save the daily notes.", "error");
+      });
     },
     [notify],
   );
@@ -1010,7 +1049,12 @@ export function App() {
   // ActivityLog, stays exposed; the global hotkey focuses it via `composerRef`).
   return (
     <div className="flex h-screen bg-white text-slate-800">
-      <Rail onEndOfDay={endOfDay} onSettings={openSettings} />
+      <Rail
+        onEndOfDay={endOfDay}
+        onSettings={openSettings}
+        mode={mode}
+        onMode={setMode}
+      />
       <main className="relative flex min-w-0 flex-1 flex-col">
         {loading ? (
           // Initial load (SPEC §8) — the `ipc` store starts empty and
@@ -1087,22 +1131,31 @@ export function App() {
             onEditLog={editNote}
             onRemoveLog={removeNote}
             overlay={
-              <BoardOverlay
-                horizon={horizon}
-                onHorizon={selectHorizon}
-                view={view}
-                onView={changeView}
-                filters={filters}
-                onFilters={setFilters}
-                archived={archived}
-                onToggleArchived={() => setArchived((a) => !a)}
-                collapsed={boardCollapsed}
-                onToggleCollapsed={() => setBoardCollapsed((c) => !c)}
-                summary={boardSummary}
-                maximized={view !== "list" || archived}
-              >
-                {boardBody}
-              </BoardOverlay>
+              mode === "notes" ? (
+                <DailyNotesOverlay
+                  value={dailyNotes}
+                  onChange={saveDailyNotes}
+                  collapsed={notesCollapsed}
+                  onToggleCollapsed={() => setNotesCollapsed((c) => !c)}
+                />
+              ) : (
+                <BoardOverlay
+                  horizon={horizon}
+                  onHorizon={selectHorizon}
+                  view={view}
+                  onView={changeView}
+                  filters={filters}
+                  onFilters={setFilters}
+                  archived={archived}
+                  onToggleArchived={() => setArchived((a) => !a)}
+                  collapsed={boardCollapsed}
+                  onToggleCollapsed={() => setBoardCollapsed((c) => !c)}
+                  summary={boardSummary}
+                  maximized={view !== "list" || archived}
+                >
+                  {boardBody}
+                </BoardOverlay>
+              )
             }
           />
         )}

@@ -1,4 +1,5 @@
-import { ListChecks, Settings, Sunset } from "lucide-react";
+import { ListChecks, NotebookPen, Settings, Sunset } from "lucide-react";
+import type { MainMode } from "../domain/types";
 
 interface Props {
   /**
@@ -8,13 +9,19 @@ interface Props {
   onEndOfDay: () => void;
   /** Open the settings page (PLAN-FILE-STORAGE Phase 5.1). */
   onSettings: () => void;
+  /**
+   * The active main-column mode (PLAN-DAILY-NOTES Phase 4): `todo` floats the
+   * TODO board over the log, `notes` floats the daily-notes document instead.
+   */
+  mode: MainMode;
+  onMode: (mode: MainMode) => void;
 }
 
 // The thin left icon rail (SPEC §5.10): always present — including loading and
-// detail routes. App mark on top (static brand, not a control); settings +
-// End of day on the bottom. Icons are placeholders; no text labels — icon +
-// tooltip only.
-export function Rail({ onEndOfDay, onSettings }: Props) {
+// detail routes. App mark on top (static brand, not a control); a Todo/Notes
+// mode toggle in the middle; settings + End of day on the bottom. Icons are
+// placeholders; no text labels — icon + tooltip only.
+export function Rail({ onEndOfDay, onSettings, mode, onMode }: Props) {
   return (
     <nav className="relative z-30 flex w-14 shrink-0 flex-col items-center justify-between border-r border-slate-200 bg-slate-100 py-3">
       {/* App mark: a static dark brand badge, not a button. The square holds its
@@ -29,6 +36,41 @@ export function Rail({ onEndOfDay, onSettings }: Props) {
             todaily
           </span>
         </div>
+      </div>
+      {/* Mode toggle (PLAN-DAILY-NOTES Phase 4): pick which companion overlay
+          floats over the activity log — the TODO board or the daily-notes
+          document. The selected one is highlighted; the log + composer stay. */}
+      <div className="flex flex-col items-center gap-1">
+        <button
+          type="button"
+          onClick={() => onMode("todo")}
+          aria-label="Todo"
+          title="Todo board"
+          aria-pressed={mode === "todo"}
+          className={[
+            "grid size-9 cursor-pointer place-items-center rounded-lg",
+            mode === "todo"
+              ? "bg-slate-800 text-white"
+              : "text-slate-500 hover:bg-slate-200",
+          ].join(" ")}
+        >
+          <ListChecks size={20} />
+        </button>
+        <button
+          type="button"
+          onClick={() => onMode("notes")}
+          aria-label="Notes"
+          title="Daily notes"
+          aria-pressed={mode === "notes"}
+          className={[
+            "grid size-9 cursor-pointer place-items-center rounded-lg",
+            mode === "notes"
+              ? "bg-slate-800 text-white"
+              : "text-slate-500 hover:bg-slate-200",
+          ].join(" ")}
+        >
+          <NotebookPen size={20} />
+        </button>
       </div>
       <div className="flex flex-col items-center gap-1">
         <button

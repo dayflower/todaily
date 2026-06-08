@@ -16,6 +16,11 @@ export type ActiveHorizon = Exclude<Horizon, "archived">;
 export type Size = "XS" | "S" | "M" | "L" | "XL" | "XXL" | null;
 export type View = "list" | "kanban" | "horizon";
 
+// The main column's companion overlay floated over the activity log (PLAN-
+// DAILY-NOTES Phase 4): `todo` shows the TODO board, `notes` the day-scoped
+// daily-notes document. Renderer-only state — not persisted.
+export type MainMode = "todo" | "notes";
+
 export interface Comment {
   id: string;
   body: string; // Markdown
