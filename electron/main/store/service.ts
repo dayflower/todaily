@@ -6,8 +6,8 @@
 // shared `curatedSystemEntries` (client/domain/events.ts), so "same behavior in
 // every mode" holds. The extras here are: persistence (write-through to
 // FileStore), the single-level parent guard enforced as the final authority (SPEC
-// §3.4), the schema-2→3 archived-out migration, the end-of-day file-tree
-// pipeline, and the archived-item read/restore path (PLAN-FILE-STORAGE).
+// §3.4), the end-of-day file-tree pipeline, and the archived-item read/restore
+// path (PLAN-FILE-STORAGE).
 
 import {
   curatedSystemEntries,
@@ -34,19 +34,14 @@ import {
   readArchivedIndex,
   removeArchived,
 } from "./archivedIndex";
-import {
-  CURRENT_SCHEMA,
-  type FileStore,
-  type PersistedBlob,
-} from "./fileStore";
+import type { FileStore, PersistedBlob } from "./fileStore";
 import { readItemFileByPath, writeItemFile } from "./itemFiles";
 import { writeMeetingFile } from "./meetingFiles";
 import type { Vault } from "./vault";
 import { readWikiByName, writeWikiFile } from "./wikiFiles";
 
 // The minimal index row for an archived item (PLAN-FILE-STORAGE §3.3). Falls
-// back to `updatedAt` when an older (schema ≤ 2) archived item has no
-// `archivedAt` stamped.
+// back to `updatedAt` when an archived item has no `archivedAt` stamped.
 function toArchivedRef(vault: Vault, item: Item): ArchivedRef {
   return {
     id: item.id,
@@ -82,63 +77,35 @@ export class TodoService implements TodoStore {
   // The day-scoped Meetings list (schema 4). Mirrored to `meeting/YYYYMM/` files
   // and cleared at end-of-day, like `logs`.
   private meetings: Meeting[];
-  // The day's free-form Markdown document (schema 7, PLAN-DAILY-NOTES). Exported
-  // as lede prose into the daily file and cleared at end-of-day, like `logs`.
+  // The day's free-form Markdown document (PLAN-DAILY-NOTES). Exported as lede
+  // prose into the daily file and cleared at end-of-day, like `logs`.
   private notes: string;
-  private schema: number;
 
   private constructor(
     private readonly file: FileStore,
     blob: PersistedBlob,
     // The Markdown file tree (PLAN-FILE-STORAGE). Optional so non-Electron
     // callers / tests that don't exercise the file tree can omit it; when null,
-    // the schema-3 relocation and EOD file mirroring are skipped.
+    // EOD file mirroring is skipped.
     private readonly vault: Vault | null = null,
   ) {
     this.items = blob.items;
     this.logs = blob.logs;
     this.meetings = blob.meetings;
     this.notes = blob.notes;
-    this.schema = blob.schema;
   }
 
-  // Load the persisted blob, then run the one-shot schema-2→3 relocation
-  // (archived items → file tree) if it is still pending. The old monotonic
-  // event-id seeding is gone — the unified `logs[]` orders by insertion + a
-  // stable sort, so no numeric ordinal is needed (PLAN-UNIFIED-LOG §1).
+  // Load the persisted blob into a fresh service. The unified `logs[]` orders by
+  // insertion + a stable sort, so no numeric ordinal seeding is needed
+  // (PLAN-UNIFIED-LOG §1).
   static async open(file: FileStore, vault?: Vault): Promise<TodoService> {
     const blob = await file.load();
-    const service = new TodoService(file, blob, vault ?? null);
-    await service.migrateArchivedOut();
-    return service;
+    return new TodoService(file, blob, vault ?? null);
   }
 
-  // Semantic schema 2→3 migration (PLAN-FILE-STORAGE Phase 4.2): move every
-  // archived item out of the JSON `items` and into the Markdown file tree —
-  // write its per-item file, append an `archived.md` index row — then drop it
-  // from `items` and stamp the blob as schema 3. Idempotent by construction:
-  // after persist, `items` holds no archived rows and `schema === 3`, so this
-  // never re-runs (the guard short-circuits on the next boot). `appendArchived`
-  // dedups on `id`, so a crash mid-migration is safe to re-run too.
-  private async migrateArchivedOut(): Promise<void> {
-    if (!this.vault || this.schema >= CURRENT_SCHEMA) return;
-    const archived = this.items.filter((it) => it.horizon === "archived");
-    for (const item of archived) {
-      await writeItemFile(this.vault, item); // body lands in the tree
-      await appendArchived(this.vault, toArchivedRef(this.vault, item));
-    }
-    this.items = this.items.filter((it) => it.horizon !== "archived");
-    this.schema = CURRENT_SCHEMA;
-    this.persist(); // next boot sees schema 3 — no archived inline
-  }
-
-  // Schedule a debounced, atomic write-through of the current state. Writes the
-  // service's *current* schema (not a hardcoded `CURRENT_SCHEMA`): without a
-  // vault the schema-3 relocation can't run, so the file stays at its loaded
-  // version and relocation remains pending until a vault is supplied.
+  // Schedule a debounced, atomic write-through of the current state.
   private persist(): void {
     this.file.save({
-      schema: this.schema,
       items: this.items,
       logs: this.logs,
       meetings: this.meetings,

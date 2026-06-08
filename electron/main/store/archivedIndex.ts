@@ -56,8 +56,8 @@ async function writeIndex(vault: Vault, refs: ArchivedRef[]): Promise<void> {
 }
 
 // Prepend a row (newest-first). Idempotent on `id`: re-archiving the same item
-// rewrites its row rather than duplicating it (cheap insurance for the migration
-// and for partial-failure re-runs).
+// rewrites its row rather than duplicating it (cheap insurance for
+// partial-failure re-runs).
 export async function appendArchived(
   vault: Vault,
   ref: ArchivedRef,

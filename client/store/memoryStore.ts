@@ -31,12 +31,12 @@ function now(): string {
 
 export class MemoryStore implements TodoClient {
   private items: Item[];
-  // The unified, day-scoped activity log (schema 5): one append-ordered array
-  // of `user` notes + `system` milestone lines, mirroring TodoService.
+  // The unified, day-scoped activity log: one append-ordered array of `user`
+  // notes + `system` milestone lines, mirroring TodoService.
   private logs: LogEntry[] = [];
   // The day-scoped Meetings list (right-pane), mirroring TodoService.
   private meetings: Meeting[] = [];
-  // The day's free-form Markdown document (schema 7), mirroring TodoService.
+  // The day's free-form Markdown document, mirroring TodoService.
   private notes = "";
   // Standalone Wiki pages, keyed by name (SPEC §6.7). In-memory only — no vault,
   // so no file; the filename-is-identity model still holds in spirit.

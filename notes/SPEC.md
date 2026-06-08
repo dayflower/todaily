@@ -758,26 +758,20 @@ serializer):
 ```jsonc
 // data.json
 {
-  "schema": 7,
   "items":    [ /* Item — ACTIVE only; archived items are evicted to files */ ],
   "logs":     [ /* LogEntry — current day only (§3.7): user notes AND `kind:"system"`
-                   milestone entries, incl. `meeting.done` (the separate `events[]`
-                   array was merged into `logs[]` in schema 5 — PLAN-UNIFIED-LOG.md) */ ],
+                   milestone entries, incl. `meeting.done` (PLAN-UNIFIED-LOG.md) */ ],
   "meetings": [ /* Meeting — current day only (§3.8); mirrored to files + cleared at EOD */ ],
   "notes":    ""   /* Daily note — current day only (§3.9): one free-form Markdown
                       document; exported to the daily file + cleared at EOD */
 }
 ```
 
-> Schema history: **2** backfilled `logs`/`meetings`; **3** evicted archived
-> items to the file tree; **4** added the day-scoped `meetings[]`; **5** unified
-> the curated milestone events into `logs[]` as `kind:"system"` rows (dropping the
-> old `events[]` — the 3/4→5 migration tags pre-5 entries `kind:"user"` and
-> discards the day-scoped pre-release `events[]`); **6** renames the meeting `wiki`
-> field to `notes` and adds a meeting `tags[]` field (both shape-only changes on
-> `meetings[]`); **7** adds the day-scoped `notes` string (the daily note, §3.9 —
-> shape-only, the 6→7 migration backfills `notes: ""`). See §3.5 / §3.7 / §3.9,
-> PLAN-UNIFIED-LOG.md, and PLAN-DAILY-NOTES.md.
+> **No schema version / migration.** The latest blob shape is the only truth: a
+> breaking change means recreating the data, not migrating it. `load` trusts
+> whatever it parses (a corrupt file is a hard error); there is no `schema` field
+> and no upgrade path. See §3.5 / §3.7 / §3.9, PLAN-UNIFIED-LOG.md, and
+> PLAN-DAILY-NOTES.md.
 
 - **One file, whole-blob.** Main loads the blob on start, mutates it in memory,
   and writes it back. Fine for a single-user working set.
@@ -916,7 +910,6 @@ The static GitHub Pages demo keeps the **same blob** (§6.2) under a namespaced
 ```jsonc
 // key: "todaily/v1"
 {
-  "schema": 5,
   "items":    [ /* Item — ACTIVE only; tags[] and comments[] inline */ ],
   "logs":     [ /* LogEntry — current day only (§3.7): user + `kind:"system"` rows */ ],
   "meetings": [ /* Meeting — current day only (§3.8) */ ]
@@ -1053,8 +1046,8 @@ electron/
     store/
       service.ts        #   CRUD, curated system entries, reorder, single-level rule,
                         #   log CRUD + timeline, daily-note get/save (§3.9),
-                        #   endOfDay pipeline, schema migration, archived read/restore
-      fileStore.ts      #   JSON working-set (data.json, atomic write, schema 7 + migration)
+                        #   endOfDay pipeline, archived read/restore
+      fileStore.ts      #   JSON working-set (data.json, atomic write — no schema/migration)
       atomicWrite.ts    #   shared crash-safe temp-file + rename writer
       vault.ts          #   file-tree path resolver (todo/ meeting/ daily/ archived.md)
       itemFiles.ts      #   per-item Markdown read/write (serializeItem/parseItem)
@@ -1124,9 +1117,7 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   (`todo/YYYYMM/<item>.md`, `todo/archived.md`, `daily/YYYYMM/`). Open
   sub-points: the `archived.md` index format (link + `archivedAt` + `title`); the
   per-item file format and comments round-trip; the frontmatter → `Item` parse
-  used to restore archived items; a settings dialog for the tree root; and the
-  **schema 2 → 3 migration** (evict existing archived items to files, drop the
-  retired full-field event history).
+  used to restore archived items; and a settings dialog for the tree root.
 - **`LogEntry` delete (first cut decided):** `removeLog` is a **physical** delete
   (the entry is dropped from `logs[]`); `LogEntry.deletedAt` stays a reserved
   field so switching to logical delete later is additive (§3.7).
@@ -1136,7 +1127,7 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   autocomplete, and slug-collision handling. Each item also keeps its own `wiki`
   field for task-scoped notes.
 - **Daily notes (built — see §3.9 / §5.12 / PLAN-DAILY-NOTES.md):** a
-  day-scoped, free-form Markdown document (`notes`, schema 7) edited in a Notes
+  day-scoped, free-form Markdown document (`notes`) edited in a Notes
   mode (Rail toggle, §5.1) as a full-page view that replaces the activity log
   (like the Meeting notes page); exported as lede prose into the daily Markdown
   file and cleared at end-of-day. Open follow-ups: persisting the selected mode
