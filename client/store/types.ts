@@ -142,10 +142,12 @@ export interface TodoClient extends TodoStore {
   // wikilink target) and backed by `wiki/<slug>.md` in the vault. `getWiki`
   // returns null for a page that doesn't exist yet (the renderer opens an empty
   // editor); `saveWiki` creates or overwrites the file (created on first save,
-  // Obsidian-style). In modes without a filesystem the in-memory store keeps
-  // them in memory; `local` resolves to null / a transient page.
+  // Obsidian-style). The renderer holds the authoritative `WikiPage` (body +
+  // tags + comments) and sends the whole next page. In modes without a
+  // filesystem the in-memory store keeps them in memory; `local` resolves to
+  // null / a transient page.
   getWiki(name: string): Promise<WikiPage | null>;
-  saveWiki(name: string, body: string): Promise<WikiPage>;
+  saveWiki(page: WikiPage): Promise<WikiPage>;
 
   // Subscribe to main-initiated mutations (end-of-day, future import): the
   // callback fires after main pushes `todaily:store-changed` (SPEC §4.4). Returns

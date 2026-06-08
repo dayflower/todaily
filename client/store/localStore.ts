@@ -60,7 +60,7 @@ export class LocalStore implements TodoClient {
   getWiki(_name: string): Promise<WikiPage | null> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  saveWiki(_name: string, _body: string): Promise<WikiPage> {
+  saveWiki(_page: WikiPage): Promise<WikiPage> {
     return Promise.reject(new Error(SPEC_OUT));
   }
   // Activity log (SPEC §3.7 / §5.10) — spec'd out with the rest of the demo.

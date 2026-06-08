@@ -14,6 +14,8 @@ async function tmpVault(): Promise<Vault> {
 const page = (over: Partial<WikiPage> = {}): WikiPage => ({
   name: "Project Ideas",
   body: "Some notes\n\n- one\n- two",
+  tags: [],
+  comments: [],
   ...over,
 });
 
@@ -25,19 +27,40 @@ describe("wikiFiles", () => {
     expect(await readWikiByName(vault, p.name)).toEqual(p);
   });
 
-  test("the file on disk is plain Markdown (no frontmatter)", async () => {
+  test("a plain page (no tags/comments) is stored as the body verbatim", async () => {
     const vault = await tmpVault();
     const p = page({ name: "Foo", body: "bar\nbaz" });
     await writeWikiFile(vault, p);
     expect(await readFile(vault.wikiPath(p.name), "utf8")).toBe("bar\nbaz");
   });
 
+  test("tags/comments round-trip through frontmatter + a Comments section", async () => {
+    const vault = await tmpVault();
+    const p = page({
+      name: "Tagged",
+      body: "hello",
+      tags: ["a", "b"],
+      comments: [{ id: "c1", body: "hi", createdAt: "2026-06-05T10:00:00Z" }],
+    });
+    await writeWikiFile(vault, p);
+    const onDisk = await readFile(vault.wikiPath(p.name), "utf8");
+    expect(onDisk).toContain("tags: [a, b]");
+    expect(onDisk).toContain("## Comments");
+    const read = await readWikiByName(vault, p.name);
+    expect(read?.tags).toEqual(["a", "b"]);
+    expect(read?.body).toBe("hello");
+    expect(read?.comments[0]?.body).toBe("hi");
+  });
+
   test("a note authored with its own frontmatter is preserved verbatim", async () => {
     const vault = await tmpVault();
-    // Simulates a note created/edited in Obsidian.
-    const body = "---\ntags: [x]\n---\n\n# Heading\n\nbody";
+    // Simulates a note created/edited in Obsidian. With no Todaily `tags:` line,
+    // the whole file (frontmatter and all) is the body, kept verbatim.
+    const body = "---\naliases: [x]\n---\n\n# Heading\n\nbody";
     await writeWikiFile(vault, page({ name: "Obsidian Note", body }));
-    expect((await readWikiByName(vault, "Obsidian Note"))?.body).toBe(body);
+    const read = await readWikiByName(vault, "Obsidian Note");
+    expect(read?.body).toBe(body);
+    expect(read?.tags).toEqual([]);
   });
 
   test("read of a missing page is null", async () => {

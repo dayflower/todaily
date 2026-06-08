@@ -119,15 +119,23 @@ non-trivial changes.
 > (VENDOR.md local change #3), wired through
 > [MarkdownEditor](client/components/MarkdownEditor.tsx) (its `onWikiLinkClick`
 > defaults to hash-navigation, so every editor gets clickable links for free).
-> Each page is a `WikiPage { name, body }` backed by **one plain-Markdown file**
-> (no Todaily frontmatter — the filename is the identity, so the files stay clean
-> for Obsidian; `wikiFiles.ts` does raw read/write). A `/` in the name nests
-> (`subdir/foo` → `wiki/subdir/foo.md`, Obsidian-style); slug is lossy, so
-> same-slug names share a file. `electron/main/store/` gains `wikiFiles.ts` +
-> `vault.wikiPath`; `TodoService.getWiki` / `saveWiki` (also on `MemoryStore`)
-> read/write on edit via the `todaily:wiki-get` / `todaily:wiki-save` channels —
-> **no `data.json` schema change** (pages are file-only, not day-scoped, never
-> archived). The renderer adds a `#/wiki/:name` route +
+> Each page is a `WikiPage { name, body, tags, comments }` (the Wiki view mirrors
+> the Meeting notes view — fixed header + title/tags row + borderless body + a
+> bottom comment pane) backed by **one Markdown file**. The on-disk format is
+> owned by [client/domain/wikiMarkdown.ts](client/domain/wikiMarkdown.ts)
+> (`serializeWiki` / `parseWiki`, round-trip): a page with **no tags/comments is
+> its `body` verbatim — no frontmatter** (the filename is the identity, files stay
+> clean for Obsidian, and any frontmatter the user authored lives in the body);
+> otherwise Todaily manages just a `tags:` frontmatter line + a trailing
+> `## Comments` section, carrying every other line (incl. foreign frontmatter)
+> through unchanged. A `/` in the name nests (`subdir/foo` → `wiki/subdir/foo.md`,
+> Obsidian-style); slug is lossy, so same-slug names share a file.
+> `electron/main/store/` gains `wikiFiles.ts` + `vault.wikiPath`;
+> `TodoService.getWiki` / `saveWiki(page)` (also on `MemoryStore`) read/write on
+> edit via the `todaily:wiki-get` / `todaily:wiki-save` channels — **no
+> `data.json` schema change** (pages are file-only, not day-scoped, never
+> archived; the renderer holds the authoritative page and sends the whole next
+> page). The renderer adds a `#/wiki/:name` route +
 > [WikiPage](client/components/WikiPage.tsx). **Obsidian interop is first-cut
 > (decision C):** fixed `wiki/` placement, relying on Obsidian's basename/suffix
 > resolution; a page created in Obsidian (in its own new-note folder) won't be
@@ -221,7 +229,7 @@ npx biome check --write    # apply lint/format fixes
 client/                # renderer (Vite root)
   App.tsx              # root: state, mutators, hash routing, two-pane shell, send pipeline
   components/          # List/Kanban views, DetailPage, WikiPage, MeetingsPane + MeetingPage, pills, MarkdownEditor, ActivityLog + Composer
-  domain/              # pure-TS model + selectors + curatedSystemEntries + timeline filter + parseMessage + item/meetingMarkdown
+  domain/              # pure-TS model + selectors + curatedSystemEntries + timeline filter + parseMessage + item/meeting/wikiMarkdown
   store/               # TodoStore/TodoClient + IpcStore (ipc) / MemoryStore / LocalStore + selectStore
   lib/hqid7.ts         # id generator: UUIDv7 → 23-char Base58. newString()
   lib/lexical-markdown/ # vendored Lexical Markdown editor (patched: onEnter hook + generic extension seams)

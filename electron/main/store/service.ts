@@ -580,20 +580,21 @@ export class TodoService implements TodoStore {
 
   // --- Standalone Wiki pages, backed by the file tree (SPEC §6.7) -----------
   //
-  // Wiki pages live ONLY as plain `wiki/<slug>.md` files (no frontmatter, the
-  // filename is the identity) — never in `data.json` — so they need no schema
-  // change and are not day-scoped or archived. `getWiki` returns null with no
-  // vault (memory/test fallback) or for a not-yet-created page; `saveWiki`
-  // creates/overwrites the file on edit.
+  // Wiki pages live ONLY as `wiki/<slug>.md` files (the filename is the identity)
+  // — never in `data.json` — so they need no schema change and are not day-scoped
+  // or archived. The file's body/tags/comments are encoded by wikiMarkdown.ts
+  // (see wikiFiles.ts). `getWiki` returns null with no vault (memory/test
+  // fallback) or for a not-yet-created page; `saveWiki` writes the whole page (the
+  // renderer holds the authoritative `WikiPage` and sends the next one — there is
+  // no in-memory page state here to read-modify-write), created on first save.
 
   async getWiki(name: string): Promise<WikiPage | null> {
     if (!this.vault) return null;
     return readWikiByName(this.vault, name);
   }
 
-  async saveWiki(name: string, body: string): Promise<WikiPage> {
+  async saveWiki(page: WikiPage): Promise<WikiPage> {
     if (!this.vault) throw new Error("TodoService.saveWiki: no vault");
-    const page: WikiPage = { name, body };
     await writeWikiFile(this.vault, page);
     return clone(page);
   }

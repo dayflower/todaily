@@ -8,7 +8,12 @@
 // contract so the preload and the renderer's IpcStore can't drift.
 
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
-import type { Item, Meeting, NewItem } from "../../client/domain/types";
+import type {
+  Item,
+  Meeting,
+  NewItem,
+  WikiPage,
+} from "../../client/domain/types";
 import type { TodaiilyBridge } from "../../client/store/ipcBridge";
 
 // Subscribe to a main→renderer `send` channel, returning an unsubscribe fn so
@@ -57,8 +62,7 @@ const bridge: TodaiilyBridge = {
   setVaultRoot: () => ipcRenderer.invoke("todaily:set-vault-root"),
   // Standalone Wiki pages (SPEC §6.7).
   getWiki: (name: string) => ipcRenderer.invoke("todaily:wiki-get", name),
-  saveWiki: (name: string, body: string) =>
-    ipcRenderer.invoke("todaily:wiki-save", name, body),
+  saveWiki: (page: WikiPage) => ipcRenderer.invoke("todaily:wiki-save", page),
   onFocusCapture: (cb: () => void) => subscribe("todaily:focus-capture", cb),
   onStoreChanged: (cb: () => void) => subscribe("todaily:store-changed", cb),
   onExternalChange: (cb: () => void) =>

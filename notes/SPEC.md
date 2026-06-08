@@ -802,9 +802,11 @@ serializer):
                                        #   (id) + `## Notes` + `## Comments`.
                                        #   Write-only export, mirrored at end-of-day
   daily/YYYYMM/YYYYMMDD.md             # the day's activity log (end-of-day, §8)
-  wiki/<...dirs>/<slug>.md             # one standalone Wiki page (§6.7): PLAIN
-                                       #   Markdown, no frontmatter (filename is
-                                       #   the identity). `/` nests (subdir/foo →
+  wiki/<...dirs>/<slug>.md             # one standalone Wiki page (§6.7): plain
+                                       #   Markdown when it has no tags/comments
+                                       #   (filename is the identity); else a
+                                       #   `tags:` frontmatter line + a `## Comments`
+                                       #   section. `/` nests (subdir/foo →
                                        #   wiki/subdir/foo.md)
 ```
 
@@ -967,31 +969,45 @@ attached to any task. See PLAN-WIKILINK.ja.md for the decision record.
   shape). Clicking a wikilink navigates to `#/wiki/<name>`; a page that doesn't
   exist yet opens empty and is created on first edit (Obsidian-style). No input
   autocomplete in the first cut.
-- **Model:** `WikiPage { name, body }` (`client/domain/types.ts`). The file is
-  **plain Markdown — no Todaily frontmatter**: the filename is the identity (like
-  an Obsidian note) and the whole file is the body. `name` is supplied by the
+- **View:** structured like the Meeting notes view (§5.11) — a fixed "Wiki"
+  header, a fixed page title + tags row, a borderless long-form body (the only
+  scrolling pane), and a Slack-style comment pane pinned at the bottom
+  (`WikiPage.tsx`).
+- **Model:** `WikiPage { name, body, tags, comments }` (`client/domain/types.ts`).
+  `tags` / `comments` reuse the item/meeting shapes. `name` is supplied by the
   caller (route / wikilink), not stored in the file.
+- **File format** (`client/domain/wikiMarkdown.ts`, `serializeWiki` / `parseWiki`,
+  round-trip): a page with **no tags and no comments is its `body` verbatim — no
+  Todaily frontmatter** (pristine and Obsidian-clean; the filename is the identity
+  like an Obsidian note, and any frontmatter the user authored lives inside the
+  body). When either is non-empty Todaily manages exactly two things: a single
+  `tags:` frontmatter line and a trailing `## Comments` section; every other line
+  (incl. foreign frontmatter) is carried through unchanged. Documented lossiness:
+  a body that itself ends with a `## Comments` heading collides with the managed
+  section, and comment ids are minted fresh on parse (not serialized).
 - **Persistence:** one file per page under the vault (`vault.wikiPath`), written
-  on edit via `TodoService.saveWiki` / read via `getWiki` (`wikiFiles.ts` — raw
-  read/write, no parser). A `/` in the name is a **directory separator**
+  on edit via `TodoService.saveWiki` / read via `getWiki` (`wikiFiles.ts`). The
+  renderer holds the authoritative `WikiPage` and sends the whole next page (the
+  store has no in-memory page state). A `/` in the name is a **directory separator**
   (Obsidian-style nested pages): `[[subdir/foo]]` → `wiki/subdir/foo.md`,
   `[[foo]]` → `wiki/foo.md`. Each path segment is slugged independently. **No
   `data.json` schema change** — Wiki pages live only as files, are not day-scoped,
   and are never archived. The slug is a lossy filename, so two display-names that
   slug to the same file share storage (accepted limitation — matches how Obsidian
   filenames can't hold those chars). In memory/`local` modes the in-memory store
-  keeps page bodies in a map.
+  keeps pages in a map.
 - **Obsidian interop (first-cut decision — see PLAN-WIKILINK.ja.md):** placement
   stays a fixed `wiki/<…>.md` and reading relies on Obsidian resolving `[[Name]]`
   by basename / path-suffix across the vault (so a vault rooted at or above the
-  Todaily root still resolves Todaily-authored links). Plain-Markdown files (no
-  frontmatter) keep the notes clean for Obsidian. **Known asymmetry:** a page
+  Todaily root still resolves Todaily-authored links). A page with no tags or
+  comments stays plain Markdown (no frontmatter) — clean for Obsidian; tags add a
+  `tags:` frontmatter line (which Obsidian also understands). **Known asymmetry:** a page
   *created in Obsidian* lands in Obsidian's "new note" folder, not Todaily's
   `wiki/`, so Todaily (which always looks under `wiki/<name>.md`) won't find it;
   symmetric vault-wide resolution + a configurable creation folder are deferred.
-- **Store seam:** `getWiki(name)` / `saveWiki(name, body)` added to `TodoStore`/
-  the bridge / `IpcStore` / `MemoryStore` and the `todaily:wiki-get` /
-  `todaily:wiki-save` IPC channels.
+- **Store seam:** `getWiki(name)` / `saveWiki(page)` on `TodoStore` / the bridge /
+  `IpcStore` / `MemoryStore` and the `todaily:wiki-get` / `todaily:wiki-save` IPC
+  channels.
 - **Editor integration:** the wikilink node/transformer/plugin live Todaily-side
   in `client/lexical-wikilink/`; the vendored editor only gained generic
   `extraNodes` / `extraTransformers` / `extraPlugins` seams (VENDOR.md local

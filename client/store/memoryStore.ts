@@ -38,9 +38,9 @@ export class MemoryStore implements TodoClient {
   private meetings: Meeting[] = [];
   // The day's free-form Markdown document (schema 7), mirroring TodoService.
   private notes = "";
-  // Standalone Wiki page bodies, keyed by name (SPEC §6.7). In-memory only —
-  // no vault, so no file; the filename-is-identity model still holds in spirit.
-  private wikis = new Map<string, string>();
+  // Standalone Wiki pages, keyed by name (SPEC §6.7). In-memory only — no vault,
+  // so no file; the filename-is-identity model still holds in spirit.
+  private wikis = new Map<string, WikiPage>();
 
   constructor(seed: Item[] = seedItems) {
     this.items = clone(seed);
@@ -259,15 +259,15 @@ export class MemoryStore implements TodoClient {
     return { vaultRoot: null };
   }
 
-  // Standalone Wiki pages (SPEC §6.7) — kept in memory (no vault), body only,
-  // mirroring the plain-Markdown file-backed TodoService.
+  // Standalone Wiki pages (SPEC §6.7) — kept in memory (no vault), mirroring the
+  // file-backed TodoService (body + tags + comments).
   async getWiki(name: string): Promise<WikiPage | null> {
-    const body = this.wikis.get(name);
-    return body === undefined ? null : { name, body };
+    const page = this.wikis.get(name);
+    return page === undefined ? null : clone(page);
   }
-  async saveWiki(name: string, body: string): Promise<WikiPage> {
-    this.wikis.set(name, body);
-    return { name, body };
+  async saveWiki(page: WikiPage): Promise<WikiPage> {
+    this.wikis.set(page.name, clone(page));
+    return clone(page);
   }
 
   // Daily notes (day-scoped free-form document, PLAN-DAILY-NOTES) — parity with

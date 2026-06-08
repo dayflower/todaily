@@ -345,13 +345,16 @@ export function App() {
     };
   }, [settingsOpen, notify]);
 
-  // Persist a Wiki page body edit (SPEC §6.7). Optimistic like `patch`: the
-  // editor already holds the latest body, so reconcile state with the
-  // authoritative page the store returns (it owns timestamps / creation).
-  const saveWiki = useCallback(
-    (name: string, body: string) => {
+  // Persist a whole Wiki page (SPEC §6.7). Optimistic like `patch`: apply the
+  // next page locally, write it through the store (which owns the file), then
+  // reconcile with the authoritative page it returns. The Wiki view edits body /
+  // tags / comments through the derived callbacks below, each of which builds the
+  // next full page (the store has no in-memory page state to read-modify-write).
+  const persistWiki = useCallback(
+    (next: WikiPageModel) => {
+      setWikiPage(next);
       store
-        .saveWiki(name, body)
+        .saveWiki(next)
         .then((page) => setWikiPage(page))
         .catch((err) => {
           console.error("Todaily: wiki save failed", err);
@@ -1102,15 +1105,58 @@ export function App() {
             />
           </div>
         ) : wikiName ? (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <WikiPage
-              name={wikiName}
-              page={wikiPage}
-              loading={wikiLoading}
-              onBack={backToBoard}
-              onChangeBody={(body) => saveWiki(wikiName, body)}
-            />
-          </div>
+          (() => {
+            // The page to edit from: the loaded one, or a fresh empty page that
+            // the first edit will create (Obsidian-style). Each callback builds
+            // the next full page off this base; comment ids/timestamps are minted
+            // client-side like item/meeting comments.
+            const base: WikiPageModel = wikiPage ?? {
+              name: wikiName,
+              body: "",
+              tags: [],
+              comments: [],
+            };
+            return (
+              <div className="flex min-h-0 flex-1 flex-col">
+                <WikiPage
+                  name={wikiName}
+                  page={wikiPage}
+                  loading={wikiLoading}
+                  onBack={backToBoard}
+                  onChangeBody={(body) => persistWiki({ ...base, body })}
+                  onAddTag={(tag) => {
+                    if (!base.tags.includes(tag))
+                      persistWiki({ ...base, tags: [...base.tags, tag] });
+                  }}
+                  onRemoveTag={(tag) =>
+                    persistWiki({
+                      ...base,
+                      tags: base.tags.filter((t) => t !== tag),
+                    })
+                  }
+                  onAddComment={(body) =>
+                    persistWiki({
+                      ...base,
+                      comments: [
+                        ...base.comments,
+                        {
+                          id: newString(),
+                          body,
+                          createdAt: new Date().toISOString(),
+                        },
+                      ],
+                    })
+                  }
+                  onRemoveComment={(commentId) =>
+                    persistWiki({
+                      ...base,
+                      comments: base.comments.filter((c) => c.id !== commentId),
+                    })
+                  }
+                />
+              </div>
+            );
+          })()
         ) : meetingId ? (
           <div className="flex min-h-0 flex-1 flex-col">
             <MeetingPage

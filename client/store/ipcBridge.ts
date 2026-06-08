@@ -53,7 +53,7 @@ export interface TodaiilyBridge {
 
   // Standalone Wiki pages (SPEC §6.7).
   getWiki(name: string): Promise<WikiPage | null>;
-  saveWiki(name: string, body: string): Promise<WikiPage>;
+  saveWiki(page: WikiPage): Promise<WikiPage>;
 
   // send channels (main → renderer), each a subscription returning an
   // unsubscribe fn so React effects can clean up without leaking listeners.

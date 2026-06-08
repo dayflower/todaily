@@ -1,5 +1,8 @@
-import { ArrowLeft } from "lucide-react";
-import type { WikiPage as WikiPageModel } from "../domain/types";
+import { ArrowLeft, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { Comment, WikiPage as WikiPageModel } from "../domain/types";
+import { formatDate, formatTime } from "../lib/visuals";
+import { Composer } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
 
 interface Props {
@@ -11,35 +14,115 @@ interface Props {
   onBack: () => void;
   /** Persist the edited body; App debounces the write through the store. */
   onChangeBody: (body: string) => void;
+  onAddTag: (tag: string) => void;
+  onRemoveTag: (tag: string) => void;
+  onAddComment: (body: string) => void;
+  onRemoveComment: (commentId: string) => void;
 }
 
-// Full-page standalone Wiki view (SPEC §6.7). A single Lexical Markdown editor
-// over the page body, opened from any `[[Name]]` wikilink. A page that doesn't
-// exist yet opens empty and is created on first save (Obsidian-style), so the
-// only states are loading, new (empty), and existing.
-export function WikiPage({ name, page, loading, onBack, onChangeBody }: Props) {
+// A fixed (non-scrolling) top bar: the back button, a splitter, and a small
+// "Wiki" label that names the page (the body below it scrolls). Shared by the
+// loading and loaded states (mirrors MeetingPage's Header).
+function Header({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-6 py-3">
+      <button
+        type="button"
+        onClick={onBack}
+        className="flex cursor-pointer items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
+      >
+        <ArrowLeft size={16} /> Back
+      </button>
+      <span className="h-4 w-px bg-slate-300" />
+      <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+        Wiki
+      </span>
+    </div>
+  );
+}
+
+// Full-page standalone Wiki view (SPEC §6.7), structured like the Meeting notes
+// view: a fixed "Wiki" header, a fixed page title + tags row, a borderless
+// long-form Markdown body (the only scrolling pane), and a Slack-style comment
+// pane pinned at the bottom. Opened from any `[[Name]]` wikilink. A page that
+// doesn't exist yet opens empty and is created on the first edit (Obsidian-style).
+export function WikiPage({
+  name,
+  page,
+  loading,
+  onBack,
+  onChangeBody,
+  onAddTag,
+  onRemoveTag,
+  onAddComment,
+  onRemoveComment,
+}: Props) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [tagDraft, setTagDraft] = useState("");
+
+  const comments = page?.comments ?? [];
+
+  // Auto-scroll the comment pane to its newest entry whenever the list changes
+  // or we switch pages (mirrors MeetingPage / the activity log).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll on each change
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [name, comments.length]);
+
+  const commitTag = () => {
+    // Strip leading "#" so "#foo"/"##foo" are stored as "foo".
+    const t = tagDraft.trim().replace(/^#+/, "").trim();
+    if (t) onAddTag(t);
+    setTagDraft("");
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 space-y-6">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex cursor-pointer items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
-        >
-          <ArrowLeft size={16} /> Back
-        </button>
+      <Header onBack={onBack} />
 
-        <div className="flex items-baseline justify-between gap-3">
-          <h1 className="flex-1 text-2xl font-semibold text-slate-800">
-            {name}
-          </h1>
-          {!loading && page === null && (
-            <span className="shrink-0 text-xs text-slate-400">
-              New page — type to create it
-            </span>
-          )}
-        </div>
+      {/* Fixed title + tags — stay put with the header while the body scrolls. */}
+      <div className="flex shrink-0 items-baseline justify-between gap-3 px-6 pt-6 pb-1">
+        <h1 className="flex-1 text-2xl font-semibold text-slate-800">{name}</h1>
+        {!loading && page === null && (
+          <span className="shrink-0 text-xs text-slate-400">
+            New page — type to create it
+          </span>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pb-2">
+        {(page?.tags ?? []).map((t) => (
+          <span
+            key={t}
+            className="flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600"
+          >
+            #{t}
+            <button
+              type="button"
+              onClick={() => onRemoveTag(t)}
+              className="cursor-pointer text-slate-400 hover:text-slate-600"
+              aria-label={`remove ${t}`}
+            >
+              <X size={12} />
+            </button>
+          </span>
+        ))}
+        <input
+          spellCheck={false}
+          value={tagDraft}
+          onChange={(e) => setTagDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commitTag();
+          }}
+          onBlur={commitTag}
+          placeholder="Add tag…"
+          className="w-24 rounded border border-slate-200 px-2 py-0.5 text-xs focus:border-primary-300 focus:outline-none"
+        />
+      </div>
 
+      {/* Body: the only scrolling pane, between the fixed title above and the
+          fixed comment pane below. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
         {loading ? (
           <div className="text-sm text-slate-400">Loading…</div>
         ) : (
@@ -50,13 +133,93 @@ export function WikiPage({ name, page, loading, onBack, onChangeBody }: Props) {
             value={page?.body ?? ""}
             onChange={onChangeBody}
             placeholder="Write…"
-            minHeight="16rem"
+            minHeight="12rem"
+            bordered={false}
+            textClassName="text-base text-slate-700"
             // A longer debounce than the default: each onChange persists the
             // whole file, so coalesce keystrokes into fewer writes.
             onChangeDebounceMs={600}
           />
         )}
       </div>
+
+      {/* Bottom comment pane: a fixed-height activity-log-style region with the
+          composer pinned at its bottom (mirrors MeetingPage / the item DetailPage). */}
+      <section className="flex h-[30vh] shrink-0 flex-col border-t border-slate-200 bg-slate-50">
+        <header className="shrink-0 px-4 pt-2 text-xs font-semibold uppercase text-slate-400">
+          Comments
+        </header>
+        <div
+          ref={scrollRef}
+          className="min-h-0 flex-1 overflow-y-auto px-2 py-2"
+        >
+          {comments.length === 0 ? (
+            <div className="grid h-full place-items-center text-slate-400">
+              <p className="text-sm">No comments yet.</p>
+            </div>
+          ) : (
+            <ul className="flex min-h-full flex-col justify-end space-y-0.5">
+              {comments.map((c, i) => (
+                <CommentLine
+                  key={c.id}
+                  comment={c}
+                  showTime={
+                    i === 0 ||
+                    formatTime(c.createdAt) !==
+                      formatTime(comments[i - 1].createdAt)
+                  }
+                  onRemove={() => onRemoveComment(c.id)}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+        <Composer
+          key={`wiki-comment-composer-${name}`}
+          onSend={onAddComment}
+          placeholder="Add a comment…  (Enter to send)"
+        />
+      </section>
     </div>
+  );
+}
+
+interface CommentLineProps {
+  comment: Comment;
+  /** Hide the timestamp when this comment shares its minute with the one above. */
+  showTime: boolean;
+  onRemove: () => void;
+}
+
+// One comment as a dense activity-log line: a fixed time gutter (full date on
+// hover), borderless read-only Markdown, and a hover-revealed delete.
+function CommentLine({ comment, showTime, onRemove }: CommentLineProps) {
+  return (
+    <li className="group flex items-baseline gap-2 rounded px-2 py-0.5 hover:bg-slate-100">
+      <time
+        className="w-10 shrink-0 text-right text-xs text-slate-400 tabular-nums"
+        title={formatDate(comment.createdAt)}
+      >
+        {showTime ? formatTime(comment.createdAt) : ""}
+      </time>
+      <div className="min-w-0 flex-1">
+        <MarkdownEditor
+          key={`comment-${comment.id}`}
+          value={comment.body}
+          editable={false}
+          bordered={false}
+          minHeight="0"
+          textClassName="text-base text-slate-700"
+        />
+      </div>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label="Delete comment"
+        className="shrink-0 cursor-pointer self-start rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 hover:text-red-600 group-hover:opacity-100"
+      >
+        <Trash2 size={12} />
+      </button>
+    </li>
   );
 }

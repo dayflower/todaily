@@ -49,15 +49,23 @@ export interface Item {
 }
 
 // A standalone Wiki page (SPEC §6.7). Named long-form notes, addressed by
-// `name` (the `[[Name]]` wikilink target) and backed by a single **plain
-// Markdown** file in the vault (`wiki/<slug(name)>.md`) — no Todaily frontmatter,
-// so the file interoperates cleanly with Obsidian (the filename is the identity,
-// like an Obsidian note). Distinct from an item's `wiki` field: these are global,
-// not attached to any task. Not day-scoped, never archived. `name` is supplied by
-// the caller (the route / wikilink), not stored in the file.
+// `name` (the `[[Name]]` wikilink target) and backed by a single Markdown file
+// in the vault (`wiki/<slug(name)>.md`). The page mirrors the Meeting notes
+// surface: a long-form `body` plus free-form `tags` and threaded `comments`
+// (same shape as an item/meeting). Distinct from an item's `wiki` field: these
+// are global, not attached to any task. Not day-scoped, never archived. `name`
+// is supplied by the caller (the route / wikilink), not stored in the file.
+//
+// File format (see wikiMarkdown.ts): when `tags` and `comments` are both empty
+// the file is the `body` verbatim — no Todaily frontmatter — so plain pages
+// interoperate cleanly with Obsidian (the filename is the identity, like an
+// Obsidian note). When either is non-empty the file gains a `tags:` frontmatter
+// line and a trailing `## Comments` section.
 export interface WikiPage {
   name: string; // the page name (wikilink target); == the file's slug on disk
   body: string; // the file's Markdown content (Lexical-edited)
+  tags: string[]; // free-form labels, same shape as an item/meeting's `tags` (§3.6)
+  comments: Comment[]; // threaded comments, same shape as item/meeting comments
 }
 
 // A new item before the store assigns the server-owned fields. The store mints

@@ -122,8 +122,8 @@ export class IpcStore implements TodoClient {
   getWiki(name: string): Promise<WikiPage | null> {
     return bridge().getWiki(name);
   }
-  saveWiki(name: string, body: string): Promise<WikiPage> {
-    return bridge().saveWiki(name, body);
+  saveWiki(page: WikiPage): Promise<WikiPage> {
+    return bridge().saveWiki(page);
   }
   // Re-sync trigger for main-initiated mutations (SPEC §4.4).
   subscribe(onChange: () => void): () => void {

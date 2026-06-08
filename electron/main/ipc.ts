@@ -11,7 +11,12 @@ import {
   ipcMain,
   type OpenDialogOptions,
 } from "electron";
-import type { Item, Meeting, NewItem } from "../../client/domain/types";
+import type {
+  Item,
+  Meeting,
+  NewItem,
+  WikiPage,
+} from "../../client/domain/types";
 import { notify } from "./integrations/notifications";
 import type { SettingsStore } from "./settings";
 import type { TodoService } from "./store/service";
@@ -152,7 +157,7 @@ export function registerIpc(
   ipcMain.handle("todaily:wiki-get", (_e, name: string) =>
     service.getWiki(name),
   );
-  ipcMain.handle("todaily:wiki-save", (_e, name: string, body: string) =>
-    service.saveWiki(name, body),
+  ipcMain.handle("todaily:wiki-save", (_e, page: WikiPage) =>
+    service.saveWiki(page),
   );
 }
