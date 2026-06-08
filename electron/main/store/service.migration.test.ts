@@ -77,7 +77,7 @@ describe("schema 2 → 3 archived-out migration", () => {
     // (the archived-out relocation bumps straight to CURRENT_SCHEMA, past the
     // additive meetings + unified-log upgrades).
     const persisted = JSON.parse(await readFile(path, "utf8"));
-    expect(persisted.schema).toBe(5);
+    expect(persisted.schema).toBe(6);
     expect(persisted.items.map((i: Item) => i.id)).toEqual(["b"]);
 
     // Re-open: still one active item, still exactly one archived index row.
@@ -94,7 +94,7 @@ describe("schema 2 → 3 archived-out migration", () => {
     await service.create(item({ title: "New" }));
     await service.flush();
     const persisted = JSON.parse(await readFile(path, "utf8"));
-    expect(persisted.schema).toBe(5);
+    expect(persisted.schema).toBe(6);
     expect(await readArchivedIndex(vault)).toEqual([]);
   });
 });

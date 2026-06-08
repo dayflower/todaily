@@ -7,7 +7,8 @@ const meeting = (over: Partial<Meeting> = {}): Meeting => ({
   title: "Standup",
   done: false,
   completedAt: null,
-  wiki: "Discussed the release.",
+  notes: "Discussed the release.",
+  tags: [],
   comments: [],
   createdAt: "2026-06-08T09:00:00.000Z",
   updatedAt: "2026-06-08T09:30:00.000Z",
@@ -15,7 +16,7 @@ const meeting = (over: Partial<Meeting> = {}): Meeting => ({
 });
 
 describe("serializeMeeting", () => {
-  test("emits frontmatter, a Minutes section, and a Comments section", () => {
+  test("emits frontmatter, a Notes section, and a Comments section", () => {
     const md = serializeMeeting(meeting());
     expect(md).toContain("id: m1");
     expect(md).toContain("title: Standup");
@@ -23,9 +24,14 @@ describe("serializeMeeting", () => {
     expect(md).toContain("completedAt: null");
     expect(md).toContain("createdAt: 2026-06-08T09:00:00.000Z");
     expect(md).toContain("updatedAt: 2026-06-08T09:30:00.000Z");
-    expect(md).toContain("## Minutes");
+    expect(md).toContain("## Notes");
     expect(md).toContain("Discussed the release.");
     expect(md).toContain("## Comments");
+  });
+
+  test("emits tags inline, quoting ones that would break the [a, b] grammar", () => {
+    const md = serializeMeeting(meeting({ tags: ["work", "q3 plan"] }));
+    expect(md).toContain('tags: [work, "q3 plan"]');
   });
 
   test("quotes a title that would break the key: value grammar", () => {

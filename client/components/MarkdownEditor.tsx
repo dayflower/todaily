@@ -176,7 +176,14 @@ export function MarkdownEditor({
         ariaPlaceholder={placeholder}
         placeholder={
           placeholder ? (
-            <span className="pointer-events-none absolute left-3 top-2 select-none text-slate-300">
+            // Track the wrapper's padding: bordered editors inset by `px-3 py-2`,
+            // borderless ones have none, so the placeholder must sit at the very
+            // edge to line up with the first typed character (no low-right drift).
+            <span
+              className={`pointer-events-none absolute select-none text-slate-300 ${
+                bordered ? "left-3 top-2" : "left-0 top-0"
+              }`}
+            >
               {placeholder}
             </span>
           ) : undefined

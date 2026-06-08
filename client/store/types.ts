@@ -58,8 +58,8 @@ export interface TodoStore {
   // Meetings (right-pane Meetings list). Day-scoped like `logs`: the EOD pipeline
   // mirrors each to a `meeting/YYYYMM/` file and clears the list. `addMeetings`
   // appends new meetings from the registration popover's titles (existing rows
-  // untouched); `updateMeeting` edits a meeting's `title` / `done` / minutes
-  // (`wiki`) / `comments`; `removeMeeting` deletes one. Returns the full list
+  // untouched); `updateMeeting` edits a meeting's `title` / `done` / `notes`
+  // / `tags` / `comments`; `removeMeeting` deletes one. Returns the full list
   // from `addMeetings` so the renderer can reconcile its state.
   listMeetings(): Promise<Meeting[]>;
   getMeeting(id: string): Promise<Meeting | null>;

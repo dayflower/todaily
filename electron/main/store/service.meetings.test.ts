@@ -29,24 +29,24 @@ describe("TodoService meetings", () => {
   test("addMeetings appends to the existing list (existing rows untouched)", async () => {
     const { service } = await openService();
     const [standup] = await service.addMeetings(["Standup"]);
-    await service.updateMeeting(standup.id, { wiki: "agenda notes" });
+    await service.updateMeeting(standup.id, { notes: "agenda notes" });
 
     const after = await service.addMeetings(["Retro"]);
     expect(after.map((m) => m.title)).toEqual(["Standup", "Retro"]);
-    // The pre-existing row keeps its id and its minutes.
+    // The pre-existing row keeps its id and its notes.
     expect(after[0].id).toBe(standup.id);
-    expect(after[0].wiki).toBe("agenda notes");
+    expect(after[0].notes).toBe("agenda notes");
   });
 
-  test("updateMeeting edits the title / done / minutes, keeping id + createdAt", async () => {
+  test("updateMeeting edits the title / done / notes, keeping id + createdAt", async () => {
     const { service } = await openService();
     const [m] = await service.addMeetings(["Standup"]);
     const renamed = await service.updateMeeting(m.id, { title: "Daily sync" });
     expect(renamed.title).toBe("Daily sync");
     const done = await service.updateMeeting(m.id, { done: true });
     expect(done.done).toBe(true);
-    const noted = await service.updateMeeting(m.id, { wiki: "decided X" });
-    expect(noted.wiki).toBe("decided X");
+    const noted = await service.updateMeeting(m.id, { notes: "decided X" });
+    expect(noted.notes).toBe("decided X");
     expect(noted.id).toBe(m.id);
     expect(noted.createdAt).toBe(m.createdAt);
   });
@@ -102,13 +102,13 @@ describe("TodoService meetings", () => {
   test("end-of-day mirrors meetings to files and clears the list", async () => {
     const { service, vault } = await openService();
     const [m] = await service.addMeetings(["Standup"]);
-    await service.updateMeeting(m.id, { wiki: "shipped the release" });
+    await service.updateMeeting(m.id, { notes: "shipped the release" });
 
     const summary = await service.endOfDay();
     if (!summary) throw new Error("expected a summary with a vault");
     expect(summary.meetingCount).toBe(1);
 
-    // A per-meeting file exists under meeting/YYYYMM/ with the minutes.
+    // A per-meeting file exists under meeting/YYYYMM/ with the notes.
     const monthDir = vault.meetingMonthDir(m);
     const files = await readdir(monthDir);
     expect(files).toHaveLength(1);

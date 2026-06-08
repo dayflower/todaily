@@ -21,7 +21,10 @@ import { atomicWrite } from "./atomicWrite";
 // `meetings[]`. Schema 5 (PLAN-UNIFIED-LOG) collapses the separate `events[]`
 // (item-coupled `ItemEvent`s) into the unified `logs[]` union — `logs` now holds
 // both **user** notes and **system** milestone lines — and **drops `events`**.
-export const CURRENT_SCHEMA = 5 as const;
+// Schema 6 renames the meeting `wiki` field to `notes` (it always held meeting
+// notes, not a wiki link) and adds a `tags[]` field — both shape-only changes
+// on `meetings[]`.
+export const CURRENT_SCHEMA = 6 as const;
 
 // The on-disk shape (SPEC §6.2). `schema` is the migration version. `logs`
 // (schema 5) is the unified activity-log union (user + system entries) and
@@ -69,6 +72,28 @@ function tagLogs(raw: unknown): LogEntry[] {
   });
 }
 
+// Bring pre-schema-6 meetings up to the schema-6 shape: rename the old `wiki`
+// key to `notes` (pre-6 files stored the notes body under `wiki`) and backfill
+// `tags: []`. Each row prefers an already-present `notes` (a schema-6 file passes
+// through untouched) and falls back to `wiki` (then ""). Day-scoped meetings
+// rarely outlive a day, but this preserves any in-flight notes/tags across the
+// upgrade rather than dropping them.
+function migrateMeetings(raw: unknown): Meeting[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((entry) => {
+    const { wiki, notes, tags, ...rest } = entry as Record<string, unknown> & {
+      wiki?: unknown;
+      notes?: unknown;
+      tags?: unknown;
+    };
+    return {
+      ...rest,
+      notes: (notes ?? wiki ?? "") as string,
+      tags: Array.isArray(tags) ? (tags as string[]) : [],
+    } as Meeting;
+  });
+}
+
 // Normalize a loaded blob's *shape* (not its semantics). A schema-1 file predates
 // the activity log, so it has no `logs` field — backfill it (the original 1→2
 // step). **Schema-1/2 files are NOT bumped past 2 here**: the 2→3 jump relocates
@@ -104,19 +129,36 @@ function migrate(
       };
     case 3:
     case 4:
-      // Schema 3/4 → 5: a schema-≥3 file already had its archived items
+      // Schema 3/4 → CURRENT: a schema-≥3 file already had its archived items
       // relocated out, so no vault is needed. This is the union jump: tag every
-      // existing `logs[]` entry as `kind: "user"`, drop the old `events[]`, and
-      // backfill the day-scoped `meetings[]`. Bumps straight to the current
-      // schema (the relocation guard in `TodoService` then short-circuits).
+      // existing `logs[]` entry as `kind: "user"`, drop the old `events[]`,
+      // backfill the day-scoped `meetings[]`, and bring each meeting to the
+      // schema-6 shape (`wiki` → `notes`, backfill `tags`). Bumps straight to the
+      // current schema (the relocation guard in `TodoService` then short-circuits).
       return {
         schema: CURRENT_SCHEMA,
         items: blob.items ?? [],
         logs: tagLogs(blob.logs),
-        meetings: blob.meetings ?? [],
+        meetings: migrateMeetings(blob.meetings),
+      };
+    case 5:
+      // Schema 5 → 6 (shape only): rename each meeting's `wiki` key to `notes`
+      // and backfill `tags`.
+      return {
+        schema: CURRENT_SCHEMA,
+        items: blob.items ?? [],
+        logs: tagLogs(blob.logs),
+        meetings: migrateMeetings(blob.meetings),
       };
     case CURRENT_SCHEMA:
-      return blob as PersistedBlob;
+      // Normalize meetings even at the current schema: `migrateMeetings` is
+      // idempotent and backfills any missing `notes` / `tags`, so a file written
+      // at an *earlier shape* of the same schema version (e.g. schema 6 before
+      // `tags` was added) still loads with the full Meeting shape.
+      return {
+        ...(blob as PersistedBlob),
+        meetings: migrateMeetings(blob.meetings),
+      };
     default:
       throw new Error(`FileStore: unsupported schema ${blob.schema}`);
   }

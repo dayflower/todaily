@@ -80,7 +80,7 @@ equal first-class views.
 Beyond the board, the app keeps a third surface — the **activity log** (§5.10):
 a day-scoped, Slack-style timeline that mixes the user's own notes with system
 "milestone" messages derived from task changes (§3.5, §3.7) — flanked by a
-day-scoped **Meetings** list with per-meeting minutes (§3.8, §5.11).
+day-scoped **Meetings** list with per-meeting notes (§3.8, §5.11).
 
 ---
 
@@ -251,10 +251,10 @@ type LogEntry = UserLogEntry | SystemLogEntry; // client/domain/types.ts
   — there is no merge step: `buildTimeline` just filters `logs[]` by local day and
   sorts by `createdAt` (§4.1).
 
-### 3.8 `Meeting` — day-scoped meeting + minutes
+### 3.8 `Meeting` — day-scoped meeting + notes
 
 A meeting attended that day, shown in the right-pane **Meetings** list (§5.11)
-with its own minutes page (`#/meeting/:id`). Like `LogEntry` (§3.7) a meeting is
+with its own notes page (`#/meeting/:id`). Like `LogEntry` (§3.7) a meeting is
 **day-scoped**: it lives in the working-set JSON only for the current day, and
 the end-of-day export (§8) mirrors it to a `meeting/YYYYMM/` Markdown file and
 clears it from JSON.
@@ -265,7 +265,8 @@ clears it from JSON.
 | `title`       | string           | Required.                                                              |
 | `done`        | boolean          | Manual completion flag, toggled by the row checkbox (not clock-derived). |
 | `completedAt` | ISO 8601 \| null | Stamped on the **first** `false → true` completion and **never cleared** — it doubles as the append-once guard for the `meeting.done` system log entry. |
-| `wiki`        | string (Markdown)| Minutes body; Lexical-edited (§5.5).                                   |
+| `notes`       | string (Markdown)| Notes body; Lexical-edited (§5.5).                                     |
+| `tags`        | `string[]`       | Free-form labels, same shape + editor as an item's `tags` (§3.6).      |
 | `comments`    | `Comment[]`      | Threaded notes, same shape as items (§3.6).                            |
 | `createdAt`   | ISO 8601 string  | Drives the file's month folder + day stamp (§6.2).                     |
 | `updatedAt`   | ISO 8601 string  | Touched on every field change.                                         |
@@ -632,7 +633,7 @@ serialized Markdown, not raw keystrokes, because the Lexical editor turns
 - **No checkbox anywhere → the whole message is a single `LogEntry`** (a plain
   note).
 
-### 5.11 Meetings pane (`MeetingsPane`) + minutes page (`MeetingPage`)
+### 5.11 Meetings pane (`MeetingsPane`) + notes page (`MeetingPage`)
 
 A right-pane list of the day's meetings (§3.8), alongside the activity log.
 
@@ -641,16 +642,20 @@ A right-pane list of the day's meetings (§3.8), alongside the activity log.
   per line**, leading list markers (`- `, `- [ ] `) stripped; Cmd/Ctrl+Enter or
   the button appends them (`addMeetings`). Each row (`MeetingRow`) shows a leading
   **completion checkbox** (toggles `done`; strikes the title through), the title
-  (click → open the minutes page), and hover-revealed **rename** (inline edit) and
+  (click → open the notes page), and hover-revealed **rename** (inline edit) and
   **delete** (with `window.confirm`) affordances.
-- **Minutes page (`MeetingPage`, `#/meeting/:id`).** Renders in the main column
-  like the item detail page. Top pane: back button, title, and the **Minutes**
-  Markdown editor (`meeting.wiki`, debounced write). Bottom pane: a comments list
-  (each with a time gutter + read-only Markdown + hover-delete) over a pinned
-  `Composer` (Enter sends), reusing the activity-log composer.
+- **Notes page (`MeetingPage`, `#/meeting/:id`).** Renders in the main column,
+  Notion-style: a fixed top bar (back button + splitter + a small "Meeting notes"
+  label), then a fixed title + a fixed **tags** row (chips with hover-delete + an
+  "Add tag…" input, same edit model as an item's tags), then a scrolling body
+  holding a **borderless** long-form Markdown editor (`meeting.notes`, debounced
+  write). Bottom pane: a comments list (each with a time gutter + read-only
+  Markdown + hover-delete) over a pinned `Composer` (Enter sends), reusing the
+  activity-log composer. Header / title / tags / comment pane are fixed; only the
+  notes body scrolls.
 - **Day-scoped null state.** Because meetings leave the list at end-of-day (their
-  minutes go to the vault, §6.2), opening a `#/meeting/:id` that no longer exists
-  shows a notice ("This meeting is no longer in today's list. Its minutes were
+  notes go to the vault, §6.2), opening a `#/meeting/:id` that no longer exists
+  shows a notice ("This meeting is no longer in today's list. Its notes were
   exported to the vault at end of day.") rather than an error.
 - **Optimistic + reconciled.** Renderer mutations (`addMeetings` / `updateMeeting`
   / `removeMeeting`) apply optimistically and roll back on store error (§6.3); a
@@ -684,7 +689,7 @@ serializer):
 ```jsonc
 // data.json
 {
-  "schema": 5,
+  "schema": 6,
   "items":    [ /* Item — ACTIVE only; archived items are evicted to files */ ],
   "logs":     [ /* LogEntry — current day only (§3.7): user notes AND `kind:"system"`
                    milestone entries, incl. `meeting.done` (the separate `events[]`
@@ -697,8 +702,9 @@ serializer):
 > items to the file tree; **4** added the day-scoped `meetings[]`; **5** unified
 > the curated milestone events into `logs[]` as `kind:"system"` rows (dropping the
 > old `events[]` — the 3/4→5 migration tags pre-5 entries `kind:"user"` and
-> discards the day-scoped pre-release `events[]`). See §3.5 / §3.7 and
-> PLAN-UNIFIED-LOG.md.
+> discards the day-scoped pre-release `events[]`); **6** renames the meeting `wiki`
+> field to `notes` and adds a meeting `tags[]` field (both shape-only changes on
+> `meetings[]`). See §3.5 / §3.7 and PLAN-UNIFIED-LOG.md.
 
 - **One file, whole-blob.** Main loads the blob on start, mutates it in memory,
   and writes it back. Fine for a single-user working set.
@@ -725,7 +731,7 @@ serializer):
   todo/archived.md                     # index of archived items (link + archivedAt
                                        #   + title); item bodies stay in their files
   meeting/YYYYMM/<YYYYMMDD> <slug>.md  # one file per meeting (§3.8): frontmatter
-                                       #   (id) + `## Minutes` + `## Comments`.
+                                       #   (id) + `## Notes` + `## Comments`.
                                        #   Write-only export, mirrored at end-of-day
   daily/YYYYMM/YYYYMMDD.md             # the day's activity log (end-of-day, §8)
   wiki/<...dirs>/<slug>.md             # one standalone Wiki page (§6.7): PLAIN
@@ -752,7 +758,7 @@ serializer):
   <slug>.md` per meeting, pinned to the creation month/day. It is a **write-only
   export** — written **only at end-of-day** (no read-back; meetings are recreated
   fresh each day, never parsed from the tree), via the same `serializeMeeting`
-  used for minutes (frontmatter `id` + `## Minutes` + `## Comments`). Deleting a
+  used for notes (frontmatter `id` + `## Notes` + `## Comments`). Deleting a
   meeting during the day removes it before any file exists; a meeting already
   exported at a prior end-of-day has left `meetings[]` and is no longer reachable,
   so finalized meeting files are never cleaned up (decision: out of scope).
@@ -950,7 +956,7 @@ electron/
       service.ts        #   CRUD, curated system entries, reorder, single-level rule,
                         #   log CRUD + timeline, endOfDay pipeline, schema migration,
                         #   archived read/restore
-      fileStore.ts      #   JSON working-set (data.json, atomic write, schema 5 + migration)
+      fileStore.ts      #   JSON working-set (data.json, atomic write, schema 6 + migration)
       atomicWrite.ts    #   shared crash-safe temp-file + rename writer
       vault.ts          #   file-tree path resolver (todo/ meeting/ daily/ archived.md)
       itemFiles.ts      #   per-item Markdown read/write (serializeItem/parseItem)

@@ -233,7 +233,7 @@ export function App() {
   const wikiName = hash.startsWith("#/wiki/")
     ? decodeURIComponent(hash.slice("#/wiki/".length))
     : null;
-  // Meeting minutes route (`#/meeting/<id>`); the id is plain (hqid7 Base58).
+  // Meeting notes route (`#/meeting/<id>`); the id is plain (hqid7 Base58).
   const meetingId = hash.startsWith("#/meeting/")
     ? hash.slice("#/meeting/".length)
     : null;
@@ -573,8 +573,26 @@ export function App() {
     [notify, refreshTimeline],
   );
 
-  const changeMeetingWiki = useCallback(
-    (id: string, wiki: string) => patchMeeting(id, { wiki }),
+  const changeMeetingNotes = useCallback(
+    (id: string, notes: string) => patchMeeting(id, { notes }),
+    [patchMeeting],
+  );
+
+  const addMeetingTag = useCallback(
+    (id: string, tag: string) => {
+      const m = meetingsRef.current.find((x) => x.id === id);
+      const tags = m?.tags ?? [];
+      if (m && !tags.includes(tag)) patchMeeting(id, { tags: [...tags, tag] });
+    },
+    [patchMeeting],
+  );
+
+  const removeMeetingTag = useCallback(
+    (id: string, tag: string) => {
+      const m = meetingsRef.current.find((x) => x.id === id);
+      if (m)
+        patchMeeting(id, { tags: (m.tags ?? []).filter((t) => t !== tag) });
+    },
     [patchMeeting],
   );
 
@@ -619,7 +637,7 @@ export function App() {
   );
 
   // Delete a meeting (optimistic, like `deleteItem`): drop it locally, remove it
-  // through the store, roll back on failure. If we were viewing its minutes page,
+  // through the store, roll back on failure. If we were viewing its notes page,
   // leave it.
   const deleteMeeting = useCallback(
     (id: string) => {
@@ -1052,7 +1070,9 @@ export function App() {
             <MeetingPage
               meeting={meetingItem}
               onBack={backToBoard}
-              onChangeWiki={changeMeetingWiki}
+              onChangeNotes={changeMeetingNotes}
+              onAddTag={addMeetingTag}
+              onRemoveTag={removeMeetingTag}
               onAddComment={addMeetingComment}
               onRemoveComment={removeMeetingComment}
             />

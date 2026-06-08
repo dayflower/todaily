@@ -9,7 +9,7 @@ interface Props {
   timeline: LogEntry[];
   /** Open an item's detail page (system lines link to the item, SPEC §5.10). */
   onOpenItem: (id: string) => void;
-  /** Open a meeting's minutes page (a meeting-completion system line links here). */
+  /** Open a meeting's notes page (a meeting-completion system line links here). */
   onOpenMeeting: (id: string) => void;
   /** Send a composer draft (App runs the note-vs-task parse, §5.10). */
   onSend: (markdown: string) => void;

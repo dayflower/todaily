@@ -3,7 +3,7 @@
 // A pure-TS serializer for the per-meeting Markdown files the end-of-day pipeline
 // writes under `meeting/YYYYMM/<created> <title>.md`. Mirrors itemMarkdown.ts in
 // spirit (hand-rolled frontmatter, no YAML dep) but is **one-way**: meeting files
-// are an Obsidian-facing export of the day's minutes, never read back into the
+// are an Obsidian-facing export of the day's notes, never read back into the
 // day-scoped list (cleared at EOD), so there is no `parseMeeting`. `id` is the
 // canonical identity; the filename is a human convenience (vault.ts).
 
@@ -27,6 +27,14 @@ function emitString(s: string): string {
   return needsQuote(s) ? JSON.stringify(s) : s;
 }
 
+// A tag is quoted when it would confuse the `[a, b]` grammar (mirrors
+// itemMarkdown.ts's `emitTag`); the array is emitted inline as `[a, b]`.
+function emitTags(tags: string[]): string {
+  const emit = (s: string) =>
+    s === "" || /[,\]\s"]/.test(s) ? JSON.stringify(s) : s;
+  return `[${tags.map(emit).join(", ")}]`;
+}
+
 // `- <ISO createdAt> <body>`, multi-line bodies indented two spaces under the
 // bullet (same continuation rule as itemMarkdown.ts / dailyLog.ts).
 function commentToMarkdown(c: Comment): string {
@@ -43,6 +51,7 @@ export function serializeMeeting(meeting: Meeting): string {
     `title: ${emitString(meeting.title)}`,
     `done: ${meeting.done}`,
     `completedAt: ${meeting.completedAt === null ? "null" : meeting.completedAt}`,
+    `tags: ${emitTags(meeting.tags)}`,
     `createdAt: ${meeting.createdAt}`,
     `updatedAt: ${meeting.updatedAt}`,
     "---",
@@ -53,9 +62,9 @@ export function serializeMeeting(meeting: Meeting): string {
   return [
     frontmatter,
     "",
-    "## Minutes",
+    "## Notes",
     "",
-    meeting.wiki,
+    meeting.notes,
     "",
     "## Comments",
     "",

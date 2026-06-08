@@ -5,7 +5,7 @@ import type { Meeting } from "../domain/types";
 
 interface Props {
   meetings: Meeting[];
-  /** Open a meeting's minutes page (`#/meeting/:id`). */
+  /** Open a meeting's notes page (`#/meeting/:id`). */
   onOpen: (id: string) => void;
   /** Append new meetings from the popover draft (parsed → titles). */
   onAddMeetings: (titles: string[]) => void;
@@ -21,7 +21,7 @@ interface Props {
 // opens the registration popover (a multi-line textarea — one meeting per line,
 // markers like `- ` / `- [ ] ` stripped — that *appends* new meetings), over a
 // list of rows. Each row has a leading checkbox (manual completion), a title that
-// opens its minutes page, and hover-revealed rename / delete.
+// opens its notes page, and hover-revealed rename / delete.
 export function MeetingsPane({
   meetings,
   onOpen,
@@ -91,7 +91,7 @@ interface MeetingRowProps {
   onDelete: (id: string) => void;
 }
 
-// One meeting row: a leading completion checkbox, the title (click → minutes
+// One meeting row: a leading completion checkbox, the title (click → notes
 // page; the rename pencil swaps it for an inline input), and a hover delete.
 function MeetingRow({
   meeting,

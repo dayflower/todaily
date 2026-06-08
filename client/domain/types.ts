@@ -61,7 +61,7 @@ export type NewItem = Omit<Item, "id" | "createdAt" | "updatedAt">;
 
 // A meeting in the day-scoped right-pane list. Each line of the registration
 // popover (markers like `- ` / `- [ ] ` stripped) becomes one Meeting; the title
-// links to its minutes page (long-form `wiki` Markdown + threaded `comments`,
+// links to its notes page (long-form `notes` Markdown + threaded `comments`,
 // mirroring an item's note surface). Day-scoped — the end-of-day pipeline mirrors
 // each meeting to a `meeting/YYYYMM/<created> <title>.md` vault file and then
 // clears the day's list (like `logs`). `comments` reuses the item
@@ -77,7 +77,8 @@ export interface Meeting {
   // log entry (the store appends one entry the first time `completedAt` is set; see
   // PLAN-UNIFIED-LOG §5.2). Unchecking and re-checking never re-fires the entry.
   completedAt: string | null;
-  wiki: string; // Markdown minutes body (Lexical-edited)
+  notes: string; // Markdown notes body (Lexical-edited)
+  tags: string[]; // free-form labels, same shape as an item's `tags` (§3.6)
   comments: Comment[];
   createdAt: string; // ISO
   updatedAt: string; // ISO

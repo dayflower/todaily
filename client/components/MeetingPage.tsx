@@ -1,5 +1,5 @@
-import { ArrowLeft, Trash2 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { ArrowLeft, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import type { Comment, Meeting } from "../domain/types";
 import { formatDate, formatTime } from "../lib/visuals";
 import { Composer } from "./Composer";
@@ -10,23 +10,50 @@ interface Props {
    *  (meetings are day-scoped — at end-of-day they leave the list for the vault). */
   meeting: Meeting | null;
   onBack: () => void;
-  /** Persist the edited minutes body (App debounces the write through the store). */
-  onChangeWiki: (id: string, md: string) => void;
+  /** Persist the edited notes body (App debounces the write through the store). */
+  onChangeNotes: (id: string, md: string) => void;
+  onAddTag: (id: string, tag: string) => void;
+  onRemoveTag: (id: string, tag: string) => void;
   onAddComment: (id: string, body: string) => void;
   onRemoveComment: (id: string, commentId: string) => void;
 }
 
-// Full-page meeting minutes view: a long-form Markdown editor (the `wiki` body)
-// over a Slack-style comment pane, mirroring the item DetailPage's note surface.
-// Opened from a Meetings-list link (`#/meeting/:id`).
+// A fixed (non-scrolling) top bar: the back button, a splitter, and a small
+// "Meeting notes" label that names the page (the body below it scrolls). Shared
+// by both the loaded and the "no longer in today's list" states.
+function Header({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-6 py-3">
+      <button
+        type="button"
+        onClick={onBack}
+        className="flex cursor-pointer items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
+      >
+        <ArrowLeft size={16} /> Back
+      </button>
+      <span className="h-4 w-px bg-slate-300" />
+      <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+        Meeting notes
+      </span>
+    </div>
+  );
+}
+
+// Full-page meeting notes view (Notion-style): a fixed "Meeting notes" header, a
+// borderless long-form Markdown body (the `notes` field), and a Slack-style
+// comment pane pinned at the bottom — three vertical panes, only the body
+// scrolls. Opened from a Meetings-list link (`#/meeting/:id`).
 export function MeetingPage({
   meeting,
   onBack,
-  onChangeWiki,
+  onChangeNotes,
+  onAddTag,
+  onRemoveTag,
   onAddComment,
   onRemoveComment,
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [tagDraft, setTagDraft] = useState("");
 
   // Auto-scroll the comment pane to its newest entry whenever the list changes
   // or we switch meetings (mirrors the activity log / DetailPage).
@@ -39,16 +66,10 @@ export function MeetingPage({
   if (!meeting) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 space-y-6">
-          <button
-            type="button"
-            onClick={onBack}
-            className="flex cursor-pointer items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
-          >
-            <ArrowLeft size={16} /> Back
-          </button>
+        <Header onBack={onBack} />
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
           <p className="text-sm text-slate-400">
-            This meeting is no longer in today's list. Its minutes were exported
+            This meeting is no longer in today's list. Its notes were exported
             to the vault at end of day.
           </p>
         </div>
@@ -56,37 +77,69 @@ export function MeetingPage({
     );
   }
 
+  const commitTag = () => {
+    const t = tagDraft.trim();
+    if (t) onAddTag(meeting.id, t);
+    setTagDraft("");
+  };
+
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Top pane: title + minutes — scrolls independently of the comment pane. */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 space-y-6">
-        <button
-          type="button"
-          onClick={onBack}
-          className="flex cursor-pointer items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
-        >
-          <ArrowLeft size={16} /> Back
-        </button>
+      <Header onBack={onBack} />
 
-        <h1 className="text-2xl font-semibold text-slate-800">
-          {meeting.title}
-        </h1>
+      {/* Fixed title + tags — stay put with the header while the notes scroll. */}
+      <h1 className="shrink-0 px-6 pt-6 pb-1 text-2xl font-semibold text-slate-800">
+        {meeting.title}
+      </h1>
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pb-2">
+        {/* `?? []` guards a meeting persisted before `tags` existed; the store
+            backfills it on next load, but this keeps the session from crashing. */}
+        {(meeting.tags ?? []).map((t) => (
+          <span
+            key={t}
+            className="flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600"
+          >
+            #{t}
+            <button
+              type="button"
+              onClick={() => onRemoveTag(meeting.id, t)}
+              className="cursor-pointer text-slate-400 hover:text-slate-600"
+              aria-label={`remove ${t}`}
+            >
+              <X size={12} />
+            </button>
+          </span>
+        ))}
+        <input
+          spellCheck={false}
+          value={tagDraft}
+          onChange={(e) => setTagDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commitTag();
+          }}
+          onBlur={commitTag}
+          placeholder="Add tag…"
+          className="w-24 rounded border border-slate-200 px-2 py-0.5 text-xs focus:border-blue-300 focus:outline-none"
+        />
+      </div>
 
-        <section>
-          <h2 className="text-xs font-semibold uppercase text-slate-400 mb-1">
-            Minutes
-          </h2>
-          <MarkdownEditor
-            // Remount when switching meetings so the editor re-controls cleanly.
-            key={`minutes-${meeting.id}`}
-            value={meeting.wiki}
-            onChange={(md) => onChangeWiki(meeting.id, md)}
-            placeholder="Write the minutes…"
-            minHeight="12rem"
-            // A longer debounce: each onChange persists the whole field.
-            onChangeDebounceMs={600}
-          />
-        </section>
+      {/* Body: the notes editor — the only scrolling pane, between the fixed
+          title above and the fixed comment pane below. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+        {/* Notes as the page body — a borderless, document-style editor
+            (Notion-like) rather than a labelled textarea box. */}
+        <MarkdownEditor
+          // Remount when switching meetings so the editor re-controls cleanly.
+          key={`notes-${meeting.id}`}
+          value={meeting.notes}
+          onChange={(md) => onChangeNotes(meeting.id, md)}
+          placeholder="Write the notes…"
+          minHeight="12rem"
+          bordered={false}
+          textClassName="text-base text-slate-700"
+          // A longer debounce: each onChange persists the whole field.
+          onChangeDebounceMs={600}
+        />
       </div>
 
       {/* Bottom comment pane: a fixed-height activity-log-style region with the

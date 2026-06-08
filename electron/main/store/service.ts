@@ -319,7 +319,7 @@ export class TodoService implements TodoStore {
   //
   // Day-scoped, like `logs`: `setMeetings` reconciles the day's list against a
   // fresh set of titles (from the registration popover); `updateMeeting` edits a
-  // meeting's minutes (`wiki`) / `comments`. The EOD pipeline mirrors each to a
+  // meeting's `notes` / `comments`. The EOD pipeline mirrors each to a
   // file and clears the list. A first completion appends one immutable
   // `meeting.done` system entry to the unified `logs[]` (append-once, §5.2).
 
@@ -334,7 +334,7 @@ export class TodoService implements TodoStore {
 
   // Append new meetings from the popover's titles (existing rows untouched —
   // title edits / deletion / done are per-row actions). New meetings start
-  // not-done with empty minutes. Returns the full list.
+  // not-done with empty notes. Returns the full list.
   async addMeetings(titles: string[]): Promise<Meeting[]> {
     const at = now();
     for (const title of titles) {
@@ -343,7 +343,8 @@ export class TodoService implements TodoStore {
         title,
         done: false,
         completedAt: null,
-        wiki: "",
+        notes: "",
+        tags: [],
         comments: [],
         createdAt: at,
         updatedAt: at,
@@ -353,7 +354,8 @@ export class TodoService implements TodoStore {
     return clone(this.meetings);
   }
 
-  // Patch a meeting's editable fields (`title` / `done` / `wiki` / `comments`).
+  // Patch a meeting's editable fields (`title` / `done` / `notes` / `tags` /
+  // `comments`).
   // `id` / `createdAt` are owned and never patched; `updatedAt` is stamped here.
   async updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting> {
     const idx = this.meetings.findIndex((x) => x.id === id);
@@ -474,7 +476,7 @@ export class TodoService implements TodoStore {
     this.items = this.items.filter((it) => !doneIds.has(it.id));
 
     // Step 3.5 — mirror the day's meetings to `meeting/YYYYMM/` files (their
-    // minutes survive the day; the list itself is cleared in step 4).
+    // notes survive the day; the list itself is cleared in step 4).
     for (const meeting of this.meetings) {
       await writeMeetingFile(vault, meeting);
     }

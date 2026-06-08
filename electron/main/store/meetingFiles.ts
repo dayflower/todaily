@@ -4,7 +4,7 @@
 // `serializeMeeting` (client/domain/meetingMarkdown.ts) and the shared crash-safe
 // `atomicWrite`. One-way: meetings are day-scoped and never read back into the
 // list (cleared at EOD), so there is only a writer — the file is an Obsidian-
-// facing export of the day's minutes. A given day's meeting is written once (at
+// facing export of the day's notes. A given day's meeting is written once (at
 // EOD) to its creation-month-pinned path, so no stale-rename cleanup is needed.
 
 import { serializeMeeting } from "../../../client/domain/meetingMarkdown";

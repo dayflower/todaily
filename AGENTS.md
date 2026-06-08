@@ -136,7 +136,7 @@ non-trivial changes.
 
 > Meetings (built — SPEC §3.8/§5.11): a day-scoped right pane alongside the
 > activity log. The `Meeting` entity ([client/domain/types.ts](client/domain/types.ts))
-> carries `title` / `done` / `completedAt` / `wiki` (minutes) / `comments[]`; it
+> carries `title` / `done` / `completedAt` / `notes` / `tags` / `comments[]`; it
 > has no status/horizon and is never archived (the file is the durable record).
 > `client/domain/meetingMarkdown.ts` (`serializeMeeting`, write-only — no parser)
 > backs `meeting/YYYYMM/<YYYYMMDD> <slug>.md`, written **only at end-of-day** and
@@ -145,7 +145,7 @@ non-trivial changes.
 > over the `todaily:meeting*` channels (renderer-driven, no `store-changed`
 > broadcast); the renderer adds [MeetingsPane](client/components/MeetingsPane.tsx)
 > (list + registration popover) + a `#/meeting/:id`
-> [MeetingPage](client/components/MeetingPage.tsx) (minutes + comments). The daily
+> [MeetingPage](client/components/MeetingPage.tsx) (notes + comments). The daily
 > log gains a `## Meetings` section. **`removeMeeting` is JSON-only — it never
 > touches the file tree** (a same-day delete predates any file; a meeting already
 > exported at a prior EOD has left `meetings[]` and is unreachable, so finalized
@@ -161,10 +161,12 @@ non-trivial changes.
 > `ItemEvent`, `TimelineEntry`, the `events[]` blob array, `curatedEvents`, and the
 > `buildTimeline` merge/title-lookup are **gone** — `buildTimeline` now just
 > filters `logs[]` by local day and sorts. `store.timeline()` returns `LogEntry[]`;
-> `editLog`/`removeLog` reject `kind: "system"`. **Schema 5** is the current blob
+> `editLog`/`removeLog` reject `kind: "system"`. **Schema 6** is the current blob
 > (`{ schema, items, logs, meetings }`, no `events`): schema 4 added the day-scoped
 > `meetings[]`, schema 5 unified the log (the 3/4→5 migration tags pre-5 entries
-> `kind:"user"` and drops `events[]`). Meeting completion appends one immutable
+> `kind:"user"` and drops `events[]`), schema 6 renames the meeting `wiki` field
+> to `notes` and adds a meeting `tags[]` field (shape-only changes on `meetings[]`).
+> Meeting completion appends one immutable
 > `meeting.done` entry on the first `done: false→true` (guarded by
 > `completedAt == null`).
 
@@ -227,7 +229,7 @@ client/                # renderer (Vite root)
   mock/data.ts         # seed data (in-memory)
 electron/
   main/index.ts        # Electron entry: boots TodoService, BrowserWindow loads renderer
-  main/store/          # FileStore (atomic+debounced JSON, schema 5 + migrations) + TodoService + vault/itemFiles/meetingFiles/archivedIndex
+  main/store/          # FileStore (atomic+debounced JSON, schema 6 + migrations) + TodoService + vault/itemFiles/meetingFiles/archivedIndex
   main/store/wikiFiles.ts # standalone Wiki page IO (wiki/<slug>.md, plain Markdown — no frontmatter)
   main/ipc.ts          # ipcMain.handle todaily:* channels (items + logs/timeline/end-of-day + meetings + wiki) → TodoService
   main/export/         # dailyLog.ts: timeline → daily Markdown (end-of-day)

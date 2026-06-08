@@ -30,7 +30,7 @@ const item = (over: Partial<Item> = {}): Item => ({
 });
 
 const blob = (items: Item[]): PersistedBlob => ({
-  schema: 5,
+  schema: 6,
   items,
   logs: [],
   meetings: [],
@@ -40,7 +40,7 @@ describe("FileStore", () => {
   test("load on a missing file starts empty at the current schema", async () => {
     const fs = new FileStore(await tmpFile());
     expect(await fs.load()).toEqual({
-      schema: 5,
+      schema: 6,
       items: [],
       logs: [],
       meetings: [],
@@ -64,7 +64,7 @@ describe("FileStore", () => {
     await fs.flush();
     // Parsing the real file must succeed (a partial write would throw).
     const parsed = JSON.parse(await readFile(path, "utf8"));
-    expect(parsed.schema).toBe(5);
+    expect(parsed.schema).toBe(6);
   });
 
   test("a schema-1 file upgrades to schema 2 with an empty logs array", async () => {
@@ -80,11 +80,11 @@ describe("FileStore", () => {
     expect(loaded.items).toHaveLength(1);
   });
 
-  test("a schema-3 file upgrades to schema 5 with an empty meetings array", async () => {
+  test("a schema-3 file upgrades to the current schema with an empty meetings array", async () => {
     const path = await tmpFile();
     // A pre-meetings file: schema 3, no `meetings` field. Its archived items were
     // already relocated when it was written at 3, so no vault is needed — the
-    // 3→5 bump is pure shape (backfill meetings, drop events).
+    // bump is pure shape (backfill meetings, drop events).
     await writeFile(
       path,
       JSON.stringify({
@@ -95,13 +95,13 @@ describe("FileStore", () => {
       }),
     );
     const loaded = await new FileStore(path).load();
-    expect(loaded.schema).toBe(5);
+    expect(loaded.schema).toBe(6);
     expect(loaded.meetings).toEqual([]);
     expect(loaded.items).toHaveLength(1);
     expect(loaded).not.toHaveProperty("events");
   });
 
-  test("a schema-4 file upgrades to schema 5: logs tagged user, events dropped", async () => {
+  test("a schema-4 file upgrades to the current schema: logs tagged user, events dropped", async () => {
     const path = await tmpFile();
     // A pre-unified-log file: schema 4, with an old item-coupled `events[]` and
     // untagged (user-only) `logs[]`. The 4→5 jump tags every log entry as
@@ -125,17 +125,50 @@ describe("FileStore", () => {
       }),
     );
     const loaded = await new FileStore(path).load();
-    expect(loaded.schema).toBe(5);
+    expect(loaded.schema).toBe(6);
     expect(loaded).not.toHaveProperty("events");
     expect(loaded.logs).toHaveLength(1);
     expect(loaded.logs[0]).toMatchObject({ kind: "user", body: "a note" });
+  });
+
+  test("a schema-5 file upgrades to schema 6: meeting `wiki` → `notes`, `tags` backfilled", async () => {
+    const path = await tmpFile();
+    // A pre-rename file: schema 5, with the meeting notes body under the old
+    // `wiki` key and no `tags`. The 5→6 jump renames it to `notes` (preserving
+    // the body) and backfills `tags: []`.
+    await writeFile(
+      path,
+      JSON.stringify({
+        schema: 5,
+        items: [],
+        logs: [],
+        meetings: [
+          {
+            id: "m1",
+            title: "Standup",
+            done: false,
+            completedAt: null,
+            wiki: "decided X",
+            comments: [],
+            createdAt: "2026-06-06T09:00:00Z",
+            updatedAt: "2026-06-06T09:00:00Z",
+          },
+        ],
+      }),
+    );
+    const loaded = await new FileStore(path).load();
+    expect(loaded.schema).toBe(6);
+    expect(loaded.meetings).toHaveLength(1);
+    expect(loaded.meetings[0].notes).toBe("decided X");
+    expect(loaded.meetings[0].tags).toEqual([]);
+    expect(loaded.meetings[0]).not.toHaveProperty("wiki");
   });
 
   test("meetings round-trip through disk", async () => {
     const path = await tmpFile();
     const fs = new FileStore(path);
     fs.save({
-      schema: 5,
+      schema: 6,
       items: [],
       logs: [],
       meetings: [
@@ -144,7 +177,8 @@ describe("FileStore", () => {
           title: "Standup",
           done: false,
           completedAt: null,
-          wiki: "notes",
+          notes: "notes",
+          tags: [],
           comments: [],
           createdAt: "2026-06-06T09:00:00Z",
           updatedAt: "2026-06-06T09:00:00Z",
@@ -155,13 +189,44 @@ describe("FileStore", () => {
     const reloaded = await new FileStore(path).load();
     expect(reloaded.meetings).toHaveLength(1);
     expect(reloaded.meetings[0].title).toBe("Standup");
+    expect(reloaded.meetings[0].notes).toBe("notes");
+  });
+
+  test("a current-schema file written before `tags` existed loads with `tags: []`", async () => {
+    const path = await tmpFile();
+    // A file already at the current schema but from an earlier *shape* of it
+    // (schema 6 was first shipped without meeting `tags`). The current-schema
+    // load path must still normalize the meeting to the full shape.
+    await writeFile(
+      path,
+      JSON.stringify({
+        schema: 6,
+        items: [],
+        logs: [],
+        meetings: [
+          {
+            id: "m1",
+            title: "Standup",
+            done: false,
+            completedAt: null,
+            notes: "decided X",
+            comments: [],
+            createdAt: "2026-06-06T09:00:00Z",
+            updatedAt: "2026-06-06T09:00:00Z",
+          },
+        ],
+      }),
+    );
+    const loaded = await new FileStore(path).load();
+    expect(loaded.meetings[0].tags).toEqual([]);
+    expect(loaded.meetings[0].notes).toBe("decided X");
   });
 
   test("logs round-trip through disk", async () => {
     const path = await tmpFile();
     const fs = new FileStore(path);
     fs.save({
-      schema: 5,
+      schema: 6,
       items: [],
       logs: [
         {
