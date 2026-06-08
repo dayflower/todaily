@@ -132,6 +132,15 @@ export interface LexicalMarkdownEditorProps {
    * editor doesn't ship (e.g. the wikilink node transform + click handler).
    */
   extraPlugins?: ReactNode;
+  /**
+   * Preserve blank lines verbatim across the Markdown round-trip. When `false`
+   * (default, upstream behavior), empty paragraphs are dropped on import and
+   * consecutive lines are merged into a single paragraph (soft line breaks).
+   * When `true`, every newline maps to its own paragraph, so blank lines
+   * survive a save → reload cycle (`$convertFromMarkdownString` /
+   * `$convertToMarkdownString`'s `shouldPreserveNewLines`).
+   */
+  shouldPreserveNewLines?: boolean;
 }
 
 export default function LexicalMarkdownEditor({
@@ -155,6 +164,7 @@ export default function LexicalMarkdownEditor({
   extraNodes,
   extraTransformers,
   extraPlugins,
+  shouldPreserveNewLines = false,
 }: LexicalMarkdownEditorProps) {
   const resolvedFeatures = useMemo(
     () => resolveMarkdownFeatures(features),
@@ -252,12 +262,17 @@ export default function LexicalMarkdownEditor({
         {editable && (
           <MarkdownShortcutPlugin transformers={shortcutTransformers} />
         )}
-        <InitialValuePlugin value={value} transformers={transformers} />
+        <InitialValuePlugin
+          value={value}
+          transformers={transformers}
+          shouldPreserveNewLines={shouldPreserveNewLines}
+        />
         {editable && (
           <ControlledValuePlugin
             value={value}
             transformers={transformers}
             lastEmittedRef={lastEmittedRef}
+            shouldPreserveNewLines={shouldPreserveNewLines}
           />
         )}
         {editable && (
@@ -266,6 +281,7 @@ export default function LexicalMarkdownEditor({
             transformers={transformers}
             lastEmittedRef={lastEmittedRef}
             debounceMs={onChangeDebounceMs}
+            shouldPreserveNewLines={shouldPreserveNewLines}
           />
         )}
         {extraPlugins}

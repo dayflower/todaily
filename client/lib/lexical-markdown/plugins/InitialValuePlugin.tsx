@@ -9,11 +9,13 @@ import { UPDATE_TAGS } from "../constants";
 interface Props {
   value: string;
   transformers: Array<Transformer>;
+  shouldPreserveNewLines?: boolean;
 }
 
 export default function InitialValuePlugin({
   value,
   transformers,
+  shouldPreserveNewLines = false,
 }: Props): null {
   const [editor] = useLexicalComposerContext();
   const initializedRef = useRef(false);
@@ -24,11 +26,16 @@ export default function InitialValuePlugin({
 
     editor.update(
       () => {
-        $convertFromMarkdownString(value, transformers);
+        $convertFromMarkdownString(
+          value,
+          transformers,
+          undefined,
+          shouldPreserveNewLines,
+        );
       },
       { tag: UPDATE_TAGS.INITIAL },
     );
-  }, [editor, value, transformers]);
+  }, [editor, value, transformers, shouldPreserveNewLines]);
 
   return null;
 }

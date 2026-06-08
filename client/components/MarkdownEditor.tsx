@@ -173,6 +173,10 @@ export function MarkdownEditor({
         extraNodes={WIKILINK_NODES}
         extraTransformers={WIKILINK_TRANSFORMERS}
         extraPlugins={wikiLinkPlugin}
+        // Keep blank lines verbatim across the Markdown round-trip so
+        // "a\n\n\n\nb" survives a save → reload cycle instead of collapsing to
+        // a single paragraph break (Lexical drops empty paragraphs by default).
+        shouldPreserveNewLines
         ariaPlaceholder={placeholder}
         placeholder={
           placeholder ? (

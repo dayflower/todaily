@@ -15,6 +15,7 @@ interface Props {
    * Debounce window in ms. Set to 0 to emit synchronously per update.
    */
   debounceMs?: number;
+  shouldPreserveNewLines?: boolean;
 }
 
 export default function OnChangePlugin({
@@ -22,6 +23,7 @@ export default function OnChangePlugin({
   transformers,
   lastEmittedRef,
   debounceMs = 100,
+  shouldPreserveNewLines = false,
 }: Props): null {
   const [editor] = useLexicalComposerContext();
 
@@ -31,7 +33,11 @@ export default function OnChangePlugin({
     const emit = () => {
       timer = null;
       editor.read(() => {
-        const markdown = $convertToMarkdownString(transformers);
+        const markdown = $convertToMarkdownString(
+          transformers,
+          undefined,
+          shouldPreserveNewLines,
+        );
         if (markdown === lastEmittedRef.current) return;
         lastEmittedRef.current = markdown;
         onChange(markdown);
@@ -53,7 +59,14 @@ export default function OnChangePlugin({
       if (timer !== null) clearTimeout(timer);
       unregister();
     };
-  }, [editor, onChange, transformers, lastEmittedRef, debounceMs]);
+  }, [
+    editor,
+    onChange,
+    transformers,
+    lastEmittedRef,
+    debounceMs,
+    shouldPreserveNewLines,
+  ]);
 
   return null;
 }

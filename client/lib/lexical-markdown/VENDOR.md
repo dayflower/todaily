@@ -20,6 +20,12 @@ This directory is a vendored copy of the `src/` of
      support, whose feature code lives Todaily-side in `client/lexical-wikilink/`
      (see notes/PLAN-WIKILINK.ja.md). The seams are feature-agnostic; the editor
      ships no wikilink knowledge.
+  4. `LexicalMarkdownEditor` gained an optional `shouldPreserveNewLines` prop
+     (default `false`, upstream behavior), threaded into the
+     `InitialValuePlugin` / `ControlledValuePlugin` / `OnChangePlugin`
+     `$convertFromMarkdownString` / `$convertToMarkdownString` calls. Todaily
+     passes `true` (see `MarkdownEditor.tsx`) so blank lines survive the
+     Markdown round-trip instead of being dropped as empty paragraphs.
   Everything else is byte-for-byte upstream.
 - Todaily's `tsconfig.json` intentionally leaves `noUncheckedIndexedAccess` and
   `noImplicitOverride` off so this vendored code type-checks as-is (upstream
@@ -32,5 +38,6 @@ which supplies Todaily's Tailwind `classNames` and Prism languages, and plugs
 the wikilink node/transformer/plugin into the extension seams. Styling hooks
 (`md-link`, `md-code-block`, `hr`, `[data-wikilink]`) live in `client/index.css`.
 
-To re-sync with upstream, re-copy `src/` and re-apply the three local changes
-above (`editable`, `onEnter`, and the generic extension seams).
+To re-sync with upstream, re-copy `src/` and re-apply the four local changes
+above (`editable`, `onEnter`, the generic extension seams, and
+`shouldPreserveNewLines`).

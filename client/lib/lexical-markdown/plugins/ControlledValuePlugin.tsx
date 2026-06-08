@@ -16,12 +16,14 @@ interface Props {
    * preventing the controlled <-> onChange loop and preserving selection.
    */
   lastEmittedRef: React.RefObject<string | null>;
+  shouldPreserveNewLines?: boolean;
 }
 
 export default function ControlledValuePlugin({
   value,
   transformers,
   lastEmittedRef,
+  shouldPreserveNewLines = false,
 }: Props): null {
   const [editor] = useLexicalComposerContext();
 
@@ -30,7 +32,12 @@ export default function ControlledValuePlugin({
 
     editor.update(
       () => {
-        $convertFromMarkdownString(value, transformers);
+        $convertFromMarkdownString(
+          value,
+          transformers,
+          undefined,
+          shouldPreserveNewLines,
+        );
         // Advance the guard ref with the editor's actual serialized content,
         // not the raw `value`. $convertFromMarkdownString may normalize the
         // markdown, so the editor content can differ from `value`; using the
@@ -38,11 +45,15 @@ export default function ControlledValuePlugin({
         // pushed into / pulled out of the editor and avoids stale matches
         // (e.g. a later `value=""` being wrongly skipped) and spurious
         // re-imports on the next edit.
-        lastEmittedRef.current = $convertToMarkdownString(transformers);
+        lastEmittedRef.current = $convertToMarkdownString(
+          transformers,
+          undefined,
+          shouldPreserveNewLines,
+        );
       },
       { tag: UPDATE_TAGS.CONTROLLED },
     );
-  }, [editor, value, transformers, lastEmittedRef]);
+  }, [editor, value, transformers, lastEmittedRef, shouldPreserveNewLines]);
 
   return null;
 }
