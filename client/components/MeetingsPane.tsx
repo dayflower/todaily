@@ -1,5 +1,6 @@
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, FileText, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { meetingHasContent } from "../domain/meetingMarkdown";
 import { parseMeetingLines } from "../domain/parseMeetings";
 import type { Meeting } from "../domain/types";
 
@@ -157,6 +158,14 @@ function MeetingRow({
         >
           {meeting.title}
         </button>
+      )}
+
+      {!editing && meetingHasContent(meeting) && (
+        <FileText
+          size={12}
+          className="shrink-0 text-slate-400"
+          aria-label="Has notes or comments"
+        />
       )}
 
       {!editing && (

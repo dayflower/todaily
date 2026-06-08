@@ -13,6 +13,7 @@ import {
   curatedSystemEntries,
   meetingDoneEntry,
 } from "../../../client/domain/events";
+import { meetingHasContent } from "../../../client/domain/meetingMarkdown";
 import { buildTimeline } from "../../../client/domain/timeline";
 import type {
   Item,
@@ -476,11 +477,14 @@ export class TodoService implements TodoStore {
     this.items = this.items.filter((it) => !doneIds.has(it.id));
 
     // Step 3.5 — mirror the day's meetings to `meeting/YYYYMM/` files (their
-    // notes survive the day; the list itself is cleared in step 4).
+    // notes survive the day; the list itself is cleared in step 4). Skip
+    // meetings with no notes/comments — a bare title + done isn't worth a file.
+    let meetingCount = 0;
     for (const meeting of this.meetings) {
+      if (!meetingHasContent(meeting)) continue;
       await writeMeetingFile(vault, meeting);
+      meetingCount += 1;
     }
-    const meetingCount = this.meetings.length;
 
     // Step 4 — clear the day's streams and persist.
     this.clearDay();

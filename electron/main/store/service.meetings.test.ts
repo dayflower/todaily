@@ -128,4 +128,23 @@ describe("TodoService meetings", () => {
     expect(daily).toContain("## Meetings");
     expect(daily).toContain("Standup");
   });
+
+  test("end-of-day skips writing a file for meetings with no notes/comments", async () => {
+    const { service, vault } = await openService();
+    const [empty, noted] = await service.addMeetings(["Empty", "Noted"]);
+    // `empty` stays a bare title (done alone doesn't make content); `noted` gets a body.
+    await service.updateMeeting(empty.id, { done: true });
+    await service.updateMeeting(noted.id, { notes: "agenda" });
+
+    const summary = await service.endOfDay();
+    if (!summary) throw new Error("expected a summary with a vault");
+    // Only the meeting with content is mirrored to a file.
+    expect(summary.meetingCount).toBe(1);
+
+    const files = await readdir(vault.meetingMonthDir(noted));
+    expect(files).toHaveLength(1);
+    expect(
+      await readFile(join(vault.meetingMonthDir(noted), files[0]), "utf8"),
+    ).toContain("title: Noted");
+  });
 });

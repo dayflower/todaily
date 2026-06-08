@@ -9,6 +9,17 @@
 
 import type { Comment, Meeting } from "./types";
 
+// True when a meeting carries durable content worth recording — a non-blank
+// `notes` body or at least one comment (`tags` / `done` alone don't count). The
+// end-of-day mirror skips writing a file for meetings that fail this (a bare
+// title isn't worth a file), and the Meetings list uses it to flag rows that
+// have notes/comments.
+export function meetingHasContent(
+  meeting: Pick<Meeting, "notes" | "comments">,
+): boolean {
+  return meeting.notes.trim() !== "" || meeting.comments.length > 0;
+}
+
 // Quote a frontmatter string value when leaving it bare would be ambiguous or
 // break the `key: value` grammar — same rule (and JSON escaping) as itemMarkdown.
 function needsQuote(s: string): boolean {
