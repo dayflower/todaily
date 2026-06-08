@@ -84,6 +84,8 @@ export function DetailPage({
   readOnly = false,
 }: Props) {
   const [tagDraft, setTagDraft] = useState("");
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(item.title);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll the comment pane to its newest entry (like the activity log)
@@ -93,6 +95,16 @@ export function DetailPage({
     const el = scrollRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [item.id, item.comments.length]);
+
+  const startEditTitle = () => {
+    setTitleDraft(item.title);
+    setEditingTitle(true);
+  };
+  const commitTitle = () => {
+    const t = titleDraft.trim();
+    if (t && t !== item.title) onRename(item.id, t);
+    setEditingTitle(false);
+  };
 
   const commitTag = () => {
     // Strip leading "#" so "#foo"/"##foo" are stored as "foo".
@@ -174,9 +186,31 @@ export function DetailPage({
               />
             )}
           </div>
-          <h1 className="flex-1 text-2xl font-semibold text-slate-800">
-            {item.title}
-          </h1>
+          {editingTitle && !readOnly ? (
+            <input
+              // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
+              autoFocus
+              spellCheck={false}
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onBlur={commitTitle}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") commitTitle();
+                if (e.key === "Escape") setEditingTitle(false);
+              }}
+              className="flex-1 rounded border border-primary-300 px-1 text-2xl font-semibold text-slate-800 focus:outline-none"
+            />
+          ) : (
+            <h1
+              onClick={readOnly ? undefined : startEditTitle}
+              className={[
+                "flex-1 rounded border border-transparent px-1 text-2xl font-semibold text-slate-800",
+                readOnly ? "" : "cursor-text hover:border-slate-200",
+              ].join(" ")}
+            >
+              {item.title}
+            </h1>
+          )}
           <span className="shrink-0 pt-2 text-xs text-slate-400">
             Created {formatDate(item.createdAt)} · Updated{" "}
             {formatDate(item.updatedAt)}
