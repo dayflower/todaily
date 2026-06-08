@@ -80,6 +80,26 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     expect(summary.archivedCount).toBe(0);
   });
 
+  test("exports the daily notes as lede prose, then clears them", async () => {
+    const { service, vault } = await openService();
+    await service.saveDailyNotes("Today's reflection.");
+
+    await service.endOfDay();
+
+    const dailyDir = vault.dailyDir(new Date());
+    const daily = await readFile(
+      join(dailyDir, (await readdir(dailyDir))[0]),
+      "utf8",
+    );
+    // The prose lands before the auto-generated ## Created section.
+    expect(daily).toContain("Today's reflection.");
+    expect(daily.indexOf("Today's reflection.")).toBeLessThan(
+      daily.indexOf("## Created"),
+    );
+    // …and the day-scoped notes are cleared.
+    expect(await service.getDailyNotes()).toBe("");
+  });
+
   test("re-running EOD with no activity writes an empty daily log and clears nothing extra", async () => {
     const { service, vault } = await openService();
     await service.endOfDay(); // first run (no items)

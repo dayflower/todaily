@@ -185,4 +185,26 @@ describe("TodoService", () => {
     const tl = await service.timeline();
     expect(tl).toHaveLength(0);
   });
+
+  test("getDailyNotes / saveDailyNotes round-trip and persist across a restart", async () => {
+    const { service, path } = await openService();
+    expect(await service.getDailyNotes()).toBe("");
+
+    const saved = await service.saveDailyNotes("today's reflections");
+    expect(saved).toBe("today's reflections");
+    expect(await service.getDailyNotes()).toBe("today's reflections");
+    await service.flush();
+
+    const reopened = await TodoService.open(new FileStore(path, 1));
+    expect(await reopened.getDailyNotes()).toBe("today's reflections");
+  });
+
+  test("clearDay also resets the daily notes (day-scoped)", async () => {
+    const { service } = await openService();
+    await service.saveDailyNotes("some prose");
+
+    service.clearDay();
+
+    expect(await service.getDailyNotes()).toBe("");
+  });
 });

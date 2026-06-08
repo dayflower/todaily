@@ -166,4 +166,22 @@ describe("MemoryStore", () => {
     // Both streams are day-scoped and cleared at EOD (PLAN-FILE-STORAGE P5).
     expect(tl).toHaveLength(0);
   });
+
+  test("getDailyNotes / saveDailyNotes round-trip (parity with TodoService)", async () => {
+    const store = new MemoryStore([]);
+    expect(await store.getDailyNotes()).toBe("");
+
+    const saved = await store.saveDailyNotes("today's reflections");
+    expect(saved).toBe("today's reflections");
+    expect(await store.getDailyNotes()).toBe("today's reflections");
+  });
+
+  test("endOfDay clears the day's notes (day-scoped)", async () => {
+    const store = new MemoryStore([]);
+    await store.saveDailyNotes("some prose");
+
+    await store.endOfDay();
+
+    expect(await store.getDailyNotes()).toBe("");
+  });
 });
