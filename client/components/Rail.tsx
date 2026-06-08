@@ -1,4 +1,11 @@
-import { ListChecks, NotebookPen, Settings, Sun, Sunset } from "lucide-react";
+import {
+  ListChecks,
+  NotebookPen,
+  Settings,
+  Sun,
+  Sunrise,
+  Sunset,
+} from "lucide-react";
 import type { MainMode } from "../domain/types";
 
 interface Props {
@@ -7,6 +14,13 @@ interface Props {
    * archive all done items (moved here from the old toolbar).
    */
   onEndOfDay: () => void;
+  /**
+   * Whether the most recent end-of-day can still be undone (SPEC §5.10) — shows
+   * the undo affordance only when true.
+   */
+  canUndoEndOfDay: boolean;
+  /** Undo the most recent end-of-day: restore the day's logs / meetings / notes. */
+  onUndoEndOfDay: () => void;
   /** Open the settings page (PLAN-FILE-STORAGE Phase 5.1). */
   onSettings: () => void;
   /**
@@ -21,7 +35,14 @@ interface Props {
 // detail routes. App mark on top (static brand, not a control); a Todo/Notes
 // mode toggle in the middle; settings + End of day on the bottom. Icons are
 // placeholders; no text labels — icon + tooltip only.
-export function Rail({ onEndOfDay, onSettings, mode, onMode }: Props) {
+export function Rail({
+  onEndOfDay,
+  canUndoEndOfDay,
+  onUndoEndOfDay,
+  onSettings,
+  mode,
+  onMode,
+}: Props) {
   return (
     <nav className="relative z-30 flex w-14 shrink-0 flex-col items-center justify-between border-r border-slate-200 bg-slate-100 py-3">
       {/* Top cluster: the brand mark with the mode toggle pinned directly below
@@ -88,6 +109,20 @@ export function Rail({ onEndOfDay, onSettings, mode, onMode }: Props) {
         >
           <Settings size={20} />
         </button>
+        {/* Undo end-of-day (SPEC §5.10): only shown once an EOD has run and its
+            snapshot is still available — restores the day's logs / meetings /
+            notes (archived items stay archived). */}
+        {canUndoEndOfDay && (
+          <button
+            type="button"
+            onClick={onUndoEndOfDay}
+            aria-label="Undo end of day"
+            title="Undo end of day — restore the day's log, meetings, and notes"
+            className="grid size-9 cursor-pointer place-items-center rounded-lg text-primary-600 hover:bg-primary-100"
+          >
+            <Sunrise size={20} />
+          </button>
+        )}
         <button
           type="button"
           onClick={onEndOfDay}

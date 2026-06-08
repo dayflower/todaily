@@ -128,6 +128,17 @@ export function registerIpc(
     return summary;
   });
 
+  // Undo end-of-day (SPEC §5.10): restore the day's streams (logs / meetings /
+  // notes) from the session-only snapshot EOD took before clearing them. A
+  // main-initiated mutation, so broadcast store-changed when something was
+  // restored. Returns false when there is nothing to undo. Does NOT un-archive
+  // items or touch the daily/meeting files EOD wrote (by design).
+  ipcMain.handle("todaily:undo-end-of-day", async () => {
+    const restored = await service.undoEndOfDay();
+    if (restored) broadcastStoreChanged();
+    return restored;
+  });
+
   // --- Archived items, sourced from the file tree (Phase 6) --------------
   ipcMain.handle("todaily:archived-refs", () => service.archivedRefs());
   ipcMain.handle("todaily:get-archived", (_e, id: string) =>

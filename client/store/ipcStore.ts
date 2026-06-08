@@ -80,6 +80,9 @@ export class IpcStore implements TodoClient {
   endOfDay(): Promise<ExportSummary | null> {
     return bridge().endOfDay();
   }
+  undoEndOfDay(): Promise<boolean> {
+    return bridge().undoEndOfDay();
+  }
   // Meetings (right-pane Meetings list) — pass-throughs over the bridge.
   listMeetings(): Promise<Meeting[]> {
     return bridge().listMeetings();

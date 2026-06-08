@@ -38,6 +38,12 @@ export class MemoryStore implements TodoClient {
   private meetings: Meeting[] = [];
   // The day's free-form Markdown document, mirroring TodoService.
   private notes = "";
+  // Undo-end-of-day snapshot (session-only), mirroring TodoService.
+  private undoSnapshot: {
+    logs: LogEntry[];
+    meetings: Meeting[];
+    notes: string;
+  } | null = null;
   // Standalone Wiki pages, keyed by name (SPEC §6.7). In-memory only — no vault,
   // so no file; the filename-is-identity model still holds in spirit.
   private wikis = new Map<string, WikiPage>();
@@ -285,10 +291,44 @@ export class MemoryStore implements TodoClient {
   // 5). No filesystem to export to, so the daily-Markdown file is skipped and
   // this resolves to `null` (SPEC §6.4) — but the day's streams are still cleared.
   async endOfDay(): Promise<ExportSummary | null> {
+    // Snapshot the day's streams before clearing, so `undoEndOfDay` can restore
+    // them (session-only, mirroring TodoService). Skip the snapshot for an empty
+    // day — nothing to put back.
+    this.undoSnapshot =
+      this.logs.length === 0 && this.meetings.length === 0 && this.notes === ""
+        ? null
+        : {
+            logs: clone(this.logs),
+            meetings: clone(this.meetings),
+            notes: this.notes,
+          };
     this.logs = [];
     this.meetings = [];
     this.notes = "";
     return null;
+  }
+
+  // Restore the day's streams from the snapshot (merge-back, mirroring
+  // TodoService.undoEndOfDay). Returns false when there is nothing to undo.
+  async undoEndOfDay(): Promise<boolean> {
+    const snap = this.undoSnapshot;
+    if (!snap) return false;
+    const seenLogs = new Set(snap.logs.map((l) => l.id));
+    this.logs = [
+      ...clone(snap.logs),
+      ...this.logs.filter((l) => !seenLogs.has(l.id)),
+    ];
+    const seenMeetings = new Set(snap.meetings.map((m) => m.id));
+    this.meetings = [
+      ...clone(snap.meetings),
+      ...this.meetings.filter((m) => !seenMeetings.has(m.id)),
+    ];
+    this.notes =
+      this.notes && snap.notes
+        ? `${snap.notes}\n\n${this.notes}`
+        : this.notes || snap.notes;
+    this.undoSnapshot = null;
+    return true;
   }
 
   // Nothing mutates this store from the outside, so there is nothing to notify.

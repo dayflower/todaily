@@ -103,6 +103,10 @@ export class LocalStore implements TodoClient {
   endOfDay(): Promise<ExportSummary | null> {
     return Promise.resolve(null);
   }
+  // No EOD snapshot kept in the demo — nothing to undo.
+  undoEndOfDay(): Promise<boolean> {
+    return Promise.resolve(false);
+  }
   // No external mutations in the demo, so nothing to notify.
   subscribe(_onChange: () => void): () => void {
     return () => {};

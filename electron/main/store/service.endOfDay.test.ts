@@ -123,6 +123,70 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     });
   });
 
+  test("undoEndOfDay restores the day's logs / meetings / notes (but not archived items)", async () => {
+    const { service, vault } = await openService();
+    const done = await service.create(
+      newItem({ title: "Finished", status: "done" }),
+    );
+    await service.appendLog("a note for today");
+    await service.addMeetings(["Standup"]);
+    await service.saveDailyNotes("Today's reflection.");
+
+    await service.endOfDay();
+    // Cleared by EOD.
+    expect(await service.timeline()).toHaveLength(0);
+    expect(await service.listMeetings()).toHaveLength(0);
+    expect(await service.getDailyNotes()).toBe("");
+
+    expect(service.canUndoEndOfDay()).toBe(true);
+    expect(await service.undoEndOfDay()).toBe(true);
+
+    // The day's streams are back…
+    expect(
+      (await service.timeline()).some(
+        (e) => e.kind === "user" && e.body === "a note for today",
+      ),
+    ).toBe(true);
+    expect((await service.listMeetings()).map((m) => m.title)).toEqual([
+      "Standup",
+    ]);
+    expect(await service.getDailyNotes()).toBe("Today's reflection.");
+    // …but the archived item stays archived (undo never un-archives).
+    expect((await service.list()).map((i) => i.title)).toEqual([]);
+    expect((await readArchivedIndex(vault)).map((r) => r.id)).toEqual([
+      done.id,
+    ]);
+    expect(service.canUndoEndOfDay()).toBe(false);
+  });
+
+  test("undoEndOfDay returns false with no snapshot, and merges activity added after EOD", async () => {
+    const { service } = await openService();
+    // Nothing has run yet → nothing to undo.
+    expect(await service.undoEndOfDay()).toBe(false);
+
+    await service.appendLog("before EOD");
+    await service.endOfDay();
+    // The user starts a new day's note before changing their mind.
+    await service.appendLog("after EOD");
+
+    expect(await service.undoEndOfDay()).toBe(true);
+    const bodies = (await service.timeline()).flatMap((e) =>
+      e.kind === "user" ? [e.body] : [],
+    );
+    // Both the restored and the post-EOD note survive (merge-back).
+    expect(bodies).toContain("before EOD");
+    expect(bodies).toContain("after EOD");
+    // The snapshot is consumed — a second undo is a no-op.
+    expect(await service.undoEndOfDay()).toBe(false);
+  });
+
+  test("an empty-day EOD leaves nothing to undo", async () => {
+    const { service } = await openService();
+    await service.endOfDay();
+    expect(service.canUndoEndOfDay()).toBe(false);
+    expect(await service.undoEndOfDay()).toBe(false);
+  });
+
   test("re-running EOD with no activity writes an empty daily log and clears nothing extra", async () => {
     const { service, vault } = await openService();
     await service.endOfDay(); // first run (no items)

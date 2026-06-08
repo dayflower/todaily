@@ -78,6 +78,10 @@ export function App() {
   // Markdown string. Loaded alongside `timeline` / `meetings` so a post-EOD
   // re-sync clears it; edits autosave (debounced) through the store.
   const [dailyNotes, setDailyNotes] = useState("");
+  // Whether the most recent end-of-day can still be undone (SPEC §5.10). Set
+  // after a successful EOD, cleared once undo restores the day (or finds nothing
+  // to restore). Session-only — the snapshot itself lives in main.
+  const [canUndoEndOfDay, setCanUndoEndOfDay] = useState(false);
   // The store is genuinely async in `ipc` mode (round-trips to main), so the
   // first load has a real loading state; failures surface as a transient toast.
   const [loading, setLoading] = useState(true);
@@ -468,6 +472,9 @@ export function App() {
             `Exported the day's log; archived ${summary.archivedCount} item(s).`,
           );
         }
+        // Offer to undo until the next EOD / relaunch (the snapshot lives in
+        // main; archived items are not part of undo, so they stay archived).
+        setCanUndoEndOfDay(true);
         void refreshArchived();
         return refresh();
       })
@@ -476,6 +483,35 @@ export function App() {
         notify("End of day failed.", "error");
       });
   }, [refresh, refreshArchived, notify]);
+
+  // Undo the most recent end-of-day (SPEC §5.10): main restores the day's
+  // streams (logs / meetings / notes) from its session-only snapshot and
+  // broadcasts store-changed; the refresh here re-syncs them. Archived items are
+  // left archived (by design). Resolves to `false` when there is nothing to undo.
+  // Confirm first — it's a recovery action whose effect isn't obvious from the
+  // rail icon (matches the window.confirm pattern used for deletes).
+  const undoEndOfDay = useCallback(() => {
+    if (
+      !window.confirm(
+        "Undo end of day?\n\nThis restores today's activity log, meetings, and daily notes. Archived items stay archived.",
+      )
+    )
+      return;
+    store
+      .undoEndOfDay()
+      .then((restored) => {
+        setCanUndoEndOfDay(false);
+        if (restored) {
+          notify("Restored the day's log.");
+          return refresh();
+        }
+        notify("Nothing to undo.");
+      })
+      .catch((err) => {
+        console.error("Todaily: undo end-of-day failed", err);
+        notify("Undo failed.", "error");
+      });
+  }, [refresh, notify]);
 
   // Settings (PLAN-FILE-STORAGE Phase 5.1): the gear opens the settings modal.
   const openSettings = useCallback(() => setSettingsOpen(true), []);
@@ -1083,6 +1119,8 @@ export function App() {
       <div className="flex min-h-0 flex-1">
         <Rail
           onEndOfDay={endOfDay}
+          canUndoEndOfDay={canUndoEndOfDay}
+          onUndoEndOfDay={undoEndOfDay}
           onSettings={openSettings}
           mode={mode}
           onMode={setMode}

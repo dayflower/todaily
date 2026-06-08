@@ -446,7 +446,14 @@ the shell itself is described in §5.10.
   the day's activity log to the daily Markdown file, mirror the day's meetings to
   `meeting/` files, archive all `done` items into the file tree, and clear that
   day's `logs` + `meetings` in one step
-  (`ipc`-only; a no-op notice in the `local` demo). Icon + tooltip only, no
+  (`ipc`-only; a no-op notice in the `local` demo). An **Undo end of day** button
+  appears next to it once an EOD has run, restoring that day's cleared `logs` /
+  `meetings` / `notes` from a **session-only, in-memory** snapshot main took just
+  before clearing (`todaily:undo-end-of-day`). Undo does **not** un-archive items
+  (archiving is one-way, §5.9) and does **not** delete the daily/meeting Markdown
+  files EOD wrote (a later EOD overwrites them); the snapshot holds only the most
+  recent EOD, is merged back so anything added after EOD survives, and is dropped
+  on relaunch. Icon + tooltip only, no
   text labels; the icons are placeholders. A **Todo / Notes mode toggle** sits in
   the middle of the rail (two icons, the selected one highlighted): it picks what
   fills the main column — the activity log with the floating TODO `BoardOverlay`

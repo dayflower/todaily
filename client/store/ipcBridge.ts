@@ -29,6 +29,7 @@ export interface TodaiilyBridge {
   editLog(id: string, body: string): Promise<LogEntry>;
   removeLog(id: string): Promise<void>;
   endOfDay(): Promise<ExportSummary | null>;
+  undoEndOfDay(): Promise<boolean>;
 
   // Meetings (right-pane Meetings list).
   listMeetings(): Promise<Meeting[]>;

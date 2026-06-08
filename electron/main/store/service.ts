@@ -80,6 +80,17 @@ export class TodoService implements TodoStore {
   // The day's free-form Markdown document (PLAN-DAILY-NOTES). Exported as lede
   // prose into the daily file and cleared at end-of-day, like `logs`.
   private notes: string;
+  // Undo-end-of-day snapshot (session-only, in-memory): the day-scoped streams
+  // (`logs` / `meetings` / `notes`) captured just before the most recent
+  // `endOfDay` cleared them, so `undoEndOfDay` can put them back. NOT persisted
+  // — it lives only for this process, holds only the last EOD, and is dropped
+  // once consumed. Archived items are intentionally NOT snapshotted (undo never
+  // un-archives — by design).
+  private undoSnapshot: {
+    logs: LogEntry[];
+    meetings: Meeting[];
+    notes: string;
+  } | null = null;
 
   private constructor(
     private readonly file: FileStore,
@@ -389,6 +400,10 @@ export class TodoService implements TodoStore {
   // Returns `null` when there is no vault (memory/test fallback) — the day's
   // streams are still cleared.
   async endOfDay(): Promise<ExportSummary | null> {
+    // Snapshot the day's streams before anything clears them, so `undoEndOfDay`
+    // can restore them (session-only). Skip the snapshot for an empty day —
+    // there is nothing to put back.
+    this.captureUndoSnapshot();
     if (!this.vault) {
       this.clearDay();
       return null;
@@ -487,6 +502,65 @@ export class TodoService implements TodoStore {
     this.meetings = [];
     this.notes = "";
     this.persist();
+  }
+
+  // --- Undo end-of-day (session-only, SPEC §5.10) --------------------------
+  //
+  // EOD clears the day's streams (`logs` / `meetings` / `notes`); undo puts them
+  // back from a single in-memory snapshot taken just before the clear. It does
+  // NOT touch the file tree — the daily Markdown file and any meeting files that
+  // EOD wrote are left in place (a re-run of EOD overwrites them) — and it does
+  // NOT un-archive items (by design). The snapshot lives only for this process,
+  // holds only the most recent EOD, and is consumed on undo.
+
+  // Capture the day's streams unless the day was empty (nothing to undo).
+  private captureUndoSnapshot(): void {
+    if (
+      this.logs.length === 0 &&
+      this.meetings.length === 0 &&
+      this.notes === ""
+    ) {
+      this.undoSnapshot = null;
+      return;
+    }
+    this.undoSnapshot = {
+      logs: clone(this.logs),
+      meetings: clone(this.meetings),
+      notes: this.notes,
+    };
+  }
+
+  // True while the last EOD can still be undone (the renderer uses this to show
+  // the undo affordance after a relaunch / re-sync).
+  canUndoEndOfDay(): boolean {
+    return this.undoSnapshot !== null;
+  }
+
+  // Restore the snapshotted streams. To stay safe against anything appended
+  // after EOD, the snapshot is MERGED back (snapshot entries first, then any
+  // current entries not already present by id); notes are joined when both are
+  // non-empty. Returns false when there is nothing to undo. The snapshot is
+  // consumed on success.
+  async undoEndOfDay(): Promise<boolean> {
+    const snap = this.undoSnapshot;
+    if (!snap) return false;
+    const seenLogs = new Set(snap.logs.map((l) => l.id));
+    this.logs = [
+      ...clone(snap.logs),
+      ...this.logs.filter((l) => !seenLogs.has(l.id)),
+    ];
+    const seenMeetings = new Set(snap.meetings.map((m) => m.id));
+    this.meetings = [
+      ...clone(snap.meetings),
+      ...this.meetings.filter((m) => !seenMeetings.has(m.id)),
+    ];
+    this.notes =
+      this.notes && snap.notes
+        ? `${snap.notes}\n\n${this.notes}`
+        : this.notes || snap.notes;
+    this.undoSnapshot = null;
+    this.persist();
+    return true;
   }
 
   // --- Archived items, sourced from the file tree (PLAN-FILE-STORAGE Phase 6) -

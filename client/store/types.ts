@@ -122,6 +122,14 @@ export interface TodoClient extends TodoStore {
   // standalone Archive-done action folded in here (PLAN-FILE-STORAGE Phase 5).
   endOfDay(): Promise<ExportSummary | null>;
 
+  // Undo the most recent end-of-day (SPEC §5.10): restore the day's streams
+  // (logs / meetings / notes) from a session-only, in-memory snapshot taken just
+  // before EOD cleared them. Main-initiated (re-syncs via store-changed).
+  // Resolves to `false` when there is nothing to undo (e.g. no EOD yet, an empty
+  // day, or a mode without a snapshot). Does NOT un-archive items or delete the
+  // daily/meeting files EOD wrote (by design).
+  undoEndOfDay(): Promise<boolean>;
+
   // Archived items live in the Markdown file tree, not in `items` (SPEC §5.9 /
   // PLAN-FILE-STORAGE Phase 6). `archivedRefs` lists the `archived.md` index;
   // `getArchived` reads one full item from its file (read-only DetailPage);
