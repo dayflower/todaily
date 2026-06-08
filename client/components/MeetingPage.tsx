@@ -23,7 +23,7 @@ interface Props {
 // by both the loaded and the "no longer in today's list" states.
 function Header({ onBack }: { onBack: () => void }) {
   return (
-    <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-6 py-3">
+    <div className="flex h-11 shrink-0 items-center gap-3 border-b border-slate-200 px-6">
       <button
         type="button"
         onClick={onBack}
@@ -146,7 +146,7 @@ export function MeetingPage({
       {/* Bottom comment pane: a fixed-height activity-log-style region with the
           composer pinned at its bottom (mirrors the item DetailPage). */}
       <section className="flex h-[30vh] shrink-0 flex-col border-t border-slate-200 bg-slate-50">
-        <header className="shrink-0 px-4 pt-2 text-xs font-semibold uppercase text-slate-400">
+        <header className="shrink-0 px-4 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
           Comments
         </header>
         <div

@@ -35,7 +35,7 @@ export function MeetingsPane({
 
   return (
     <aside className="relative z-20 flex w-60 shrink-0 flex-col border-l border-slate-200 bg-slate-50">
-      <header className="flex shrink-0 items-center justify-between px-3 py-2">
+      <header className="flex h-11 shrink-0 items-center justify-between px-3">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
           Meetings
         </h2>

@@ -79,10 +79,18 @@ export function BoardPane({
         !collapsed && maximized ? "min-h-0 flex-1" : "shrink-0",
       ].join(" ")}
     >
+      {/* Column header mirroring the right-pane "Meetings" label, so the left
+          and right columns share a same-height, same-styled top heading. */}
+      <div className="flex h-11 shrink-0 items-center border-slate-200 border-b px-6">
+        <h2 className="font-semibold text-slate-400 text-xs uppercase tracking-wide">
+          Todo
+        </h2>
+      </div>
+
       {/* Fixed min-height so the collapse handle's chevron sits at the same
           vertical position whether the controls row is shown (expanded) or not
           (collapsed) — otherwise the handle jumps as the row height changes. */}
-      <div className="flex min-h-12 flex-wrap items-center gap-3 px-4 py-2">
+      <div className="flex min-h-12 flex-wrap items-center gap-3 px-6 py-2">
         {/* Collapse handle + horizon-scoped summary. */}
         <button
           type="button"

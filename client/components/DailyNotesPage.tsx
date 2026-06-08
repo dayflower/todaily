@@ -53,7 +53,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
     return (
       <div className="flex h-full min-h-0 flex-col">
         {/* Fixed (non-scrolling) header naming the page — mirrors MeetingPage. */}
-        <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-6 py-3">
+        <div className="flex h-11 shrink-0 items-center gap-3 border-b border-slate-200 px-6">
           <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
             Daily notes
           </span>
@@ -84,7 +84,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
             ActivityLog (timeline + pinned composer), mirroring MeetingPage's
             comment pane. The composer ref is forwarded to it. */}
         <section className="flex h-[35vh] shrink-0 flex-col border-t border-slate-200">
-          <header className="shrink-0 bg-slate-50 px-4 pt-2 text-xs font-semibold uppercase text-slate-400">
+          <header className="shrink-0 bg-slate-50 px-4 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
             Activity
           </header>
           <ActivityLog
