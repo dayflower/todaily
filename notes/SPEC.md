@@ -80,7 +80,11 @@ equal first-class views.
 Beyond the board, the app keeps a third surface — the **activity log** (§5.10):
 a day-scoped, Slack-style timeline that mixes the user's own notes with system
 "milestone" messages derived from task changes (§3.5, §3.7) — flanked by a
-day-scoped **Meetings** list with per-meeting notes (§3.8, §5.11).
+day-scoped **Meetings** list with per-meeting notes (§3.8, §5.11). The same log
+surface can swap (via a Rail toggle, §5.1) to a day-scoped **daily note** (§3.9,
+§5.12): one free-form document for the day, edited over the still-visible log.
+The log, meetings, and daily note are all day-scoped and fold into the daily
+Markdown file at end-of-day (§8).
 
 ---
 
@@ -284,6 +288,27 @@ clears it from JSON.
   registration popover (one title per line), renamed/deleted in place, and
   completed via its checkbox (§5.11).
 
+### 3.9 Daily note — day-scoped free-form notes buffer
+
+A single free-form Markdown document scoped to the current day (PLAN-DAILY-NOTES.md),
+distinct from the activity-log stream (§3.7): the log is an append-only timeline
+of discrete entries, the daily note is **one editable document** for reflective,
+restructurable prose. Like `LogEntry` (§3.7) / `Meeting` (§3.8) it is
+**day-scoped** — it lives in the working-set JSON as a single `notes: string`
+field (§6.2), and the end-of-day export (§8) writes it into the daily Markdown
+file (as lede prose, before the auto-generated sections) and then clears it back
+to `""`.
+
+- One Markdown string per day; **no headings/sections imposed** (free-form).
+  Lexical-edited (§5.5), so `[[wikilink]]` (§6.7) works inside it.
+- Read/written through `store.getDailyNotes()` / `saveDailyNotes(body)` (§4.1) —
+  renderer-driven, autosaved (debounced) on edit like a Wiki page, with **no
+  `store-changed` broadcast** (§6.3).
+- Surfaced as the **Daily notes overlay** (§5.12), the second occupant of the
+  board-overlay slot, toggled from the Rail (§5.1) so the activity log stays
+  referenceable beneath it. It is distinct from `Meeting.notes` (§3.8, per-meeting)
+  and an item's `wiki` / `detail` (§3.1).
+
 ---
 
 ## 4. Persistence abstraction
@@ -327,6 +352,12 @@ export interface TodoStore {
   addMeetings(titles: string[]): Promise<Meeting[]>;
   updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting>;
   removeMeeting(id: string): Promise<void>;
+
+  // Daily note (§3.9, §5.12): a single day-scoped free-form Markdown buffer,
+  // autosaved on edit, exported into the daily Markdown file and cleared at
+  // end-of-day. Renderer-driven (no store-changed broadcast, §6.3).
+  getDailyNotes(): Promise<string>;
+  saveDailyNotes(body: string): Promise<string>; // returns the saved body
 }
 ```
 
@@ -416,7 +447,11 @@ the shell itself is described in §5.10.
   `meeting/` files, archive all `done` items into the file tree, and clear that
   day's `logs` + `meetings` in one step
   (`ipc`-only; a no-op notice in the `local` demo). Icon + tooltip only, no
-  text labels; the icons are placeholders.
+  text labels; the icons are placeholders. A **Todo / Notes mode toggle** sits in
+  the middle of the rail (two icons, the selected one highlighted): it picks the
+  log's "companion" overlay — the TODO `BoardOverlay` (§5.10) or the **Daily
+  notes overlay** (§5.12). Mode is renderer state (not persisted; defaults to
+  `todo`).
 - **Overlay header (`BoardOverlay`, expanded only)** — **horizon tabs** (Today /
   Week / Someday) + an all-horizons **Horizon** button; **List/Kanban** toggle;
   **★ starred-only** filter; and the **Archived toggle** (an archive-box icon, a
@@ -561,6 +596,12 @@ underneath and the log's scroll position is never disturbed by open/close. The
 detail page (§5.5) renders **in the main column** (the rail stays), on the
 existing `#/item/:id` route.
 
+The floating overlay slot has **two interchangeable occupants**, picked by the
+Rail's Todo/Notes toggle (§5.1): the TODO `BoardOverlay` (this section) in Todo
+mode, or the **Daily notes overlay** (§5.12) in Notes mode. The activity log is
+the common base beneath either, so switching modes swaps the log's companion
+without disturbing the log.
+
 - **Collapsible TODO overlay.** Collapsed, it shows only a one-line handle —
   `▼ {Horizon} ({done}/{all})`, scoped to the currently selected horizon (or
   `Archived (N)` for the Archived lens) — so the log gets full height.
@@ -661,6 +702,26 @@ A right-pane list of the day's meetings (§3.8), alongside the activity log.
   / `removeMeeting`) apply optimistically and roll back on store error (§6.3); a
   first completion re-loads the timeline to surface the new `meeting.done` line.
 
+### 5.12 Daily notes overlay
+
+The second occupant of the board-overlay slot (§5.10), shown in **Notes mode**
+(Rail toggle, §5.1) in place of the TODO board. It edits the day's free-form
+daily note (§3.9).
+
+- **Floats over the log, not maximized.** Like the List-view `BoardOverlay`, it
+  floats over the **top** of the log at a bounded height (`min(content, 70vh)`),
+  so log entries stay visible **beneath** it — keeping the activity log
+  referenceable while writing. It has its own collapse handle (collapsed →
+  one-line `▼ Daily notes`) that reveals the full log.
+- **Body: one borderless `MarkdownEditor`** (§5.5) bound to the day's `notes`
+  (`store.getDailyNotes` / `saveDailyNotes`), debounced autosave like a Wiki page;
+  `[[wikilink]]` (§6.7) works inside it.
+- The composer stays exposed below (as in Todo mode), so quick capture into the
+  log — and the global focus-capture hotkey (§6.3) — keeps working while writing
+  notes. The right-pane `MeetingsPane` (§5.11) stays present in both modes.
+- **Day-scoped.** The note covers the current day; the end-of-day export (§8)
+  writes it into the daily Markdown file (lede prose) and clears it (§3.9).
+
 ---
 
 ## 6. Backend (Electron main, `ipc` mode)
@@ -689,12 +750,14 @@ serializer):
 ```jsonc
 // data.json
 {
-  "schema": 6,
+  "schema": 7,
   "items":    [ /* Item — ACTIVE only; archived items are evicted to files */ ],
   "logs":     [ /* LogEntry — current day only (§3.7): user notes AND `kind:"system"`
                    milestone entries, incl. `meeting.done` (the separate `events[]`
                    array was merged into `logs[]` in schema 5 — PLAN-UNIFIED-LOG.md) */ ],
-  "meetings": [ /* Meeting — current day only (§3.8); mirrored to files + cleared at EOD */ ]
+  "meetings": [ /* Meeting — current day only (§3.8); mirrored to files + cleared at EOD */ ],
+  "notes":    ""   /* Daily note — current day only (§3.9): one free-form Markdown
+                      document; exported to the daily file + cleared at EOD */
 }
 ```
 
@@ -704,7 +767,9 @@ serializer):
 > old `events[]` — the 3/4→5 migration tags pre-5 entries `kind:"user"` and
 > discards the day-scoped pre-release `events[]`); **6** renames the meeting `wiki`
 > field to `notes` and adds a meeting `tags[]` field (both shape-only changes on
-> `meetings[]`). See §3.5 / §3.7 and PLAN-UNIFIED-LOG.md.
+> `meetings[]`); **7** adds the day-scoped `notes` string (the daily note, §3.9 —
+> shape-only, the 6→7 migration backfills `notes: ""`). See §3.5 / §3.7 / §3.9,
+> PLAN-UNIFIED-LOG.md, and PLAN-DAILY-NOTES.md.
 
 - **One file, whole-blob.** Main loads the blob on start, mutates it in memory,
   and writes it back. Fine for a single-user working set.
@@ -713,9 +778,9 @@ serializer):
 - **Location:** `app.getPath('userData')/data.json`.
 - **`items` holds active items only.** An item's state is derived from where it
   lives: in `items` → active; listed in `archived.md` → archived (§5.9).
-- **`logs` / `meetings` are day-scoped:** the end-of-day export (§8) writes the
-  day's timeline + meeting files out and clears both; the blob only ever holds
-  the current day.
+- **`logs` / `meetings` / `notes` are day-scoped:** the end-of-day export (§8)
+  writes the day's timeline + meeting files + daily note out and clears all
+  three; the blob only ever holds the current day.
 - **Single-level rule** (§3.4) enforced in the main service layer: reject a
   `parentId` pointing at an item that itself has a non-null `parentId`.
 - `comments` live **inline** on each item (`item.comments[]`), each `body` a
@@ -787,6 +852,8 @@ The preload maps each `TodoStore` method to an `ipcRenderer.invoke` channel
 | `todaily:meetings-add` | `titles`            | `Meeting[]`        |
 | `todaily:meeting-update`| `id, Partial<Meeting>` | `Meeting`       |
 | `todaily:meeting-remove`| `id`               | —                  |
+| `todaily:daily-notes-get` | —                | `string`           |
+| `todaily:daily-notes-save`| `body`           | `string`           |
 | `todaily:end-of-day`   | —                   | export summary \| null |
 | `todaily:archived-refs`| —                   | `ArchivedRef[]`    |
 | `todaily:get-archived` | `id`                | `Item \| null`     |
@@ -810,15 +877,19 @@ The preload maps each `TodoStore` method to an `ipcRenderer.invoke` channel
 - `update` appends the appropriate curated system entries (`item.done`,
   `item.archived`) to `logs[]` in the same write — atomic with the blob write (§3.5).
 - `todaily:end-of-day` is the single pipeline (§5.10, §8): mirror today's items
-  to per-item files, export the day's `logs` (incl. system milestones) to the
-  daily Markdown file, mirror the day's meetings to `meeting/YYYYMM/` files,
-  archive `done` items into the file tree (`archived.md` + per-item file), then
-  clear the day's `logs` AND `meetings` and push `todaily:store-changed`.
-  Main-only (`null` in `local`).
+  to per-item files, export the day's `logs` (incl. system milestones) **plus the
+  daily note (§3.9)** to the daily Markdown file, mirror the day's meetings to
+  `meeting/YYYYMM/` files, archive `done` items into the file tree (`archived.md`
+  + per-item file), then clear the day's `logs`, `meetings` AND `notes` and push
+  `todaily:store-changed`. Main-only (`null` in `local`).
 - The `meeting-*` channels are **renderer-driven** (like the `log-*` channels):
   no `store-changed` broadcast — the renderer applies its own optimistic update.
   Only `end-of-day` (which mirrors + clears meetings) broadcasts. `meeting-remove`
   is JSON-only and never touches the file tree (§6.2).
+- The `daily-notes-*` channels (§3.9) are likewise **renderer-driven** — the
+  notes overlay autosaves on edit with no `store-changed` broadcast; the daily
+  note is exported + cleared only by `end-of-day` (which broadcasts, so the
+  renderer reloads the now-empty `notes`).
 - `todaily:restore` removes an `archived.md` row, parses the per-item file back
   into `items` (landing on `someday`), and pushes `todaily:store-changed`.
 - `todaily:set-vault-root` pops a folder picker and persists the choice to
@@ -944,6 +1015,7 @@ client/                 # renderer (React UI, unchanged in spirit)
   components/           # existing UI incl. MarkdownEditor.tsx (Lexical);
                         #   ActivityLog (timeline + composer, §5.10), Rail +
                         #   BoardOverlay (Slack-style shell, §5.1 / §5.10),
+                        #   DailyNotesOverlay (daily note, §5.12),
                         #   MeetingsPane + MeetingPage (meetings, §5.11)
   App.tsx               # talks only to `store`
 electron/
@@ -954,16 +1026,16 @@ electron/
     settings.ts         #   settings.json (vaultRoot); folder picker channel
     store/
       service.ts        #   CRUD, curated system entries, reorder, single-level rule,
-                        #   log CRUD + timeline, endOfDay pipeline, schema migration,
-                        #   archived read/restore
-      fileStore.ts      #   JSON working-set (data.json, atomic write, schema 6 + migration)
+                        #   log CRUD + timeline, daily-note get/save (§3.9),
+                        #   endOfDay pipeline, schema migration, archived read/restore
+      fileStore.ts      #   JSON working-set (data.json, atomic write, schema 7 + migration)
       atomicWrite.ts    #   shared crash-safe temp-file + rename writer
       vault.ts          #   file-tree path resolver (todo/ meeting/ daily/ archived.md)
       itemFiles.ts      #   per-item Markdown read/write (serializeItem/parseItem)
       meetingFiles.ts   #   per-meeting Markdown write (writeMeetingFile, §3.8)
       archivedIndex.ts  #   archived.md index: append / read / remove rows
     integrations/       # shortcuts (global hotkey), tray, notifications
-    export/dailyLog.ts  # LogEntry[] + meetings → daily Markdown (end-of-day)
+    export/dailyLog.ts  # daily note (§3.9) + LogEntry[] + meetings → daily Markdown (end-of-day)
   preload/index.ts      # contextBridge: window.todaily
 ```
 
@@ -1005,8 +1077,10 @@ The current prototype is intentionally rough in spots. Known areas to revisit
 - **Activity-log daily Markdown format (sectioned, refinable):**
   `todaily:end-of-day` (§6.3) writes the day's record to
   `daily/YYYY/MM/DD/YYYYMMDD.md` (Obsidian daily-note style) and then clears that
-  day's `logs` **and `meetings`** from JSON. The file is **sectioned**: a
-  `# YYYY-MM-DD` heading, then **`## Created`** (items created today) and
+  day's `logs`, `meetings` **and `notes`** from JSON. The file is **sectioned**: a
+  `# YYYY-MM-DD` heading, then — when the **daily note (§3.9)** is non-empty — the
+  day's free-form note as **lede prose** (verbatim Markdown, omitted entirely when
+  empty), then **`## Created`** (items created today) and
   **`## Completed`** (items marked Done today) — derived from the day's
   `item.created` / `item.done` system entries (§3.5), each an Obsidian
   **`[[stem|title]]`** wikilink to the item's per-item file (aliased so only the
@@ -1035,6 +1109,12 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   follow-ups: page rename / delete, a Wiki index (browse) view, `[[` input
   autocomplete, and slug-collision handling. Each item also keeps its own `wiki`
   field for task-scoped notes.
+- **Daily notes (planned — see §3.9 / §5.12 / PLAN-DAILY-NOTES.md):** a
+  day-scoped, free-form Markdown document (`notes`, schema 7) edited in a Notes
+  mode (Rail toggle, §5.1) whose overlay floats over the activity log so the log
+  stays referenceable; exported as lede prose into the daily Markdown file and
+  cleared at end-of-day. Open follow-ups: persisting the selected mode, a
+  user-adjustable overlay height, and multiple/templated notes per day.
 
 > TODO(user): list any remaining specific dissatisfactions so they can be folded
 > into the spec before implementation.
