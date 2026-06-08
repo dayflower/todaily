@@ -36,6 +36,8 @@ export class MemoryStore implements TodoClient {
   private logs: LogEntry[] = [];
   // The day-scoped Meetings list (right-pane), mirroring TodoService.
   private meetings: Meeting[] = [];
+  // The day's free-form Markdown document (schema 7), mirroring TodoService.
+  private notes = "";
   // Standalone Wiki page bodies, keyed by name (SPEC §6.7). In-memory only —
   // no vault, so no file; the filename-is-identity model still holds in spirit.
   private wikis = new Map<string, string>();
@@ -268,6 +270,16 @@ export class MemoryStore implements TodoClient {
     return { name, body };
   }
 
+  // Daily notes (day-scoped free-form document, PLAN-DAILY-NOTES) — parity with
+  // TodoService. One Markdown string, edited as a whole; cleared at end-of-day.
+  async getDailyNotes(): Promise<string> {
+    return this.notes;
+  }
+  async saveDailyNotes(body: string): Promise<string> {
+    this.notes = body;
+    return this.notes;
+  }
+
   // Clear the day's activity log (user + system entries) AND meetings (both
   // day-scoped — the blob only holds the current day's, PLAN-FILE-STORAGE Phase
   // 5). No filesystem to export to, so the daily-Markdown file is skipped and
@@ -275,6 +287,7 @@ export class MemoryStore implements TodoClient {
   async endOfDay(): Promise<ExportSummary | null> {
     this.logs = [];
     this.meetings = [];
+    this.notes = "";
     return null;
   }
 

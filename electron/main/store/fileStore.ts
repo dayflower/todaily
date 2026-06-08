@@ -23,8 +23,9 @@ import { atomicWrite } from "./atomicWrite";
 // both **user** notes and **system** milestone lines — and **drops `events`**.
 // Schema 6 renames the meeting `wiki` field to `notes` (it always held meeting
 // notes, not a wiki link) and adds a `tags[]` field — both shape-only changes
-// on `meetings[]`.
-export const CURRENT_SCHEMA = 6 as const;
+// on `meetings[]`. Schema 7 (PLAN-DAILY-NOTES) adds the day-scoped, free-form
+// `notes` string (the daily-notes document) — a shape-only backfill of `""`.
+export const CURRENT_SCHEMA = 7 as const;
 
 // The on-disk shape (SPEC §6.2). `schema` is the migration version. `logs`
 // (schema 5) is the unified activity-log union (user + system entries) and
@@ -38,6 +39,10 @@ export interface PersistedBlob {
   items: Item[];
   logs: LogEntry[];
   meetings: Meeting[];
+  // The day's free-form Markdown document (PLAN-DAILY-NOTES, SPEC §3.7).
+  // Day-scoped like `logs` / `meetings`: exported to the daily file and cleared
+  // to "" at end-of-day.
+  notes: string;
 }
 
 export function emptyBlob(): PersistedBlob {
@@ -48,6 +53,7 @@ export function emptyBlob(): PersistedBlob {
     items: [],
     logs: [],
     meetings: [],
+    notes: "",
   };
 }
 
@@ -119,6 +125,7 @@ function migrate(
         items: blob.items ?? [],
         logs: [],
         meetings: [],
+        notes: "",
       };
     case 2:
       return {
@@ -126,6 +133,7 @@ function migrate(
         items: blob.items ?? [],
         logs: tagLogs(blob.logs),
         meetings: [],
+        notes: "",
       };
     case 3:
     case 4:
@@ -140,24 +148,37 @@ function migrate(
         items: blob.items ?? [],
         logs: tagLogs(blob.logs),
         meetings: migrateMeetings(blob.meetings),
+        notes: blob.notes ?? "",
       };
     case 5:
       // Schema 5 → 6 (shape only): rename each meeting's `wiki` key to `notes`
-      // and backfill `tags`.
+      // and backfill `tags`. (Continues to 7 here — daily `notes` backfilled.)
       return {
         schema: CURRENT_SCHEMA,
         items: blob.items ?? [],
         logs: tagLogs(blob.logs),
         meetings: migrateMeetings(blob.meetings),
+        notes: blob.notes ?? "",
+      };
+    case 6:
+      // Schema 6 → 7 (shape only): backfill the day-scoped daily-notes document.
+      return {
+        schema: CURRENT_SCHEMA,
+        items: blob.items ?? [],
+        logs: tagLogs(blob.logs),
+        meetings: migrateMeetings(blob.meetings),
+        notes: blob.notes ?? "",
       };
     case CURRENT_SCHEMA:
       // Normalize meetings even at the current schema: `migrateMeetings` is
       // idempotent and backfills any missing `notes` / `tags`, so a file written
       // at an *earlier shape* of the same schema version (e.g. schema 6 before
-      // `tags` was added) still loads with the full Meeting shape.
+      // `tags` was added) still loads with the full Meeting shape. The daily
+      // `notes` is likewise defaulted in case it is absent.
       return {
         ...(blob as PersistedBlob),
         meetings: migrateMeetings(blob.meetings),
+        notes: blob.notes ?? "",
       };
     default:
       throw new Error(`FileStore: unsupported schema ${blob.schema}`);

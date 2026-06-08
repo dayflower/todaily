@@ -82,6 +82,9 @@ export class TodoService implements TodoStore {
   // The day-scoped Meetings list (schema 4). Mirrored to `meeting/YYYYMM/` files
   // and cleared at end-of-day, like `logs`.
   private meetings: Meeting[];
+  // The day's free-form Markdown document (schema 7, PLAN-DAILY-NOTES). Exported
+  // as lede prose into the daily file and cleared at end-of-day, like `logs`.
+  private notes: string;
   private schema: number;
 
   private constructor(
@@ -95,6 +98,7 @@ export class TodoService implements TodoStore {
     this.items = blob.items;
     this.logs = blob.logs;
     this.meetings = blob.meetings;
+    this.notes = blob.notes;
     this.schema = blob.schema;
   }
 
@@ -138,6 +142,7 @@ export class TodoService implements TodoStore {
       items: this.items,
       logs: this.logs,
       meetings: this.meetings,
+      notes: this.notes,
     });
   }
 
@@ -499,14 +504,20 @@ export class TodoService implements TodoStore {
     };
   }
 
-  // Clear the day's activity log (user + system entries) AND meetings (both
-  // day-scoped — the blob only holds the current day's, §3.7 / Phase 5). Kept
-  // separate so tests can exercise the mutation without a vault, and so the
-  // no-filesystem EOD path reuses it.
+  // Clear the day's activity log (user + system entries), meetings, AND the
+  // daily-notes document (all day-scoped — the blob only holds the current
+  // day's, §3.7 / Phase 5). Kept separate so tests can exercise the mutation
+  // without a vault, and so the no-filesystem EOD path reuses it.
   clearDay(): void {
-    if (this.logs.length === 0 && this.meetings.length === 0) return;
+    if (
+      this.logs.length === 0 &&
+      this.meetings.length === 0 &&
+      this.notes === ""
+    )
+      return;
     this.logs = [];
     this.meetings = [];
+    this.notes = "";
     this.persist();
   }
 
@@ -548,6 +559,22 @@ export class TodoService implements TodoStore {
     this.items.push(restored);
     this.persist();
     return clone(restored);
+  }
+
+  // --- Daily notes (day-scoped free-form document, PLAN-DAILY-NOTES) --------
+  //
+  // One day-scoped Markdown string, edited as a whole (unlike the append-only
+  // log). Renderer-driven autosave (no `store-changed`); exported as lede prose
+  // into the daily file and cleared at end-of-day (via `clearDay`).
+
+  async getDailyNotes(): Promise<string> {
+    return this.notes;
+  }
+
+  async saveDailyNotes(body: string): Promise<string> {
+    this.notes = body;
+    this.persist();
+    return this.notes;
   }
 
   // --- Standalone Wiki pages, backed by the file tree (SPEC §6.7) -----------

@@ -30,20 +30,22 @@ const item = (over: Partial<Item> = {}): Item => ({
 });
 
 const blob = (items: Item[]): PersistedBlob => ({
-  schema: 6,
+  schema: 7,
   items,
   logs: [],
   meetings: [],
+  notes: "",
 });
 
 describe("FileStore", () => {
   test("load on a missing file starts empty at the current schema", async () => {
     const fs = new FileStore(await tmpFile());
     expect(await fs.load()).toEqual({
-      schema: 6,
+      schema: 7,
       items: [],
       logs: [],
       meetings: [],
+      notes: "",
     });
   });
 
@@ -64,7 +66,7 @@ describe("FileStore", () => {
     await fs.flush();
     // Parsing the real file must succeed (a partial write would throw).
     const parsed = JSON.parse(await readFile(path, "utf8"));
-    expect(parsed.schema).toBe(6);
+    expect(parsed.schema).toBe(7);
   });
 
   test("a schema-1 file upgrades to schema 2 with an empty logs array", async () => {
@@ -95,7 +97,7 @@ describe("FileStore", () => {
       }),
     );
     const loaded = await new FileStore(path).load();
-    expect(loaded.schema).toBe(6);
+    expect(loaded.schema).toBe(7);
     expect(loaded.meetings).toEqual([]);
     expect(loaded.items).toHaveLength(1);
     expect(loaded).not.toHaveProperty("events");
@@ -125,13 +127,13 @@ describe("FileStore", () => {
       }),
     );
     const loaded = await new FileStore(path).load();
-    expect(loaded.schema).toBe(6);
+    expect(loaded.schema).toBe(7);
     expect(loaded).not.toHaveProperty("events");
     expect(loaded.logs).toHaveLength(1);
     expect(loaded.logs[0]).toMatchObject({ kind: "user", body: "a note" });
   });
 
-  test("a schema-5 file upgrades to schema 6: meeting `wiki` → `notes`, `tags` backfilled", async () => {
+  test("a schema-5 file upgrades to the current schema: meeting `wiki` → `notes`, `tags` backfilled", async () => {
     const path = await tmpFile();
     // A pre-rename file: schema 5, with the meeting notes body under the old
     // `wiki` key and no `tags`. The 5→6 jump renames it to `notes` (preserving
@@ -157,18 +159,37 @@ describe("FileStore", () => {
       }),
     );
     const loaded = await new FileStore(path).load();
-    expect(loaded.schema).toBe(6);
+    expect(loaded.schema).toBe(7);
     expect(loaded.meetings).toHaveLength(1);
     expect(loaded.meetings[0].notes).toBe("decided X");
     expect(loaded.meetings[0].tags).toEqual([]);
     expect(loaded.meetings[0]).not.toHaveProperty("wiki");
   });
 
+  test("a schema-6 file upgrades to schema 7: daily `notes` backfilled", async () => {
+    const path = await tmpFile();
+    // A pre-daily-notes file: schema 6, no `notes` field. The 6→7 jump backfills
+    // the day-scoped daily-notes document as an empty string.
+    await writeFile(
+      path,
+      JSON.stringify({
+        schema: 6,
+        items: [item({ id: "a" })],
+        logs: [],
+        meetings: [],
+      }),
+    );
+    const loaded = await new FileStore(path).load();
+    expect(loaded.schema).toBe(7);
+    expect(loaded.notes).toBe("");
+    expect(loaded.items).toHaveLength(1);
+  });
+
   test("meetings round-trip through disk", async () => {
     const path = await tmpFile();
     const fs = new FileStore(path);
     fs.save({
-      schema: 6,
+      schema: 7,
       items: [],
       logs: [],
       meetings: [
@@ -184,12 +205,28 @@ describe("FileStore", () => {
           updatedAt: "2026-06-06T09:00:00Z",
         },
       ],
+      notes: "",
     });
     await fs.flush();
     const reloaded = await new FileStore(path).load();
     expect(reloaded.meetings).toHaveLength(1);
     expect(reloaded.meetings[0].title).toBe("Standup");
     expect(reloaded.meetings[0].notes).toBe("notes");
+  });
+
+  test("daily notes round-trip through disk", async () => {
+    const path = await tmpFile();
+    const fs = new FileStore(path);
+    fs.save({
+      schema: 7,
+      items: [],
+      logs: [],
+      meetings: [],
+      notes: "today's reflections",
+    });
+    await fs.flush();
+    const reloaded = await new FileStore(path).load();
+    expect(reloaded.notes).toBe("today's reflections");
   });
 
   test("a current-schema file written before `tags` existed loads with `tags: []`", async () => {
@@ -226,7 +263,7 @@ describe("FileStore", () => {
     const path = await tmpFile();
     const fs = new FileStore(path);
     fs.save({
-      schema: 6,
+      schema: 7,
       items: [],
       logs: [
         {
@@ -248,6 +285,7 @@ describe("FileStore", () => {
         },
       ],
       meetings: [],
+      notes: "",
     });
     await fs.flush();
     const reloaded = await new FileStore(path).load();
