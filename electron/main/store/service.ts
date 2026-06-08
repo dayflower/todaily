@@ -549,15 +549,19 @@ export class TodoService implements TodoStore {
       throw new Error(`TodoService.restore: unknown archived item ${id}`);
     const item = await readItemFileByPath(this.vault, ref.path);
     if (!item) throw new Error(`TodoService.restore: file missing for ${id}`);
+    const at = now();
     const restored: Item = {
       ...item,
       horizon: "someday",
       archivedAt: null,
-      updatedAt: now(),
+      updatedAt: at,
     };
     await removeArchived(this.vault, id);
     await writeItemFile(this.vault, restored); // keep the mirror current
     this.items.push(restored);
+    // Surface the restore as a curated milestone (the file read above carries the
+    // pre-restore `horizon: "archived"`, so this emits `item.restored`).
+    this.logs.push(...curatedSystemEntries(item, restored, at));
     this.persist();
     return clone(restored);
   }

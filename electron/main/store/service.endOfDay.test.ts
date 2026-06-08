@@ -100,6 +100,29 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     expect(await service.getDailyNotes()).toBe("");
   });
 
+  test("restoring an archived item surfaces an item.restored milestone", async () => {
+    const { service } = await openService();
+    const done = await service.create(
+      newItem({ title: "Revive me", status: "done" }),
+    );
+    await service.endOfDay(); // archives the done item and clears the day's logs
+    expect(await service.timeline()).toHaveLength(0);
+
+    const restored = await service.restore(done.id);
+    expect(restored.horizon).toBe("someday");
+    expect(restored.archivedAt).toBeNull();
+    // It is back in the active list…
+    expect((await service.list()).map((i) => i.title)).toEqual(["Revive me"]);
+    // …and the restore is recorded as a curated milestone.
+    const tl = await service.timeline();
+    const system = tl.find((e) => e.kind === "system");
+    expect(system?.kind === "system" && system).toMatchObject({
+      type: "item.restored",
+      message: "Restored task 'Revive me' to Someday",
+      link: { kind: "item", id: done.id },
+    });
+  });
+
   test("re-running EOD with no activity writes an empty daily log and clears nothing extra", async () => {
     const { service, vault } = await openService();
     await service.endOfDay(); // first run (no items)

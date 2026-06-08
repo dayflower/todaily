@@ -47,7 +47,7 @@ describe("curatedSystemEntries", () => {
     expect(entries[0]).toMatchObject({
       kind: "system",
       type: "item.created",
-      message: "Created 'Title'",
+      message: "Created task 'Title' in Today",
       link: { kind: "item", id: "i1" },
       subjectTitle: "Title",
       createdAt: AT,
@@ -60,7 +60,7 @@ describe("curatedSystemEntries", () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
       type: "item.deleted",
-      message: "Deleted 'Title'",
+      message: "Deleted task 'Title'",
       link: { kind: "item", id: "i1" },
       subjectTitle: "Title",
     });
@@ -95,7 +95,7 @@ describe("curatedSystemEntries", () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
       type: "item.done",
-      message: "Marked 'Title' as Done",
+      message: "Marked task 'Title' as Done (was Inbox)",
     });
   });
 
@@ -121,14 +121,38 @@ describe("curatedSystemEntries", () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
       type: "item.archived",
-      message: "Archived 'Title'",
+      message: "Archived task 'Title'",
     });
   });
 
-  test("horizon change other than → archived emits nothing", () => {
-    expect(
-      curatedSystemEntries(makeItem(), makeItem({ horizon: "week" }), AT),
-    ).toEqual([]);
+  test("active → active horizon move emits a single item.horizon entry", () => {
+    const entries = curatedSystemEntries(
+      makeItem(),
+      makeItem({ horizon: "week" }),
+      AT,
+    );
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      type: "item.horizon",
+      message: "Moved task 'Title' to Week",
+      link: { kind: "item", id: "i1" },
+      subjectTitle: "Title",
+    });
+  });
+
+  test("archived → active emits a single item.restored entry", () => {
+    const entries = curatedSystemEntries(
+      makeItem({ horizon: "archived" }),
+      makeItem({ horizon: "someday" }),
+      AT,
+    );
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      type: "item.restored",
+      message: "Restored task 'Title' to Someday",
+      link: { kind: "item", id: "i1" },
+      subjectTitle: "Title",
+    });
   });
 
   test("done + archived in one update emits both milestones", () => {

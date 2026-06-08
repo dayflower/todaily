@@ -37,7 +37,9 @@ describe("TodoService", () => {
     expect(created.createdAt).toBe(created.updatedAt);
     const tl = await service.timeline();
     const ev = tl.find((e) => e.kind === "system");
-    expect(ev?.kind === "system" && ev.message).toBe("Created 'Hello'");
+    expect(ev?.kind === "system" && ev.message).toBe(
+      "Created task 'Hello' in Today",
+    );
   });
 
   test("data survives a restart (flush, then reopen the same file)", async () => {
@@ -69,7 +71,7 @@ describe("TodoService", () => {
     const messages = tl
       .filter((e) => e.kind === "system")
       .map((e) => (e.kind === "system" ? e.message : ""));
-    expect(messages).toContain("Marked 'Renamed' as Done");
+    expect(messages).toContain("Marked task 'Renamed' as Done (was Ongoing)");
   });
 
   test("endOfDay returns null (clearing the day) when no vault is configured", async () => {

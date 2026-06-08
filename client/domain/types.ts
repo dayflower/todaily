@@ -119,6 +119,8 @@ export type LogType =
   | "item.created"
   | "item.done"
   | "item.archived"
+  | "item.restored"
+  | "item.horizon"
   | "item.deleted"
   | "meeting.done";
 

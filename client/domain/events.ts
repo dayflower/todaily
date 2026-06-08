@@ -11,16 +11,30 @@
 // primary scoper.
 
 import { newString } from "../lib/hqid7";
-import type { Item, Meeting, SystemLogEntry } from "./types";
+import {
+  HORIZON_LABEL,
+  type Item,
+  type Meeting,
+  STATUS_LABEL,
+  type SystemLogEntry,
+} from "./types";
 
 // Emit the curated milestone system entries a `prev` → `next` item change
-// produced, stamped `at`. Only milestones surface — no general field diff:
+// produced, stamped `at`. Only milestones surface — no general field diff. The
+// messages name the subject as a "task" (so a TODO milestone is distinct from a
+// free-form user note in the timeline) and carry the relevant board context —
+// the destination horizon on create, the prior status on done:
 //
-// - prev null, next present → `item.created`, `Created '<title>'`.
-// - prev present, next null → `item.deleted`, `Deleted '<title>'` (the item is
-//   gone, but the link/id are still recorded).
-// - both present, → done    → `item.done`, `Marked '<title>' as Done`.
-// - both present, → archived → `item.archived`, `Archived '<title>'`.
+// - prev null, next present → `item.created`, `Created task '<title>' in <Horizon>`.
+// - prev present, next null → `item.deleted`, `Deleted task '<title>'` (the item
+//   is gone, but the link/id are still recorded).
+// - both present, → done    → `item.done`, `Marked task '<title>' as Done (was
+//   <PrevStatus>)`.
+// - both present, → archived → `item.archived`, `Archived task '<title>'`.
+// - both present, archived → active → `item.restored`, `Restored task '<title>'
+//   to <Horizon>` (the Archived-view restore; `service.restore` mints it here too).
+// - both present, active → active horizon move → `item.horizon`, `Moved task
+//   '<title>' to <Horizon>`.
 export function curatedSystemEntries(
   prev: Item | null,
   next: Item | null,
@@ -33,7 +47,7 @@ export function curatedSystemEntries(
         id: newString(),
         createdAt: at,
         type: "item.created",
-        message: `Created '${next.title}'`,
+        message: `Created task '${next.title}' in ${HORIZON_LABEL[next.horizon]}`,
         link: { kind: "item", id: next.id },
         subjectTitle: next.title,
       },
@@ -47,7 +61,7 @@ export function curatedSystemEntries(
         id: newString(),
         createdAt: at,
         type: "item.deleted",
-        message: `Deleted '${prev.title}'`,
+        message: `Deleted task '${prev.title}'`,
         link: { kind: "item", id: prev.id },
         subjectTitle: prev.title,
       },
@@ -64,7 +78,7 @@ export function curatedSystemEntries(
       id: newString(),
       createdAt: at,
       type: "item.done",
-      message: `Marked '${next.title}' as Done`,
+      message: `Marked task '${next.title}' as Done (was ${STATUS_LABEL[prev.status]})`,
       link: { kind: "item", id: next.id },
       subjectTitle: next.title,
     });
@@ -76,7 +90,27 @@ export function curatedSystemEntries(
       id: newString(),
       createdAt: at,
       type: "item.archived",
-      message: `Archived '${next.title}'`,
+      message: `Archived task '${next.title}'`,
+      link: { kind: "item", id: next.id },
+      subjectTitle: next.title,
+    });
+  } else if (prev.horizon === "archived" && next.horizon !== "archived") {
+    entries.push({
+      kind: "system",
+      id: newString(),
+      createdAt: at,
+      type: "item.restored",
+      message: `Restored task '${next.title}' to ${HORIZON_LABEL[next.horizon]}`,
+      link: { kind: "item", id: next.id },
+      subjectTitle: next.title,
+    });
+  } else if (next.horizon !== prev.horizon && next.horizon !== "archived") {
+    entries.push({
+      kind: "system",
+      id: newString(),
+      createdAt: at,
+      type: "item.horizon",
+      message: `Moved task '${next.title}' to ${HORIZON_LABEL[next.horizon]}`,
       link: { kind: "item", id: next.id },
       subjectTitle: next.title,
     });

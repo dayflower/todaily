@@ -62,7 +62,9 @@ describe("MemoryStore", () => {
     expect(await store.list()).toHaveLength(1);
     const tl = await store.timeline();
     const ev = tl.find((e) => e.kind === "system");
-    expect(ev?.kind === "system" && ev.message).toBe("Created 'Hello'");
+    expect(ev?.kind === "system" && ev.message).toBe(
+      "Created task 'Hello' in Today",
+    );
   });
 
   test("update returns the authoritative item and bumps updatedAt", async () => {
