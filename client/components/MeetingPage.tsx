@@ -78,7 +78,8 @@ export function MeetingPage({
   }
 
   const commitTag = () => {
-    const t = tagDraft.trim();
+    // Strip leading "#" so "#foo"/"##foo" are stored as "foo".
+    const t = tagDraft.trim().replace(/^#+/, "").trim();
     if (t) onAddTag(meeting.id, t);
     setTagDraft("");
   };

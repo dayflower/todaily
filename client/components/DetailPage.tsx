@@ -94,7 +94,8 @@ export function DetailPage({
   }, [item.id, item.comments.length]);
 
   const commitTag = () => {
-    const t = tagDraft.trim();
+    // Strip leading "#" so "#foo"/"##foo" are stored as "foo".
+    const t = tagDraft.trim().replace(/^#+/, "").trim();
     if (t) onAddTag(item.id, t);
     setTagDraft("");
   };
