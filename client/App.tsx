@@ -163,9 +163,9 @@ export function App() {
   const focusCapture = useCallback(() => {
     navigate("#/");
     setArchived(false);
-    // The composer (the single capture surface) only renders in Todo mode, so
-    // leave the full-page daily-notes view back to the log before focusing it.
-    setMode("todo");
+    // The composer (the single capture surface) is present in both modes — Todo
+    // mode's ActivityLog and Notes mode's DailyNotesPage both host it — so the
+    // mode is left as-is; just reveal the board and flag the composer to focus.
     setBoardCollapsed(false);
     setPendingCapture(true);
   }, []);
@@ -1126,10 +1126,21 @@ export function App() {
         ) : mode === "notes" ? (
           // Notes mode (PLAN-DAILY-NOTES Phase 4): the daily-notes document takes
           // over the whole column as a full-page view (like Meeting notes),
-          // rather than floating over the log. Switch back via the Rail's Todo
-          // toggle. The composer/log aren't shown here.
+          // rather than floating over the log. The activity log + composer are
+          // pinned at the bottom (like MeetingPage's comment pane); switch back
+          // via the Rail's Todo toggle.
           <div className="flex min-h-0 flex-1 flex-col">
-            <DailyNotesPage value={dailyNotes} onChange={saveDailyNotes} />
+            <DailyNotesPage
+              ref={composerRef}
+              value={dailyNotes}
+              onChange={saveDailyNotes}
+              timeline={timeline}
+              onOpenItem={openDetail}
+              onOpenMeeting={openMeeting}
+              onSend={onSend}
+              onEditLog={editNote}
+              onRemoveLog={removeNote}
+            />
           </div>
         ) : (
           <ActivityLog

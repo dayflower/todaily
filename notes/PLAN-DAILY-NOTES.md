@@ -15,8 +15,9 @@ phased style of [PLAN-UNIFIED-LOG.md](PLAN-UNIFIED-LOG.md) /
 > Revision (post-build): the renderer shape in §1.2 / §7.2 below — a *floating,
 > collapsible overlay over the log* — was **dropped** after build in favor of a
 > **full-page Daily notes view** (`DailyNotesPage`) that replaces the main column
-> in Notes mode, like the Meeting notes page (SPEC §5.12). The composer/log are
-> not shown in Notes mode; the Rail Todo toggle is the way back. Persistence /
+> in Notes mode, like the Meeting notes page (SPEC §5.12) — the notes document on
+> top, with the activity log + composer pinned at the bottom (mirroring
+> MeetingPage's comment pane). The Rail Todo toggle is the way back. Persistence /
 > IPC / export (Phases 1–3) are unchanged. The overlay-specific text below is kept
 > for the historical record only.
 

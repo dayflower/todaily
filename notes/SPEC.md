@@ -598,9 +598,9 @@ existing `#/item/:id` route.
 
 The Rail's Todo/Notes toggle (§5.1) picks what fills the main column: in **Todo
 mode** the activity log with the floating TODO `BoardOverlay` (this section); in
-**Notes mode** the full-page **Daily notes view** (§5.12) replaces the log
-entirely (the composer/log are not shown there — like the Meeting notes page,
-§5.11).
+**Notes mode** the full-page **Daily notes view** (§5.12), which keeps the
+activity log + composer pinned at its bottom (like the Meeting notes page's
+comment pane, §5.11).
 
 - **Collapsible TODO overlay.** Collapsed, it shows only a one-line handle —
   `▼ {Horizon} ({done}/{all})`, scoped to the currently selected horizon (or
@@ -705,18 +705,22 @@ A right-pane list of the day's meetings (§3.8), alongside the activity log.
 ### 5.12 Daily notes view
 
 A **full-page document view** that takes over the main column in **Notes mode**
-(Rail toggle, §5.1) in place of the activity log, modeled on the Meeting notes
-page (§5.5). It edits the day's free-form daily note (§3.9).
+(Rail toggle, §5.1) in place of the bare activity log, modeled on the Meeting
+notes page (§5.5). It edits the day's free-form daily note (§3.9).
 
 - **Full-page, like Meeting notes.** A fixed "Daily notes" header and today's
   date as the page title, over a borderless long-form `MarkdownEditor` (§5.5)
-  body that fills the column (the only scrolling pane). Switching back to **Todo**
-  on the Rail returns to the log, so there is no Back button (the Rail toggle is
-  the switcher). The composer/log are not shown in Notes mode.
-- **Body** bound to the day's `notes` (`store.getDailyNotes` / `saveDailyNotes`),
-  debounced autosave like a Wiki page; `[[wikilink]]` (§6.7) works inside it.
-- The global focus-capture hotkey (§6.3) switches back to Todo mode (where the
-  composer lives) before focusing it. The right-pane `MeetingsPane` (§5.11) stays
+  notes body, with the **activity log + composer pinned at the bottom** (a
+  fixed-height pane reusing the Todo-mode `ActivityLog`, §5.10 — exactly as
+  MeetingPage pins its comment pane). Switching back to **Todo** on the Rail
+  returns to the full log, so there is no Back button (the Rail toggle is the
+  switcher).
+- **Notes body** bound to the day's `notes` (`store.getDailyNotes` /
+  `saveDailyNotes`), debounced autosave like a Wiki page; `[[wikilink]]` (§6.7)
+  works inside it.
+- The composer is present in both modes (Todo's `ActivityLog` and Notes'
+  `DailyNotesPage` both host it), so the global focus-capture hotkey (§6.3) keeps
+  focusing it without changing mode. The right-pane `MeetingsPane` (§5.11) stays
   present in both modes.
 - **Day-scoped.** The note covers the current day; the end-of-day export (§8)
   writes it into the daily Markdown file (lede prose) and clears it (§3.9).

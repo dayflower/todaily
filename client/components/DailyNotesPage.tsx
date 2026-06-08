@@ -1,3 +1,7 @@
+import { forwardRef } from "react";
+import type { LogEntry } from "../domain/types";
+import { ActivityLog } from "./ActivityLog";
+import type { ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
 
 interface Props {
@@ -5,6 +9,14 @@ interface Props {
   value: string;
   /** Debounced autosave of the edited body (App round-trips to the store). */
   onChange: (body: string) => void;
+  // The activity-log pane shown at the bottom (mirrors the Meeting notes page's
+  // comment pane) — same props/handlers as the Todo-mode ActivityLog.
+  timeline: LogEntry[];
+  onOpenItem: (id: string) => void;
+  onOpenMeeting: (id: string) => void;
+  onSend: (markdown: string) => void;
+  onEditLog: (id: string, body: string) => void;
+  onRemoveLog: (id: string) => void;
 }
 
 // Local YYYY-MM-DD for the page title (display-only). The notes are day-scoped,
@@ -18,40 +30,74 @@ function todayLabel(): string {
 }
 
 // Full-page daily-notes view (Notion-style), modeled on MeetingPage: a fixed
-// "Daily notes" header, today's date as the page title, and a borderless
-// long-form Markdown body that fills the column (the only scrolling pane).
-// Shown in place of the activity log while Notes mode is selected on the Rail —
-// switching back to Todo on the Rail returns to the log, so there's no Back
-// button here (the Rail toggle is the switcher).
-export function DailyNotesPage({ value, onChange }: Props) {
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      {/* Fixed (non-scrolling) header naming the page — mirrors MeetingPage. */}
-      <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-6 py-3">
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-          Daily notes
-        </span>
-      </div>
+// "Daily notes" header, today's date as the page title, a borderless long-form
+// Markdown body, and — like MeetingPage's comment pane — the activity log +
+// composer pinned at the bottom. Shown in place of the bare activity log while
+// Notes mode is selected on the Rail (the Rail toggle is the switcher, so no
+// Back button). The composer ref is forwarded so the global quick-capture hotkey
+// (SPEC §6.3) keeps focusing it in Notes mode too.
+export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
+  function DailyNotesPage(
+    {
+      value,
+      onChange,
+      timeline,
+      onOpenItem,
+      onOpenMeeting,
+      onSend,
+      onEditLog,
+      onRemoveLog,
+    },
+    composerRef,
+  ) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        {/* Fixed (non-scrolling) header naming the page — mirrors MeetingPage. */}
+        <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-6 py-3">
+          <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+            Daily notes
+          </span>
+        </div>
 
-      {/* Fixed title — today's date, like MeetingPage's meeting title. */}
-      <h1 className="shrink-0 px-6 pt-6 pb-2 text-2xl font-semibold text-slate-800">
-        {todayLabel()}
-      </h1>
+        {/* Fixed title — today's date, like MeetingPage's meeting title. */}
+        <h1 className="shrink-0 px-6 pt-6 pb-2 text-2xl font-semibold text-slate-800">
+          {todayLabel()}
+        </h1>
 
-      {/* Body: the notes editor — the only scrolling pane. A borderless,
-          document-style editor (Notion-like) rather than a labelled box. */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
-        <MarkdownEditor
-          value={value}
-          onChange={onChange}
-          bordered={false}
-          minHeight="16rem"
-          placeholder="Write up the day…"
-          textClassName="text-base text-slate-700"
-          // A longer debounce: each onChange persists the whole field.
-          onChangeDebounceMs={600}
-        />
+        {/* Body: the notes editor — the scrolling pane between the fixed title
+            above and the fixed activity-log pane below. A borderless,
+            document-style editor (Notion-like) rather than a labelled box. */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+          <MarkdownEditor
+            value={value}
+            onChange={onChange}
+            bordered={false}
+            minHeight="16rem"
+            placeholder="Write up the day…"
+            textClassName="text-base text-slate-700"
+            // A longer debounce: each onChange persists the whole field.
+            onChangeDebounceMs={600}
+          />
+        </div>
+
+        {/* Bottom activity-log pane: a fixed-height region reusing the Todo-mode
+            ActivityLog (timeline + pinned composer), mirroring MeetingPage's
+            comment pane. The composer ref is forwarded to it. */}
+        <section className="flex h-[35vh] shrink-0 flex-col border-t border-slate-200">
+          <header className="shrink-0 bg-slate-50 px-4 pt-2 text-xs font-semibold uppercase text-slate-400">
+            Activity
+          </header>
+          <ActivityLog
+            ref={composerRef}
+            timeline={timeline}
+            onOpenItem={onOpenItem}
+            onOpenMeeting={onOpenMeeting}
+            onSend={onSend}
+            onEditLog={onEditLog}
+            onRemoveLog={onRemoveLog}
+          />
+        </section>
       </div>
-    </div>
-  );
-}
+    );
+  },
+);
