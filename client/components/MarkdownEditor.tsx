@@ -155,7 +155,7 @@ export function MarkdownEditor({
     <div
       className={
         bordered
-          ? `relative rounded border border-slate-200 px-3 py-2 ${textClassName} focus-within:border-blue-300`
+          ? `relative rounded border border-slate-200 px-3 py-2 ${textClassName} focus-within:border-primary-300`
           : `relative ${textClassName}`
       }
     >

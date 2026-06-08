@@ -120,7 +120,7 @@ export function MeetingPage({
           }}
           onBlur={commitTag}
           placeholder="Add tag…"
-          className="w-24 rounded border border-slate-200 px-2 py-0.5 text-xs focus:border-blue-300 focus:outline-none"
+          className="w-24 rounded border border-slate-200 px-2 py-0.5 text-xs focus:border-primary-300 focus:outline-none"
         />
       </div>
 

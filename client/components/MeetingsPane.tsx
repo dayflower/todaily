@@ -122,7 +122,7 @@ function MeetingRow({
         className={[
           "grid size-4 shrink-0 cursor-pointer place-items-center rounded border-2",
           meeting.done
-            ? "border-emerald-500 bg-emerald-500 text-white"
+            ? "border-primary-500 bg-primary-500 text-white"
             : "border-slate-300 hover:border-slate-400",
         ].join(" ")}
         aria-label="toggle done"
@@ -142,7 +142,7 @@ function MeetingRow({
             if (e.key === "Enter") commit();
             if (e.key === "Escape") setEditing(false);
           }}
-          className="min-w-0 flex-1 rounded border border-blue-300 px-1 py-0.5 text-sm text-slate-800 focus:outline-none"
+          className="min-w-0 flex-1 rounded border border-primary-300 px-1 py-0.5 text-sm text-slate-800 focus:outline-none"
         />
       ) : (
         <button
@@ -240,7 +240,7 @@ function MeetingComposer({ onCancel, onAdd }: MeetingComposerProps) {
           spellCheck={false}
           rows={6}
           placeholder={"Standup\nDesign review\n…"}
-          className="w-full resize-y rounded border border-slate-200 px-2 py-1.5 text-sm focus:border-blue-300 focus:outline-none"
+          className="w-full resize-y rounded border border-slate-200 px-2 py-1.5 text-sm focus:border-primary-300 focus:outline-none"
         />
         <div className="mt-1.5 flex justify-end gap-1.5 text-xs">
           <button
@@ -253,7 +253,7 @@ function MeetingComposer({ onCancel, onAdd }: MeetingComposerProps) {
           <button
             type="button"
             onClick={() => onAdd(draft)}
-            className="flex cursor-pointer items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1 text-white hover:bg-slate-700"
+            className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-white hover:bg-primary-700"
           >
             <Check size={13} /> Add
           </button>

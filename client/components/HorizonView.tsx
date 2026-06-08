@@ -130,7 +130,7 @@ function Column({
         ref={setNodeRef}
         className={[
           "flex-1 space-y-1.5 overflow-y-auto rounded-b p-2 transition-colors",
-          isOver ? "bg-blue-50" : "bg-slate-50/50",
+          isOver ? "bg-primary-50" : "bg-slate-50/50",
         ].join(" ")}
       >
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>

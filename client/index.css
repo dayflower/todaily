@@ -2,6 +2,24 @@
 @import "prismjs/themes/prism.css";
 
 /*
+ * Primary brand color (amber). Exposed as a `primary-*` palette so accents
+ * (the brand mark, selected toggles) read from one token set rather than
+ * hard-coded slate. Mirrors Tailwind's amber scale.
+ */
+@theme {
+  --color-primary-50: #fffbeb;
+  --color-primary-100: #fef3c7;
+  --color-primary-200: #fde68a;
+  --color-primary-300: #fcd34d;
+  --color-primary-400: #fbbf24;
+  --color-primary-500: #f59e0b;
+  --color-primary-600: #d97706;
+  --color-primary-700: #b45309;
+  --color-primary-800: #92400e;
+  --color-primary-900: #78350f;
+}
+
+/*
  * Styling for the vendored Markdown editor (client/lib/lexical-markdown).
  * Typography, inline formats, lists, and the task-list checkbox are supplied
  * inline via the editor's `classNames` prop (see components/MarkdownEditor.tsx).

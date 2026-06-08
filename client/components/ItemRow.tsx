@@ -151,7 +151,7 @@ export function ItemRow({
         className={[
           "size-5 shrink-0 cursor-pointer rounded border-2 grid place-items-center",
           done
-            ? "bg-emerald-500 border-emerald-500 text-white"
+            ? "bg-primary-500 border-primary-500 text-white"
             : "border-slate-300 hover:border-slate-400",
         ].join(" ")}
         aria-label="toggle done"
@@ -177,7 +177,7 @@ export function ItemRow({
             if (e.key === "Enter") commit();
             if (e.key === "Escape") setEditing(false);
           }}
-          className="flex-1 rounded border border-blue-300 px-1 py-0.5 text-slate-800 focus:outline-none"
+          className="flex-1 rounded border border-primary-300 px-1 py-0.5 text-slate-800 focus:outline-none"
         />
       ) : (
         <button

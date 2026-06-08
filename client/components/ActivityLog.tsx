@@ -209,7 +209,7 @@ function LogBubble({ entry, showTime, onEdit, onRemove }: LogBubbleProps) {
             <button
               type="button"
               onClick={save}
-              className="flex cursor-pointer items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1 text-white"
+              className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-white hover:bg-primary-700"
             >
               <Check size={13} /> Save
             </button>

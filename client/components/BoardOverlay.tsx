@@ -117,7 +117,7 @@ export function BoardOverlay({
                   className={[
                     "rounded-lg px-3 py-1",
                     !archived && view !== "horizon" && horizon === h
-                      ? "bg-slate-800 text-white"
+                      ? "bg-primary-600 text-white"
                       : "text-slate-500 hover:bg-slate-100",
                   ].join(" ")}
                 >
@@ -130,7 +130,7 @@ export function BoardOverlay({
                 className={[
                   "rounded-lg border px-3 py-1",
                   !archived && view === "horizon"
-                    ? "border-slate-800 bg-white text-slate-800"
+                    ? "border-primary-600 bg-white text-primary-700"
                     : "border-transparent text-slate-500 hover:bg-slate-100",
                 ].join(" ")}
               >
@@ -179,7 +179,7 @@ export function BoardOverlay({
                 className={[
                   "grid size-8 place-items-center rounded-lg",
                   archived
-                    ? "bg-slate-700 text-white"
+                    ? "bg-primary-600 text-white"
                     : "text-slate-400 hover:bg-slate-100",
                 ].join(" ")}
               >

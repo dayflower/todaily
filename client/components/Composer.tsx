@@ -111,7 +111,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             type="checkbox"
             checked={invert}
             onChange={(e) => setInvert(e.target.checked)}
-            className="size-3 cursor-pointer"
+            className="size-3 cursor-pointer accent-primary-500"
           />
           Enter inserts a newline
         </label>
@@ -119,7 +119,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           type="button"
           onClick={send}
           disabled={!hasContent}
-          className="flex cursor-pointer items-center gap-1 rounded-lg bg-slate-800 px-3 py-1 text-white disabled:cursor-default disabled:bg-slate-300"
+          className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-3 py-1 text-white hover:bg-primary-700 disabled:cursor-default disabled:bg-slate-300"
         >
           <CornerDownLeft size={14} /> Send
         </button>

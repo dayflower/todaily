@@ -117,7 +117,7 @@ export function DetailPage({
             <button
               type="button"
               onClick={() => onRestore(item.id)}
-              className="flex cursor-pointer items-center gap-1 rounded-lg bg-slate-800 px-3 py-1 text-sm text-white hover:bg-slate-700"
+              className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-3 py-1 text-sm text-white hover:bg-primary-700"
             >
               <RotateCcw size={14} /> Restore
             </button>
@@ -276,7 +276,7 @@ export function DetailPage({
                 }}
                 onBlur={commitTag}
                 placeholder="Add tag…"
-                className="w-28 rounded border border-slate-200 px-2 py-0.5 text-sm focus:border-blue-300 focus:outline-none"
+                className="w-28 rounded border border-slate-200 px-2 py-0.5 text-sm focus:border-primary-300 focus:outline-none"
               />
             )}
           </div>

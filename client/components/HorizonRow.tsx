@@ -92,7 +92,7 @@ export function HorizonRow({
         className={[
           "size-5 shrink-0 cursor-pointer rounded border-2 grid place-items-center",
           done
-            ? "bg-emerald-500 border-emerald-500 text-white"
+            ? "bg-primary-500 border-primary-500 text-white"
             : "border-slate-300 hover:border-slate-400",
         ].join(" ")}
         aria-label="toggle done"
