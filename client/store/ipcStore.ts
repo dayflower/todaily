@@ -94,6 +94,13 @@ export class IpcStore implements TodoClient {
   removeMeeting(id: string): Promise<void> {
     return bridge().removeMeeting(id);
   }
+  // Daily notes (PLAN-DAILY-NOTES, SPEC §3.7) — pass-throughs over the bridge.
+  getDailyNotes(): Promise<string> {
+    return bridge().getDailyNotes();
+  }
+  saveDailyNotes(body: string): Promise<string> {
+    return bridge().saveDailyNotes(body);
+  }
   // Archived items, sourced from the file tree (PLAN-FILE-STORAGE Phase 6).
   archivedRefs(): Promise<ArchivedRef[]> {
     return bridge().archivedRefs();

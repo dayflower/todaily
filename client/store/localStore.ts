@@ -92,6 +92,13 @@ export class LocalStore implements TodoClient {
   removeMeeting(_id: string): Promise<void> {
     return Promise.reject(new Error(SPEC_OUT));
   }
+  // Daily notes (PLAN-DAILY-NOTES) — spec'd out with the rest of the demo.
+  getDailyNotes(): Promise<string> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  saveDailyNotes(_body: string): Promise<string> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
   // No filesystem in the demo — clears nothing, returns null (SPEC §6.4).
   endOfDay(): Promise<ExportSummary | null> {
     return Promise.resolve(null);

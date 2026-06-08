@@ -66,6 +66,13 @@ export interface TodoStore {
   addMeetings(titles: string[]): Promise<Meeting[]>;
   updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting>;
   removeMeeting(id: string): Promise<void>;
+
+  // Daily notes (PLAN-DAILY-NOTES) — one day-scoped, free-form Markdown document
+  // edited as a whole (distinct from the append-only `logs` stream). Day-scoped
+  // like `logs` / `meetings`: the EOD pipeline exports it into the daily file and
+  // clears it. Renderer-driven autosave (no `store-changed` broadcast).
+  getDailyNotes(): Promise<string>;
+  saveDailyNotes(body: string): Promise<string>;
 }
 
 // A lightweight reference to an archived item, read from `todo/archived.md`

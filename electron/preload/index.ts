@@ -45,6 +45,10 @@ const bridge: TodaiilyBridge = {
     ipcRenderer.invoke("todaily:meeting-update", id, patch),
   removeMeeting: (id: string) =>
     ipcRenderer.invoke("todaily:meeting-remove", id),
+  // Daily notes (PLAN-DAILY-NOTES, SPEC §3.7).
+  getDailyNotes: () => ipcRenderer.invoke("todaily:daily-notes-get"),
+  saveDailyNotes: (body: string) =>
+    ipcRenderer.invoke("todaily:daily-notes-save", body),
   // Archived items + settings (PLAN-FILE-STORAGE).
   archivedRefs: () => ipcRenderer.invoke("todaily:archived-refs"),
   getArchived: (id: string) => ipcRenderer.invoke("todaily:get-archived", id),

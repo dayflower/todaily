@@ -97,6 +97,15 @@ export function registerIpc(
     service.removeMeeting(id),
   );
 
+  // --- Daily notes (PLAN-DAILY-NOTES, SPEC §3.7) -------------------------
+  // Day-scoped, renderer-driven (like the log/meeting channels) — autosaved on
+  // edit, no store-changed broadcast. The EOD pipeline exports + clears it (and
+  // already broadcasts).
+  ipcMain.handle("todaily:daily-notes-get", () => service.getDailyNotes());
+  ipcMain.handle("todaily:daily-notes-save", (_e, body: string) =>
+    service.saveDailyNotes(body),
+  );
+
   // End-of-day (SPEC §3.7 / §5.10, PLAN-FILE-STORAGE Phase 5) — the single
   // pipeline: mirror today's items to files, write the daily log under the vault,
   // archive done items into the file tree, then clear the day's logs + events. A

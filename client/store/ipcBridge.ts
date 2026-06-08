@@ -37,6 +37,10 @@ export interface TodaiilyBridge {
   updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting>;
   removeMeeting(id: string): Promise<void>;
 
+  // Daily notes (PLAN-DAILY-NOTES, SPEC §3.7).
+  getDailyNotes(): Promise<string>;
+  saveDailyNotes(body: string): Promise<string>;
+
   // Archived items, sourced from the Markdown file tree (PLAN-FILE-STORAGE
   // Phase 6): list the index, fetch one full item, restore one to the board.
   archivedRefs(): Promise<ArchivedRef[]>;
