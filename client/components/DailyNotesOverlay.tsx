@@ -12,7 +12,7 @@ interface Props {
 }
 
 // The daily-notes overlay (PLAN-DAILY-NOTES Phase 4): the Notes-mode companion
-// to BoardOverlay. It floats down from the top of the main column over the
+// to BoardPane. It floats down from the top of the main column over the
 // activity log (positioned by its `absolute` root) and — like the List-view
 // board — never maximizes: it is capped at `min(content, 70vh)` so log entries
 // stay visible beneath it (referenceable while writing). Collapsed, it shows
@@ -26,7 +26,7 @@ export function DailyNotesOverlay({
   return (
     <div className="absolute inset-x-0 top-0 z-20 flex flex-col border-slate-200 border-b bg-white shadow-xs">
       {/* Fixed min-height so the collapse chevron holds its vertical position
-          whether expanded or collapsed (mirrors BoardOverlay's handle). */}
+          whether expanded or collapsed (mirrors BoardPane's handle). */}
       <div className="flex min-h-12 items-center gap-3 px-4 py-2">
         <button
           type="button"

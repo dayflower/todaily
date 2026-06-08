@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useAnchoredMenu } from "./useAnchoredMenu";
 
 export interface PillOption {
   value: string;
@@ -31,31 +32,17 @@ export function MenuPill({
   align = "left",
   dotOnly = false,
 }: Props) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
+  const { open, setOpen, pos, triggerRef, menuRef, menuStyle } =
+    useAnchoredMenu(align);
 
   const currentOption = options.find((o) => o.value === current);
   const currentLabel = currentOption?.label ?? current;
 
   return (
-    <div
-      ref={ref}
-      className="relative shrink-0"
-      onClick={(e) => e.stopPropagation()}
-    >
+    <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
       {dotOnly ? (
         <button
+          ref={triggerRef}
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-label={currentLabel}
@@ -68,6 +55,7 @@ export function MenuPill({
         </button>
       ) : (
         <button
+          ref={triggerRef}
           type="button"
           onClick={() => setOpen((o) => !o)}
           className={`block cursor-pointer rounded px-2 py-0.5 text-center text-xs font-medium ${widthClass} ${buttonClass}`}
@@ -76,34 +64,37 @@ export function MenuPill({
         </button>
       )}
 
-      {open && (
-        <div
-          className={[
-            "absolute top-full z-20 mt-1 w-28 rounded-lg border border-slate-200 bg-white py-1 shadow-lg",
-            align === "right" ? "right-0" : "left-0",
-          ].join(" ")}
-        >
-          {options.map((o) => (
-            <button
-              key={o.value}
-              type="button"
-              onClick={() => {
-                onSelect(o.value);
-                setOpen(false);
-              }}
-              className={[
-                "flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50",
-                o.value === current
-                  ? "font-semibold text-slate-800"
-                  : "text-slate-600",
-              ].join(" ")}
-            >
-              {o.dot && <span className={`size-2 rounded-full ${o.dot}`} />}
-              {o.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {open &&
+        pos &&
+        createPortal(
+          <div
+            ref={menuRef}
+            style={menuStyle}
+            className="z-50 w-28 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {options.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                onClick={() => {
+                  onSelect(o.value);
+                  setOpen(false);
+                }}
+                className={[
+                  "flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-sm hover:bg-slate-50",
+                  o.value === current
+                    ? "font-semibold text-slate-800"
+                    : "text-slate-600",
+                ].join(" ")}
+              >
+                {o.dot && <span className={`size-2 rounded-full ${o.dot}`} />}
+                {o.label}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

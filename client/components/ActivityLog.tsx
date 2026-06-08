@@ -18,11 +18,17 @@ interface Props {
   /** Delete a user note (physical delete for the first cut, `store.removeLog`). */
   onRemoveLog: (id: string) => void;
   /**
-   * The TODO board overlay (SPEC §5.10), floated over the log scroll region so
-   * the pinned composer below it is never covered. Rendered absolutely by the
-   * overlay itself; ActivityLog only provides the positioning context.
+   * The TODO board pane (SPEC §5.10), stacked in-flow above the log. The pinned
+   * composer below stays exposed in every state. The board owns its own
+   * height/scroll; ActivityLog just stacks it over the log scroll region.
    */
-  overlay?: ReactNode;
+  board?: ReactNode;
+  /**
+   * Whether the board is showing a maximized lens (Kanban / Horizon / Archived,
+   * not collapsed). When true the board takes the whole column and the log is
+   * hidden — only the board and the composer remain.
+   */
+  boardMaximized?: boolean;
 }
 
 // The activity-log pane (SPEC §3.7 / §5.10): a flat, chronological timeline
@@ -41,7 +47,8 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
       onSend,
       onEditLog,
       onRemoveLog,
-      overlay,
+      board,
+      boardMaximized,
     },
     composerRef,
   ) {
@@ -57,81 +64,84 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
 
     return (
       <section className="flex min-h-0 flex-1 flex-col bg-slate-50">
-        {/* Relative wrapper scoping the floating board overlay to the log scroll
-            region only — the composer below stays exposed even when maximized. */}
-        <div className="relative min-h-0 flex-1">
-          <div
-            ref={scrollRef}
-            className="absolute inset-0 overflow-y-auto px-2 py-2"
-          >
-            {timeline.length === 0 ? (
-              <div className="grid h-full place-items-center text-slate-400">
-                <p className="text-sm">No activity yet.</p>
-              </div>
-            ) : (
-              // Bottom-aligned (Slack-style): a short timeline sits just above
-              // the composer; once it overflows the region it scrolls normally.
-              <ul className="flex min-h-full flex-col justify-end space-y-0.5">
-                {timeline.map((entry, i) => {
-                  // Collapse the time gutter when this entry shares its minute
-                  // with the one above it, so a burst of activity reads as a
-                  // single block instead of repeating the same HH:MM.
-                  const showTime =
-                    i === 0 ||
-                    formatTime(entry.createdAt) !==
-                      formatTime(timeline[i - 1].createdAt);
-                  if (entry.kind === "user") {
+        {/* The board pane stacks above the log (in-flow), pushing it down rather
+            than floating over it. A maximized lens fills the column, so the log
+            is omitted entirely — only the board and the pinned composer show. */}
+        {board}
+        {!boardMaximized && (
+          <div className="relative min-h-0 flex-1">
+            <div
+              ref={scrollRef}
+              className="absolute inset-0 overflow-y-auto px-2 py-2"
+            >
+              {timeline.length === 0 ? (
+                <div className="grid h-full place-items-center text-slate-400">
+                  <p className="text-sm">No activity yet.</p>
+                </div>
+              ) : (
+                // Bottom-aligned (Slack-style): a short timeline sits just above
+                // the composer; once it overflows the region it scrolls normally.
+                <ul className="flex min-h-full flex-col justify-end space-y-0.5">
+                  {timeline.map((entry, i) => {
+                    // Collapse the time gutter when this entry shares its minute
+                    // with the one above it, so a burst of activity reads as a
+                    // single block instead of repeating the same HH:MM.
+                    const showTime =
+                      i === 0 ||
+                      formatTime(entry.createdAt) !==
+                        formatTime(timeline[i - 1].createdAt);
+                    if (entry.kind === "user") {
+                      return (
+                        <LogBubble
+                          key={`user-${entry.id}`}
+                          entry={entry}
+                          showTime={showTime}
+                          onEdit={onEditLog}
+                          onRemove={onRemoveLog}
+                        />
+                      );
+                    }
+                    // System message lines (item milestones + meeting completions):
+                    // read-only, italic, linking via `entry.link.kind` to the item
+                    // / meeting page. A null link is not clickable (subject gone).
+                    const link = entry.link;
+                    const onClick = !link
+                      ? undefined
+                      : link.kind === "meeting"
+                        ? () => onOpenMeeting(link.id)
+                        : () => onOpenItem(link.id);
                     return (
-                      <LogBubble
-                        key={`user-${entry.id}`}
-                        entry={entry}
-                        showTime={showTime}
-                        onEdit={onEditLog}
-                        onRemove={onRemoveLog}
-                      />
+                      <li
+                        key={`system-${entry.id}`}
+                        className="flex items-baseline gap-2 rounded bg-slate-100/70 px-2 py-1 text-sm hover:bg-slate-200/70"
+                      >
+                        <TimeGutter at={entry.createdAt} show={showTime} />
+                        {onClick ? (
+                          <button
+                            type="button"
+                            onClick={onClick}
+                            className="min-w-0 cursor-pointer truncate text-left text-slate-500 italic hover:text-slate-700 hover:underline"
+                            title={
+                              entry.link?.kind === "meeting"
+                                ? "Open meeting"
+                                : "Open item"
+                            }
+                          >
+                            {entry.message}
+                          </button>
+                        ) : (
+                          <span className="min-w-0 truncate text-slate-500 italic">
+                            {entry.message}
+                          </span>
+                        )}
+                      </li>
                     );
-                  }
-                  // System message lines (item milestones + meeting completions):
-                  // read-only, italic, linking via `entry.link.kind` to the item
-                  // / meeting page. A null link is not clickable (subject gone).
-                  const link = entry.link;
-                  const onClick = !link
-                    ? undefined
-                    : link.kind === "meeting"
-                      ? () => onOpenMeeting(link.id)
-                      : () => onOpenItem(link.id);
-                  return (
-                    <li
-                      key={`system-${entry.id}`}
-                      className="flex items-baseline gap-2 rounded bg-slate-100/70 px-2 py-1 text-sm hover:bg-slate-200/70"
-                    >
-                      <TimeGutter at={entry.createdAt} show={showTime} />
-                      {onClick ? (
-                        <button
-                          type="button"
-                          onClick={onClick}
-                          className="min-w-0 cursor-pointer truncate text-left text-slate-500 italic hover:text-slate-700 hover:underline"
-                          title={
-                            entry.link?.kind === "meeting"
-                              ? "Open meeting"
-                              : "Open item"
-                          }
-                        >
-                          {entry.message}
-                        </button>
-                      ) : (
-                        <span className="min-w-0 truncate text-slate-500 italic">
-                          {entry.message}
-                        </span>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
+                  })}
+                </ul>
+              )}
+            </div>
           </div>
-          {overlay}
-        </div>
+        )}
         <Composer ref={composerRef} onSend={onSend} />
       </section>
     );

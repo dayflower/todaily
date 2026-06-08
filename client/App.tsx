@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./index.css";
 import { ActivityLog } from "./components/ActivityLog";
 import { ArchivedView } from "./components/ArchivedView";
-import { BoardOverlay } from "./components/BoardOverlay";
+import { BoardPane } from "./components/BoardPane";
 import type { ComposerHandle } from "./components/Composer";
 import { DailyNotesPage } from "./components/DailyNotesPage";
 import { DetailPage } from "./components/DetailPage";
@@ -1049,9 +1049,10 @@ export function App() {
 
   // Persistent two-column shell (SPEC §5.10): the icon rail is always present
   // (loading, detail, and board states alike); only the main column swaps. The
-  // board+log composite is the activity log as the always-full-height base with
-  // the TODO board floating over its scroll region (the composer, hosted by
-  // ActivityLog, stays exposed; the global hotkey focuses it via `composerRef`).
+  // board+log composite stacks the TODO board pane over the activity log
+  // in-flow (a maximized lens takes the whole column and hides the log); the
+  // composer, hosted by ActivityLog, stays exposed in every state (the global
+  // hotkey focuses it via `composerRef`).
   return (
     <div className="flex h-screen bg-white text-slate-800">
       <Rail
@@ -1197,8 +1198,9 @@ export function App() {
             onSend={onSend}
             onEditLog={editNote}
             onRemoveLog={removeNote}
-            overlay={
-              <BoardOverlay
+            boardMaximized={(view !== "list" || archived) && !boardCollapsed}
+            board={
+              <BoardPane
                 horizon={horizon}
                 onHorizon={selectHorizon}
                 view={view}
@@ -1213,7 +1215,7 @@ export function App() {
                 maximized={view !== "list" || archived}
               >
                 {boardBody}
-              </BoardOverlay>
+              </BoardPane>
             }
           />
         )}

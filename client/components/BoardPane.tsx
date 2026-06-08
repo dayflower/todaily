@@ -40,20 +40,24 @@ interface Props {
   summary: BoardSummary;
   /**
    * Full-screen lens (Kanban / Horizon / Archived) — derived by App as
-   * `view !== "list" || archived`. Maximized fills the log scroll region; the
-   * List view instead shrinks to `min(content, 70vh)` and floats over the log.
+   * `view !== "list" || archived`. Maximized takes the whole column (the log
+   * hides below); the List view instead shrinks to `min(content, 70vh)` and
+   * lets the log show beneath it.
    */
   maximized: boolean;
   /** The board body (List / Kanban / Horizon / Archived) rendered by App. */
   children: ReactNode;
 }
 
-// The TODO board overlay (SPEC §5.10): floats down from the top of the main
-// column over the activity log (positioned by its `absolute` root). Collapsed,
-// it shows only the one-line handle; expanded, the board-specific controls
-// (horizon nav + horizon board, list/kanban toggle, Archived toggle, Star
-// filter) ride its header. End of day is NOT here — it moved to the rail.
-export function BoardOverlay({
+// The TODO board pane (SPEC §5.10): the top section of the main column, with
+// the activity log stacked below it (in-flow, not floating — so its scroll
+// container can't crop the board's menus). Collapsed, it shows only the
+// one-line handle and the log fills the column; expanded, the board-specific
+// controls (horizon nav + horizon board, list/kanban toggle, Archived toggle,
+// Star filter) ride its header. A maximized lens (Kanban / Horizon / Archived)
+// grows to fill the column (flex-1); the List view shrinks to its content. End
+// of day is NOT here — it moved to the rail.
+export function BoardPane({
   horizon,
   onHorizon,
   view,
@@ -71,8 +75,8 @@ export function BoardOverlay({
   return (
     <div
       className={[
-        "absolute inset-x-0 top-0 z-20 flex flex-col border-slate-200 border-b bg-white shadow-xs",
-        !collapsed && maximized ? "bottom-0" : "",
+        "flex flex-col border-slate-200 border-b bg-white",
+        !collapsed && maximized ? "min-h-0 flex-1" : "shrink-0",
       ].join(" ")}
     >
       {/* Fixed min-height so the collapse handle's chevron sits at the same
