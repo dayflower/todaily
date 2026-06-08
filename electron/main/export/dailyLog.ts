@@ -6,6 +6,9 @@
 // sectioned (not a single flat list):
 //
 //   # YYYY-MM-DD
+//   <daily notes>  — the day's free-form prose (PLAN-DAILY-NOTES), emitted
+//                    verbatim before the sections when non-empty; omitted entirely
+//                    when the day's `notes` document is empty
 //   ## Created     — items created today, as Obsidian wikilinks
 //   ## Completed   — items marked Done today, as Obsidian wikilinks
 //   ## Meetings    — the day's meetings, as Obsidian wikilinks to their files
@@ -117,6 +120,7 @@ export async function exportDailyLog(
   logs: LogEntry[],
   items: Item[],
   meetings: Meeting[],
+  notes: string,
   filePath: string,
   linkTarget: (item: Item) => string,
   meetingLinkTarget: (meeting: Meeting) => string,
@@ -132,6 +136,12 @@ export async function exportDailyLog(
   );
 
   const body: string[] = [`# ${dayKey}`, ""];
+
+  // The day's free-form notes as lede prose (PLAN-DAILY-NOTES §6): emitted
+  // verbatim before the auto-generated sections when non-empty, omitted entirely
+  // (no heading, no placeholder) when empty so an unused day's file stays clean.
+  const trimmedNotes = notes.trim();
+  if (trimmedNotes !== "") body.push(trimmedNotes, "");
 
   pushSection(
     body,

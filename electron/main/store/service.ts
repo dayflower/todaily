@@ -461,6 +461,7 @@ export class TodoService implements TodoStore {
       this.logs,
       this.items,
       this.meetings,
+      this.notes,
       vault.dailyPath(day),
       (it) => vault.itemLinkTarget(it),
       (m) => vault.meetingLinkTarget(m),

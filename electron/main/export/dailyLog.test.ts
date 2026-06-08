@@ -81,6 +81,7 @@ describe("exportDailyLog", () => {
       ],
       [item()],
       [],
+      "",
       dailyFile(dir),
       linkTarget,
       meetingLinkTarget,
@@ -114,6 +115,7 @@ describe("exportDailyLog", () => {
       ],
       [item({ id: "i1", title: "Buy milk" })],
       [],
+      "",
       dailyFile(dir),
       linkTarget,
       meetingLinkTarget,
@@ -137,6 +139,7 @@ describe("exportDailyLog", () => {
       ],
       [item({ id: "i2", title: "Ship release", status: "done" })],
       [],
+      "",
       dailyFile(dir),
       linkTarget,
       meetingLinkTarget,
@@ -158,6 +161,7 @@ describe("exportDailyLog", () => {
       ],
       [item({ id: "i3", title: "fix [a] | b" })],
       [],
+      "",
       dailyFile(dir),
       linkTarget,
       meetingLinkTarget,
@@ -180,6 +184,7 @@ describe("exportDailyLog", () => {
       ],
       [], // item no longer present — deleted same day
       [],
+      "",
       dailyFile(dir),
       linkTarget,
       meetingLinkTarget,
@@ -207,6 +212,7 @@ describe("exportDailyLog", () => {
       [],
       [],
       [meeting({ id: "m1", title: "Standup" })],
+      "",
       dailyFile(dir),
       linkTarget,
       meetingLinkTarget,
@@ -222,6 +228,7 @@ describe("exportDailyLog", () => {
       [note({ body: "just a note" })],
       [],
       [],
+      "",
       dailyFile(dir),
       linkTarget,
       meetingLinkTarget,
@@ -238,6 +245,7 @@ describe("exportDailyLog", () => {
       [note({ body: "line one\nline two" })],
       [],
       [],
+      "",
       dailyFile(dir),
       linkTarget,
       meetingLinkTarget,
@@ -253,6 +261,7 @@ describe("exportDailyLog", () => {
       [],
       [item()],
       [],
+      "",
       dailyFile(dir),
       linkTarget,
       meetingLinkTarget,
@@ -263,6 +272,45 @@ describe("exportDailyLog", () => {
     expect(md).toContain("## Activity\n\n_No activity._");
   });
 
+  test("emits the day's notes as lede prose before ## Created", async () => {
+    const dir = await tmpDir();
+    await exportDailyLog(
+      [],
+      [],
+      [],
+      "Today's reflection.\n\nSecond paragraph with a [[wikilink]].",
+      dailyFile(dir),
+      linkTarget,
+      meetingLinkTarget,
+      DAY,
+    );
+    const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
+    expect(md).toContain(
+      "# 2026-06-06\n\nToday's reflection.\n\nSecond paragraph with a [[wikilink]].\n",
+    );
+    // The prose block precedes the Created section.
+    expect(md.indexOf("Today's reflection.")).toBeLessThan(
+      md.indexOf("## Created"),
+    );
+  });
+
+  test("omits the notes block entirely when notes are empty (or blank)", async () => {
+    const dir = await tmpDir();
+    await exportDailyLog(
+      [],
+      [],
+      [],
+      "   \n  ",
+      dailyFile(dir),
+      linkTarget,
+      meetingLinkTarget,
+      DAY,
+    );
+    const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
+    // No prose, no placeholder — the heading is immediately followed by ## Created.
+    expect(md.startsWith("# 2026-06-06\n\n## Created")).toBe(true);
+  });
+
   test("scopes to the given day, excluding other days' entries", async () => {
     const dir = await tmpDir();
     const yesterday = new Date(2026, 5, 5, 9, 0).toISOString();
@@ -270,6 +318,7 @@ describe("exportDailyLog", () => {
       [sys({ type: "item.created", createdAt: yesterday })],
       [item()],
       [],
+      "",
       dailyFile(dir),
       linkTarget,
       meetingLinkTarget,
