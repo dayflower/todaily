@@ -13,6 +13,7 @@ import { MeetingPage } from "./components/MeetingPage";
 import { MeetingsPane } from "./components/MeetingsPane";
 import { Rail } from "./components/Rail";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { TitleBar } from "./components/TitleBar";
 import { WikiPage } from "./components/WikiPage";
 import { parseMessage } from "./domain/parseMessage";
 import {
@@ -1054,183 +1055,190 @@ export function App() {
   // composer, hosted by ActivityLog, stays exposed in every state (the global
   // hotkey focuses it via `composerRef`).
   return (
-    <div className="flex h-screen bg-white text-slate-800">
-      <Rail
-        onEndOfDay={endOfDay}
-        onSettings={openSettings}
-        mode={mode}
-        onMode={setMode}
-      />
-      <main className="relative flex min-w-0 flex-1 flex-col">
-        {loading ? (
-          // Initial load (SPEC §8) — the `ipc` store starts empty and
-          // round-trips to main, so show a spinner until list() resolves.
-          <div className="grid h-full place-items-center text-slate-400">
-            <span className="text-sm">Loading…</span>
-          </div>
-        ) : settingsOpen ? (
-          // Full-screen settings (Phase 5.1): takes over the content area like a
-          // modal that opened — closed via its X button or Escape, not a
-          // breadcrumb. It sits above the other routes so the gear always wins.
-          <div className="flex min-h-0 flex-1 flex-col">
-            <SettingsScreen
-              settings={settings}
-              loading={settingsLoading}
-              onClose={() => setSettingsOpen(false)}
-              onChangeVault={changeVault}
-            />
-          </div>
-        ) : detailId && detailItem ? (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <DetailPage
-              item={detailItem}
-              parent={detailParent}
-              subItems={items.filter((x) => x.parentId === detailItem.id)}
-              onBack={backToBoard}
-              onOpen={openDetail}
-              onChangeStatus={changeStatus}
-              onChangeHorizon={changeHorizon}
-              onChangeSize={changeSize}
-              onToggleStar={toggleStar}
-              onRename={renameItem}
-              onToggleDone={toggleDone}
-              onDelete={deleteItem}
-              onAddTag={addTag}
-              onRemoveTag={removeTag}
-              onChangeDescription={changeDescription}
-              onChangeNotes={changeNotes}
-              onAddComment={addComment}
-              onRemoveComment={removeComment}
-              onRestore={restoreItem}
-              readOnly={detailItem.horizon === "archived"}
-            />
-          </div>
-        ) : wikiName ? (
-          (() => {
-            // The page to edit from: the loaded one, or a fresh empty page that
-            // the first edit will create (Obsidian-style). Each callback builds
-            // the next full page off this base; comment ids/timestamps are minted
-            // client-side like item/meeting comments.
-            const base: WikiPageModel = wikiPage ?? {
-              name: wikiName,
-              body: "",
-              tags: [],
-              comments: [],
-            };
-            return (
-              <div className="flex min-h-0 flex-1 flex-col">
-                <WikiPage
-                  name={wikiName}
-                  page={wikiPage}
-                  loading={wikiLoading}
-                  onBack={backToBoard}
-                  onChangeBody={(body) => persistWiki({ ...base, body })}
-                  onAddTag={(tag) => {
-                    if (!base.tags.includes(tag))
-                      persistWiki({ ...base, tags: [...base.tags, tag] });
-                  }}
-                  onRemoveTag={(tag) =>
-                    persistWiki({
-                      ...base,
-                      tags: base.tags.filter((t) => t !== tag),
-                    })
-                  }
-                  onAddComment={(body) =>
-                    persistWiki({
-                      ...base,
-                      comments: [
-                        ...base.comments,
-                        {
-                          id: newString(),
-                          body,
-                          createdAt: new Date().toISOString(),
-                        },
-                      ],
-                    })
-                  }
-                  onRemoveComment={(commentId) =>
-                    persistWiki({
-                      ...base,
-                      comments: base.comments.filter((c) => c.id !== commentId),
-                    })
-                  }
-                />
-              </div>
-            );
-          })()
-        ) : meetingId ? (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <MeetingPage
-              meeting={meetingItem}
-              onBack={backToBoard}
-              onChangeNotes={changeMeetingNotes}
-              onAddTag={addMeetingTag}
-              onRemoveTag={removeMeetingTag}
-              onAddComment={addMeetingComment}
-              onRemoveComment={removeMeetingComment}
-            />
-          </div>
-        ) : mode === "notes" ? (
-          // Notes mode (PLAN-DAILY-NOTES Phase 4): the daily-notes document takes
-          // over the whole column as a full-page view (like Meeting notes),
-          // rather than floating over the log. The activity log + composer are
-          // pinned at the bottom (like MeetingPage's comment pane); switch back
-          // via the Rail's Todo toggle.
-          <div className="flex min-h-0 flex-1 flex-col">
-            <DailyNotesPage
+    <div className="flex h-screen flex-col bg-white text-slate-800">
+      {/* macOS only: a primary-colored unified titlebar painted by the renderer
+          (the native one is hidden — see TitleBar / electron main). */}
+      {window.todailyPlatform === "darwin" && <TitleBar />}
+      <div className="flex min-h-0 flex-1">
+        <Rail
+          onEndOfDay={endOfDay}
+          onSettings={openSettings}
+          mode={mode}
+          onMode={setMode}
+        />
+        <main className="relative flex min-w-0 flex-1 flex-col">
+          {loading ? (
+            // Initial load (SPEC §8) — the `ipc` store starts empty and
+            // round-trips to main, so show a spinner until list() resolves.
+            <div className="grid h-full place-items-center text-slate-400">
+              <span className="text-sm">Loading…</span>
+            </div>
+          ) : settingsOpen ? (
+            // Full-screen settings (Phase 5.1): takes over the content area like a
+            // modal that opened — closed via its X button or Escape, not a
+            // breadcrumb. It sits above the other routes so the gear always wins.
+            <div className="flex min-h-0 flex-1 flex-col">
+              <SettingsScreen
+                settings={settings}
+                loading={settingsLoading}
+                onClose={() => setSettingsOpen(false)}
+                onChangeVault={changeVault}
+              />
+            </div>
+          ) : detailId && detailItem ? (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <DetailPage
+                item={detailItem}
+                parent={detailParent}
+                subItems={items.filter((x) => x.parentId === detailItem.id)}
+                onBack={backToBoard}
+                onOpen={openDetail}
+                onChangeStatus={changeStatus}
+                onChangeHorizon={changeHorizon}
+                onChangeSize={changeSize}
+                onToggleStar={toggleStar}
+                onRename={renameItem}
+                onToggleDone={toggleDone}
+                onDelete={deleteItem}
+                onAddTag={addTag}
+                onRemoveTag={removeTag}
+                onChangeDescription={changeDescription}
+                onChangeNotes={changeNotes}
+                onAddComment={addComment}
+                onRemoveComment={removeComment}
+                onRestore={restoreItem}
+                readOnly={detailItem.horizon === "archived"}
+              />
+            </div>
+          ) : wikiName ? (
+            (() => {
+              // The page to edit from: the loaded one, or a fresh empty page that
+              // the first edit will create (Obsidian-style). Each callback builds
+              // the next full page off this base; comment ids/timestamps are minted
+              // client-side like item/meeting comments.
+              const base: WikiPageModel = wikiPage ?? {
+                name: wikiName,
+                body: "",
+                tags: [],
+                comments: [],
+              };
+              return (
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <WikiPage
+                    name={wikiName}
+                    page={wikiPage}
+                    loading={wikiLoading}
+                    onBack={backToBoard}
+                    onChangeBody={(body) => persistWiki({ ...base, body })}
+                    onAddTag={(tag) => {
+                      if (!base.tags.includes(tag))
+                        persistWiki({ ...base, tags: [...base.tags, tag] });
+                    }}
+                    onRemoveTag={(tag) =>
+                      persistWiki({
+                        ...base,
+                        tags: base.tags.filter((t) => t !== tag),
+                      })
+                    }
+                    onAddComment={(body) =>
+                      persistWiki({
+                        ...base,
+                        comments: [
+                          ...base.comments,
+                          {
+                            id: newString(),
+                            body,
+                            createdAt: new Date().toISOString(),
+                          },
+                        ],
+                      })
+                    }
+                    onRemoveComment={(commentId) =>
+                      persistWiki({
+                        ...base,
+                        comments: base.comments.filter(
+                          (c) => c.id !== commentId,
+                        ),
+                      })
+                    }
+                  />
+                </div>
+              );
+            })()
+          ) : meetingId ? (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <MeetingPage
+                meeting={meetingItem}
+                onBack={backToBoard}
+                onChangeNotes={changeMeetingNotes}
+                onAddTag={addMeetingTag}
+                onRemoveTag={removeMeetingTag}
+                onAddComment={addMeetingComment}
+                onRemoveComment={removeMeetingComment}
+              />
+            </div>
+          ) : mode === "notes" ? (
+            // Notes mode (PLAN-DAILY-NOTES Phase 4): the daily-notes document takes
+            // over the whole column as a full-page view (like Meeting notes),
+            // rather than floating over the log. The activity log + composer are
+            // pinned at the bottom (like MeetingPage's comment pane); switch back
+            // via the Rail's Todo toggle.
+            <div className="flex min-h-0 flex-1 flex-col">
+              <DailyNotesPage
+                ref={composerRef}
+                value={dailyNotes}
+                onChange={saveDailyNotes}
+                timeline={timeline}
+                onOpenItem={openDetail}
+                onOpenMeeting={openMeeting}
+                onSend={onSend}
+                onEditLog={editNote}
+                onRemoveLog={removeNote}
+              />
+            </div>
+          ) : (
+            <ActivityLog
               ref={composerRef}
-              value={dailyNotes}
-              onChange={saveDailyNotes}
               timeline={timeline}
               onOpenItem={openDetail}
               onOpenMeeting={openMeeting}
               onSend={onSend}
               onEditLog={editNote}
               onRemoveLog={removeNote}
+              boardMaximized={(view !== "list" || archived) && !boardCollapsed}
+              board={
+                <BoardPane
+                  horizon={horizon}
+                  onHorizon={selectHorizon}
+                  view={view}
+                  onView={changeView}
+                  filters={filters}
+                  onFilters={setFilters}
+                  archived={archived}
+                  onToggleArchived={() => setArchived((a) => !a)}
+                  collapsed={boardCollapsed}
+                  onToggleCollapsed={() => setBoardCollapsed((c) => !c)}
+                  summary={boardSummary}
+                  maximized={view !== "list" || archived}
+                >
+                  {boardBody}
+                </BoardPane>
+              }
             />
-          </div>
-        ) : (
-          <ActivityLog
-            ref={composerRef}
-            timeline={timeline}
-            onOpenItem={openDetail}
-            onOpenMeeting={openMeeting}
-            onSend={onSend}
-            onEditLog={editNote}
-            onRemoveLog={removeNote}
-            boardMaximized={(view !== "list" || archived) && !boardCollapsed}
-            board={
-              <BoardPane
-                horizon={horizon}
-                onHorizon={selectHorizon}
-                view={view}
-                onView={changeView}
-                filters={filters}
-                onFilters={setFilters}
-                archived={archived}
-                onToggleArchived={() => setArchived((a) => !a)}
-                collapsed={boardCollapsed}
-                onToggleCollapsed={() => setBoardCollapsed((c) => !c)}
-                summary={boardSummary}
-                maximized={view !== "list" || archived}
-              >
-                {boardBody}
-              </BoardPane>
-            }
-          />
-        )}
-        {toastEl}
-      </main>
-      {/* Right pane: the day-scoped Meetings list. Always present (like the icon
+          )}
+          {toastEl}
+        </main>
+        {/* Right pane: the day-scoped Meetings list. Always present (like the icon
           rail), alongside whatever the main column is showing. */}
-      <MeetingsPane
-        meetings={meetings}
-        onOpen={openMeeting}
-        onAddMeetings={addMeetingsList}
-        onToggleDone={toggleMeetingDone}
-        onRename={renameMeeting}
-        onDelete={deleteMeeting}
-      />
+        <MeetingsPane
+          meetings={meetings}
+          onOpen={openMeeting}
+          onAddMeetings={addMeetingsList}
+          onToggleDone={toggleMeetingDone}
+          onRename={renameMeeting}
+          onDelete={deleteMeeting}
+        />
+      </div>
     </div>
   );
 }

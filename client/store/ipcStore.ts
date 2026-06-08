@@ -27,6 +27,8 @@ import type {
 declare global {
   interface Window {
     todaily?: TodaiilyBridge;
+    /** The OS platform string (`process.platform`), exposed by the preload. */
+    todailyPlatform?: string;
   }
 }
 

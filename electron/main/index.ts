@@ -37,10 +37,24 @@ let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 
 function createWindow(): BrowserWindow {
+  const isMac = process.platform === "darwin";
   const win = new BrowserWindow({
     width: 1280,
     height: 860,
     show: false,
+    // On macOS, hide the native titlebar so the renderer can paint a unified
+    // primary-colored bar across the top (see <TitleBar>). `hiddenInset` keeps
+    // the traffic-light buttons but drops the OS chrome; `trafficLightPosition`
+    // vertically centers them within the 38px bar the renderer draws. `title: ""`
+    // sets the initial value (the renderer's <title> would otherwise show via
+    // `page-title-updated`, suppressed below).
+    ...(isMac
+      ? {
+          title: "",
+          titleBarStyle: "hiddenInset" as const,
+          trafficLightPosition: { x: 16, y: 13 },
+        }
+      : {}),
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
       contextIsolation: true,
@@ -48,6 +62,10 @@ function createWindow(): BrowserWindow {
       sandbox: true,
     },
   });
+
+  if (isMac) {
+    win.on("page-title-updated", (event) => event.preventDefault());
+  }
 
   win.on("ready-to-show", () => win.show());
   win.on("closed", () => {

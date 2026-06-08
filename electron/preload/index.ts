@@ -70,3 +70,7 @@ const bridge: TodaiilyBridge = {
 };
 
 contextBridge.exposeInMainWorld("todaily", bridge);
+
+// Expose the OS platform so the renderer can adapt its chrome — e.g. drawing the
+// custom unified titlebar only on macOS (where the native one is hidden).
+contextBridge.exposeInMainWorld("todailyPlatform", process.platform);
