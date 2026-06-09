@@ -1,4 +1,8 @@
 import {
+  $createTextNode,
+  type DOMConversionMap,
+  type DOMConversionOutput,
+  type DOMExportOutput,
   type EditorConfig,
   ElementNode,
   type LexicalNode,
@@ -10,6 +14,11 @@ import {
 } from "lexical";
 import type { MarkdownTheme } from "../config/editorConfig";
 import { DATA_ATTR, NODE_TYPES } from "../constants";
+import {
+  escapeLinkLabel,
+  escapeLinkUrl,
+  unescapeMarkdown,
+} from "../markdownLinkEscape";
 import { $restoreTextNodeProps } from "./textNodeSerialization";
 
 export type SerializedMarkdownLinkNode = Spread<
@@ -38,7 +47,7 @@ export class MarkdownLinkNode extends ElementNode {
   createDOM(config: EditorConfig): HTMLElement {
     const dom = document.createElement("span");
     dom.setAttribute(DATA_ATTR.LINK, "");
-    dom.setAttribute("data-url", this.__url);
+    dom.setAttribute("data-url", unescapeMarkdown(this.__url));
     dom.setAttribute("data-label", this.__label);
     const className = (config.theme as MarkdownTheme).link;
     if (className) dom.className = className;
@@ -47,12 +56,35 @@ export class MarkdownLinkNode extends ElementNode {
 
   updateDOM(prevNode: MarkdownLinkNode, dom: HTMLElement): boolean {
     if (prevNode.__url !== this.__url) {
-      dom.setAttribute("data-url", this.__url);
+      dom.setAttribute("data-url", unescapeMarkdown(this.__url));
     }
     if (prevNode.__label !== this.__label) {
       dom.setAttribute("data-label", this.__label);
     }
     return false;
+  }
+
+  // Emit a semantic anchor for HTML export (`$generateHtmlFromNodes`). The
+  // editing children are the literal Markdown syntax (`[`, label, `](`, url,
+  // `)`), so skip them via `$getChildNodes` and build `<a>` from the stored
+  // url/label instead.
+  exportDOM(): DOMExportOutput {
+    const element = document.createElement("a");
+    element.setAttribute("href", unescapeMarkdown(this.__url));
+    element.textContent = unescapeMarkdown(this.__label);
+    return { element, $getChildNodes: () => [] };
+  }
+
+  // Counterpart to exportDOM so imported HTML round-trips. An `<a>` is converted
+  // back to the literal `[label](url)` text; the link node transform in
+  // MarkdownLinkPlugin then rebuilds the rich MarkdownLinkNode from it.
+  static importDOM(): DOMConversionMap | null {
+    return {
+      a: () => ({
+        conversion: $convertAnchorElement,
+        priority: 1,
+      }),
+    };
   }
 
   static importJSON(
@@ -101,6 +133,19 @@ export function $isMarkdownLinkNode(
   return node instanceof MarkdownLinkNode;
 }
 
+function $convertAnchorElement(domNode: HTMLElement): DOMConversionOutput {
+  const href = domNode.getAttribute("href") ?? "";
+  const labelText = domNode.textContent ?? "";
+  const label = labelText.length > 0 ? labelText : href;
+  // Escape the Markdown side so `[`/`]` in the label or `(`/`)` in the URL do
+  // not break the generated `[label](url)` syntax.
+  const markdown = href
+    ? `[${escapeLinkLabel(label)}](${escapeLinkUrl(href)})`
+    : labelText;
+  // Children are folded into `markdown`, so drop them to avoid duplication.
+  return { node: $createTextNode(markdown), forChild: () => null };
+}
+
 function createMarkdownLinkTextNodeClass(
   typeString: string,
   dataAttr: string,
@@ -118,9 +163,20 @@ function createMarkdownLinkTextNodeClass(
     createDOM(config: EditorConfig): HTMLElement {
       const dom = super.createDOM(config);
       dom.setAttribute(dataAttr, "");
+      // Expose the decoded text so the unfocused (link) rendering can show it
+      // without backslash escapes via CSS, while the editable text stays raw.
+      dom.setAttribute("data-display", unescapeMarkdown(this.__text));
       const className = (config.theme as MarkdownTheme)[themeKey];
       if (className) dom.classList.add(className);
       return dom;
+    }
+
+    updateDOM(prevNode: this, dom: HTMLElement, config: EditorConfig): boolean {
+      const updated = super.updateDOM(prevNode, dom, config);
+      if (prevNode.__text !== this.__text) {
+        dom.setAttribute("data-display", unescapeMarkdown(this.__text));
+      }
+      return updated;
     }
 
     static importJSON(

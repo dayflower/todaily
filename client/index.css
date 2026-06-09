@@ -39,13 +39,18 @@
   text-decoration: underline;
 }
 
-/* Out of focus, collapse the raw [label](url) to just the label + icon. */
+/* Out of focus, collapse the raw [label](url) to just the label + icon. Render
+   the label from data-display (the decoded text the link node exposes) rather
+   than its child text, so a label carrying escaped brackets — e.g. `\[x\]` —
+   shows as `[x]` instead of leaking the backslashes. The editable text node
+   keeps the raw escapes; only this collapsed view is decoded. */
 .md-link:not([data-focused]) {
   font-size: 0;
   line-height: 0;
 }
 
-.md-link:not([data-focused]) .md-link-label {
+.md-link:not([data-focused]) .md-link-label::before {
+  content: attr(data-display);
   color: #2563eb;
   cursor: pointer;
   text-decoration: underline;
