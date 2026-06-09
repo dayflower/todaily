@@ -44,6 +44,9 @@ interface Props {
   item: Item;
   parent: Item | null;
   subItems: Item[];
+  // Add subitem(s) from the inline field — text is parsed by `subitemDrafts`
+  // (bare line → one inbox subitem; `- [ ]` checklist → bulk, flattened).
+  onAddSubitem: (parentId: string, text: string) => void;
   onBack: () => void;
   onOpen: (id: string) => void;
   onChangeStatus: (id: string, s: Status) => void;
@@ -80,6 +83,7 @@ export function DetailPage({
   item,
   parent,
   subItems,
+  onAddSubitem,
   onBack,
   onOpen,
   onChangeStatus,
@@ -430,6 +434,11 @@ export function DetailPage({
               ))}
             </div>
           )}
+          {/* Inline add field — top-level items only: a subitem cannot have its
+              own subitems (SPEC §3.4), and archived items are read-only. */}
+          {!readOnly && item.parentId == null && (
+            <SubitemAdder parentId={item.id} onAdd={onAddSubitem} />
+          )}
         </section>
 
         {/* Divider between the Subitems list and the Notes body — stands in for
@@ -505,6 +514,40 @@ export function DetailPage({
         )}
       </section>
     </div>
+  );
+}
+
+// Inline subitem add field at the foot of the Subitems list. A textarea so a
+// `- [ ]` checklist can be pasted for bulk add, but it behaves like a one-liner:
+// Enter sends, Shift+Enter inserts a newline (mirrors the Composer). The field
+// is cleared and kept focused after each send for rapid entry.
+function SubitemAdder({
+  parentId,
+  onAdd,
+}: {
+  parentId: string;
+  onAdd: (parentId: string, text: string) => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const commit = () => {
+    const text = draft.trim();
+    if (text) onAdd(parentId, text);
+    setDraft("");
+  };
+  return (
+    <textarea
+      rows={1}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          commit();
+        }
+      }}
+      placeholder="Add subitem…  (Shift+Enter for a checklist)"
+      className="mt-1 w-full resize-none rounded border border-transparent px-2 py-1.5 text-sm text-slate-600 hover:border-slate-200 focus:border-primary-300 focus:outline-none"
+    />
   );
 }
 

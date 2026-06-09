@@ -29,6 +29,7 @@ import {
   type Filters,
   moveTopLevel,
 } from "./domain/selectors";
+import { subitemDrafts } from "./domain/subitems";
 import {
   HORIZON_LABEL,
   type Horizon,
@@ -54,6 +55,27 @@ import type {
   TagSearchResult,
   WikiRef,
 } from "./store/types";
+
+// Defaults for the store-owned `NewItem` shape; callers fill title / status and
+// override the rest. `horizon` defaults to `today` (the Composer's landing
+// horizon); the subitem path overrides it to inherit the parent's.
+function draftOf(
+  over: Partial<NewItem> & { title: string; status: Status },
+): NewItem {
+  return {
+    description: "",
+    notes: "",
+    comments: [],
+    horizon: "today",
+    archivedAt: null,
+    waitingSince: null,
+    starred: false,
+    size: null,
+    tags: [],
+    parentId: null,
+    ...over,
+  };
+}
 
 // Tiny hash router so the detail view is a real, back-button-able page.
 function useHashRoute(): string {
@@ -1111,23 +1133,6 @@ export function App() {
   const onSend = useCallback(
     async (markdown: string) => {
       const parsed = parseMessage(markdown);
-      // Defaults for the store-owned `NewItem` shape; the parse fills title /
-      // status / sub-content, everything new lands on Today.
-      const draftOf = (
-        over: Partial<NewItem> & { title: string; status: Status },
-      ): NewItem => ({
-        description: "",
-        notes: "",
-        comments: [],
-        horizon: "today",
-        archivedAt: null,
-        waitingSince: null,
-        starred: false,
-        size: null,
-        tags: [],
-        parentId: null,
-        ...over,
-      });
       try {
         for (const item of parsed.items) {
           const created = await store.create(
@@ -1159,6 +1164,29 @@ export function App() {
       }
     },
     [refresh, notify],
+  );
+
+  // Add subitem(s) from the DetailPage (SPEC §3.4). The field reuses
+  // `subitemDrafts` — a bare line is one inbox subitem, a `- [ ]` checklist is
+  // bulk-added and flattened to one level. New subitems inherit the parent's
+  // horizon (they belong to it, unlike Composer items which land on `today`).
+  const addSubitem = useCallback(
+    async (parentId: string, text: string) => {
+      const drafts = subitemDrafts(text);
+      if (drafts.length === 0) return;
+      const horizon = items.find((x) => x.id === parentId)?.horizon ?? "today";
+      try {
+        for (const d of drafts) {
+          await store.create(draftOf({ ...d, horizon, parentId }));
+        }
+        await refresh();
+      } catch (err) {
+        console.error("Todaily: add subitem failed", err);
+        notify("Could not add subitem.", "error");
+        await refresh();
+      }
+    },
+    [items, refresh, notify],
   );
 
   // Activity-log note edits (SPEC §5.10). `editLog`/`removeLog` only touch user
@@ -1562,6 +1590,7 @@ export function App() {
                     item={detailItem}
                     parent={detailParent}
                     subItems={items.filter((x) => x.parentId === detailItem.id)}
+                    onAddSubitem={addSubitem}
                     onBack={backToBoard}
                     onOpen={openDetail}
                     onChangeStatus={changeStatus}
