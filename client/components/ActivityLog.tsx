@@ -278,7 +278,7 @@ function LogBubble({ entry, showTime, onEdit, onRemove }: LogBubbleProps) {
       {entry.editedAt && (
         <span className="shrink-0 text-xs text-slate-300 italic">edited</span>
       )}
-      <span className="shrink-0 flex gap-0.5 self-start opacity-0 transition-opacity group-hover:opacity-100">
+      <span className="mt-1 shrink-0 flex gap-0.5 self-start opacity-0 transition-opacity group-hover:opacity-100">
         <button
           type="button"
           onClick={startEdit}
