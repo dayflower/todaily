@@ -358,6 +358,13 @@ export function App() {
   const wikiListVisible =
     mode === "wiki" && !wikiName && !detailId && !meetingId && !settingsOpen;
 
+  // The Rail highlights a mode only when that mode's main view is actually on
+  // screen. Any overlaying page (item / wiki / meeting detail) or the Settings
+  // overlay is "no mode" — all three Rail toggles show unselected (the shadow
+  // state). Back returns to the preserved `mode`.
+  const railMode: MainMode | null =
+    detailId || wikiName || meetingId || settingsOpen ? null : mode;
+
   // Load the archived index when the Archived view opens (Phase 6). Re-runs on
   // toggling into the view; restore/EOD update the rows alongside their refresh.
   useEffect(() => {
@@ -1173,6 +1180,17 @@ export function App() {
   );
   const backToBoard = useCallback(() => navigate("#/"), []);
 
+  // Selecting a main-column mode from the Rail always lands on that mode's main
+  // view: leave any overlaying page (item / wiki / meeting detail) by returning
+  // to the board route and close Settings, so the click has a visible result.
+  // While such an overlay is up the Rail shows no mode as selected (see
+  // `railMode`) — the "shadow" no-mode state — and Back returns to this `mode`.
+  const selectMode = useCallback((m: MainMode) => {
+    setSettingsOpen(false);
+    navigate("#/");
+    setMode(m);
+  }, []);
+
   // Board data ---------------------------------------------------------------
   // The horizon board spans all horizons (that's the point — it's where you
   // move items between them) and shows only top-level rows. List / Kanban stay
@@ -1367,8 +1385,8 @@ export function App() {
         <Rail
           onEndOfDay={endOfDay}
           onSettings={openSettings}
-          mode={mode}
-          onMode={setMode}
+          mode={railMode}
+          onMode={selectMode}
           onNewWiki={newWikiPage}
         />
         {settingsOpen ? (

@@ -18,11 +18,13 @@ interface Props {
   /** Open the settings page (PLAN-FILE-STORAGE Phase 5.1). */
   onSettings: () => void;
   /**
-   * The active main-column view (PLAN-DAILY-NOTES Phase 4 + the Wiki index):
-   * `todo` floats the TODO board over the log, `notes` the daily-notes document,
-   * `wiki` the standalone Wiki index (SPEC §6.7).
+   * The mode whose main view is currently on screen (PLAN-DAILY-NOTES Phase 4 +
+   * the Wiki index): `todo` floats the TODO board over the log, `notes` the
+   * daily-notes document, `wiki` the standalone Wiki index (SPEC §6.7). `null`
+   * when an overlaying page (item / wiki / meeting detail) or Settings is up —
+   * none of the three toggles are highlighted (the "no mode" shadow state).
    */
-  mode: MainMode;
+  mode: MainMode | null;
   onMode: (mode: MainMode) => void;
   /**
    * Create a fresh scratch wiki page (the date+time-named quick-capture page),
