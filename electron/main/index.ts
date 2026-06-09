@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { app, BrowserWindow, type Tray } from "electron";
+import { app, BrowserWindow, shell, type Tray } from "electron";
 import {
   registerQuickCapture,
   unregisterShortcuts,
@@ -66,6 +66,39 @@ function createWindow(): BrowserWindow {
   if (isMac) {
     win.on("page-title-updated", (event) => event.preventDefault());
   }
+
+  // Open external http(s) links in the user's default browser instead of inside
+  // the app window. `setWindowOpenHandler` covers `target="_blank"` /
+  // `window.open` links; `will-navigate` covers a same-window navigation (a plain
+  // `<a href="https://…">` click). The renderer is itself a hash-routed SPA, so
+  // its own `#/…` navigations never carry an http(s) protocol and are left alone.
+  // In dev the renderer is served from `http://localhost` (`devUrl`), so a
+  // same-origin navigation (a full reload) must stay in-window — only off-origin
+  // web URLs are diverted to the OS browser.
+  const sameOrigin = (url: string): boolean => {
+    if (!devUrl) return false;
+    try {
+      return new URL(url).origin === new URL(devUrl).origin;
+    } catch {
+      return false;
+    }
+  };
+  const openExternal = (url: string): boolean => {
+    if (/^https?:\/\//i.test(url) && !sameOrigin(url)) {
+      void shell.openExternal(url);
+      return true;
+    }
+    return false;
+  };
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    openExternal(url);
+    return { action: "deny" };
+  });
+
+  win.webContents.on("will-navigate", (event, url) => {
+    if (openExternal(url)) event.preventDefault();
+  });
 
   win.on("ready-to-show", () => win.show());
   win.on("closed", () => {
