@@ -7,7 +7,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { Comment } from "../domain/types";
 import {
   HORIZON_LABEL,
@@ -29,6 +34,7 @@ import {
 import { Composer } from "./Composer";
 import { ItemRow } from "./ItemRow";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { ResizeHandle } from "./ResizeHandle";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
@@ -57,6 +63,10 @@ interface Props {
   onRestore: (id: string) => void;
   /** Archived items render read-only — view notes without un-archiving. */
   readOnly?: boolean;
+  /** Height (px) of the bottom comment pane, set by the draggable boundary. */
+  bottomHeight: number;
+  /** Begins a bottom-pane drag (from `useDragResize`). */
+  onResizeBottom: (e: ReactPointerEvent) => void;
 }
 
 // Full-page detail view (mirrors MeetingPage's fixed-header / scrolling-body /
@@ -83,6 +93,8 @@ export function DetailPage({
   onRemoveComment,
   onRestore,
   readOnly = false,
+  bottomHeight,
+  onResizeBottom,
 }: Props) {
   const [tagDraft, setTagDraft] = useState("");
   const [editingTitle, setEditingTitle] = useState(false);
@@ -426,7 +438,13 @@ export function DetailPage({
           that scrolls independently of the detail above it, with the composer
           pinned at its bottom. Comments are bottom-aligned (newest near the
           composer) and auto-scrolled, mirroring the activity log. */}
-      <section className="flex h-[30vh] shrink-0 flex-col border-t border-slate-200 bg-slate-50">
+      <section
+        style={{ height: bottomHeight }}
+        className="flex shrink-0 flex-col border-t border-slate-200 bg-slate-50"
+      >
+        {/* Draggable detail ↔ comments boundary (the pinned composer below keeps
+            its fixed height). */}
+        <ResizeHandle axis="y" onPointerDown={onResizeBottom} />
         <header className="shrink-0 px-4 pt-2 text-xs font-semibold uppercase text-slate-400">
           Comments
         </header>

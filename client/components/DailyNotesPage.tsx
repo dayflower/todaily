@@ -1,9 +1,14 @@
-import { forwardRef, type ReactNode } from "react";
+import {
+  forwardRef,
+  type ReactNode,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import type { LogEntry } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { ActivityLog } from "./ActivityLog";
 import type { ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { ResizeHandle } from "./ResizeHandle";
 
 interface Props {
   /** The day's free-form Markdown document (PLAN-DAILY-NOTES §1.1). */
@@ -20,6 +25,10 @@ interface Props {
   onRemoveLog: (id: string) => void;
   /** Forwarded to the embedded ActivityLog's empty state (PLAN-WORKDAY §6). */
   emptyState?: ReactNode;
+  /** Height (px) of the bottom activity pane, set by the draggable boundary. */
+  bottomHeight: number;
+  /** Begins a bottom-pane drag (from `useDragResize`). */
+  onResizeBottom: (e: ReactPointerEvent) => void;
 }
 
 // Local YYYY-MM-DD for the page title (display-only). The notes are day-scoped,
@@ -51,6 +60,8 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       onEditLog,
       onRemoveLog,
       emptyState,
+      bottomHeight,
+      onResizeBottom,
     },
     composerRef,
   ) {
@@ -92,7 +103,13 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
             ActivityLog (timeline + pinned composer, which renders its own
             "Activity" header), mirroring MeetingPage's comment pane. The composer
             ref is forwarded to it. */}
-        <section className="flex h-[35vh] shrink-0 flex-col border-t border-slate-200">
+        <section
+          style={{ height: bottomHeight }}
+          className="flex shrink-0 flex-col border-t border-slate-200 bg-slate-50"
+        >
+          {/* Draggable notes ↔ activity boundary (the pinned composer below
+              keeps its fixed height). */}
+          <ResizeHandle axis="y" onPointerDown={onResizeBottom} />
           <ActivityLog
             ref={composerRef}
             timeline={timeline}

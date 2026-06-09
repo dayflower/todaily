@@ -13,6 +13,7 @@ import { ListView } from "./components/ListView";
 import { MeetingPage } from "./components/MeetingPage";
 import { MeetingsPane } from "./components/MeetingsPane";
 import { Rail } from "./components/Rail";
+import { ResizeHandle } from "./components/ResizeHandle";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { TitleBar } from "./components/TitleBar";
 import { WikiPage } from "./components/WikiPage";
@@ -40,6 +41,7 @@ import {
 } from "./domain/types";
 import { newString } from "./lib/hqid7";
 import { isMac } from "./lib/platform";
+import { useDragResize } from "./lib/useDragResize";
 import { store } from "./store";
 import type { AppSettings, ArchivedRef, SessionState } from "./store/types";
 
@@ -70,6 +72,36 @@ export function App() {
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   // Collapse the TODO board so the activity log gets full height (SPEC §5.10).
   const [boardCollapsed, setBoardCollapsed] = useState(false);
+  // Drag-resizable pane boundaries (persisted to localStorage). The Rail width
+  // and Composer height stay fixed by design, so only the Meetings-pane width
+  // and the board ↔ log height are adjustable.
+  const meetingsResize = useDragResize({
+    storageKey: "todaily.meetingsWidth",
+    fallback: 240,
+    axis: "x",
+    min: 180,
+    max: 560,
+    sign: -1,
+  });
+  const boardResize = useDragResize({
+    storageKey: "todaily.boardHeight",
+    fallback: 320,
+    axis: "y",
+    min: 120,
+    max: () => Math.round(window.innerHeight * 0.7),
+  });
+  // The bottom comment/activity pane shared by the document-style pages (Daily
+  // notes, Detail, Meeting, Wiki). It's anchored to the window bottom (the
+  // document scrolls above it), so dragging the boundary up grows it (sign -1);
+  // the pinned Composer inside keeps its fixed height.
+  const bottomPaneResize = useDragResize({
+    storageKey: "todaily.bottomPaneHeight",
+    fallback: 280,
+    axis: "y",
+    min: 120,
+    max: () => Math.round(window.innerHeight * 0.7),
+    sign: -1,
+  });
   // The main column's mode (PLAN-DAILY-NOTES Phase 4): `todo` shows the activity
   // log with the floating TODO board, `notes` swaps the whole column for the
   // full-page daily-notes document (like the Meeting notes view). Renderer-only
@@ -1217,6 +1249,8 @@ export function App() {
                     onRemoveComment={removeComment}
                     onRestore={restoreItem}
                     readOnly={detailItem.horizon === "archived"}
+                    bottomHeight={bottomPaneResize.size}
+                    onResizeBottom={bottomPaneResize.onPointerDown}
                   />
                 </div>
               ) : wikiName ? (
@@ -1270,6 +1304,8 @@ export function App() {
                             ),
                           })
                         }
+                        bottomHeight={bottomPaneResize.size}
+                        onResizeBottom={bottomPaneResize.onPointerDown}
                       />
                     </div>
                   );
@@ -1284,6 +1320,8 @@ export function App() {
                     onRemoveTag={removeMeetingTag}
                     onAddComment={addMeetingComment}
                     onRemoveComment={removeMeetingComment}
+                    bottomHeight={bottomPaneResize.size}
+                    onResizeBottom={bottomPaneResize.onPointerDown}
                   />
                 </div>
               ) : mode === "notes" ? (
@@ -1304,6 +1342,8 @@ export function App() {
                     onEditLog={editNote}
                     onRemoveLog={removeNote}
                     emptyState={dayGreeting}
+                    bottomHeight={bottomPaneResize.size}
+                    onResizeBottom={bottomPaneResize.onPointerDown}
                   />
                 </div>
               ) : (
@@ -1333,6 +1373,8 @@ export function App() {
                       onToggleCollapsed={() => setBoardCollapsed((c) => !c)}
                       summary={boardSummary}
                       maximized={view !== "list" || archived}
+                      boardHeight={boardResize.size}
+                      onResizeStart={boardResize.onPointerDown}
                     >
                       {boardBody}
                     </BoardPane>
@@ -1340,6 +1382,11 @@ export function App() {
                 />
               )}
             </main>
+            {/* Draggable main ↔ Meetings boundary (width). */}
+            <ResizeHandle
+              axis="x"
+              onPointerDown={meetingsResize.onPointerDown}
+            />
             {/* Right pane: the day-scoped Meetings list. Always present (like the
                 icon rail), alongside whatever the main column is showing. */}
             <MeetingsPane
@@ -1349,6 +1396,7 @@ export function App() {
               onToggleDone={toggleMeetingDone}
               onRename={renameMeeting}
               onDelete={deleteMeeting}
+              width={meetingsResize.size}
             />
           </>
         )}

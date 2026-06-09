@@ -1,5 +1,5 @@
 import { Archive, ChevronDown, ChevronRight } from "lucide-react";
-import type { ReactNode } from "react";
+import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
 import type { Filters } from "../domain/selectors";
 import {
   HORIZON_LABEL,
@@ -8,6 +8,7 @@ import {
   type View,
 } from "../domain/types";
 import { isMac } from "../lib/platform";
+import { ResizeHandle } from "./ResizeHandle";
 
 const VIEW_LABEL: Record<View, string> = {
   list: "List",
@@ -46,6 +47,13 @@ interface Props {
    * lets the log show beneath it.
    */
   maximized: boolean;
+  /**
+   * Board body height (px) in the List view, set by the draggable boundary at
+   * its bottom edge. Ignored when maximized (the lens fills the column).
+   */
+  boardHeight: number;
+  /** Begins a board-height drag (from `useDragResize`). */
+  onResizeStart: (e: ReactPointerEvent) => void;
   /** The board body (List / Kanban / Horizon / Archived) rendered by App. */
   children: ReactNode;
 }
@@ -71,6 +79,8 @@ export function BoardPane({
   onToggleCollapsed,
   summary,
   maximized,
+  boardHeight,
+  onResizeStart,
   children,
 }: Props) {
   return (
@@ -221,18 +231,24 @@ export function BoardPane({
         )}
       </div>
 
-      {/* Board body. List shrinks to content (capped at 70vh, then scrolls);
-          maximized lenses fill the log scroll region above the composer. */}
+      {/* Board body. A maximized lens fills the log scroll region above the
+          composer; the List view takes an explicit, drag-resizable height (the
+          board ↔ log boundary) and scrolls internally. */}
       {!collapsed && (
         <div
           className={
-            maximized
-              ? "min-h-0 flex-1 overflow-y-auto"
-              : "max-h-[70vh] overflow-y-auto"
+            maximized ? "min-h-0 flex-1 overflow-y-auto" : "overflow-y-auto"
           }
+          style={maximized ? undefined : { height: boardHeight }}
         >
           {children}
         </div>
+      )}
+
+      {/* Draggable board ↔ log boundary — only meaningful in the List view
+          (collapsed has no body; a maximized lens hides the log entirely). */}
+      {!collapsed && !maximized && (
+        <ResizeHandle axis="y" onPointerDown={onResizeStart} />
       )}
     </div>
   );

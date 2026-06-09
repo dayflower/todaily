@@ -1,10 +1,16 @@
 import { ArrowLeft, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import {
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { Comment, WikiPage as WikiPageModel } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
 import { Composer } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { ResizeHandle } from "./ResizeHandle";
 
 interface Props {
   /** The page name from the `#/wiki/:name` route (the wikilink target). */
@@ -19,6 +25,10 @@ interface Props {
   onRemoveTag: (tag: string) => void;
   onAddComment: (body: string) => void;
   onRemoveComment: (commentId: string) => void;
+  /** Height (px) of the bottom comment pane, set by the draggable boundary. */
+  bottomHeight: number;
+  /** Begins a bottom-pane drag (from `useDragResize`). */
+  onResizeBottom: (e: ReactPointerEvent) => void;
 }
 
 // A fixed (non-scrolling) top bar: the back button, a splitter, and a small
@@ -59,6 +69,8 @@ export function WikiPage({
   onRemoveTag,
   onAddComment,
   onRemoveComment,
+  bottomHeight,
+  onResizeBottom,
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [tagDraft, setTagDraft] = useState("");
@@ -148,7 +160,13 @@ export function WikiPage({
 
       {/* Bottom comment pane: a fixed-height activity-log-style region with the
           composer pinned at its bottom (mirrors MeetingPage / the item DetailPage). */}
-      <section className="flex h-[30vh] shrink-0 flex-col border-t border-slate-200 bg-slate-50">
+      <section
+        style={{ height: bottomHeight }}
+        className="flex shrink-0 flex-col border-t border-slate-200 bg-slate-50"
+      >
+        {/* Draggable body ↔ comments boundary (the pinned composer below keeps
+            its fixed height). */}
+        <ResizeHandle axis="y" onPointerDown={onResizeBottom} />
         <header className="shrink-0 px-4 pt-2 text-xs font-semibold uppercase text-slate-400">
           Comments
         </header>

@@ -16,6 +16,8 @@ interface Props {
   onRename: (id: string, title: string) => void;
   /** Delete a meeting. */
   onDelete: (id: string) => void;
+  /** Pane width (px), driven by the draggable boundary on its left edge. */
+  width: number;
 }
 
 // The right-pane Meetings list (day-scoped). A header with an add button that
@@ -30,11 +32,15 @@ export function MeetingsPane({
   onToggleDone,
   onRename,
   onDelete,
+  width,
 }: Props) {
   const [adding, setAdding] = useState(false);
 
   return (
-    <aside className="relative z-20 flex w-60 shrink-0 flex-col border-l border-slate-200 bg-slate-50">
+    <aside
+      style={{ width }}
+      className="relative z-20 flex shrink-0 flex-col border-l border-slate-200 bg-slate-50"
+    >
       <header className="flex h-11 shrink-0 items-center justify-between px-3">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
           Meetings
