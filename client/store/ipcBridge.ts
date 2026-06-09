@@ -60,6 +60,8 @@ export interface TodaiilyBridge {
   // Standalone Wiki pages (SPEC §6.7).
   getWiki(name: string): Promise<WikiPage | null>;
   saveWiki(page: WikiPage): Promise<WikiPage>;
+  renameWiki(from: string, page: WikiPage): Promise<WikiPage>;
+  removeWiki(name: string): Promise<void>;
 
   // Working-day session (PLAN-WORKDAY).
   startDay(): Promise<string | null>;

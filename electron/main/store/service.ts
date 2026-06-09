@@ -40,7 +40,12 @@ import type { FileStore, PersistedBlob } from "./fileStore";
 import { readItemFileByPath, writeItemFile } from "./itemFiles";
 import { writeMeetingFile } from "./meetingFiles";
 import type { Vault } from "./vault";
-import { readWikiByName, writeWikiFile } from "./wikiFiles";
+import {
+  readWikiByName,
+  removeWikiFile,
+  renameWikiFile,
+  writeWikiFile,
+} from "./wikiFiles";
 
 // The minimal index row for an archived item (PLAN-FILE-STORAGE §3.3). Falls
 // back to `updatedAt` when an archived item has no `archivedAt` stamped.
@@ -738,6 +743,22 @@ export class TodoService implements TodoStore {
     if (!this.vault) throw new Error("TodoService.saveWiki: no vault");
     await writeWikiFile(this.vault, page);
     return clone(page);
+  }
+
+  // Rename a page: move its file to the slug of `page.name` and write `page`
+  // there. Rejects with `wiki-rename-conflict` if a different page already
+  // occupies the target (no clobber). Wikilink references elsewhere are left
+  // unchanged (dangling, Obsidian-style) — there is no vault-wide rewrite.
+  async renameWiki(from: string, page: WikiPage): Promise<WikiPage> {
+    if (!this.vault) throw new Error("TodoService.renameWiki: no vault");
+    await renameWikiFile(this.vault, from, page);
+    return clone(page);
+  }
+
+  // Delete a page's file (no-op without a vault or for a never-saved page).
+  async removeWiki(name: string): Promise<void> {
+    if (!this.vault) return;
+    await removeWikiFile(this.vault, name);
   }
 
   // Flush any pending debounced write (call on app quit).

@@ -9,7 +9,7 @@
 // carries (e.g. authored in Obsidian) is preserved — Todaily only ever manages
 // the `tags:` line and the comments section.
 
-import { readFile } from "node:fs/promises";
+import { access, readFile, unlink } from "node:fs/promises";
 import type { WikiPage } from "../../../client/domain/types";
 import { parseWiki, serializeWiki } from "../../../client/domain/wikiMarkdown";
 import { atomicWrite } from "./atomicWrite";
@@ -38,5 +38,50 @@ export async function readWikiByName(
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw err;
+  }
+}
+
+// Rename `from` → `page.name`, writing `page` at the new slug. The slug is the
+// file identity, so the move is: write the new file, then drop the old one.
+// When both names slug to the same file (a display-only change, or a slug
+// collision), there is no move — just overwrite. To avoid silently clobbering a
+// different existing page, a move onto an already-present target is refused
+// (`wiki-rename-conflict`) — the renderer surfaces this so the user can pick
+// another name.
+export async function renameWikiFile(
+  vault: Vault,
+  from: string,
+  page: WikiPage,
+): Promise<void> {
+  const src = vault.wikiPath(from);
+  const dest = vault.wikiPath(page.name);
+  if (src === dest) {
+    await writeWikiFile(vault, page);
+    return;
+  }
+  try {
+    await access(dest);
+    throw new Error("wiki-rename-conflict");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
+  }
+  await writeWikiFile(vault, page);
+  try {
+    await unlink(src);
+  } catch {
+    // Best effort — the old file may never have existed (never saved); a failed
+    // unlink leaves a stale duplicate that still resolves by its own name.
+  }
+}
+
+// Delete a wiki page's file. No-op if it doesn't exist (a never-saved page).
+export async function removeWikiFile(
+  vault: Vault,
+  name: string,
+): Promise<void> {
+  try {
+    await unlink(vault.wikiPath(name));
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
   }
 }

@@ -64,6 +64,12 @@ export class LocalStore implements TodoClient {
   saveWiki(_page: WikiPage): Promise<WikiPage> {
     return Promise.reject(new Error(SPEC_OUT));
   }
+  renameWiki(_from: string, _page: WikiPage): Promise<WikiPage> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  removeWiki(_name: string): Promise<void> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
   // Activity log (SPEC §3.7 / §5.10) — spec'd out with the rest of the demo.
   timeline(): Promise<LogEntry[]> {
     return Promise.reject(new Error(SPEC_OUT));

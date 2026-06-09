@@ -1,10 +1,21 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { access, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { WikiPage } from "../../../client/domain/types";
 import { Vault } from "./vault";
-import { readWikiByName, writeWikiFile } from "./wikiFiles";
+import {
+  readWikiByName,
+  removeWikiFile,
+  renameWikiFile,
+  writeWikiFile,
+} from "./wikiFiles";
+
+const exists = (p: string): Promise<boolean> =>
+  access(p).then(
+    () => true,
+    () => false,
+  );
 
 async function tmpVault(): Promise<Vault> {
   const dir = await mkdtemp(join(tmpdir(), "todaily-wikifiles-"));
@@ -96,5 +107,46 @@ describe("wikiFiles", () => {
     await writeWikiFile(vault, page({ name: "Foo Bar", body: "shared" }));
     expect((await readWikiByName(vault, "Foo:Bar"))?.body).toBe("shared");
     expect((await readWikiByName(vault, "Foo Bar"))?.body).toBe("shared");
+  });
+
+  test("rename moves the file: old name is gone, content lives under the new", async () => {
+    const vault = await tmpVault();
+    await writeWikiFile(vault, page({ name: "Old", body: "carry" }));
+    await renameWikiFile(vault, "Old", page({ name: "New", body: "carry" }));
+    expect(await exists(vault.wikiPath("Old"))).toBe(false);
+    expect((await readWikiByName(vault, "New"))?.body).toBe("carry");
+  });
+
+  test("a display-only rename (same slug) overwrites in place, no move", async () => {
+    const vault = await tmpVault();
+    // "Foo Bar" and "Foo:Bar" slug to the same file — the rename just rewrites it.
+    await writeWikiFile(vault, page({ name: "Foo Bar", body: "before" }));
+    await renameWikiFile(
+      vault,
+      "Foo Bar",
+      page({ name: "Foo:Bar", body: "after" }),
+    );
+    expect(vault.wikiPath("Foo:Bar")).toBe(vault.wikiPath("Foo Bar"));
+    expect((await readWikiByName(vault, "Foo Bar"))?.body).toBe("after");
+  });
+
+  test("rename onto an existing different page is refused (no clobber)", async () => {
+    const vault = await tmpVault();
+    await writeWikiFile(vault, page({ name: "Source", body: "src" }));
+    await writeWikiFile(vault, page({ name: "Target", body: "keep" }));
+    await expect(
+      renameWikiFile(vault, "Source", page({ name: "Target", body: "src" })),
+    ).rejects.toThrow("wiki-rename-conflict");
+    // Both files survive untouched.
+    expect((await readWikiByName(vault, "Source"))?.body).toBe("src");
+    expect((await readWikiByName(vault, "Target"))?.body).toBe("keep");
+  });
+
+  test("remove deletes the file; a missing page is a no-op", async () => {
+    const vault = await tmpVault();
+    await writeWikiFile(vault, page({ name: "Doomed" }));
+    await removeWikiFile(vault, "Doomed");
+    expect(await readWikiByName(vault, "Doomed")).toBeNull();
+    await expect(removeWikiFile(vault, "Never")).resolves.toBeUndefined();
   });
 });

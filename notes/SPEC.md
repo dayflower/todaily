@@ -1012,14 +1012,24 @@ attached to any task. See PLAN-WIKILINK.ja.md for the decision record.
   *created in Obsidian* lands in Obsidian's "new note" folder, not Todaily's
   `wiki/`, so Todaily (which always looks under `wiki/<name>.md`) won't find it;
   symmetric vault-wide resolution + a configurable creation folder are deferred.
-- **Store seam:** `getWiki(name)` / `saveWiki(page)` on `TodoStore` / the bridge /
-  `IpcStore` / `MemoryStore` and the `todaily:wiki-get` / `todaily:wiki-save` IPC
-  channels.
+- **Rename / delete:** the page title is click-to-edit (Enter / blur commits) and
+  a trash button deletes an existing page (with a `window.confirm`), both in the
+  fixed title band. Rename moves the file to the new slug and navigates to the new
+  `#/wiki/<name>`; a rename onto a name already taken by a *different* page is
+  refused (`wiki-rename-conflict`, no clobber). Delete removes the file and
+  returns to the board. **Wikilink references elsewhere are left unchanged**
+  (dangling, Obsidian-style — there is no vault-wide rewrite); a renamed page's old
+  links resolve to an empty page (re-created on edit), a deleted page's to an
+  unresolved link.
+- **Store seam:** `getWiki(name)` / `saveWiki(page)` / `renameWiki(from, page)` /
+  `removeWiki(name)` on `TodoStore` / the bridge / `IpcStore` / `MemoryStore` and
+  the `todaily:wiki-get` / `todaily:wiki-save` / `todaily:wiki-rename` /
+  `todaily:wiki-remove` IPC channels.
 - **Editor integration:** the wikilink node/transformer/plugin live Todaily-side
   in `client/lexical-wikilink/`; the vendored editor only gained generic
   `extraNodes` / `extraTransformers` / `extraPlugins` seams (VENDOR.md local
   change #3), so it ships no wikilink-specific code.
-- **Not yet:** page rename / delete / a Wiki index (browse) view.
+- **Not yet:** a Wiki index (browse) view.
 
 ---
 
@@ -1129,10 +1139,11 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   (the entry is dropped from `logs[]`); `LogEntry.deletedAt` stays a reserved
   field so switching to logical delete later is additive (§3.7).
 - **Standalone Wiki (built — see §6.7 / PLAN-WIKILINK.ja.md):** named pages
-  linked by `[[Name]]` from any editor, each backed by `wiki/<slug>.md`. Open
-  follow-ups: page rename / delete, a Wiki index (browse) view, `[[` input
-  autocomplete, and slug-collision handling. Each item also keeps its own `wiki`
-  field for task-scoped notes.
+  linked by `[[Name]]` from any editor, each backed by `wiki/<slug>.md`. Page
+  rename (click-to-edit title, conflict-refused) and delete are **now built**.
+  Open follow-ups: a Wiki index (browse) view, `[[` input autocomplete, and
+  slug-collision handling. Each item also keeps its own `wiki` field for
+  task-scoped notes.
 - **Daily notes (built — see §3.9 / §5.12 / PLAN-DAILY-NOTES.md):** a
   day-scoped, free-form Markdown document (`notes`) edited in a Notes
   mode (Rail toggle, §5.1) as a full-page view that replaces the activity log

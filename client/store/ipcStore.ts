@@ -131,6 +131,12 @@ export class IpcStore implements TodoClient {
   saveWiki(page: WikiPage): Promise<WikiPage> {
     return bridge().saveWiki(page);
   }
+  renameWiki(from: string, page: WikiPage): Promise<WikiPage> {
+    return bridge().renameWiki(from, page);
+  }
+  removeWiki(name: string): Promise<void> {
+    return bridge().removeWiki(name);
+  }
   // Working-day session (PLAN-WORKDAY).
   startDay(): Promise<string | null> {
     return bridge().startDay();

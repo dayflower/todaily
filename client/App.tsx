@@ -438,6 +438,51 @@ export function App() {
     [notify],
   );
 
+  // Rename the current Wiki page (SPEC §6.7). A never-saved page (no file yet)
+  // is just a route move — the first edit creates it under the new name. An
+  // existing page is moved through the store (which unlinks the old file), then
+  // navigated to; the route change reloads the page at its new name. References
+  // elsewhere are left dangling (Obsidian-style). A name already taken by a
+  // different page is refused (`wiki-rename-conflict`).
+  const renameWiki = useCallback(
+    (from: string, page: WikiPageModel | null, rawName: string) => {
+      const to = rawName.trim();
+      if (!to || to === from) return;
+      if (page === null) {
+        navigate(`#/wiki/${encodeURIComponent(to)}`);
+        return;
+      }
+      store
+        .renameWiki(from, { ...page, name: to })
+        .then(() => navigate(`#/wiki/${encodeURIComponent(to)}`))
+        .catch((err) => {
+          console.error("Todaily: wiki rename failed", err);
+          notify(
+            err instanceof Error && err.message.includes("wiki-rename-conflict")
+              ? `A wiki page named "${to}" already exists.`
+              : "Could not rename the wiki page.",
+            "error",
+          );
+        });
+    },
+    [notify],
+  );
+
+  // Delete the current Wiki page (SPEC §6.7) and return to the board. References
+  // elsewhere become unresolved links (Obsidian-style; no vault-wide rewrite).
+  const removeWiki = useCallback(
+    (name: string) => {
+      store
+        .removeWiki(name)
+        .then(() => navigate("#/"))
+        .catch((err) => {
+          console.error("Todaily: wiki delete failed", err);
+          notify("Could not delete the wiki page.", "error");
+        });
+    },
+    [notify],
+  );
+
   // Persist a daily-notes edit (PLAN-DAILY-NOTES Phase 4). Optimistic like
   // `saveWiki`: the editor already holds the latest body (this onChange is
   // debounced by the editor), so set it locally and round-trip to the store,
@@ -1299,6 +1344,10 @@ export function App() {
                         page={wikiPage}
                         loading={wikiLoading}
                         onBack={backToBoard}
+                        onRename={(newName) =>
+                          renameWiki(wikiName, wikiPage, newName)
+                        }
+                        onDelete={() => removeWiki(wikiName)}
                         onChangeBody={(body) => persistWiki({ ...base, body })}
                         onAddTag={(tag) => {
                           if (!base.tags.includes(tag))

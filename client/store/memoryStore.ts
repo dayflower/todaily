@@ -302,6 +302,16 @@ export class MemoryStore implements TodoClient {
     this.wikis.set(page.name, clone(page));
     return clone(page);
   }
+  async renameWiki(from: string, page: WikiPage): Promise<WikiPage> {
+    if (page.name !== from && this.wikis.has(page.name))
+      throw new Error("wiki-rename-conflict");
+    this.wikis.delete(from);
+    this.wikis.set(page.name, clone(page));
+    return clone(page);
+  }
+  async removeWiki(name: string): Promise<void> {
+    this.wikis.delete(name);
+  }
 
   // Daily notes (day-scoped free-form document, PLAN-DAILY-NOTES) — parity with
   // TodoService. One Markdown string, edited as a whole; cleared at end-of-day.

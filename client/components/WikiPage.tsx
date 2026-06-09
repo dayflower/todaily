@@ -20,6 +20,10 @@ interface Props {
   page: WikiPageModel | null;
   loading: boolean;
   onBack: () => void;
+  /** Rename the page to `newName` (App moves the file + navigates). */
+  onRename: (newName: string) => void;
+  /** Delete the page (App removes the file + returns to the board). */
+  onDelete: () => void;
   /** Persist the edited body; App debounces the write through the store. */
   onChangeBody: (body: string) => void;
   onAddTag: (tag: string) => void;
@@ -81,6 +85,8 @@ export function WikiPage({
   page,
   loading,
   onBack,
+  onRename,
+  onDelete,
   onChangeBody,
   onAddTag,
   onRemoveTag,
@@ -93,8 +99,20 @@ export function WikiPage({
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [tagDraft, setTagDraft] = useState("");
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState(name);
 
   const comments = page?.comments ?? [];
+
+  const startEditName = () => {
+    setNameDraft(name);
+    setEditingName(true);
+  };
+  const commitName = () => {
+    const next = nameDraft.trim();
+    if (next && next !== name) onRename(next);
+    setEditingName(false);
+  };
 
   // Auto-scroll the comment pane to its newest entry whenever the list changes
   // or we switch pages (mirrors MeetingPage / the activity log).
@@ -119,13 +137,49 @@ export function WikiPage({
         onToggleMeetings={onToggleMeetings}
       />
 
-      {/* Fixed title + tags — stay put with the header while the body scrolls. */}
-      <div className="flex shrink-0 items-baseline justify-between gap-3 px-6 pt-6 pb-1">
-        <h1 className="flex-1 text-2xl font-semibold text-slate-800">{name}</h1>
+      {/* Fixed title + tags — stay put with the header while the body scrolls.
+          The title is click-to-edit (rename); a trash button deletes an
+          existing page (mirrors the item DetailPage). */}
+      <div className="flex shrink-0 items-baseline gap-3 px-6 pt-6 pb-1">
+        {editingName ? (
+          <input
+            // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
+            autoFocus
+            spellCheck={false}
+            value={nameDraft}
+            onChange={(e) => setNameDraft(e.target.value)}
+            onBlur={commitName}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commitName();
+              if (e.key === "Escape") setEditingName(false);
+            }}
+            className="flex-1 rounded border border-primary-300 px-1 text-2xl font-semibold text-slate-800 focus:outline-none"
+          />
+        ) : (
+          <h1
+            onClick={startEditName}
+            className="flex-1 cursor-text rounded border border-transparent px-1 text-2xl font-semibold text-slate-800 hover:border-slate-200"
+          >
+            {name}
+          </h1>
+        )}
         {!loading && page === null && (
           <span className="shrink-0 text-xs text-slate-400">
             New page — type to create it
           </span>
+        )}
+        {!loading && page !== null && (
+          <button
+            type="button"
+            onClick={() => {
+              if (window.confirm(`Delete wiki page "${name}"?`)) onDelete();
+            }}
+            aria-label="Delete page"
+            title="Delete page"
+            className="shrink-0 cursor-pointer rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
+          >
+            <Trash2 size={16} />
+          </button>
         )}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pb-2">

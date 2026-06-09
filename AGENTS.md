@@ -131,16 +131,21 @@ non-trivial changes.
 > through unchanged. A `/` in the name nests (`subdir/foo` → `wiki/subdir/foo.md`,
 > Obsidian-style); slug is lossy, so same-slug names share a file.
 > `electron/main/store/` gains `wikiFiles.ts` + `vault.wikiPath`;
-> `TodoService.getWiki` / `saveWiki(page)` (also on `MemoryStore`) read/write on
-> edit via the `todaily:wiki-get` / `todaily:wiki-save` channels — **no
-> `data.json` schema change** (pages are file-only, not day-scoped, never
-> archived; the renderer holds the authoritative page and sends the whole next
-> page). The renderer adds a `#/wiki/:name` route +
-> [WikiPage](client/components/WikiPage.tsx). **Obsidian interop is first-cut
-> (decision C):** fixed `wiki/` placement, relying on Obsidian's basename/suffix
-> resolution; a page created in Obsidian (in its own new-note folder) won't be
-> found by Todaily. Page rename/delete, a Wiki index view, vault-wide resolution
-> + a configurable creation folder are not built yet.
+> `TodoService.getWiki` / `saveWiki(page)` / `renameWiki(from, page)` /
+> `removeWiki(name)` (also on `MemoryStore`) read/write on edit via the
+> `todaily:wiki-get` / `todaily:wiki-save` / `todaily:wiki-rename` /
+> `todaily:wiki-remove` channels — **no `data.json` schema change** (pages are
+> file-only, not day-scoped, never archived; the renderer holds the authoritative
+> page and sends the whole next page). The renderer adds a `#/wiki/:name` route +
+> [WikiPage](client/components/WikiPage.tsx) (its title is click-to-edit for
+> **rename**, with a trash-button **delete**). **Rename/delete are built:** rename
+> moves `wiki/<slug>.md` to the new slug (`renameWikiFile`) and refuses a clobber
+> of a different existing page (`wiki-rename-conflict`); delete unlinks the file;
+> **wikilink references elsewhere are left dangling** (no vault-wide rewrite).
+> **Obsidian interop is first-cut (decision C):** fixed `wiki/` placement, relying
+> on Obsidian's basename/suffix resolution; a page created in Obsidian (in its own
+> new-note folder) won't be found by Todaily. A Wiki index view, vault-wide
+> resolution + a configurable creation folder are not built yet.
 
 > Meetings (built — SPEC §3.8/§5.11): a day-scoped right pane alongside the
 > activity log. The `Meeting` entity ([client/domain/types.ts](client/domain/types.ts))

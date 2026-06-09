@@ -64,6 +64,9 @@ const bridge: TodaiilyBridge = {
   // Standalone Wiki pages (SPEC §6.7).
   getWiki: (name: string) => ipcRenderer.invoke("todaily:wiki-get", name),
   saveWiki: (page: WikiPage) => ipcRenderer.invoke("todaily:wiki-save", page),
+  renameWiki: (from: string, page: WikiPage) =>
+    ipcRenderer.invoke("todaily:wiki-rename", from, page),
+  removeWiki: (name: string) => ipcRenderer.invoke("todaily:wiki-remove", name),
   // Working-day session (PLAN-WORKDAY).
   startDay: () => ipcRenderer.invoke("todaily:start-day"),
   getSessionState: () => ipcRenderer.invoke("todaily:session-state"),

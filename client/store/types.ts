@@ -170,6 +170,13 @@ export interface TodoClient extends TodoStore {
   // null / a transient page.
   getWiki(name: string): Promise<WikiPage | null>;
   saveWiki(page: WikiPage): Promise<WikiPage>;
+  // Rename a page: move `wiki/<slug(from)>.md` to the slug of `page.name`,
+  // writing `page` there. Rejects with `wiki-rename-conflict` if a different
+  // page already occupies the target (no clobber). Wikilink references
+  // elsewhere are left dangling (Obsidian-style; no vault-wide rewrite).
+  renameWiki(from: string, page: WikiPage): Promise<WikiPage>;
+  // Delete a page's file. No-op for a never-saved page / no filesystem.
+  removeWiki(name: string): Promise<void>;
 
   // Working-day session (PLAN-WORKDAY). `startDay` explicitly opens the session
   // (the empty-state button; the first day-scoped mutation opens it implicitly),
