@@ -170,6 +170,13 @@ move). In practice only `done` items are archived.
 - **Restore** returns an item to the active board as `status = inbox`,
   `horizon = today`, `archivedAt = null`. The pre-archive horizon is intentionally
   not preserved.
+- **Archiving is decided at the top level.** End-of-day (§5.10) archives `done`
+  items that have no parent, cascading to **all** of their children. A done
+  **child** (a subitem, §3.4) is *never* archived on its own — its accomplishment
+  stays visible under its parent until the parent itself is done, at which point
+  the whole tree is retired together. This keeps a finished subtask's record (and
+  its parent context) on the board instead of vanishing the night it is checked
+  off.
 
 ### 3.4 Sub-todos (single level)
 
@@ -445,8 +452,8 @@ the shell itself is described in §5.10.
   `enterToSend`, §5.10) and **End of day** on the bottom (§5.10 / §8) — End of day is the single
   `todaily:end-of-day` pipeline: mirror today's items to per-item files, export
   the day's activity log to the daily Markdown file, mirror the day's meetings to
-  `meeting/` files, archive all `done` items into the file tree, and clear that
-  day's `logs` + `meetings` in one step
+  `meeting/` files, archive `done` top-level items (cascading to their children,
+  §3.3) into the file tree, and clear that day's `logs` + `meetings` in one step
   (`ipc`-only; a no-op notice in the `local` demo). An **Undo end of day** button
   appears next to it once an EOD has run, restoring that day's cleared `logs` /
   `meetings` / `notes` from a **session-only, in-memory** snapshot main took just

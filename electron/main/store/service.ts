@@ -506,8 +506,26 @@ export class TodoService implements TodoStore {
     const vault = this.vault;
     const todayKey = localDayKey(day);
 
+    // Archive top-level done items, cascading to their children. A done CHILD is
+    // never archived on its own — its accomplishment stays visible under the
+    // parent (SPEC §3.3) — but when a top-level parent is done it is archived
+    // together with all its children, retiring the record with its context once
+    // the whole tree completes.
+    const doneParentIds = new Set(
+      this.items
+        .filter(
+          (it) =>
+            it.parentId === null &&
+            it.status === "done" &&
+            it.horizon !== "archived",
+        )
+        .map((it) => it.id),
+    );
     const doneToArchive = this.items.filter(
-      (it) => it.status === "done" && it.horizon !== "archived",
+      (it) =>
+        it.horizon !== "archived" &&
+        (doneParentIds.has(it.id) ||
+          (it.parentId !== null && doneParentIds.has(it.parentId))),
     );
     const doneIds = new Set(doneToArchive.map((it) => it.id));
     // Items referenced by a today system log entry (created/done/archived/…) —

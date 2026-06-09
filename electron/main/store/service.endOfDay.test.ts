@@ -68,6 +68,49 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     expect(await service.timeline()).toHaveLength(0);
   });
 
+  test("a done child is NOT archived on its own — only top-level items are", async () => {
+    const { service } = await openService();
+    const parent = await service.create(newItem({ title: "Parent" }));
+    await service.create(
+      newItem({ title: "Done child", status: "done", parentId: parent.id }),
+    );
+
+    const summary = await service.endOfDay();
+    if (!summary) throw new Error("expected a summary");
+
+    // The parent is still active, so neither it nor its done child is archived —
+    // the accomplishment stays visible on the board.
+    expect(summary.archivedCount).toBe(0);
+    expect((await service.list()).map((i) => i.title).sort()).toEqual([
+      "Done child",
+      "Parent",
+    ]);
+  });
+
+  test("a done top-level item archives together with ALL its children", async () => {
+    const { service, vault } = await openService();
+    const parent = await service.create(
+      newItem({ title: "Parent", status: "done" }),
+    );
+    const doneChild = await service.create(
+      newItem({ title: "Done child", status: "done", parentId: parent.id }),
+    );
+    // An unfinished child is still retired with the (done) parent.
+    const openChild = await service.create(
+      newItem({ title: "Open child", status: "doing", parentId: parent.id }),
+    );
+
+    const summary = await service.endOfDay();
+    if (!summary) throw new Error("expected a summary");
+
+    expect(summary.archivedCount).toBe(3);
+    expect(await service.list()).toEqual([]);
+    const archivedIds = (await readArchivedIndex(vault))
+      .map((r) => r.id)
+      .sort();
+    expect(archivedIds).toEqual([parent.id, doneChild.id, openChild.id].sort());
+  });
+
   test("mirrors only items changed today (plus done), not untouched ones", async () => {
     const { service } = await openService();
     // An item created (and so 'changed') today.
