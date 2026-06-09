@@ -34,6 +34,7 @@ const blob = (items: Item[]): PersistedBlob => ({
   logs: [],
   meetings: [],
   notes: "",
+  sessionStartedAt: null,
 });
 
 describe("FileStore", () => {
@@ -44,6 +45,7 @@ describe("FileStore", () => {
       logs: [],
       meetings: [],
       notes: "",
+      sessionStartedAt: null,
     });
   });
 
@@ -89,6 +91,7 @@ describe("FileStore", () => {
         },
       ],
       notes: "",
+      sessionStartedAt: null,
     });
     await fs.flush();
     const reloaded = await new FileStore(path).load();
@@ -105,6 +108,7 @@ describe("FileStore", () => {
       logs: [],
       meetings: [],
       notes: "today's reflections",
+      sessionStartedAt: null,
     });
     await fs.flush();
     const reloaded = await new FileStore(path).load();
@@ -137,6 +141,7 @@ describe("FileStore", () => {
       ],
       meetings: [],
       notes: "",
+      sessionStartedAt: null,
     });
     await fs.flush();
     const reloaded = await new FileStore(path).load();

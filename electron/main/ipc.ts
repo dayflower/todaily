@@ -139,6 +139,15 @@ export function registerIpc(
     return restored;
   });
 
+  // --- Working-day session (PLAN-WORKDAY) --------------------------------
+  // Renderer-driven (no store-changed broadcast), like the meeting/notes reads:
+  // `start-day` opens the session (the empty-state button), `session-state` is the
+  // renderer's read for the greeting, `daily-exists` lets `Start day` warn before
+  // overwriting today's daily file.
+  ipcMain.handle("todaily:start-day", () => service.startDay());
+  ipcMain.handle("todaily:session-state", () => service.getSessionState());
+  ipcMain.handle("todaily:daily-exists", () => service.dailyLogExists());
+
   // --- Archived items, sourced from the file tree (Phase 6) --------------
   ipcMain.handle("todaily:archived-refs", () => service.archivedRefs());
   ipcMain.handle("todaily:get-archived", (_e, id: string) =>

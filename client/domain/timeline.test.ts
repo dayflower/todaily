@@ -2,12 +2,10 @@ import { describe, expect, test } from "vitest";
 import { buildTimeline } from "./timeline";
 import type { LogEntry, SystemLogEntry, UserLogEntry } from "./types";
 
-// Build `at` strings from local-time Date parts so localDayKey() recovers the
-// same calendar day regardless of the test runner's timezone.
+// Build `at` strings from local-time Date parts so they remain deterministic
+// regardless of the test runner's timezone.
 const at = (h: number, m: number, dayOfMonth = 6): string =>
   new Date(2026, 5, dayOfMonth, h, m).toISOString();
-
-const DAY = new Date(2026, 5, 6, 12, 0); // reference: 2026-06-06, local
 
 function userLog(over: Partial<UserLogEntry> = {}): UserLogEntry {
   return {
@@ -40,7 +38,7 @@ describe("buildTimeline", () => {
       systemLog({ id: "s1", createdAt: at(10, 0) }),
       userLog({ id: "l1", createdAt: at(9, 0) }),
     ];
-    const tl = buildTimeline(logs, { day: DAY });
+    const tl = buildTimeline(logs);
     expect(tl.map((e) => e.kind)).toEqual(["user", "system"]);
     expect(tl[0].createdAt < tl[1].createdAt).toBe(true);
   });
@@ -50,18 +48,19 @@ describe("buildTimeline", () => {
       systemLog({ id: "a", type: "item.deleted", createdAt: at(12, 0) }),
       systemLog({ id: "b", type: "item.created", createdAt: at(12, 0) }),
     ];
-    const tl = buildTimeline(logs, { day: DAY });
+    const tl = buildTimeline(logs);
     expect(tl.map((e) => e.id)).toEqual(["a", "b"]);
   });
 
-  test("day filter excludes yesterday's entries", () => {
+  test("keeps all entries regardless of day (no calendar-day filter)", () => {
+    // A session crossing midnight: yesterday's entry must survive (PLAN-WORKDAY
+    // §2 — the blob holds exactly one session, so there is nothing to filter).
     const logs: LogEntry[] = [
-      systemLog({ id: "y", createdAt: at(10, 0, 5) }), // yesterday
-      systemLog({ id: "t", createdAt: at(10, 0, 6) }), // today
+      systemLog({ id: "y", createdAt: at(23, 30, 9) }), // 6/9 23:30
+      systemLog({ id: "t", createdAt: at(1, 0, 10) }), // 6/10 01:00
     ];
-    const tl = buildTimeline(logs, { day: DAY });
-    expect(tl).toHaveLength(1);
-    expect(tl[0].id).toBe("t");
+    const tl = buildTimeline(logs);
+    expect(tl.map((e) => e.id)).toEqual(["y", "t"]);
   });
 
   test("user and system lines coexist in the same array", () => {
@@ -78,13 +77,16 @@ describe("buildTimeline", () => {
         createdAt: at(12, 0),
       }),
     ];
-    const tl = buildTimeline(logs, { day: DAY });
+    const tl = buildTimeline(logs);
     expect(tl.map((e) => e.id)).toEqual(["l1", "s1", "l2", "s2"]);
   });
 
-  test("defaults the reference day to now when omitted", () => {
-    // An entry far in the past must be filtered out under the default (today) day.
-    const tl = buildTimeline([systemLog({ createdAt: at(10, 0, 6) })]);
-    expect(Array.isArray(tl)).toBe(true);
+  test("does not mutate the input array", () => {
+    const logs: LogEntry[] = [
+      systemLog({ id: "s1", createdAt: at(10, 0) }),
+      userLog({ id: "l1", createdAt: at(9, 0) }),
+    ];
+    buildTimeline(logs);
+    expect(logs.map((e) => e.id)).toEqual(["s1", "l1"]);
   });
 });

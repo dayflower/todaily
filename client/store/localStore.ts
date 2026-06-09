@@ -14,6 +14,7 @@ import type {
   LogEntry,
   Meeting,
   NewItem,
+  SessionState,
   TodoClient,
   WikiPage,
 } from "./types";
@@ -105,6 +106,16 @@ export class LocalStore implements TodoClient {
   }
   // No EOD snapshot kept in the demo — nothing to undo.
   undoEndOfDay(): Promise<boolean> {
+    return Promise.resolve(false);
+  }
+  // Working-day session (PLAN-WORKDAY) — spec'd out with the rest of the demo.
+  startDay(): Promise<string | null> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  getSessionState(): Promise<SessionState> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  dailyLogExists(): Promise<boolean> {
     return Promise.resolve(false);
   }
   // No external mutations in the demo, so nothing to notify.

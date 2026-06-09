@@ -186,4 +186,38 @@ describe("MemoryStore", () => {
 
     expect(await store.getDailyNotes()).toBe("");
   });
+
+  // --- Working-day session (PLAN-WORKDAY) — parity with TodoService ---------
+
+  test("the first mutation auto-starts the session", async () => {
+    const store = new MemoryStore([]);
+    expect((await store.getSessionState()).startedAt).toBeNull();
+    await store.create(newItem({ title: "Hello" }));
+    expect((await store.getSessionState()).startedAt).not.toBeNull();
+  });
+
+  test("startDay opens a session and is a no-op while one is running", async () => {
+    const store = new MemoryStore([]);
+    const first = await store.startDay();
+    expect(first).not.toBeNull();
+    // A second call keeps the same start (no-op).
+    expect(await store.startDay()).toBe(first);
+  });
+
+  test("endOfDay tears the session down and records the finalized day", async () => {
+    const store = new MemoryStore([]);
+    await store.appendLog("a note");
+    expect((await store.getSessionState()).startedAt).not.toBeNull();
+
+    await store.endOfDay();
+
+    const state = await store.getSessionState();
+    expect(state.startedAt).toBeNull();
+    expect(state.lastSessionDay).not.toBeNull();
+  });
+
+  test("dailyLogExists is always false in memory mode", async () => {
+    const store = new MemoryStore([]);
+    expect(await store.dailyLogExists()).toBe(false);
+  });
 });

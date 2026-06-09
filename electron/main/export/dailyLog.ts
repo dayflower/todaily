@@ -15,14 +15,19 @@
 //   ## Activity    — the full chronological timeline (user notes + system lines),
 //                    each entry prefixed with its local time of day
 //
-// Created / Completed are derived from the day's **system** log entries
+// Created / Completed are derived from the session's **system** log entries
 // (`item.created` / `item.done`); links use `[[stem|title]]` wikilinks resolved
 // from the live item by `link.id` (falling back to the entry's `subjectTitle`
 // when the item is gone — created and deleted the same day). The Activity section
-// keeps the whole day-scoped timeline (`buildTimeline`), so a Created/Done line
+// keeps the whole session timeline (`buildTimeline`), so a Created/Done line
 // appears both in its section and inline. Meetings link the per-meeting files the
 // EOD pipeline mirrors alongside this log. One-way (SPEC §1) — reading back is a
 // non-goal.
+//
+// `logs` holds exactly one session (cleared every end-of-day, PLAN-WORKDAY §2),
+// so there is no calendar-day filter — a session crossing midnight is exported
+// whole. `day` is the working day (from the persisted session): it only names the
+// `# heading` and the filename, never scopes the content.
 
 import { buildTimeline } from "../../../client/domain/timeline";
 import type {
@@ -127,13 +132,7 @@ export async function exportDailyLog(
   day: Date = new Date(),
 ): Promise<number> {
   const dayKey = localDayKey(day);
-  const timeline = buildTimeline(logs, { day });
-
-  // Scope the section sources to the day, matching the timeline's day filter
-  // (in production `logs` already holds only today's, but stay robust).
-  const dayLogs = logs.filter(
-    (e) => localDayKey(new Date(e.createdAt)) === dayKey,
-  );
+  const timeline = buildTimeline(logs);
 
   const body: string[] = [`# ${dayKey}`, ""];
 
@@ -146,12 +145,12 @@ export async function exportDailyLog(
   pushSection(
     body,
     "Created",
-    itemRows(dayLogs, "item.created", items, linkTarget),
+    itemRows(logs, "item.created", items, linkTarget),
   );
   pushSection(
     body,
     "Completed",
-    itemRows(dayLogs, "item.done", items, linkTarget),
+    itemRows(logs, "item.done", items, linkTarget),
   );
   pushSection(
     body,

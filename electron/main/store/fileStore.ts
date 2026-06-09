@@ -30,6 +30,13 @@ export interface PersistedBlob {
   // Day-scoped like `logs` / `meetings`: exported to the daily file and cleared
   // to "" at end-of-day.
   notes: string;
+  // When the current working-day session started (ISO), or `null` before the
+  // first activity (PLAN-WORKDAY §3.1). The working day is derived from this (not
+  // `new Date()`), so end-of-day targets the session's day and the day-scoped
+  // streams survive crossing midnight. Cleared at end-of-day with the streams.
+  // No migration: a blob written before this field reads back as `null` (the
+  // service defends a missing value with `?? null`).
+  sessionStartedAt: string | null;
 }
 
 export function emptyBlob(): PersistedBlob {
@@ -38,6 +45,7 @@ export function emptyBlob(): PersistedBlob {
     logs: [],
     meetings: [],
     notes: "",
+    sessionStartedAt: null,
   };
 }
 

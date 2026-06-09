@@ -64,6 +64,10 @@ const bridge: TodaiilyBridge = {
   // Standalone Wiki pages (SPEC §6.7).
   getWiki: (name: string) => ipcRenderer.invoke("todaily:wiki-get", name),
   saveWiki: (page: WikiPage) => ipcRenderer.invoke("todaily:wiki-save", page),
+  // Working-day session (PLAN-WORKDAY).
+  startDay: () => ipcRenderer.invoke("todaily:start-day"),
+  getSessionState: () => ipcRenderer.invoke("todaily:session-state"),
+  dailyLogExists: () => ipcRenderer.invoke("todaily:daily-exists"),
   onFocusCapture: (cb: () => void) => subscribe("todaily:focus-capture", cb),
   onStoreChanged: (cb: () => void) => subscribe("todaily:store-changed", cb),
   onExternalChange: (cb: () => void) =>

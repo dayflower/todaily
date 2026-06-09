@@ -311,21 +311,48 @@ describe("exportDailyLog", () => {
     expect(md.startsWith("# 2026-06-06\n\n## Created")).toBe(true);
   });
 
-  test("scopes to the given day, excluding other days' entries", async () => {
+  test("keeps a session crossing midnight whole (no calendar-day filter)", async () => {
+    // The bug PLAN-WORKDAY fixes: a session started on 6/9 whose EOD runs at
+    // 6/10 must still export every 6/9 entry. `day` = 6/10 (the working day's
+    // file/heading) no longer drops the prior-day entries.
     const dir = await tmpDir();
-    const yesterday = new Date(2026, 5, 5, 9, 0).toISOString();
+    const nextDay = new Date(2026, 5, 10, 4, 0);
+    const yesterdayCreate = new Date(2026, 5, 9, 22, 0).toISOString();
+    const yesterdayDone = new Date(2026, 5, 9, 23, 30).toISOString();
+    const nextDayNote = new Date(2026, 5, 10, 1, 0).toISOString();
     const count = await exportDailyLog(
-      [sys({ type: "item.created", createdAt: yesterday })],
-      [item()],
+      [
+        sys({
+          id: "s-create",
+          type: "item.created",
+          link: { kind: "item", id: "i1" },
+          createdAt: yesterdayCreate,
+        }),
+        sys({
+          id: "s-done",
+          type: "item.done",
+          message: "Marked 'Buy milk' as Done",
+          link: { kind: "item", id: "i1" },
+          createdAt: yesterdayDone,
+        }),
+        note({ id: "l1", body: "late thoughts", createdAt: nextDayNote }),
+      ],
+      [item({ id: "i1", title: "Buy milk", status: "done" })],
       [],
       "",
-      dailyFile(dir),
+      join(dir, "20260610.md"),
       linkTarget,
       meetingLinkTarget,
-      DAY,
+      nextDay,
     );
-    expect(count).toBe(0);
-    const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
-    expect(md).toContain("## Created\n\n_None._");
+    // All three entries survive into the Activity section.
+    expect(count).toBe(3);
+    const md = await readFile(join(dir, "20260610.md"), "utf8");
+    // The heading/filename come from `day` (the working day = 6/10)…
+    expect(md).toContain("# 2026-06-10");
+    // …but 6/9's Created / Completed rows and the activity are all kept.
+    expect(md).toContain("## Created\n\n- [[link-i1|Buy milk]]");
+    expect(md).toContain("## Completed\n\n- [[link-i1|Buy milk]]");
+    expect(md).toContain("late thoughts");
   });
 });

@@ -29,6 +29,12 @@ interface Props {
    * hidden — only the board and the composer remain.
    */
   boardMaximized?: boolean;
+  /**
+   * What to render in the empty log region (timeline is empty). Defaults to the
+   * plain "No activity yet."; App passes the working-day greeting here (PLAN-
+   * WORKDAY §6) when the session is fresh or just after EOD.
+   */
+  emptyState?: ReactNode;
 }
 
 // The activity-log pane (SPEC §3.7 / §5.10): a flat, chronological timeline
@@ -49,6 +55,7 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
       onRemoveLog,
       board,
       boardMaximized,
+      emptyState,
     },
     composerRef,
   ) {
@@ -81,9 +88,11 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                 className="absolute inset-0 overflow-y-auto px-2 py-2"
               >
                 {timeline.length === 0 ? (
-                  <div className="grid h-full place-items-center text-slate-400">
-                    <p className="text-sm">No activity yet.</p>
-                  </div>
+                  (emptyState ?? (
+                    <div className="grid h-full place-items-center text-slate-400">
+                      <p className="text-sm">No activity yet.</p>
+                    </div>
+                  ))
                 ) : (
                   // Bottom-aligned (Slack-style): a short timeline sits just above
                   // the composer; once it overflows the region it scrolls normally.

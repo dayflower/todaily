@@ -16,6 +16,7 @@ import type {
   ArchivedRef,
   ExportSummary,
   NewItem,
+  SessionState,
   TodoClient,
 } from "./types";
 
@@ -29,6 +30,15 @@ function now(): string {
   return new Date().toISOString();
 }
 
+// Local calendar-day key (YYYY-MM-DD), mirroring TodoService — used to record the
+// day the last EOD finalized (PLAN-WORKDAY).
+function localDayKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = `${d.getMonth() + 1}`.padStart(2, "0");
+  const day = `${d.getDate()}`.padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export class MemoryStore implements TodoClient {
   private items: Item[];
   // The unified, day-scoped activity log: one append-ordered array of `user`
@@ -38,6 +48,10 @@ export class MemoryStore implements TodoClient {
   private meetings: Meeting[] = [];
   // The day's free-form Markdown document, mirroring TodoService.
   private notes = "";
+  // Working-day session (PLAN-WORKDAY), mirroring TodoService: when the current
+  // session started, and the day the last EOD finalized (in-memory only).
+  private sessionStartedAt: string | null = null;
+  private lastSessionDay: string | null = null;
   // Undo-end-of-day snapshot (session-only), mirroring TodoService.
   private undoSnapshot: {
     logs: LogEntry[];
@@ -52,6 +66,12 @@ export class MemoryStore implements TodoClient {
     this.items = clone(seed);
   }
 
+  // Lazily open the working-day session on the first day-scoped mutation
+  // (PLAN-WORKDAY §2), mirroring TodoService.ensureSession.
+  private ensureSession(at: string): void {
+    if (this.sessionStartedAt === null) this.sessionStartedAt = at;
+  }
+
   async list(): Promise<Item[]> {
     return clone(this.items);
   }
@@ -63,6 +83,7 @@ export class MemoryStore implements TodoClient {
 
   async create(input: NewItem): Promise<Item> {
     const at = now();
+    this.ensureSession(at);
     const item: Item = {
       ...clone(input),
       id: newString(),
@@ -81,6 +102,7 @@ export class MemoryStore implements TodoClient {
     if (idx < 0) throw new Error(`MemoryStore.update: unknown item ${id}`);
     const prev = this.items[idx];
     const at = now();
+    this.ensureSession(at);
     // id/createdAt are store-owned and never patched; updatedAt is stamped here.
     const next: Item = {
       ...prev,
@@ -117,6 +139,7 @@ export class MemoryStore implements TodoClient {
     const at = now();
     const removed = this.items.filter((x) => x.id === id || x.parentId === id);
     if (removed.length === 0) return;
+    this.ensureSession(at);
     this.items = this.items.filter((x) => x.id !== id && x.parentId !== id);
     for (const it of removed)
       this.logs.push(...curatedSystemEntries(it, null, at));
@@ -160,11 +183,13 @@ export class MemoryStore implements TodoClient {
   }
 
   async appendLog(body: string): Promise<LogEntry> {
+    const at = now();
+    this.ensureSession(at);
     const entry: LogEntry = {
       kind: "user",
       id: newString(),
       body,
-      createdAt: now(),
+      createdAt: at,
       editedAt: null,
       deletedAt: null,
     };
@@ -201,6 +226,7 @@ export class MemoryStore implements TodoClient {
   // Append new meetings from the popover's titles (see TodoService.addMeetings).
   async addMeetings(titles: string[]): Promise<Meeting[]> {
     const at = now();
+    if (titles.length > 0) this.ensureSession(at);
     for (const title of titles) {
       this.meetings.push({
         id: newString(),
@@ -222,6 +248,7 @@ export class MemoryStore implements TodoClient {
     if (idx < 0) throw new Error(`MemoryStore.updateMeeting: unknown ${id}`);
     const prev = this.meetings[idx];
     const at = now();
+    this.ensureSession(at);
     const next: Meeting = {
       ...prev,
       ...clone(patch),
@@ -282,8 +309,26 @@ export class MemoryStore implements TodoClient {
     return this.notes;
   }
   async saveDailyNotes(body: string): Promise<string> {
+    this.ensureSession(now());
     this.notes = body;
     return this.notes;
+  }
+
+  // Working-day session (PLAN-WORKDAY) — parity with TodoService. No filesystem,
+  // so `dailyLogExists` is always false and `workedMinutes` stays null.
+  async startDay(): Promise<string | null> {
+    if (this.sessionStartedAt === null) this.sessionStartedAt = now();
+    return this.sessionStartedAt;
+  }
+  async getSessionState(): Promise<SessionState> {
+    return {
+      startedAt: this.sessionStartedAt,
+      canUndoEndOfDay: this.undoSnapshot !== null,
+      lastSessionDay: this.lastSessionDay,
+    };
+  }
+  async dailyLogExists(): Promise<boolean> {
+    return false;
   }
 
   // Clear the day's activity log (user + system entries) AND meetings (both
@@ -302,9 +347,14 @@ export class MemoryStore implements TodoClient {
             meetings: clone(this.meetings),
             notes: this.notes,
           };
+    // Record the finalized working day, then tear the session down (PLAN-WORKDAY).
+    this.lastSessionDay = localDayKey(
+      this.sessionStartedAt ? new Date(this.sessionStartedAt) : new Date(),
+    );
     this.logs = [];
     this.meetings = [];
     this.notes = "";
+    this.sessionStartedAt = null;
     return null;
   }
 

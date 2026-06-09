@@ -108,6 +108,20 @@ export interface ExportSummary {
   archivedCount: number; // done items moved to the archived index
   itemFileCount: number; // per-item Markdown files written / refreshed
   meetingCount: number; // per-meeting Markdown files written (the day's meetings)
+  // Minutes worked this session (now − sessionStartedAt), for the post-EOD
+  // greeting (PLAN-WORKDAY). `null` for a session-less (zero-activity) EOD or a
+  // mode that doesn't track a session.
+  workedMinutes: number | null;
+}
+
+// The working-day session (PLAN-WORKDAY §4.3): the renderer reads this to drive
+// the empty-state greeting (morning vs. just-after-EOD) and the `Start day`
+// affordance. Distinct from the day-scoped streams — it persists `startedAt` in
+// the blob, while `canUndoEndOfDay` / `lastSessionDay` are session-only (main).
+export interface SessionState {
+  startedAt: string | null; // ISO; null = no session yet
+  canUndoEndOfDay: boolean; // an EOD this session can still be undone
+  lastSessionDay: string | null; // YYYY-MM-DD finalized by the last EOD (session-only)
 }
 
 // What `App.tsx` actually talks to: the storage interface (above) plus the two
@@ -156,6 +170,17 @@ export interface TodoClient extends TodoStore {
   // null / a transient page.
   getWiki(name: string): Promise<WikiPage | null>;
   saveWiki(page: WikiPage): Promise<WikiPage>;
+
+  // Working-day session (PLAN-WORKDAY). `startDay` explicitly opens the session
+  // (the empty-state button; the first day-scoped mutation opens it implicitly),
+  // returning the current `startedAt`. `getSessionState` is the renderer's read
+  // for the empty-state greeting. `dailyLogExists` reports whether today's daily
+  // file is already written, so `Start day` can warn before overwriting it. All
+  // renderer-driven (no `store-changed` broadcast), like the meeting/notes reads;
+  // in modes without a filesystem `dailyLogExists` resolves to `false`.
+  startDay(): Promise<string | null>;
+  getSessionState(): Promise<SessionState>;
+  dailyLogExists(): Promise<boolean>;
 
   // Subscribe to main-initiated mutations (end-of-day, future import): the
   // callback fires after main pushes `todaily:store-changed` (SPEC §4.4). Returns

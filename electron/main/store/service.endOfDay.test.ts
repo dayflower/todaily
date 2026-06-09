@@ -187,6 +187,62 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     expect(await service.undoEndOfDay()).toBe(false);
   });
 
+  test("the first mutation auto-starts the session; EOD tears it down", async () => {
+    const { service } = await openService();
+    expect((await service.getSessionState()).startedAt).toBeNull();
+
+    await service.create(newItem({ title: "Hello" }));
+    const started = (await service.getSessionState()).startedAt;
+    expect(started).not.toBeNull();
+
+    await service.endOfDay();
+    const after = await service.getSessionState();
+    expect(after.startedAt).toBeNull();
+    expect(after.lastSessionDay).not.toBeNull();
+  });
+
+  test("startDay-only (zero activity) EOD still tears the session down", async () => {
+    const { service } = await openService();
+    const started = await service.startDay();
+    expect(started).not.toBeNull();
+    // No items / logs / meetings — only a session. EOD must still clear it
+    // (the clearDay early-return guard includes sessionStartedAt).
+    await service.endOfDay();
+    expect((await service.getSessionState()).startedAt).toBeNull();
+  });
+
+  test("ExportSummary.workedMinutes is derived from the session start", async () => {
+    const { service } = await openService();
+    await service.appendLog("a note");
+    const summary = await service.endOfDay();
+    if (!summary) throw new Error("expected a summary");
+    // A session was running, so worked time is a number (≥ 0), not null.
+    expect(typeof summary.workedMinutes).toBe("number");
+    expect(summary.workedMinutes).toBeGreaterThanOrEqual(0);
+  });
+
+  test("a title-only edit in a later session is mirrored (session-based, not calendar)", async () => {
+    const { service, vault } = await openService();
+    // Session 1: create an item, then end the day (clears the session).
+    const created = await service.create(newItem({ title: "Carryover" }));
+    await service.endOfDay();
+    expect((await service.getSessionState()).startedAt).toBeNull();
+
+    // Session 2: edit only the title (no curated system entry for a rename), so
+    // it is absent from `touchedToday` — `updatedAt >= startedAt` must catch it.
+    await service.update(created.id, { title: "Renamed" });
+    const summary = await service.endOfDay();
+    if (!summary) throw new Error("expected a summary");
+    expect(summary.itemFileCount).toBe(1);
+    // The mirrored file reflects the rename.
+    const monthDir = vault.itemMonthDir({
+      ...created,
+      title: "Renamed",
+    });
+    const files = await readdir(monthDir);
+    expect(files.some((f) => f.includes("Renamed"))).toBe(true);
+  });
+
   test("re-running EOD with no activity writes an empty daily log and clears nothing extra", async () => {
     const { service, vault } = await openService();
     await service.endOfDay(); // first run (no items)

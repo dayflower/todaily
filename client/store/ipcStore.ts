@@ -18,6 +18,7 @@ import type {
   AppSettings,
   ArchivedRef,
   ExportSummary,
+  SessionState,
   TodoClient,
 } from "./types";
 
@@ -129,6 +130,16 @@ export class IpcStore implements TodoClient {
   }
   saveWiki(page: WikiPage): Promise<WikiPage> {
     return bridge().saveWiki(page);
+  }
+  // Working-day session (PLAN-WORKDAY).
+  startDay(): Promise<string | null> {
+    return bridge().startDay();
+  }
+  getSessionState(): Promise<SessionState> {
+    return bridge().getSessionState();
+  }
+  dailyLogExists(): Promise<boolean> {
+    return bridge().dailyLogExists();
   }
   // Re-sync trigger for main-initiated mutations (SPEC §4.4).
   subscribe(onChange: () => void): () => void {

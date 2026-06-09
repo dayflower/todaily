@@ -11,7 +11,12 @@ import type {
   NewItem,
   WikiPage,
 } from "../domain/types";
-import type { AppSettings, ArchivedRef, ExportSummary } from "./types";
+import type {
+  AppSettings,
+  ArchivedRef,
+  ExportSummary,
+  SessionState,
+} from "./types";
 
 export interface TodaiilyBridge {
   // invoke channels (renderer → main, request/response) — mirror TodoStore plus
@@ -55,6 +60,11 @@ export interface TodaiilyBridge {
   // Standalone Wiki pages (SPEC §6.7).
   getWiki(name: string): Promise<WikiPage | null>;
   saveWiki(page: WikiPage): Promise<WikiPage>;
+
+  // Working-day session (PLAN-WORKDAY).
+  startDay(): Promise<string | null>;
+  getSessionState(): Promise<SessionState>;
+  dailyLogExists(): Promise<boolean>;
 
   // send channels (main → renderer), each a subscription returning an
   // unsubscribe fn so React effects can clean up without leaking listeners.

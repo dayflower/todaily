@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { forwardRef, type ReactNode } from "react";
 import type { LogEntry } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { ActivityLog } from "./ActivityLog";
@@ -18,6 +18,8 @@ interface Props {
   onSend: (markdown: string) => void;
   onEditLog: (id: string, body: string) => void;
   onRemoveLog: (id: string) => void;
+  /** Forwarded to the embedded ActivityLog's empty state (PLAN-WORKDAY §6). */
+  emptyState?: ReactNode;
 }
 
 // Local YYYY-MM-DD for the page title (display-only). The notes are day-scoped,
@@ -48,6 +50,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       onSend,
       onEditLog,
       onRemoveLog,
+      emptyState,
     },
     composerRef,
   ) {
@@ -98,6 +101,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
             onSend={onSend}
             onEditLog={onEditLog}
             onRemoveLog={onRemoveLog}
+            emptyState={emptyState}
           />
         </section>
       </div>

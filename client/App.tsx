@@ -5,6 +5,7 @@ import { ArchivedView } from "./components/ArchivedView";
 import { BoardPane } from "./components/BoardPane";
 import type { ComposerHandle } from "./components/Composer";
 import { DailyNotesPage } from "./components/DailyNotesPage";
+import { DayGreeting } from "./components/DayGreeting";
 import { DetailPage } from "./components/DetailPage";
 import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
@@ -40,7 +41,7 @@ import {
 import { newString } from "./lib/hqid7";
 import { isMac } from "./lib/platform";
 import { store } from "./store";
-import type { AppSettings, ArchivedRef } from "./store/types";
+import type { AppSettings, ArchivedRef, SessionState } from "./store/types";
 
 // Tiny hash router so the detail view is a real, back-button-able page.
 function useHashRoute(): string {
@@ -78,10 +79,21 @@ export function App() {
   // Markdown string. Loaded alongside `timeline` / `meetings` so a post-EOD
   // re-sync clears it; edits autosave (debounced) through the store.
   const [dailyNotes, setDailyNotes] = useState("");
-  // Whether the most recent end-of-day can still be undone (SPEC §5.10). Set
-  // after a successful EOD, cleared once undo restores the day (or finds nothing
-  // to restore). Session-only — the snapshot itself lives in main.
-  const [canUndoEndOfDay, setCanUndoEndOfDay] = useState(false);
+  // The working-day session (PLAN-WORKDAY §4.3): when it started, whether the
+  // last EOD can still be undone, and the day the last EOD finalized. Loaded
+  // alongside the timeline and refreshed on every re-sync, so it survives a
+  // re-sync / reflects a relaunch (the EOD snapshot lives in main). `startedAt`
+  // is the persisted session; the rest is session-only.
+  const [session, setSession] = useState<SessionState>({
+    startedAt: null,
+    canUndoEndOfDay: false,
+    lastSessionDay: null,
+  });
+  // Minutes worked in the session the most recent EOD just closed (PLAN-WORKDAY
+  // §6.1), for the post-EOD greeting. Set on EOD, cleared on undo / start-day.
+  const [lastWorkedMinutes, setLastWorkedMinutes] = useState<number | null>(
+    null,
+  );
   // The store is genuinely async in `ipc` mode (round-trips to main), so the
   // first load has a real loading state; failures surface as a transient toast.
   const [loading, setLoading] = useState(true);
@@ -126,12 +138,14 @@ export function App() {
         store.timeline(),
         store.listMeetings(),
         store.getDailyNotes(),
+        store.getSessionState(),
       ])
-        .then(([loaded, tl, ms, notes]) => {
+        .then(([loaded, tl, ms, notes, sess]) => {
           setItems(loaded);
           setTimeline(tl);
           setMeetings(ms);
           setDailyNotes(notes);
+          setSession(sess);
         })
         .catch((err) => {
           console.error("Todaily: load failed", err);
@@ -188,13 +202,15 @@ export function App() {
       store.timeline(),
       store.listMeetings(),
       store.getDailyNotes(),
+      store.getSessionState(),
     ]).then(
-      ([loaded, tl, ms, notes]) => {
+      ([loaded, tl, ms, notes, sess]) => {
         if (!alive) return;
         setItems(loaded);
         setTimeline(tl);
         setMeetings(ms);
         setDailyNotes(notes);
+        setSession(sess);
         setLoading(false);
       },
       (err) => {
@@ -472,9 +488,10 @@ export function App() {
             `Exported the day's log; archived ${summary.archivedCount} item(s).`,
           );
         }
-        // Offer to undo until the next EOD / relaunch (the snapshot lives in
-        // main; archived items are not part of undo, so they stay archived).
-        setCanUndoEndOfDay(true);
+        // Remember the worked time for the post-EOD greeting; `refresh` re-pulls
+        // the session (its `canUndoEndOfDay` drives the undo affordance, and
+        // survives a re-sync). Archived items are not part of undo, so they stay.
+        setLastWorkedMinutes(summary?.workedMinutes ?? null);
         void refreshArchived();
         return refresh();
       })
@@ -500,18 +517,36 @@ export function App() {
     store
       .undoEndOfDay()
       .then((restored) => {
-        setCanUndoEndOfDay(false);
+        setLastWorkedMinutes(null);
         if (restored) {
           notify("Restored the day's log.");
-          return refresh();
+          return refresh(); // re-pulls the session (canUndoEndOfDay → false)
         }
         notify("Nothing to undo.");
+        return refresh();
       })
       .catch((err) => {
         console.error("Todaily: undo end-of-day failed", err);
         notify("Undo failed.", "error");
       });
   }, [refresh, notify]);
+
+  // Start a fresh working-day session (PLAN-WORKDAY §6.2). If today's daily log
+  // already exists, confirm first — a new session would overwrite it at the next
+  // EOD. `refresh` re-pulls the session so the greeting updates.
+  const startDay = useCallback(async () => {
+    if (await store.dailyLogExists()) {
+      if (
+        !window.confirm(
+          "A daily log for today already exists.\n\nStarting a new day will overwrite it at the next end of day. Continue?",
+        )
+      )
+        return;
+    }
+    await store.startDay();
+    setLastWorkedMinutes(null);
+    await refresh();
+  }, [refresh]);
 
   // Settings (PLAN-FILE-STORAGE Phase 5.1): the gear opens the settings modal.
   const openSettings = useCallback(() => setSettingsOpen(true), []);
@@ -1007,6 +1042,20 @@ export function App() {
   // `null` once it has left the list (end-of-day) — MeetingPage shows a notice.
   const meetingItem = meetings.find((m) => m.id === meetingId) ?? null;
 
+  // The working-day greeting (PLAN-WORKDAY §6), shown in the empty activity log
+  // only in the morning (no session yet) or just after EOD (undo still offered).
+  // When a session is running with no activity yet, leave it undefined so the
+  // plain "No activity yet." shows instead.
+  const dayGreeting =
+    session.startedAt == null || session.canUndoEndOfDay ? (
+      <DayGreeting
+        session={session}
+        workedMinutes={lastWorkedMinutes}
+        onStartDay={startDay}
+        onUndo={undoEndOfDay}
+      />
+    ) : undefined;
+
   // A fixed transient notification shown in the main column regardless of which
   // state it's in, so a rollback or end-of-day message surfaces wherever the
   // user is.
@@ -1119,8 +1168,6 @@ export function App() {
       <div className="flex min-h-0 flex-1">
         <Rail
           onEndOfDay={endOfDay}
-          canUndoEndOfDay={canUndoEndOfDay}
-          onUndoEndOfDay={undoEndOfDay}
           onSettings={openSettings}
           mode={mode}
           onMode={setMode}
@@ -1256,6 +1303,7 @@ export function App() {
                     onSend={onSend}
                     onEditLog={editNote}
                     onRemoveLog={removeNote}
+                    emptyState={dayGreeting}
                   />
                 </div>
               ) : (
@@ -1267,6 +1315,7 @@ export function App() {
                   onSend={onSend}
                   onEditLog={editNote}
                   onRemoveLog={removeNote}
+                  emptyState={dayGreeting}
                   boardMaximized={
                     (view !== "list" || archived) && !boardCollapsed
                   }

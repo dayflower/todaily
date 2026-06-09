@@ -9,6 +9,7 @@
 // §3.4), the end-of-day file-tree pipeline, and the archived-item read/restore
 // path (PLAN-FILE-STORAGE).
 
+import { access } from "node:fs/promises";
 import {
   curatedSystemEntries,
   meetingDoneEntry,
@@ -26,6 +27,7 @@ import { newString } from "../../../client/lib/hqid7";
 import type {
   ArchivedRef,
   ExportSummary,
+  SessionState,
   TodoStore,
 } from "../../../client/store/types";
 import { exportDailyLog } from "../export/dailyLog";
@@ -80,6 +82,16 @@ export class TodoService implements TodoStore {
   // The day's free-form Markdown document (PLAN-DAILY-NOTES). Exported as lede
   // prose into the daily file and cleared at end-of-day, like `logs`.
   private notes: string;
+  // When the current working-day session started (PLAN-WORKDAY): the working day
+  // is derived from this (not `new Date()`), so end-of-day targets the session's
+  // day even across midnight. Persisted (defended with `?? null`); set by the
+  // first day-scoped mutation (`ensureSession`) or explicit `startDay`, cleared at
+  // end-of-day.
+  private sessionStartedAt: string | null;
+  // The local `YYYY-MM-DD` finalized by the most recent end-of-day (in-memory
+  // only — lost on relaunch, by design): used to disable a same-day `Start day`
+  // until the working day has rolled over (PLAN-WORKDAY §4.1 / §9).
+  private lastSessionDay: string | null = null;
   // Undo-end-of-day snapshot (session-only, in-memory): the day-scoped streams
   // (`logs` / `meetings` / `notes`) captured just before the most recent
   // `endOfDay` cleared them, so `undoEndOfDay` can put them back. NOT persisted
@@ -104,6 +116,8 @@ export class TodoService implements TodoStore {
     this.logs = blob.logs;
     this.meetings = blob.meetings;
     this.notes = blob.notes;
+    // Defend a blob written before `sessionStartedAt` existed (no migration).
+    this.sessionStartedAt = blob.sessionStartedAt ?? null;
   }
 
   // Load the persisted blob into a fresh service. The unified `logs[]` orders by
@@ -121,7 +135,15 @@ export class TodoService implements TodoStore {
       logs: this.logs,
       meetings: this.meetings,
       notes: this.notes,
+      sessionStartedAt: this.sessionStartedAt,
     });
+  }
+
+  // Lazily start the working-day session on the first day-scoped mutation
+  // (PLAN-WORKDAY §2): so a user never has to press `Start day`. Piggybacks on
+  // the caller's own `persist()` (it doesn't write on its own).
+  private ensureSession(at: string): void {
+    if (this.sessionStartedAt === null) this.sessionStartedAt = at;
   }
 
   // Reject a parent reference that would break the single-level rule (SPEC §3.4):
@@ -157,6 +179,7 @@ export class TodoService implements TodoStore {
 
   async create(input: NewItem): Promise<Item> {
     const at = now();
+    this.ensureSession(at);
     const item: Item = {
       ...clone(input),
       id: newString(),
@@ -177,6 +200,7 @@ export class TodoService implements TodoStore {
     if (idx < 0) throw new Error(`TodoService.update: unknown item ${id}`);
     const prev = this.items[idx];
     const at = now();
+    this.ensureSession(at);
     // id/createdAt are store-owned and never patched; updatedAt is stamped here.
     const next: Item = {
       ...prev,
@@ -214,6 +238,7 @@ export class TodoService implements TodoStore {
     const at = now();
     const removed = this.items.filter((x) => x.id === id || x.parentId === id);
     if (removed.length === 0) return;
+    this.ensureSession(at);
     this.items = this.items.filter((x) => x.id !== id && x.parentId !== id);
     for (const it of removed)
       this.logs.push(...curatedSystemEntries(it, null, at));
@@ -265,11 +290,13 @@ export class TodoService implements TodoStore {
   }
 
   async appendLog(body: string): Promise<LogEntry> {
+    const at = now();
+    this.ensureSession(at);
     const entry: LogEntry = {
       kind: "user",
       id: newString(),
       body,
-      createdAt: now(),
+      createdAt: at,
       editedAt: null,
       deletedAt: null,
     };
@@ -321,6 +348,7 @@ export class TodoService implements TodoStore {
   // not-done with empty notes. Returns the full list.
   async addMeetings(titles: string[]): Promise<Meeting[]> {
     const at = now();
+    if (titles.length > 0) this.ensureSession(at);
     for (const title of titles) {
       this.meetings.push({
         id: newString(),
@@ -347,6 +375,7 @@ export class TodoService implements TodoStore {
       throw new Error(`TodoService.updateMeeting: unknown meeting ${id}`);
     const prev = this.meetings[idx];
     const at = now();
+    this.ensureSession(at);
     const next: Meeting = {
       ...prev,
       ...clone(patch),
@@ -381,6 +410,48 @@ export class TodoService implements TodoStore {
     if (this.meetings.length !== before) this.persist();
   }
 
+  // --- Working-day session (PLAN-WORKDAY) ----------------------------------
+  //
+  // The session is the persisted `sessionStartedAt`. It opens lazily on the first
+  // day-scoped mutation (`ensureSession`) or explicitly via `startDay` (a nicer
+  // morning state), and closes at end-of-day (`clearDay`). The working day is
+  // derived from it, so EOD and the daily export target the session's day.
+
+  // Explicitly open the session if not already started (the empty-state `Start
+  // day` button). A no-op while a session is running. Returns the current value.
+  async startDay(): Promise<string | null> {
+    if (this.sessionStartedAt === null) {
+      this.sessionStartedAt = now();
+      this.persist();
+    }
+    return this.sessionStartedAt;
+  }
+
+  // The renderer's view of the session (empty-state greeting, §6): when it
+  // started, whether the last EOD can still be undone, and the day the last EOD
+  // finalized (to disable a same-day `Start day`).
+  async getSessionState(): Promise<SessionState> {
+    return {
+      startedAt: this.sessionStartedAt,
+      canUndoEndOfDay: this.undoSnapshot !== null,
+      lastSessionDay: this.lastSessionDay,
+    };
+  }
+
+  // Whether a daily-log file already exists for the current calendar day — so
+  // `Start day` can warn before a new session would overwrite it at the next EOD
+  // (§2). Uses `now()` (the picker's "today"), not the session day; `false` with
+  // no vault.
+  async dailyLogExists(): Promise<boolean> {
+    if (!this.vault) return false;
+    try {
+      await access(this.vault.dailyPath(new Date()));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   // Single end-of-day pipeline (PLAN-FILE-STORAGE Phase 5.2), collapsing the old
   // split of `endOfDay` (export + clear) and `archiveDone` (archive) into one
   // atomic-ish sequence:
@@ -404,12 +475,20 @@ export class TodoService implements TodoStore {
     // can restore them (session-only). Skip the snapshot for an empty day —
     // there is nothing to put back.
     this.captureUndoSnapshot();
+    // The working day is the session's start day (PLAN-WORKDAY §2), not "now" —
+    // so an EOD pressed past midnight still targets the day the work happened on.
+    // Falls back to now for a session-less (Start-day-skipped, zero-activity) EOD.
+    const startedAt = this.sessionStartedAt;
+    const day = startedAt ? new Date(startedAt) : new Date();
+    this.lastSessionDay = localDayKey(day);
+    const workedMinutes = startedAt
+      ? Math.round((Date.now() - new Date(startedAt).getTime()) / 60000)
+      : null;
     if (!this.vault) {
       this.clearDay();
       return null;
     }
     const vault = this.vault;
-    const day = new Date();
     const todayKey = localDayKey(day);
 
     const doneToArchive = this.items.filter(
@@ -429,10 +508,18 @@ export class TodoService implements TodoStore {
     let itemFileCount = 0;
     for (const it of this.items) {
       if (doneIds.has(it.id)) continue;
-      const changedToday =
-        localDayKey(new Date(it.updatedAt)) === todayKey ||
-        touchedToday.has(it.id);
-      if (changedToday) {
+      // Session-based "changed" test (PLAN-WORKDAY §4.1): an item edited since the
+      // session started, OR referenced by a system log entry this session. ISO
+      // strings sort lexicographically = chronologically. This is stricter than
+      // the old calendar-day test — a title/notes edit emits no curated entry, so
+      // it is absent from `touchedToday`, but `updatedAt >= startedAt` still
+      // catches it. Falls back to the calendar day for a session-less EOD.
+      const changedThisSession =
+        startedAt != null
+          ? it.updatedAt >= startedAt || touchedToday.has(it.id)
+          : localDayKey(new Date(it.updatedAt)) === todayKey ||
+            touchedToday.has(it.id);
+      if (changedThisSession) {
         await writeItemFile(vault, it);
         itemFileCount += 1;
       }
@@ -484,6 +571,7 @@ export class TodoService implements TodoStore {
       archivedCount: doneToArchive.length,
       itemFileCount,
       meetingCount,
+      workedMinutes,
     };
   }
 
@@ -495,12 +583,16 @@ export class TodoService implements TodoStore {
     if (
       this.logs.length === 0 &&
       this.meetings.length === 0 &&
-      this.notes === ""
+      this.notes === "" &&
+      this.sessionStartedAt === null
     )
       return;
     this.logs = [];
     this.meetings = [];
     this.notes = "";
+    // Tear the session down too (PLAN-WORKDAY §4.1): the next day-scoped mutation
+    // (or `startDay`) opens a fresh session.
+    this.sessionStartedAt = null;
     this.persist();
   }
 
@@ -591,6 +683,9 @@ export class TodoService implements TodoStore {
     const item = await readItemFileByPath(this.vault, ref.path);
     if (!item) throw new Error(`TodoService.restore: file missing for ${id}`);
     const at = now();
+    // Restore pushes an `item.restored` entry into the day-scoped `logs[]`, so it
+    // must belong to a started session (PLAN-WORKDAY §4.1).
+    this.ensureSession(at);
     const restored: Item = {
       ...item,
       horizon: "someday",
@@ -618,6 +713,7 @@ export class TodoService implements TodoStore {
   }
 
   async saveDailyNotes(body: string): Promise<string> {
+    this.ensureSession(now());
     this.notes = body;
     this.persist();
     return this.notes;
