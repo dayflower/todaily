@@ -160,6 +160,31 @@ describe("curatedSystemEntries", () => {
     });
   });
 
+  test("subtask → top level emits a single item.promoted entry", () => {
+    const entries = curatedSystemEntries(
+      makeItem({ parentId: "p1" }),
+      makeItem({ parentId: null }),
+      AT,
+    );
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      type: "item.promoted",
+      message: "Promoted task 'Title' to top level",
+      link: { kind: "item", id: "i1" },
+      subjectTitle: "Title",
+    });
+  });
+
+  test("assigning a parent (top level → child) emits nothing", () => {
+    expect(
+      curatedSystemEntries(
+        makeItem({ parentId: null }),
+        makeItem({ parentId: "p1" }),
+        AT,
+      ),
+    ).toEqual([]);
+  });
+
   test("done + archived in one update emits both milestones", () => {
     const entries = curatedSystemEntries(
       makeItem(),

@@ -125,6 +125,7 @@ export type LogType =
   | "item.archived"
   | "item.restored"
   | "item.horizon"
+  | "item.promoted"
   | "item.deleted"
   | "meeting.done"
   | "wiki.created"

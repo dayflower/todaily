@@ -5,6 +5,7 @@ import type {
 import {
   AlignLeft,
   Archive,
+  ArrowUpFromLine,
   ArrowUpRight,
   CalendarRange,
   Check,
@@ -57,6 +58,9 @@ interface Props {
   onToggleStar: (id: string) => void;
   onDelete: (id: string) => void;
   onArchive?: (id: string) => void;
+  // Promote a subtask to a top-level item (clears `parentId`). Offered in the
+  // overflow menu only for an item that has a parent (SPEC §3.4).
+  onPromote?: (id: string) => void;
   subStats?: SubStat;
   subItems?: Item[];
   drag?: DragProps;
@@ -84,6 +88,7 @@ export function ItemRow({
   onToggleStar,
   onDelete,
   onArchive,
+  onPromote,
   subStats,
   subItems,
   drag,
@@ -283,6 +288,18 @@ export function ItemRow({
             icon: ArrowUpRight,
             onSelect: () => onOpen(item.id),
           },
+          // Promote is offered only for a subtask (SPEC §3.4): detaches it into
+          // a top-level item by clearing its parent.
+          ...(onPromote && item.parentId != null
+            ? [
+                {
+                  kind: "action" as const,
+                  label: "Promote to top level",
+                  icon: ArrowUpFromLine,
+                  onSelect: () => onPromote(item.id),
+                },
+              ]
+            : []),
           // Archive is only offered for completed items (SPEC §3.3).
           ...(onArchive && done
             ? [

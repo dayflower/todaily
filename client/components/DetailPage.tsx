@@ -1,6 +1,7 @@
 import {
   Archive,
   ArrowLeft,
+  ArrowUpFromLine,
   ChevronRight,
   RotateCcw,
   Star,
@@ -47,6 +48,10 @@ interface Props {
   // Add subitem(s) from the inline field — text is parsed by `subitemDrafts`
   // (bare line → one inbox subitem; `- [ ]` checklist → bulk, flattened).
   onAddSubitem: (parentId: string, text: string) => void;
+  // Promote a subtask to a top-level item (clears `parentId`). Offered on a
+  // subitem's own page (the breadcrumb row) and per-row in a parent's Subitems
+  // list (SPEC §3.4).
+  onPromote: (id: string) => void;
   onBack: () => void;
   onOpen: (id: string) => void;
   onChangeStatus: (id: string, s: Status) => void;
@@ -84,6 +89,7 @@ export function DetailPage({
   parent,
   subItems,
   onAddSubitem,
+  onPromote,
   onBack,
   onOpen,
   onChangeStatus,
@@ -209,6 +215,17 @@ export function DetailPage({
             </button>
             <ChevronRight size={14} className="shrink-0" />
             <span className="truncate text-slate-400">{item.title}</span>
+            {/* Detach this subtask into a top-level item (SPEC §3.4). */}
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => onPromote(item.id)}
+                title="Promote to top level"
+                className="ml-1 flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-xs text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <ArrowUpFromLine size={12} /> Promote
+              </button>
+            )}
           </nav>
         )}
 
@@ -433,6 +450,7 @@ export function DetailPage({
                   onChangeSize={onChangeSize}
                   onToggleStar={onToggleStar}
                   onDelete={onDelete}
+                  onPromote={onPromote}
                 />
               ))}
             </div>

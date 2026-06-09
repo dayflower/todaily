@@ -35,6 +35,9 @@ import {
 //   to <Horizon>` (the Archived-view restore; `service.restore` mints it here too).
 // - both present, active → active horizon move → `item.horizon`, `Moved task
 //   '<title>' to <Horizon>`.
+// - both present, child → top level → `item.promoted`, `Promoted task '<title>'
+//   to top level` (the DetailPage / row "promote" action clears `parentId`; only
+//   the detach direction is logged — re-parenting is out of scope).
 export function curatedSystemEntries(
   prev: Item | null,
   next: Item | null,
@@ -111,6 +114,20 @@ export function curatedSystemEntries(
       createdAt: at,
       type: "item.horizon",
       message: `Moved task '${next.title}' to ${HORIZON_LABEL[next.horizon]}`,
+      link: { kind: "item", id: next.id },
+      subjectTitle: next.title,
+    });
+  }
+
+  // Detach a subtask into a top-level item (the "promote" action). Only the
+  // child → top-level direction is a milestone; re-parenting is not built.
+  if (prev.parentId !== null && next.parentId === null) {
+    entries.push({
+      kind: "system",
+      id: newString(),
+      createdAt: at,
+      type: "item.promoted",
+      message: `Promoted task '${next.title}' to top level`,
       link: { kind: "item", id: next.id },
       subjectTitle: next.title,
     });

@@ -794,6 +794,14 @@ export function App() {
     [patch],
   );
 
+  // Promote a subtask to a top-level item (SPEC §3.4): clear its `parentId`.
+  // status/horizon are already independent of the parent, so detaching is all
+  // it takes; the store logs an `item.promoted` milestone (events.ts).
+  const promoteItem = useCallback(
+    (id: string) => patch(id, { parentId: null }),
+    [patch],
+  );
+
   // Restore an archived item from the file tree back onto the board (lands on
   // Someday, §6.2). The store removes its `archived.md` row and pushes it into
   // `items`; we drop its index row locally and refresh the board + timeline. If
@@ -1625,6 +1633,7 @@ export function App() {
                     parent={detailParent}
                     subItems={items.filter((x) => x.parentId === detailItem.id)}
                     onAddSubitem={addSubitem}
+                    onPromote={promoteItem}
                     onBack={backToBoard}
                     onOpen={openDetail}
                     onChangeStatus={changeStatus}
