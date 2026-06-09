@@ -17,6 +17,7 @@ import type {
   SessionState,
   TodoClient,
   WikiPage,
+  WikiRef,
 } from "./types";
 
 const SPEC_OUT =
@@ -62,6 +63,9 @@ export class LocalStore implements TodoClient {
     return Promise.reject(new Error(SPEC_OUT));
   }
   saveWiki(_page: WikiPage): Promise<WikiPage> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  listWiki(): Promise<WikiRef[]> {
     return Promise.reject(new Error(SPEC_OUT));
   }
   renameWiki(_from: string, _page: WikiPage): Promise<WikiPage> {

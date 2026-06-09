@@ -1,4 +1,11 @@
-import { ListChecks, NotebookPen, Settings, Sun, Sunset } from "lucide-react";
+import {
+  Library,
+  ListChecks,
+  NotebookPen,
+  Settings,
+  Sun,
+  Sunset,
+} from "lucide-react";
 import type { MainMode } from "../domain/types";
 
 interface Props {
@@ -10,16 +17,17 @@ interface Props {
   /** Open the settings page (PLAN-FILE-STORAGE Phase 5.1). */
   onSettings: () => void;
   /**
-   * The active main-column mode (PLAN-DAILY-NOTES Phase 4): `todo` floats the
-   * TODO board over the log, `notes` floats the daily-notes document instead.
+   * The active main-column view (PLAN-DAILY-NOTES Phase 4 + the Wiki index):
+   * `todo` floats the TODO board over the log, `notes` the daily-notes document,
+   * `wiki` the standalone Wiki index (SPEC §6.7).
    */
   mode: MainMode;
   onMode: (mode: MainMode) => void;
 }
 
 // The thin left icon rail (SPEC §5.10): always present — including loading and
-// detail routes. App mark on top (static brand, not a control); a Todo/Notes
-// mode toggle in the middle; settings + End of day on the bottom. Icons are
+// detail routes. App mark on top (static brand, not a control); a Todo/Notes/Wiki
+// view toggle in the middle; settings + End of day on the bottom. Icons are
 // placeholders; no text labels — icon + tooltip only.
 export function Rail({ onEndOfDay, onSettings, mode, onMode }: Props) {
   return (
@@ -41,10 +49,11 @@ export function Rail({ onEndOfDay, onSettings, mode, onMode }: Props) {
             </span>
           </div>
         </div>
-        {/* Mode toggle (PLAN-DAILY-NOTES Phase 4): pick which companion overlay
-            floats over the activity log — the TODO board or the daily-notes
-            document. The selected one gets a soft primary tint (distinct from the
-            saturated brand badge above); the log + composer stay. */}
+        {/* View toggle (PLAN-DAILY-NOTES Phase 4 + the Wiki index): pick the main
+            column view — the TODO board, the daily-notes document, or the
+            standalone Wiki index (SPEC §6.7). The selected one gets a soft primary
+            tint (distinct from the saturated brand badge above). Todo/Notes keep
+            the log + composer; Wiki is a standalone index. */}
         <div className="flex flex-col items-center gap-1">
           <button
             type="button"
@@ -75,6 +84,21 @@ export function Rail({ onEndOfDay, onSettings, mode, onMode }: Props) {
             ].join(" ")}
           >
             <NotebookPen size={20} />
+          </button>
+          <button
+            type="button"
+            onClick={() => onMode("wiki")}
+            aria-label="Wiki"
+            title="Wiki"
+            aria-pressed={mode === "wiki"}
+            className={[
+              "grid size-9 cursor-pointer place-items-center rounded-lg",
+              mode === "wiki"
+                ? "bg-primary-100 text-primary-700"
+                : "text-slate-500 hover:bg-slate-200",
+            ].join(" ")}
+          >
+            <Library size={20} />
           </button>
         </div>
       </div>

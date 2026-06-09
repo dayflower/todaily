@@ -180,6 +180,7 @@ export function registerIpc(
   ipcMain.handle("todaily:wiki-save", (_e, page: WikiPage) =>
     service.saveWiki(page),
   );
+  ipcMain.handle("todaily:wiki-list", () => service.listWiki());
   ipcMain.handle("todaily:wiki-rename", (_e, from: string, page: WikiPage) =>
     service.renameWiki(from, page),
   );

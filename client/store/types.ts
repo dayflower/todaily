@@ -88,6 +88,16 @@ export interface ArchivedRef {
   path: string; // vault-relative path to the per-item Markdown file
 }
 
+// A lightweight reference to a standalone Wiki page, for the Wiki index view
+// (SPEC §6.7). Produced by a cheap recursive scan of `wiki/**/*.md` — only the
+// page `name` (derived from the file path, so it round-trips back to the file
+// via `vault.wikiPath`) and `updatedAt` (file mtime); the body is NOT read. The
+// full page is fetched on demand via `getWiki(name)` when one is opened.
+export interface WikiRef {
+  name: string;
+  updatedAt: string; // ISO (file mtime)
+}
+
 // User settings persisted outside the data blob (PLAN-FILE-STORAGE Phase 5.1).
 // `vaultRoot` is the Markdown file tree's root directory. Changing it does NOT
 // move existing files and takes effect on the next launch (documented first-cut
@@ -170,6 +180,11 @@ export interface TodoClient extends TodoStore {
   // null / a transient page.
   getWiki(name: string): Promise<WikiPage | null>;
   saveWiki(page: WikiPage): Promise<WikiPage>;
+  // List every wiki page (the Wiki index view, SPEC §6.7): a cheap recursive
+  // `wiki/**/*.md` scan returning names + mtime only (no body read), left
+  // unsorted/unfiltered for the renderer to order. In modes without a filesystem
+  // the in-memory store still lists the pages it holds; `local` resolves to `[]`.
+  listWiki(): Promise<WikiRef[]>;
   // Rename a page: move `wiki/<slug(from)>.md` to the slug of `page.name`,
   // writing `page` there. Rejects with `wiki-rename-conflict` if a different
   // page already occupies the target (no clobber). Wikilink references

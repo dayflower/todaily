@@ -16,10 +16,11 @@ export type ActiveHorizon = Exclude<Horizon, "archived">;
 export type Size = "XS" | "S" | "M" | "L" | "XL" | "XXL" | null;
 export type View = "list" | "kanban" | "horizon";
 
-// The main column's companion overlay floated over the activity log (PLAN-
-// DAILY-NOTES Phase 4): `todo` shows the TODO board, `notes` the day-scoped
-// daily-notes document. Renderer-only state — not persisted.
-export type MainMode = "todo" | "notes";
+// The main column view, picked by the Rail's toggle group (PLAN-DAILY-NOTES
+// Phase 4 + the Wiki index): `todo` shows the TODO board over the activity log,
+// `notes` the day-scoped daily-notes document, `wiki` the standalone Wiki index
+// (SPEC §6.7). Renderer-only state — not persisted.
+export type MainMode = "todo" | "notes" | "wiki";
 
 export interface Comment {
   id: string;

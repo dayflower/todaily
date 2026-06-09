@@ -16,6 +16,7 @@ import { Rail } from "./components/Rail";
 import { ResizeHandle } from "./components/ResizeHandle";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { TitleBar } from "./components/TitleBar";
+import { WikiListPage } from "./components/WikiListPage";
 import { WikiPage } from "./components/WikiPage";
 import { parseMessage } from "./domain/parseMessage";
 import {
@@ -43,7 +44,12 @@ import { newString } from "./lib/hqid7";
 import { isMac } from "./lib/platform";
 import { useDragResize } from "./lib/useDragResize";
 import { store } from "./store";
-import type { AppSettings, ArchivedRef, SessionState } from "./store/types";
+import type {
+  AppSettings,
+  ArchivedRef,
+  SessionState,
+  WikiRef,
+} from "./store/types";
 
 // Tiny hash router so the detail view is a real, back-button-able page.
 function useHashRoute(): string {
@@ -235,9 +241,11 @@ export function App() {
   const focusCapture = useCallback(() => {
     navigate("#/");
     setArchived(false);
-    // The composer (the single capture surface) is present in both modes — Todo
-    // mode's ActivityLog and Notes mode's DailyNotesPage both host it — so the
-    // mode is left as-is; just reveal the board and flag the composer to focus.
+    // The composer (the single capture surface) is hosted by the Todo (ActivityLog)
+    // and Notes (DailyNotesPage) views but NOT the Wiki index, so fall back to Todo
+    // when capturing from Wiki; the other two are left as-is. Then reveal the board
+    // and flag the composer to focus.
+    setMode((m) => (m === "wiki" ? "todo" : m));
     setBoardCollapsed(false);
     setPendingCapture(true);
   }, []);
@@ -300,6 +308,10 @@ export function App() {
   // loaded on demand; `null` means not-yet-created (the editor opens empty).
   const [wikiPage, setWikiPage] = useState<WikiPageModel | null>(null);
   const [wikiLoading, setWikiLoading] = useState(false);
+  // The standalone Wiki index (`#/wiki`, SPEC §6.7): every wiki page in the vault
+  // (names + mtime), loaded on entering the index and after a create/delete.
+  const [wikiList, setWikiList] = useState<WikiRef[]>([]);
+  const [wikiListLoading, setWikiListLoading] = useState(false);
   // Settings modal (PLAN-FILE-STORAGE Phase 5.1): `settingsOpen` toggles the
   // dialog; its contents are loaded on demand when it opens.
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -328,15 +340,23 @@ export function App() {
   const detailId = hash.startsWith("#/item/")
     ? hash.slice("#/item/".length)
     : null;
-  // Standalone Wiki route (SPEC §6.7): `#/wiki/<name>`, name URL-encoded so it
-  // survives spaces / punctuation in the hash.
+  // Standalone Wiki page route (SPEC §6.7): `#/wiki/<name>`, name URL-encoded so
+  // it survives spaces / punctuation in the hash. The Wiki *index* is not a route
+  // — it is the `wiki` main-column mode (the Rail toggle), shown below when no
+  // page/detail/meeting route is active.
   const wikiName = hash.startsWith("#/wiki/")
-    ? decodeURIComponent(hash.slice("#/wiki/".length))
+    ? decodeURIComponent(hash.slice("#/wiki/".length)) || null
     : null;
   // Meeting notes route (`#/meeting/<id>`); the id is plain (hqid7 Base58).
   const meetingId = hash.startsWith("#/meeting/")
     ? hash.slice("#/meeting/".length)
     : null;
+  // The Wiki index is showing when `wiki` mode is selected and no overlaying
+  // route (a wiki page, item detail, meeting, or settings) is active. Drives both
+  // the list load (re-runs when returning from a page, picking up new pages) and
+  // the render branch below.
+  const wikiListVisible =
+    mode === "wiki" && !wikiName && !detailId && !meetingId && !settingsOpen;
 
   // Load the archived index when the Archived view opens (Phase 6). Re-runs on
   // toggling into the view; restore/EOD update the rows alongside their refresh.
@@ -394,6 +414,42 @@ export function App() {
       alive = false;
     };
   }, [wikiName, notify]);
+
+  // Re-pull the Wiki index (cheap names + mtime scan). Used by the index load
+  // effect and after a create/delete from the list.
+  const refreshWikiList = useCallback(
+    () =>
+      store
+        .listWiki()
+        .then(setWikiList)
+        .catch((err) => console.error("Todaily: wiki list load failed", err)),
+    [],
+  );
+
+  // Load the Wiki index when its mode becomes visible (SPEC §6.7). Re-runs when
+  // returning from a wiki page (so a just-created page shows up); create/delete
+  // also refresh the rows alongside their action.
+  useEffect(() => {
+    if (!wikiListVisible) return;
+    let alive = true;
+    setWikiListLoading(true);
+    store
+      .listWiki()
+      .then((rows) => {
+        if (!alive) return;
+        setWikiList(rows);
+        setWikiListLoading(false);
+      })
+      .catch((err) => {
+        if (!alive) return;
+        console.error("Todaily: wiki list load failed", err);
+        setWikiListLoading(false);
+        notify("Failed to load the wiki list.", "error");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [wikiListVisible, notify]);
 
   // Load settings when the modal opens (Phase 5.1). Re-fetched on each open so
   // the dialog reflects an externally edited `settings.json`.
@@ -481,6 +537,39 @@ export function App() {
         });
     },
     [notify],
+  );
+
+  // Open a page from the Wiki index (`#/wiki/:name`).
+  const openWiki = useCallback(
+    (name: string) => navigate(`#/wiki/${encodeURIComponent(name)}`),
+    [],
+  );
+
+  // Create a fresh scratch page from the Wiki index. The name is a local
+  // date+time stamp (`YYYYMMDD-HHMMSS`) — short, time-sortable, and unique enough
+  // for quick memos. Creation is Obsidian-style lazy: this only navigates to the
+  // (not-yet-existing) page; the empty editor opens and the first edit writes the
+  // file, after which it shows up in the index.
+  const newWikiPage = useCallback(() => {
+    const d = new Date();
+    const p = (n: number) => `${n}`.padStart(2, "0");
+    const name = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+    navigate(`#/wiki/${encodeURIComponent(name)}`);
+  }, []);
+
+  // Delete a page from the Wiki index (optimistic: drop the row, then unlink the
+  // file). References elsewhere are left dangling (Obsidian-style), matching
+  // `removeWiki`. Re-list on failure so a failed delete reappears.
+  const deleteWikiFromList = useCallback(
+    (name: string) => {
+      setWikiList((prev) => prev.filter((r) => r.name !== name));
+      store.removeWiki(name).catch((err) => {
+        console.error("Todaily: wiki delete failed", err);
+        notify("Could not delete the wiki page.", "error");
+        void refreshWikiList();
+      });
+    },
+    [notify, refreshWikiList],
   );
 
   // Persist a daily-notes edit (PLAN-DAILY-NOTES Phase 4). Optimistic like
@@ -1244,7 +1333,14 @@ export function App() {
         ? { label: "Wiki", onBack: backToBoard }
         : meetingId
           ? { label: "Meeting notes", onBack: backToBoard }
-          : { label: mode === "todo" ? "Todo" : "Daily notes" };
+          : {
+              label:
+                mode === "todo"
+                  ? "Todo"
+                  : mode === "notes"
+                    ? "Daily notes"
+                    : "Wiki",
+            };
 
   // Persistent two-column shell (SPEC §5.10): the icon rail is always present
   // (loading, detail, and board states alike); only the main column swaps. The
@@ -1400,6 +1496,23 @@ export function App() {
                     onRemoveComment={removeMeetingComment}
                     bottomHeight={bottomPaneResize.size}
                     onResizeBottom={bottomPaneResize.onPointerDown}
+                    meetingsVisible={meetingsVisible}
+                    onToggleMeetings={toggleMeetings}
+                  />
+                </div>
+              ) : mode === "wiki" ? (
+                // Wiki mode (SPEC §6.7): the standalone Wiki index takes over the
+                // whole column (a peer of the Todo / Daily-notes views, picked from
+                // the Rail toggle). Unlike those, it hosts no composer — it is a
+                // navigation surface; opening a row routes to its `#/wiki/:name`
+                // page. Switch back via the Rail's Todo / Notes toggle.
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <WikiListPage
+                    pages={wikiList}
+                    loading={wikiListLoading}
+                    onOpen={openWiki}
+                    onNew={newWikiPage}
+                    onDelete={deleteWikiFromList}
                     meetingsVisible={meetingsVisible}
                     onToggleMeetings={toggleMeetings}
                   />

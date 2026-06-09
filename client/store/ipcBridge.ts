@@ -16,6 +16,7 @@ import type {
   ArchivedRef,
   ExportSummary,
   SessionState,
+  WikiRef,
 } from "./types";
 
 export interface TodaiilyBridge {
@@ -60,6 +61,7 @@ export interface TodaiilyBridge {
   // Standalone Wiki pages (SPEC §6.7).
   getWiki(name: string): Promise<WikiPage | null>;
   saveWiki(page: WikiPage): Promise<WikiPage>;
+  listWiki(): Promise<WikiRef[]>;
   renameWiki(from: string, page: WikiPage): Promise<WikiPage>;
   removeWiki(name: string): Promise<void>;
 

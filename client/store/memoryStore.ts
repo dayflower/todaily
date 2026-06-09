@@ -18,6 +18,7 @@ import type {
   NewItem,
   SessionState,
   TodoClient,
+  WikiRef,
 } from "./types";
 
 // Defensive copy so callers can never mutate the store's internal records;
@@ -61,6 +62,9 @@ export class MemoryStore implements TodoClient {
   // Standalone Wiki pages, keyed by name (SPEC §6.7). In-memory only — no vault,
   // so no file; the filename-is-identity model still holds in spirit.
   private wikis = new Map<string, WikiPage>();
+  // Per-page last-write time (the file-backed store reads mtime; in memory there
+  // is none, so track it here to back `listWiki`'s `updatedAt`).
+  private wikiUpdatedAt = new Map<string, string>();
 
   constructor(seed: Item[] = seedItems) {
     this.items = clone(seed);
@@ -300,17 +304,27 @@ export class MemoryStore implements TodoClient {
   }
   async saveWiki(page: WikiPage): Promise<WikiPage> {
     this.wikis.set(page.name, clone(page));
+    this.wikiUpdatedAt.set(page.name, now());
     return clone(page);
+  }
+  async listWiki(): Promise<WikiRef[]> {
+    return [...this.wikis.keys()].map((name) => ({
+      name,
+      updatedAt: this.wikiUpdatedAt.get(name) ?? now(),
+    }));
   }
   async renameWiki(from: string, page: WikiPage): Promise<WikiPage> {
     if (page.name !== from && this.wikis.has(page.name))
       throw new Error("wiki-rename-conflict");
     this.wikis.delete(from);
+    this.wikiUpdatedAt.delete(from);
     this.wikis.set(page.name, clone(page));
+    this.wikiUpdatedAt.set(page.name, now());
     return clone(page);
   }
   async removeWiki(name: string): Promise<void> {
     this.wikis.delete(name);
+    this.wikiUpdatedAt.delete(name);
   }
 
   // Daily notes (day-scoped free-form document, PLAN-DAILY-NOTES) — parity with

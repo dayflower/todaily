@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 import type { WikiPage } from "../../../client/domain/types";
 import { Vault } from "./vault";
 import {
+  listWikiFiles,
   readWikiByName,
   removeWikiFile,
   renameWikiFile,
@@ -148,5 +149,24 @@ describe("wikiFiles", () => {
     await removeWikiFile(vault, "Doomed");
     expect(await readWikiByName(vault, "Doomed")).toBeNull();
     await expect(removeWikiFile(vault, "Never")).resolves.toBeUndefined();
+  });
+
+  test("listWikiFiles is empty when the wiki directory is absent", async () => {
+    const vault = await tmpVault();
+    expect(await listWikiFiles(vault)).toEqual([]);
+  });
+
+  test("listWikiFiles lists every page; nested names round-trip to their file", async () => {
+    const vault = await tmpVault();
+    await writeWikiFile(vault, page({ name: "Alpha" }));
+    await writeWikiFile(vault, page({ name: "subdir/Beta" }));
+    const refs = await listWikiFiles(vault);
+    expect(refs.map((r) => r.name).sort()).toEqual(["Alpha", "subdir/Beta"]);
+    // Each listed name resolves back to the file it was scanned from, and the
+    // mtime is surfaced as an ISO `updatedAt`.
+    for (const r of refs) {
+      expect(await exists(vault.wikiPath(r.name))).toBe(true);
+      expect(() => new Date(r.updatedAt).toISOString()).not.toThrow();
+    }
   });
 });

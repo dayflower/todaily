@@ -20,6 +20,7 @@ import type {
   ExportSummary,
   SessionState,
   TodoClient,
+  WikiRef,
 } from "./types";
 
 // The preload exposes exactly this surface; nothing else from main is reachable
@@ -130,6 +131,9 @@ export class IpcStore implements TodoClient {
   }
   saveWiki(page: WikiPage): Promise<WikiPage> {
     return bridge().saveWiki(page);
+  }
+  listWiki(): Promise<WikiRef[]> {
+    return bridge().listWiki();
   }
   renameWiki(from: string, page: WikiPage): Promise<WikiPage> {
     return bridge().renameWiki(from, page);

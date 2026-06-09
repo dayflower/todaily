@@ -9,9 +9,11 @@
 // carries (e.g. authored in Obsidian) is preserved — Todaily only ever manages
 // the `tags:` line and the comments section.
 
-import { access, readFile, unlink } from "node:fs/promises";
+import { access, readdir, readFile, stat, unlink } from "node:fs/promises";
+import { join, sep } from "node:path";
 import type { WikiPage } from "../../../client/domain/types";
 import { parseWiki, serializeWiki } from "../../../client/domain/wikiMarkdown";
+import type { WikiRef } from "../../../client/store/types";
 import { atomicWrite } from "./atomicWrite";
 import type { Vault } from "./vault";
 
@@ -39,6 +41,46 @@ export async function readWikiByName(
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw err;
   }
+}
+
+// Derive a page name from a wiki file's path relative to `wiki/`: drop the
+// trailing `.md` and present directory separators as the Obsidian-style `/`
+// nesting that `vault.wikiPath` consumes — so navigating to the returned name
+// resolves back to this same file (slugs are idempotent on already-clean names).
+function nameFromRelPath(rel: string): string {
+  return rel.replace(/\.md$/i, "").split(sep).join("/");
+}
+
+// List every wiki page in the vault (SPEC §6.7 Wiki index): a recursive scan of
+// `wiki/**/*.md` returning each page's name (from its path) and `updatedAt` (file
+// mtime). The body is NOT read — only the directory listing + a `stat` per file —
+// so the scan stays cheap for a large vault. Empty when `wiki/` is absent. Left
+// unsorted (the renderer orders by recent / name).
+export async function listWikiFiles(vault: Vault): Promise<WikiRef[]> {
+  const dir = vault.wikiDir();
+  let entries: string[];
+  try {
+    entries = await readdir(dir, { recursive: true });
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return [];
+    throw err;
+  }
+  const refs: WikiRef[] = [];
+  for (const rel of entries) {
+    if (!rel.endsWith(".md")) continue;
+    try {
+      const s = await stat(join(dir, rel));
+      if (!s.isFile()) continue; // recursive readdir also yields directories
+      refs.push({
+        name: nameFromRelPath(rel),
+        updatedAt: s.mtime.toISOString(),
+      });
+    } catch {
+      // Raced with a delete, or unreadable — skip rather than fail the whole list.
+    }
+  }
+  return refs;
 }
 
 // Rename `from` → `page.name`, writing `page` at the new slug. The slug is the

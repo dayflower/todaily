@@ -29,6 +29,7 @@ import type {
   ExportSummary,
   SessionState,
   TodoStore,
+  WikiRef,
 } from "../../../client/store/types";
 import { exportDailyLog } from "../export/dailyLog";
 import {
@@ -41,6 +42,7 @@ import { readItemFileByPath, writeItemFile } from "./itemFiles";
 import { writeMeetingFile } from "./meetingFiles";
 import type { Vault } from "./vault";
 import {
+  listWikiFiles,
   readWikiByName,
   removeWikiFile,
   renameWikiFile,
@@ -743,6 +745,13 @@ export class TodoService implements TodoStore {
     if (!this.vault) throw new Error("TodoService.saveWiki: no vault");
     await writeWikiFile(this.vault, page);
     return clone(page);
+  }
+
+  // List every wiki page (the Wiki index, SPEC §6.7): a cheap recursive scan of
+  // `wiki/**/*.md` (names + mtime only, no body read). Empty without a vault.
+  async listWiki(): Promise<WikiRef[]> {
+    if (!this.vault) return [];
+    return listWikiFiles(this.vault);
   }
 
   // Rename a page: move its file to the slug of `page.name` and write `page`
