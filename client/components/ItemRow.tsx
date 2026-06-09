@@ -204,7 +204,7 @@ export function ItemRow({
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) commit();
             if (e.key === "Escape") setEditing(false);
           }}
           className="flex-1 rounded border border-primary-300 px-1 py-0.5 text-slate-800 focus:outline-none"

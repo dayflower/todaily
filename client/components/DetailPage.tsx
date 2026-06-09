@@ -253,7 +253,8 @@ export function DetailPage({
               onChange={(e) => setTitleDraft(e.target.value)}
               onBlur={commitTitle}
               onKeyDown={(e) => {
-                if (e.key === "Enter") commitTitle();
+                if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                  commitTitle();
                 if (e.key === "Escape") setEditingTitle(false);
               }}
               className="flex-1 rounded border border-primary-300 px-1 text-2xl font-semibold text-slate-800 focus:outline-none"
@@ -381,7 +382,8 @@ export function DetailPage({
               value={tagDraft}
               onChange={(e) => setTagDraft(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Enter") commitTag();
+                if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                  commitTag();
               }}
               onBlur={commitTag}
               placeholder="Add tag…"
@@ -561,7 +563,9 @@ function SubitemAdder({
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && !e.shiftKey) {
+        // Skip while an IME composition is active so confirming a
+        // Japanese/CJK conversion with Enter doesn't submit the subitem.
+        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
           e.preventDefault();
           commit();
         }

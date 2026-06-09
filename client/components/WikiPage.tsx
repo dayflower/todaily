@@ -150,7 +150,7 @@ export function WikiPage({
             onChange={(e) => setNameDraft(e.target.value)}
             onBlur={commitName}
             onKeyDown={(e) => {
-              if (e.key === "Enter") commitName();
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) commitName();
               if (e.key === "Escape") setEditingName(false);
             }}
             className="flex-1 rounded border border-primary-300 px-1 text-2xl font-semibold text-slate-800 focus:outline-none"
@@ -204,7 +204,7 @@ export function WikiPage({
           value={tagDraft}
           onChange={(e) => setTagDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") commitTag();
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) commitTag();
           }}
           onBlur={commitTag}
           placeholder="Add tag…"

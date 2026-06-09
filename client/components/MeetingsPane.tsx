@@ -145,7 +145,7 @@ function MeetingRow({
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {
-            if (e.key === "Enter") commit();
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) commit();
             if (e.key === "Escape") setEditing(false);
           }}
           className="min-w-0 flex-1 rounded border border-primary-300 px-1 py-0.5 text-sm text-slate-800 focus:outline-none"
