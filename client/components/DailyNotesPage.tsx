@@ -8,6 +8,7 @@ import { isMac } from "../lib/platform";
 import { ActivityLog } from "./ActivityLog";
 import type { ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { MeetingsToggle } from "./MeetingsToggle";
 import { ResizeHandle } from "./ResizeHandle";
 
 interface Props {
@@ -29,6 +30,9 @@ interface Props {
   bottomHeight: number;
   /** Begins a bottom-pane drag (from `useDragResize`). */
   onResizeBottom: (e: ReactPointerEvent) => void;
+  /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
+  meetingsVisible: boolean;
+  onToggleMeetings: () => void;
 }
 
 // Local YYYY-MM-DD for the page title (display-only). The notes are day-scoped,
@@ -62,6 +66,8 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       emptyState,
       bottomHeight,
       onResizeBottom,
+      meetingsVisible,
+      onToggleMeetings,
     },
     composerRef,
   ) {
@@ -75,6 +81,11 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
               Daily notes
             </span>
+            <MeetingsToggle
+              visible={meetingsVisible}
+              onToggle={onToggleMeetings}
+              className="ml-auto"
+            />
           </div>
         )}
 

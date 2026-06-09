@@ -34,6 +34,7 @@ import {
 import { Composer } from "./Composer";
 import { ItemRow } from "./ItemRow";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { MeetingsToggle } from "./MeetingsToggle";
 import { ResizeHandle } from "./ResizeHandle";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
@@ -67,6 +68,9 @@ interface Props {
   bottomHeight: number;
   /** Begins a bottom-pane drag (from `useDragResize`). */
   onResizeBottom: (e: ReactPointerEvent) => void;
+  /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
+  meetingsVisible: boolean;
+  onToggleMeetings: () => void;
 }
 
 // Full-page detail view (mirrors MeetingPage's fixed-header / scrolling-body /
@@ -95,6 +99,8 @@ export function DetailPage({
   readOnly = false,
   bottomHeight,
   onResizeBottom,
+  meetingsVisible,
+  onToggleMeetings,
 }: Props) {
   const [tagDraft, setTagDraft] = useState("");
   const [editingTitle, setEditingTitle] = useState(false);
@@ -149,15 +155,25 @@ export function DetailPage({
               </span>
             </>
           )}
-          {readOnly && (
-            <button
-              type="button"
-              onClick={() => onRestore(item.id)}
-              className="ml-auto flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-3 py-1 text-sm text-white hover:bg-primary-700"
-            >
-              <RotateCcw size={14} /> Restore
-            </button>
-          )}
+          {/* Right cluster: Restore (archived items) + the Meetings toggle
+              (off-mac only — on mac it lives in the titlebar). */}
+          <div className="ml-auto flex items-center gap-2">
+            {readOnly && (
+              <button
+                type="button"
+                onClick={() => onRestore(item.id)}
+                className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-3 py-1 text-sm text-white hover:bg-primary-700"
+              >
+                <RotateCcw size={14} /> Restore
+              </button>
+            )}
+            {!isMac && (
+              <MeetingsToggle
+                visible={meetingsVisible}
+                onToggle={onToggleMeetings}
+              />
+            )}
+          </div>
         </div>
       )}
 

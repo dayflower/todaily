@@ -8,6 +8,7 @@ import {
   type View,
 } from "../domain/types";
 import { isMac } from "../lib/platform";
+import { MeetingsToggle } from "./MeetingsToggle";
 import { ResizeHandle } from "./ResizeHandle";
 
 const VIEW_LABEL: Record<View, string> = {
@@ -54,6 +55,9 @@ interface Props {
   boardHeight: number;
   /** Begins a board-height drag (from `useDragResize`). */
   onResizeStart: (e: ReactPointerEvent) => void;
+  /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
+  meetingsVisible: boolean;
+  onToggleMeetings: () => void;
   /** The board body (List / Kanban / Horizon / Archived) rendered by App. */
   children: ReactNode;
 }
@@ -81,6 +85,8 @@ export function BoardPane({
   maximized,
   boardHeight,
   onResizeStart,
+  meetingsVisible,
+  onToggleMeetings,
   children,
 }: Props) {
   return (
@@ -99,6 +105,11 @@ export function BoardPane({
           <h2 className="font-semibold text-slate-400 text-xs uppercase tracking-wide">
             Todo
           </h2>
+          <MeetingsToggle
+            visible={meetingsVisible}
+            onToggle={onToggleMeetings}
+            className="ml-auto"
+          />
         </div>
       )}
 

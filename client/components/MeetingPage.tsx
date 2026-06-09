@@ -10,6 +10,7 @@ import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
 import { Composer } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { MeetingsToggle } from "./MeetingsToggle";
 import { ResizeHandle } from "./ResizeHandle";
 
 interface Props {
@@ -27,12 +28,23 @@ interface Props {
   bottomHeight: number;
   /** Begins a bottom-pane drag (from `useDragResize`). */
   onResizeBottom: (e: ReactPointerEvent) => void;
+  /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
+  meetingsVisible: boolean;
+  onToggleMeetings: () => void;
 }
 
 // A fixed (non-scrolling) top bar: the back button, a splitter, and a small
 // "Meeting notes" label that names the page (the body below it scrolls). Shared
 // by both the loaded and the "no longer in today's list" states.
-function Header({ onBack }: { onBack: () => void }) {
+function Header({
+  onBack,
+  meetingsVisible,
+  onToggleMeetings,
+}: {
+  onBack: () => void;
+  meetingsVisible: boolean;
+  onToggleMeetings: () => void;
+}) {
   // On macOS this header lives in the unified titlebar (see TitleBar / App).
   if (isMac) return null;
   return (
@@ -48,6 +60,11 @@ function Header({ onBack }: { onBack: () => void }) {
       <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
         Meeting notes
       </span>
+      <MeetingsToggle
+        visible={meetingsVisible}
+        onToggle={onToggleMeetings}
+        className="ml-auto"
+      />
     </div>
   );
 }
@@ -66,6 +83,8 @@ export function MeetingPage({
   onRemoveComment,
   bottomHeight,
   onResizeBottom,
+  meetingsVisible,
+  onToggleMeetings,
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [tagDraft, setTagDraft] = useState("");
@@ -81,7 +100,11 @@ export function MeetingPage({
   if (!meeting) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <Header onBack={onBack} />
+        <Header
+          onBack={onBack}
+          meetingsVisible={meetingsVisible}
+          onToggleMeetings={onToggleMeetings}
+        />
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
           <p className="text-sm text-slate-400">
             This meeting is no longer in today's list. Its notes were exported
@@ -101,7 +124,11 @@ export function MeetingPage({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Header onBack={onBack} />
+      <Header
+        onBack={onBack}
+        meetingsVisible={meetingsVisible}
+        onToggleMeetings={onToggleMeetings}
+      />
 
       {/* Fixed title + tags — stay put with the header while the notes scroll. */}
       <h1 className="shrink-0 px-6 pt-6 pb-1 text-2xl font-semibold text-slate-800">

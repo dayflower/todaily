@@ -1,0 +1,32 @@
+import { PanelRight } from "lucide-react";
+
+interface Props {
+  /** Whether the Meetings pane is currently shown. */
+  visible: boolean;
+  onToggle: () => void;
+  className?: string;
+}
+
+// Show/hide toggle for the right-hand Meetings pane, sized to sit at the right
+// end of a light in-pane header (the off-mac placement — on macOS the same
+// control lives in the unified titlebar). Tinted when the pane is visible.
+export function MeetingsToggle({ visible, onToggle, className = "" }: Props) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label="Toggle Meetings pane"
+      title={visible ? "Hide Meetings pane" : "Show Meetings pane"}
+      aria-pressed={visible}
+      className={[
+        "grid size-7 cursor-pointer place-items-center rounded-lg",
+        visible
+          ? "bg-primary-100 text-primary-700"
+          : "text-slate-400 hover:bg-slate-100 hover:text-slate-600",
+        className,
+      ].join(" ")}
+    >
+      <PanelRight size={16} />
+    </button>
+  );
+}

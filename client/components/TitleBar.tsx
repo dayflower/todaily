@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, PanelRight } from "lucide-react";
 
 interface Props {
   /**
@@ -12,6 +12,9 @@ interface Props {
    * board / notes modes do.
    */
   onBack?: () => void;
+  /** Whether the right-hand Meetings pane is shown (toggle sits at the right). */
+  meetingsVisible: boolean;
+  onToggleMeetings: () => void;
 }
 
 // macOS unified titlebar (rendered only on darwin — see App.tsx). The native
@@ -21,10 +24,15 @@ interface Props {
 // (the Back button) opt out via `no-drag`. The left padding (`pl-24`) clears
 // the inset traffic-light buttons with a small gap (they sit beyond the rail
 // width, so the label starts just to their right).
-export function TitleBar({ label, onBack }: Props) {
+export function TitleBar({
+  label,
+  onBack,
+  meetingsVisible,
+  onToggleMeetings,
+}: Props) {
   return (
     <div
-      className="flex h-[38px] shrink-0 items-center gap-3 bg-primary-100 pl-24"
+      className="flex h-[38px] shrink-0 items-center gap-3 bg-primary-100 pl-24 pr-2"
       style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
     >
       {onBack && (
@@ -43,6 +51,24 @@ export function TitleBar({ label, onBack }: Props) {
       <span className="font-semibold text-primary-700 text-xs uppercase tracking-wide">
         {label}
       </span>
+      {/* Show/hide the right-hand Meetings pane — pushed to the far right of the
+          titlebar. Opts out of the drag region so the click registers. */}
+      <button
+        type="button"
+        onClick={onToggleMeetings}
+        aria-label="Toggle Meetings pane"
+        title={meetingsVisible ? "Hide Meetings pane" : "Show Meetings pane"}
+        aria-pressed={meetingsVisible}
+        className={[
+          "ml-auto grid size-7 cursor-pointer place-items-center rounded-lg",
+          meetingsVisible
+            ? "text-primary-700 hover:bg-primary-200"
+            : "text-primary-400 hover:bg-primary-200 hover:text-primary-600",
+        ].join(" ")}
+        style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
+      >
+        <PanelRight size={16} />
+      </button>
     </div>
   );
 }

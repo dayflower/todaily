@@ -102,6 +102,26 @@ export function App() {
     max: () => Math.round(window.innerHeight * 0.7),
     sign: -1,
   });
+  // Show/hide the right-hand Meetings pane (toggled from the Rail), persisted
+  // like the pane sizes. Defaults to visible.
+  const [meetingsVisible, setMeetingsVisible] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("todaily.meetingsVisible") !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const toggleMeetings = useCallback(() => {
+    setMeetingsVisible((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem("todaily.meetingsVisible", String(next));
+      } catch {
+        // ignore persistence failures
+      }
+      return next;
+    });
+  }, []);
   // The main column's mode (PLAN-DAILY-NOTES Phase 4): `todo` shows the activity
   // log with the floating TODO board, `notes` swaps the whole column for the
   // full-page daily-notes document (like the Meeting notes view). Renderer-only
@@ -1195,7 +1215,12 @@ export function App() {
           section label for the board / notes modes, "← Back │ <section>" for
           sub-pages (see `titleBarHeader`). */}
       {isMac && (
-        <TitleBar label={titleBarHeader.label} onBack={titleBarHeader.onBack} />
+        <TitleBar
+          label={titleBarHeader.label}
+          onBack={titleBarHeader.onBack}
+          meetingsVisible={meetingsVisible}
+          onToggleMeetings={toggleMeetings}
+        />
       )}
       <div className="flex min-h-0 flex-1">
         <Rail
@@ -1251,6 +1276,8 @@ export function App() {
                     readOnly={detailItem.horizon === "archived"}
                     bottomHeight={bottomPaneResize.size}
                     onResizeBottom={bottomPaneResize.onPointerDown}
+                    meetingsVisible={meetingsVisible}
+                    onToggleMeetings={toggleMeetings}
                   />
                 </div>
               ) : wikiName ? (
@@ -1306,6 +1333,8 @@ export function App() {
                         }
                         bottomHeight={bottomPaneResize.size}
                         onResizeBottom={bottomPaneResize.onPointerDown}
+                        meetingsVisible={meetingsVisible}
+                        onToggleMeetings={toggleMeetings}
                       />
                     </div>
                   );
@@ -1322,6 +1351,8 @@ export function App() {
                     onRemoveComment={removeMeetingComment}
                     bottomHeight={bottomPaneResize.size}
                     onResizeBottom={bottomPaneResize.onPointerDown}
+                    meetingsVisible={meetingsVisible}
+                    onToggleMeetings={toggleMeetings}
                   />
                 </div>
               ) : mode === "notes" ? (
@@ -1344,6 +1375,8 @@ export function App() {
                     emptyState={dayGreeting}
                     bottomHeight={bottomPaneResize.size}
                     onResizeBottom={bottomPaneResize.onPointerDown}
+                    meetingsVisible={meetingsVisible}
+                    onToggleMeetings={toggleMeetings}
                   />
                 </div>
               ) : (
@@ -1375,6 +1408,8 @@ export function App() {
                       maximized={view !== "list" || archived}
                       boardHeight={boardResize.size}
                       onResizeStart={boardResize.onPointerDown}
+                      meetingsVisible={meetingsVisible}
+                      onToggleMeetings={toggleMeetings}
                     >
                       {boardBody}
                     </BoardPane>
@@ -1382,22 +1417,25 @@ export function App() {
                 />
               )}
             </main>
-            {/* Draggable main ↔ Meetings boundary (width). */}
-            <ResizeHandle
-              axis="x"
-              onPointerDown={meetingsResize.onPointerDown}
-            />
-            {/* Right pane: the day-scoped Meetings list. Always present (like the
-                icon rail), alongside whatever the main column is showing. */}
-            <MeetingsPane
-              meetings={meetings}
-              onOpen={openMeeting}
-              onAddMeetings={addMeetingsList}
-              onToggleDone={toggleMeetingDone}
-              onRename={renameMeeting}
-              onDelete={deleteMeeting}
-              width={meetingsResize.size}
-            />
+            {/* Right pane: the day-scoped Meetings list, toggled from the Rail.
+                When shown, its left edge is a draggable width boundary. */}
+            {meetingsVisible && (
+              <>
+                <ResizeHandle
+                  axis="x"
+                  onPointerDown={meetingsResize.onPointerDown}
+                />
+                <MeetingsPane
+                  meetings={meetings}
+                  onOpen={openMeeting}
+                  onAddMeetings={addMeetingsList}
+                  onToggleDone={toggleMeetingDone}
+                  onRename={renameMeeting}
+                  onDelete={deleteMeeting}
+                  width={meetingsResize.size}
+                />
+              </>
+            )}
           </>
         )}
       </div>
