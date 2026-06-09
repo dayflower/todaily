@@ -6,7 +6,12 @@
 // so the renderer is Electron-ready: swapping this for IpcStore in selectStore()
 // is the only renderer-facing change left (SPEC §4.4). Becomes test-only later.
 
-import { curatedSystemEntries, meetingDoneEntry } from "../domain/events";
+import {
+  curatedSystemEntries,
+  meetingDoneEntry,
+  wikiCreatedEntry,
+  wikiDeletedEntry,
+} from "../domain/events";
 import { buildTimeline } from "../domain/timeline";
 import type { Item, LogEntry, Meeting, WikiPage } from "../domain/types";
 import { newString } from "../lib/hqid7";
@@ -309,8 +314,16 @@ export class MemoryStore implements TodoClient {
     return page === undefined ? null : clone(page);
   }
   async saveWiki(page: WikiPage): Promise<WikiPage> {
+    // Log a `wiki.created` milestone the first time a page is saved (parity with
+    // TodoService, which guards on the file not yet existing).
+    const existed = this.wikis.has(page.name);
     this.wikis.set(page.name, clone(page));
     this.wikiUpdatedAt.set(page.name, now());
+    if (!existed) {
+      const at = now();
+      this.ensureSession(at);
+      this.logs.push(wikiCreatedEntry(page.name, at));
+    }
     return clone(page);
   }
   async listWiki(): Promise<WikiRef[]> {
@@ -329,8 +342,16 @@ export class MemoryStore implements TodoClient {
     return clone(page);
   }
   async removeWiki(name: string): Promise<void> {
+    // Log a `wiki.deleted` milestone only when the page existed (parity with
+    // TodoService, which guards on the file existing).
+    const existed = this.wikis.has(name);
     this.wikis.delete(name);
     this.wikiUpdatedAt.delete(name);
+    if (existed) {
+      const at = now();
+      this.ensureSession(at);
+      this.logs.push(wikiDeletedEntry(name, at));
+    }
   }
 
   // Daily notes (day-scoped free-form document, PLAN-DAILY-NOTES) — parity with

@@ -21,6 +21,7 @@ interface Props {
   timeline: LogEntry[];
   onOpenItem: (id: string) => void;
   onOpenMeeting: (id: string) => void;
+  onOpenWiki: (name: string) => void;
   onSend: (markdown: string) => void;
   onEditLog: (id: string, body: string) => void;
   onRemoveLog: (id: string) => void;
@@ -62,6 +63,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       timeline,
       onOpenItem,
       onOpenMeeting,
+      onOpenWiki,
       onSend,
       onEditLog,
       onRemoveLog,
@@ -129,6 +131,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
             timeline={timeline}
             onOpenItem={onOpenItem}
             onOpenMeeting={onOpenMeeting}
+            onOpenWiki={onOpenWiki}
             onSend={onSend}
             onEditLog={onEditLog}
             onRemoveLog={onRemoveLog}

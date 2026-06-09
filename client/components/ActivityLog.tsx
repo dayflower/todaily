@@ -11,6 +11,8 @@ interface Props {
   onOpenItem: (id: string) => void;
   /** Open a meeting's notes page (a meeting-completion system line links here). */
   onOpenMeeting: (id: string) => void;
+  /** Open a wiki page by name (a `wiki.created` system line links here, §6.7). */
+  onOpenWiki: (name: string) => void;
   /** Send a composer draft (App runs the note-vs-task parse, §5.10). */
   onSend: (markdown: string) => void;
   /** Edit a user note (`store.editLog`). */
@@ -52,6 +54,7 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
       timeline,
       onOpenItem,
       onOpenMeeting,
+      onOpenWiki,
       onSend,
       onEditLog,
       onRemoveLog,
@@ -127,7 +130,9 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                         ? undefined
                         : link.kind === "meeting"
                           ? () => onOpenMeeting(link.id)
-                          : () => onOpenItem(link.id);
+                          : link.kind === "wiki"
+                            ? () => onOpenWiki(link.id)
+                            : () => onOpenItem(link.id);
                       return (
                         <li
                           key={`system-${entry.id}`}
@@ -142,7 +147,9 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                               title={
                                 entry.link?.kind === "meeting"
                                   ? "Open meeting"
-                                  : "Open item"
+                                  : entry.link?.kind === "wiki"
+                                    ? "Open wiki page"
+                                    : "Open item"
                               }
                             >
                               {entry.message}

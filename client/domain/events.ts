@@ -119,6 +119,39 @@ export function curatedSystemEntries(
   return entries;
 }
 
+// The system entry for a standalone Wiki page's creation (SPEC §6.7). Appended
+// once, the first time a page is saved (the store guards on the file not yet
+// existing). A wiki page is addressed by name, so the link carries the `name`
+// (the `[[Name]]` target / `#/wiki/:name` route) in `id`.
+export function wikiCreatedEntry(name: string, at: string): SystemLogEntry {
+  return {
+    kind: "system",
+    id: newString(),
+    createdAt: at,
+    type: "wiki.created",
+    message: `Created wiki page '${name}'`,
+    link: { kind: "wiki", id: name },
+    subjectTitle: name,
+  };
+}
+
+// The system entry for a standalone Wiki page's deletion (SPEC §6.7). Appended
+// when a page that existed is removed (the store guards on the file existing).
+// Unlike `item.deleted`, the link is null: a wiki page is addressed by name, so
+// navigating to its name would just open a blank new page (the create-on-edit
+// model) — the line stays read-only, with the name kept in `subjectTitle`.
+export function wikiDeletedEntry(name: string, at: string): SystemLogEntry {
+  return {
+    kind: "system",
+    id: newString(),
+    createdAt: at,
+    type: "wiki.deleted",
+    message: `Deleted wiki page '${name}'`,
+    link: null,
+    subjectTitle: name,
+  };
+}
+
 // The system entry for a meeting completion (the row's checkbox). Appended once,
 // the first time the meeting is checked (see PLAN-UNIFIED-LOG §5.2 — the store
 // guards on `Meeting.completedAt`).

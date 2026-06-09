@@ -508,13 +508,19 @@ export function App() {
       setWikiPage(next);
       store
         .saveWiki(next)
-        .then((page) => setWikiPage(page))
+        .then((page) => {
+          setWikiPage(page);
+          // The first save of a new page emits a `wiki.created` system message
+          // into the day-scoped log (SPEC §6.7), so re-sync the timeline (cheap;
+          // mirrors the item `patch` path). Later edits emit nothing.
+          void refreshTimeline();
+        })
         .catch((err) => {
           console.error("Todaily: wiki save failed", err);
           notify("Could not save the wiki page.", "error");
         });
     },
-    [notify],
+    [notify, refreshTimeline],
   );
 
   // Rename the current Wiki page (SPEC §6.7). A never-saved page (no file yet)
@@ -553,13 +559,19 @@ export function App() {
     (name: string) => {
       store
         .removeWiki(name)
-        .then(() => navigate("#/"))
+        .then(() => {
+          // Deleting an existing page emits a `wiki.deleted` system message into
+          // the day-scoped log (SPEC §6.7); re-sync the timeline before returning
+          // to the board so it shows.
+          void refreshTimeline();
+          navigate("#/");
+        })
         .catch((err) => {
           console.error("Todaily: wiki delete failed", err);
           notify("Could not delete the wiki page.", "error");
         });
     },
-    [notify],
+    [notify, refreshTimeline],
   );
 
   // Open a page from the Wiki index (`#/wiki/:name`).
@@ -586,13 +598,18 @@ export function App() {
   const deleteWikiFromList = useCallback(
     (name: string) => {
       setWikiList((prev) => prev.filter((r) => r.name !== name));
-      store.removeWiki(name).catch((err) => {
-        console.error("Todaily: wiki delete failed", err);
-        notify("Could not delete the wiki page.", "error");
-        void refreshWikiList();
-      });
+      store
+        .removeWiki(name)
+        // Deleting an existing page emits a `wiki.deleted` system message; re-sync
+        // the timeline so it shows when the user returns to the Todo/Notes view.
+        .then(() => refreshTimeline())
+        .catch((err) => {
+          console.error("Todaily: wiki delete failed", err);
+          notify("Could not delete the wiki page.", "error");
+          void refreshWikiList();
+        });
     },
-    [notify, refreshWikiList],
+    [notify, refreshWikiList, refreshTimeline],
   );
 
   // Persist a daily-notes edit (PLAN-DAILY-NOTES Phase 4). Optimistic like
@@ -1583,6 +1600,7 @@ export function App() {
                     timeline={timeline}
                     onOpenItem={openDetail}
                     onOpenMeeting={openMeeting}
+                    onOpenWiki={openWiki}
                     onSend={onSend}
                     onEditLog={editNote}
                     onRemoveLog={removeNote}
@@ -1600,6 +1618,7 @@ export function App() {
                   timeline={timeline}
                   onOpenItem={openDetail}
                   onOpenMeeting={openMeeting}
+                  onOpenWiki={openWiki}
                   onSend={onSend}
                   onEditLog={editNote}
                   onRemoveLog={removeNote}

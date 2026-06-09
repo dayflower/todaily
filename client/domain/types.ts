@@ -109,7 +109,9 @@ export type NewMeeting = Omit<Meeting, "id" | "createdAt" | "updatedAt">;
 
 // A click target for a system line — feature-agnostic (resolved by `kind`).
 export interface LogLink {
-  kind: "item" | "meeting"; // extend as features are added
+  kind: "item" | "meeting" | "wiki"; // extend as features are added
+  // The subject's id, or — for `wiki` — its page name (the `[[Name]]` target /
+  // `#/wiki/:name` route), since a wiki page is addressed by name, not an id.
   id: string;
 }
 
@@ -123,7 +125,9 @@ export type LogType =
   | "item.restored"
   | "item.horizon"
   | "item.deleted"
-  | "meeting.done";
+  | "meeting.done"
+  | "wiki.created"
+  | "wiki.deleted";
 
 // A user-authored note (SPEC §3.7) — a free, global, editable line. Distinct
 // from a per-item `Comment` (scoped to one item).

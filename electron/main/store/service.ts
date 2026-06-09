@@ -13,6 +13,8 @@ import { access } from "node:fs/promises";
 import {
   curatedSystemEntries,
   meetingDoneEntry,
+  wikiCreatedEntry,
+  wikiDeletedEntry,
 } from "../../../client/domain/events";
 import { meetingHasContent } from "../../../client/domain/meetingMarkdown";
 import { buildTimeline } from "../../../client/domain/timeline";
@@ -743,7 +745,22 @@ export class TodoService implements TodoStore {
 
   async saveWiki(page: WikiPage): Promise<WikiPage> {
     if (!this.vault) throw new Error("TodoService.saveWiki: no vault");
+    // Detect a first creation (no file yet) so a `wiki.created` milestone is
+    // logged exactly once — later edits overwrite the file silently. The check
+    // is a cheap `access`; the write follows regardless.
+    let existed = true;
+    try {
+      await access(this.vault.wikiPath(page.name));
+    } catch {
+      existed = false;
+    }
     await writeWikiFile(this.vault, page);
+    if (!existed) {
+      const at = now();
+      this.ensureSession(at);
+      this.logs.push(wikiCreatedEntry(page.name, at));
+      this.persist();
+    }
     return clone(page);
   }
 
@@ -764,10 +781,24 @@ export class TodoService implements TodoStore {
     return clone(page);
   }
 
-  // Delete a page's file (no-op without a vault or for a never-saved page).
+  // Delete a page's file (no-op without a vault or for a never-saved page). Logs
+  // a `wiki.deleted` milestone only when a file actually existed — a never-saved
+  // page deletes silently (matching removeWikiFile's no-op).
   async removeWiki(name: string): Promise<void> {
     if (!this.vault) return;
+    let existed = true;
+    try {
+      await access(this.vault.wikiPath(name));
+    } catch {
+      existed = false;
+    }
     await removeWikiFile(this.vault, name);
+    if (existed) {
+      const at = now();
+      this.ensureSession(at);
+      this.logs.push(wikiDeletedEntry(name, at));
+      this.persist();
+    }
   }
 
   // Flush any pending debounced write (call on app quit).

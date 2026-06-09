@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { curatedSystemEntries, meetingDoneEntry } from "./events";
+import {
+  curatedSystemEntries,
+  meetingDoneEntry,
+  wikiCreatedEntry,
+  wikiDeletedEntry,
+} from "./events";
 import type { Item, Meeting } from "./types";
 
 const AT = "2026-06-06T12:00:00+09:00";
@@ -171,6 +176,36 @@ describe("curatedSystemEntries", () => {
     const a = curatedSystemEntries(null, makeItem(), AT)[0];
     const b = curatedSystemEntries(null, makeItem(), AT)[0];
     expect(a?.id).not.toBe(b?.id);
+  });
+});
+
+describe("wikiCreatedEntry", () => {
+  test("renders a wiki.created system entry linking the page by name", () => {
+    const entry = wikiCreatedEntry("Project Plan", AT);
+    expect(entry).toMatchObject({
+      kind: "system",
+      type: "wiki.created",
+      message: "Created wiki page 'Project Plan'",
+      link: { kind: "wiki", id: "Project Plan" },
+      subjectTitle: "Project Plan",
+      createdAt: AT,
+    });
+    expect(entry.id).toBeTruthy();
+  });
+});
+
+describe("wikiDeletedEntry", () => {
+  test("renders a wiki.deleted system entry with no link", () => {
+    const entry = wikiDeletedEntry("Project Plan", AT);
+    expect(entry).toMatchObject({
+      kind: "system",
+      type: "wiki.deleted",
+      message: "Deleted wiki page 'Project Plan'",
+      link: null,
+      subjectTitle: "Project Plan",
+      createdAt: AT,
+    });
+    expect(entry.id).toBeTruthy();
   });
 });
 
