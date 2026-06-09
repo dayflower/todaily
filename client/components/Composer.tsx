@@ -19,12 +19,21 @@ interface Props {
   onSend: (markdown: string) => void;
   /** Editor placeholder. Defaults to the activity-log note/task prompt. */
   placeholder?: string;
+  /**
+   * The configured send/newline key assignment (settings, SPEC §5.10): `true`
+   * (default) = plain Enter sends and Shift+Enter inserts a newline; `false` =
+   * the inverse (Enter newline, Shift+Enter sends). The ephemeral "Enter inserts
+   * a newline" toggle is only meaningful — and only shown — when this is `true`.
+   */
+  enterToSend?: boolean;
 }
 
 // The Slack-style composer pinned at the bottom of the activity-log pane (SPEC
-// §5.10). Enter sends, Shift+Enter inserts a newline; a toggle inverts that, and
-// sending resets the toggle to off (ephemeral). The send-time note-vs-task parse
-// lives in App — this component only collects Markdown and hands it over.
+// §5.10). The base send/newline assignment comes from settings (`enterToSend`):
+// Enter sends + Shift+Enter newline by default, or the inverse. When Enter sends,
+// an ephemeral per-draft toggle flips to "Enter inserts a newline" (Shift+Enter
+// sends) for multi-line input, and sending resets it to off. The send-time
+// note-vs-task parse lives in App — this component only collects Markdown.
 //
 // Enter handling rides the vendored editor's `onEnter` hook (PLAN-ACTIVITY D1):
 // it runs at CRITICAL priority, ahead of the list/markdown behaviors, so a plain
@@ -32,7 +41,7 @@ interface Props {
 // a 0ms debounce so the latest draft is in `draftRef` synchronously when Enter
 // fires.
 export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
-  { onSend, placeholder = "Write a note, or `- [ ] a task`…  (Enter to send)" },
+  { onSend, placeholder, enterToSend = true },
   ref,
 ) {
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -41,8 +50,13 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const draftRef = useRef("");
   // `true` while the draft has content — drives the Send button's enabled state.
   const [hasContent, setHasContent] = useState(false);
-  // Invert Enter/Shift+Enter for this draft only; reset to off on send.
+  // Ephemeral "Enter inserts a newline" toggle for this draft only (only used
+  // when `enterToSend`); reset to off on send.
   const [invert, setInvert] = useState(false);
+  // Does a plain (unshifted) Enter send? The base assignment from settings,
+  // flipped by the ephemeral toggle. When `enterToSend` is off the toggle is
+  // hidden, so this stays false (plain Enter inserts a newline, Shift+Enter sends).
+  const plainEnterSends = enterToSend && !invert;
   // Bumped to remount the editor empty after a send (the established
   // remount-to-clear pattern, SPEC §5.5).
   const [editorKey, setEditorKey] = useState(0);
@@ -77,20 +91,28 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     setEditorKey((k) => k + 1); // remount empty
   }, [onSend]);
 
-  // Runs at CRITICAL priority inside the editor (PLAN-ACTIVITY D1). In normal
-  // mode plain Enter sends and Shift+Enter inserts a newline; inverted mode
-  // swaps them. Returning `true` consumes the event (no default newline).
+  // Runs at CRITICAL priority inside the editor (PLAN-ACTIVITY D1). The send key
+  // is the one that does NOT match `plainEnterSends`'s "plain Enter" expectation:
+  // when plain Enter sends, Shift+Enter inserts a newline, and vice versa.
+  // Returning `true` consumes the event (no default newline).
   const onEnter = useCallback(
     (event: KeyboardEvent | null) => {
       const shift = event?.shiftKey ?? false;
-      const shouldSend = invert ? shift : !shift;
+      const shouldSend = shift ? !plainEnterSends : plainEnterSends;
       if (!shouldSend) return false; // let Lexical insert a newline
       event?.preventDefault();
       send();
       return true;
     },
-    [invert, send],
+    [plainEnterSends, send],
   );
+
+  // Default placeholder reflects which key sends, so the hint matches settings.
+  const resolvedPlaceholder =
+    placeholder ??
+    `Write a note, or \`- [ ] a task\`…  (${
+      enterToSend ? "Enter" : "Shift+Enter"
+    } to send)`;
 
   return (
     <div className="border-t border-slate-200 bg-white px-4 py-2">
@@ -101,20 +123,28 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           onChange={handleChange}
           onEnter={onEnter}
           onChangeDebounceMs={0}
-          placeholder={placeholder}
+          placeholder={resolvedPlaceholder}
           minHeight="2.5rem"
         />
       </div>
       <div className="mt-1.5 flex items-center justify-between text-xs text-slate-400">
-        <label className="flex cursor-pointer select-none items-center gap-1.5">
-          <input
-            type="checkbox"
-            checked={invert}
-            onChange={(e) => setInvert(e.target.checked)}
-            className="size-3 cursor-pointer accent-primary-500"
-          />
-          Enter inserts a newline
-        </label>
+        {/* The ephemeral toggle only makes sense when plain Enter sends — it
+            flips this draft to "Enter inserts a newline" for multi-line input.
+            With the inverse assignment, Enter already inserts newlines, so it's
+            hidden (an empty span keeps the Send button right-aligned). */}
+        {enterToSend ? (
+          <label className="flex cursor-pointer select-none items-center gap-1.5">
+            <input
+              type="checkbox"
+              checked={invert}
+              onChange={(e) => setInvert(e.target.checked)}
+              className="size-3 cursor-pointer accent-primary-500"
+            />
+            Enter inserts a newline
+          </label>
+        ) : (
+          <span />
+        )}
         <button
           type="button"
           onClick={send}

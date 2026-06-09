@@ -288,12 +288,18 @@ export class MemoryStore implements TodoClient {
     throw new Error("MemoryStore.restore: no vault in memory mode");
   }
 
-  // Settings (Phase 5.1) — no filesystem, so no configurable vault root.
+  // Settings (Phase 5.1) — no filesystem, so no configurable vault root, but the
+  // renderer-owned preferences (e.g. `enterToSend`) round-trip in memory.
+  private settings: AppSettings = { vaultRoot: null, enterToSend: true };
   async getSettings(): Promise<AppSettings> {
-    return { vaultRoot: null };
+    return { ...this.settings };
   }
   async setVaultRoot(): Promise<AppSettings> {
-    return { vaultRoot: null };
+    return { ...this.settings };
+  }
+  async updateSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
+    this.settings = { ...this.settings, ...patch, vaultRoot: null };
+    return { ...this.settings };
   }
 
   // Standalone Wiki pages (SPEC §6.7) — kept in memory (no vault), mirroring the

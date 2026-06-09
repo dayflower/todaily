@@ -15,6 +15,7 @@ import type {
   WikiPage,
 } from "../../client/domain/types";
 import type { TodaiilyBridge } from "../../client/store/ipcBridge";
+import type { AppSettings } from "../../client/store/types";
 
 // Subscribe to a main→renderer `send` channel, returning an unsubscribe fn so
 // React effects clean up without leaking listeners. The event payload is dropped
@@ -61,6 +62,8 @@ const bridge: TodaiilyBridge = {
   restore: (id: string) => ipcRenderer.invoke("todaily:restore", id),
   getSettings: () => ipcRenderer.invoke("todaily:get-settings"),
   setVaultRoot: () => ipcRenderer.invoke("todaily:set-vault-root"),
+  updateSettings: (patch: Partial<AppSettings>) =>
+    ipcRenderer.invoke("todaily:update-settings", patch),
   // Standalone Wiki pages (SPEC §6.7).
   getWiki: (name: string) => ipcRenderer.invoke("todaily:wiki-get", name),
   saveWiki: (page: WikiPage) => ipcRenderer.invoke("todaily:wiki-save", page),

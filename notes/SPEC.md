@@ -440,8 +440,9 @@ the shell itself is described in §5.10.
 
 - **Icon rail (`Rail`)** — a thin column (~56px), always present (loading,
   detail, and board states alike). App mark on top (`title="Todaily"`, click →
-  `#/`, home); a **Settings** button (folder picker for the vault root, §6.2)
-  and **End of day** on the bottom (§5.10 / §8) — End of day is the single
+  `#/`, home); a **Settings** button (a full-screen panel: the vault-root folder
+  picker, §6.2, plus the Composer **Enter/Shift+Enter** key assignment
+  `enterToSend`, §5.10) and **End of day** on the bottom (§5.10 / §8) — End of day is the single
   `todaily:end-of-day` pipeline: mirror today's items to per-item files, export
   the day's activity log to the daily Markdown file, mirror the day's meetings to
   `meeting/` files, archive all `done` items into the file tree, and clear that
@@ -643,9 +644,17 @@ comment pane, §5.11).
 #### Composer (bottom input)
 
 - A `MarkdownEditor` (§5.5) pinned at the bottom of the log pane.
-- **Send vs newline:** **Enter sends, Shift+Enter inserts a newline** by default.
-  A toggle inverts this (Shift+Enter sends, Enter newlines); **sending resets the
-  toggle back to off.**
+- **Send vs newline:** the base key assignment is a **setting** (`enterToSend`;
+  Settings screen, §5.1) — either **Enter sends, Shift+Enter inserts a newline**
+  (default) or the
+  inverse (**Shift+Enter sends, Enter newlines**). The composer's placeholder hint
+  names whichever key sends.
+- **Ephemeral newline toggle:** when the setting is *Enter sends*, the composer
+  shows a per-draft **"Enter inserts a newline"** toggle (so a multi-line message
+  needs no repeated Shift+Enter); flipping it on makes Shift+Enter send for that
+  draft, and **sending resets it back to off.** The toggle is **hidden** under the
+  inverse setting — there Enter already inserts newlines, so there is nothing to
+  flip.
 - The **global quick-capture hotkey** (§6.3 `todaily:focus-capture`) focuses this
   composer — it is now the single capture surface (replacing the toolbar
   quick-capture input).
@@ -871,6 +880,7 @@ The preload maps each `TodoStore` method to an `ipcRenderer.invoke` channel
 | `todaily:restore`      | `id`                | `Item`             |
 | `todaily:get-settings` | —                   | `AppSettings`      |
 | `todaily:set-vault-root`| —                  | `AppSettings`      |
+| `todaily:update-settings`| `Partial<AppSettings>` | `AppSettings`  |
 
 > The earlier `todaily:events` (per-item audit read) and `todaily:archive-done`
 > (batch archive) channels were **removed** (PLAN-FILE-STORAGE): the full-field
@@ -905,6 +915,9 @@ The preload maps each `TodoStore` method to an `ipcRenderer.invoke` channel
   into `items` (landing on `someday`), and pushes `todaily:store-changed`.
 - `todaily:set-vault-root` pops a folder picker and persists the choice to
   `settings.json`; the change takes effect on the next launch (first cut).
+- `todaily:update-settings` persists a partial patch of the renderer-owned
+  settings (e.g. `enterToSend`, §5.10) to `settings.json` and applies
+  **immediately** (no relaunch — unlike `vaultRoot`).
 - The note-vs-task parse (§5.10) runs in the **renderer** (it owns the Lexical
   editor and the Markdown), mapping a message to `appendLog` and/or `create`
   calls. Main stays pure storage.
@@ -1059,7 +1072,8 @@ electron/
     index.ts            # app lifecycle, window, single-instance lock; resolves
                         #   the vault root + boots service with it
     ipc.ts              # ipcMain.handle → service (incl. archived + settings)
-    settings.ts         #   settings.json (vaultRoot); folder picker channel
+    settings.ts         #   settings.json (vaultRoot + enterToSend); folder picker
+                        #   + generic update-settings channel
     store/
       service.ts        #   CRUD, curated system entries, reorder, single-level rule,
                         #   log CRUD + timeline, daily-note get/save (§3.9),

@@ -317,6 +317,9 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(false);
+  // The Composer send/newline key assignment (defaults to Enter-sends until the
+  // settings load on mount).
+  const enterToSend = settings?.enterToSend ?? true;
 
   // Remember the last list/kanban view so leaving the all-horizons board
   // returns to whichever board the user was last on.
@@ -457,6 +460,19 @@ export function App() {
       alive = false;
     };
   }, [wikiListVisible, notify]);
+
+  // Load settings once on mount so the Composer's send/newline assignment
+  // (`enterToSend`) is known before the Settings modal is ever opened. The
+  // modal-open effect below re-fetches to reflect external edits.
+  useEffect(() => {
+    let alive = true;
+    store.getSettings().then((s) => {
+      if (alive) setSettings(s);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Load settings when the modal opens (Phase 5.1). Re-fetched on each open so
   // the dialog reflects an externally edited `settings.json`.
@@ -761,6 +777,22 @@ export function App() {
         notify("Could not change the vault folder.", "error");
       });
   }, [notify]);
+
+  // Persist a renderer-owned settings patch (e.g. the Enter key assignment).
+  // Unlike the vault root this applies immediately, so we just store the merged
+  // result back into local state.
+  const updateSettings = useCallback(
+    (patch: Partial<AppSettings>) => {
+      store
+        .updateSettings(patch)
+        .then(setSettings)
+        .catch((err) => {
+          console.error("Todaily: update settings failed", err);
+          notify("Could not save the setting.", "error");
+        });
+    },
+    [notify],
+  );
 
   const changeSize = useCallback(
     (id: string, size: Size) => patch(id, { size }),
@@ -1400,6 +1432,7 @@ export function App() {
               loading={settingsLoading}
               onClose={() => setSettingsOpen(false)}
               onChangeVault={changeVault}
+              onUpdateSettings={updateSettings}
             />
           </div>
         ) : (
@@ -1554,6 +1587,7 @@ export function App() {
                     onEditLog={editNote}
                     onRemoveLog={removeNote}
                     emptyState={dayGreeting}
+                    enterToSend={enterToSend}
                     bottomHeight={bottomPaneResize.size}
                     onResizeBottom={bottomPaneResize.onPointerDown}
                     meetingsVisible={meetingsVisible}
@@ -1570,6 +1604,7 @@ export function App() {
                   onEditLog={editNote}
                   onRemoveLog={removeNote}
                   emptyState={dayGreeting}
+                  enterToSend={enterToSend}
                   boardMaximized={
                     (view !== "list" || archived) && !boardCollapsed
                   }

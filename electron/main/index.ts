@@ -127,6 +127,7 @@ if (!gotLock) {
     // the service is bound to it once at boot (a root change needs a relaunch).
     const settings = new SettingsStore(join(userData, "settings.json"), {
       vaultRoot: join(userData, "vault"),
+      enterToSend: true,
     });
     const { vaultRoot } = await settings.load();
     const vault = new Vault(vaultRoot ?? join(userData, "vault"));

@@ -9,6 +9,8 @@ interface Props {
   onClose: () => void;
   /** Pop the OS folder picker and persist the chosen vault root. */
   onChangeVault: () => void;
+  /** Persist a renderer-owned settings patch (applies immediately). */
+  onUpdateSettings: (patch: Partial<AppSettings>) => void;
 }
 
 // Full-screen settings (PLAN-FILE-STORAGE Phase 5.1). Replaces the old
@@ -22,8 +24,10 @@ export function SettingsScreen({
   loading,
   onClose,
   onChangeVault,
+  onUpdateSettings,
 }: Props) {
   const vaultRoot = settings?.vaultRoot ?? null;
+  const enterToSend = settings?.enterToSend ?? true;
 
   // Close on Escape — the screen behaves like a modal that took over.
   useEffect(() => {
@@ -54,43 +58,91 @@ export function SettingsScreen({
           {loading ? (
             <div className="text-sm text-slate-400">Loading…</div>
           ) : (
-            <section className="space-y-3">
-              <div>
-                <h2 className="text-sm font-semibold text-slate-700">
-                  Vault folder
-                </h2>
-                <p className="mt-1 text-sm text-slate-500">
-                  The root directory for the Markdown file tree (tasks, daily
-                  logs, and wiki pages).
-                </p>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <div className="min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-                  {vaultRoot ? (
-                    <span className="block truncate font-mono text-slate-700">
-                      {vaultRoot}
-                    </span>
-                  ) : (
-                    <span className="text-slate-400">
-                      Not set (using default)
-                    </span>
-                  )}
+            <div className="space-y-8">
+              <section className="space-y-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-700">
+                    Vault folder
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    The root directory for the Markdown file tree (tasks, daily
+                    logs, and wiki pages).
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={onChangeVault}
-                  className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  <FolderOpen size={16} /> Change…
-                </button>
-              </div>
 
-              <p className="text-xs text-slate-400">
-                Changing the folder does not move existing files and takes
-                effect after a restart.
-              </p>
-            </section>
+                <div className="flex items-center gap-3">
+                  <div className="min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+                    {vaultRoot ? (
+                      <span className="block truncate font-mono text-slate-700">
+                        {vaultRoot}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">
+                        Not set (using default)
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onChangeVault}
+                    className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <FolderOpen size={16} /> Change…
+                  </button>
+                </div>
+
+                <p className="text-xs text-slate-400">
+                  Changing the folder does not move existing files and takes
+                  effect after a restart.
+                </p>
+              </section>
+
+              <section className="space-y-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-700">
+                    Composer keys
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    How Enter and Shift+Enter behave in the activity-log
+                    composer.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  {[
+                    {
+                      value: true,
+                      title: "Enter sends, Shift+Enter inserts a newline",
+                    },
+                    {
+                      value: false,
+                      title: "Enter inserts a newline, Shift+Enter sends",
+                    },
+                  ].map((opt) => (
+                    <label
+                      key={String(opt.value)}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-primary-400 has-[:checked]:bg-primary-50"
+                    >
+                      <input
+                        type="radio"
+                        name="enterToSend"
+                        checked={enterToSend === opt.value}
+                        onChange={() =>
+                          onUpdateSettings({ enterToSend: opt.value })
+                        }
+                        className="size-4 cursor-pointer accent-primary-600"
+                      />
+                      <span className="text-slate-700">{opt.title}</span>
+                    </label>
+                  ))}
+                </div>
+
+                <p className="text-xs text-slate-400">
+                  With “Enter sends”, the composer shows a per-message toggle to
+                  temporarily insert newlines with Enter.
+                </p>
+              </section>
+            </div>
           )}
         </div>
       </div>

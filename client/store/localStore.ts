@@ -53,10 +53,13 @@ export class LocalStore implements TodoClient {
     return Promise.reject(new Error(SPEC_OUT));
   }
   getSettings(): Promise<AppSettings> {
-    return Promise.resolve({ vaultRoot: null });
+    return Promise.resolve({ vaultRoot: null, enterToSend: true });
   }
   setVaultRoot(): Promise<AppSettings> {
-    return Promise.resolve({ vaultRoot: null });
+    return Promise.resolve({ vaultRoot: null, enterToSend: true });
+  }
+  updateSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
+    return Promise.resolve({ vaultRoot: null, enterToSend: true, ...patch });
   }
   // Standalone Wiki pages (SPEC §6.7) — spec'd out with the rest of the demo.
   getWiki(_name: string): Promise<WikiPage | null> {

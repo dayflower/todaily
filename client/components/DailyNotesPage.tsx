@@ -26,6 +26,8 @@ interface Props {
   onRemoveLog: (id: string) => void;
   /** Forwarded to the embedded ActivityLog's empty state (PLAN-WORKDAY §6). */
   emptyState?: ReactNode;
+  /** Composer send/newline key assignment (settings, SPEC §5.10). */
+  enterToSend?: boolean;
   /** Height (px) of the bottom activity pane, set by the draggable boundary. */
   bottomHeight: number;
   /** Begins a bottom-pane drag (from `useDragResize`). */
@@ -64,6 +66,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       onEditLog,
       onRemoveLog,
       emptyState,
+      enterToSend,
       bottomHeight,
       onResizeBottom,
       meetingsVisible,
@@ -130,6 +133,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
             onEditLog={onEditLog}
             onRemoveLog={onRemoveLog}
             emptyState={emptyState}
+            enterToSend={enterToSend}
           />
         </section>
       </div>

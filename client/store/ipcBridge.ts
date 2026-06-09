@@ -57,6 +57,7 @@ export interface TodaiilyBridge {
   // Settings (PLAN-FILE-STORAGE Phase 5.1).
   getSettings(): Promise<AppSettings>;
   setVaultRoot(): Promise<AppSettings>;
+  updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
 
   // Standalone Wiki pages (SPEC §6.7).
   getWiki(name: string): Promise<WikiPage | null>;

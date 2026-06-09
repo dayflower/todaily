@@ -17,6 +17,7 @@ import type {
   NewItem,
   WikiPage,
 } from "../../client/domain/types";
+import type { AppSettings } from "../../client/store/types";
 import { notify } from "./integrations/notifications";
 import type { SettingsStore } from "./settings";
 import type { TodoService } from "./store/service";
@@ -170,6 +171,10 @@ export function registerIpc(
     if (!root) return settings.load();
     return settings.setVaultRoot(root);
   });
+  // Renderer-owned preference patch (e.g. `enterToSend`); applies immediately.
+  ipcMain.handle("todaily:update-settings", (_e, patch: Partial<AppSettings>) =>
+    settings.update(patch),
+  );
 
   // --- Standalone Wiki pages, backed by the file tree (SPEC §6.7) ---------
   // Thin pass-throughs; the service reads/writes `wiki/<slug>.md` (no data.json

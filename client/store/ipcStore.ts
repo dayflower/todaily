@@ -125,6 +125,9 @@ export class IpcStore implements TodoClient {
   setVaultRoot(): Promise<AppSettings> {
     return bridge().setVaultRoot();
   }
+  updateSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
+    return bridge().updateSettings(patch);
+  }
   // Standalone Wiki pages (SPEC §6.7).
   getWiki(name: string): Promise<WikiPage | null> {
     return bridge().getWiki(name);

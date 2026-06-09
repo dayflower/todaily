@@ -35,6 +35,8 @@ interface Props {
    * WORKDAY §6) when the session is fresh or just after EOD.
    */
   emptyState?: ReactNode;
+  /** Composer send/newline key assignment (settings, SPEC §5.10). */
+  enterToSend?: boolean;
 }
 
 // The activity-log pane (SPEC §3.7 / §5.10): a flat, chronological timeline
@@ -56,6 +58,7 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
       board,
       boardMaximized,
       emptyState,
+      enterToSend,
     },
     composerRef,
   ) {
@@ -158,7 +161,7 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
             </div>
           </>
         )}
-        <Composer ref={composerRef} onSend={onSend} />
+        <Composer ref={composerRef} onSend={onSend} enterToSend={enterToSend} />
       </section>
     );
   },

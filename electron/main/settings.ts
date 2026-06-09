@@ -33,7 +33,14 @@ export class SettingsStore {
 
   // Persist a new vault root, returning the updated settings.
   async setVaultRoot(root: string): Promise<AppSettings> {
-    const next: AppSettings = { ...(await this.load()), vaultRoot: root };
+    return this.update({ vaultRoot: root });
+  }
+
+  // Persist a partial patch over the current settings, returning the merged
+  // result. The generic writer behind the renderer-owned preferences (e.g.
+  // `enterToSend`); `setVaultRoot` is just a typed shorthand for it.
+  async update(patch: Partial<AppSettings>): Promise<AppSettings> {
+    const next: AppSettings = { ...(await this.load()), ...patch };
     await atomicWrite(this.path, JSON.stringify(next, null, 2));
     return next;
   }

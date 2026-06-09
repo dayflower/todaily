@@ -102,8 +102,14 @@ export interface WikiRef {
 // `vaultRoot` is the Markdown file tree's root directory. Changing it does NOT
 // move existing files and takes effect on the next launch (documented first-cut
 // limitation). `null` in modes without a filesystem (memory / `local`).
+//
+// `enterToSend` picks the Composer's send/newline key assignment (SPEC §5.10):
+// `true` (default) = Enter sends, Shift+Enter inserts a newline; `false` = the
+// inverse. Unlike `vaultRoot` this applies immediately (it's a renderer UI
+// preference, just persisted alongside the rest).
 export interface AppSettings {
   vaultRoot: string | null;
+  enterToSend: boolean;
 }
 
 // Summary returned by the end-of-day daily-log export (SPEC §3.7 / §5.10).
@@ -165,10 +171,13 @@ export interface TodoClient extends TodoStore {
 
   // Settings (PLAN-FILE-STORAGE Phase 5.1). `getSettings` reads the persisted
   // settings; `setVaultRoot` pops a folder picker (main) and persists the chosen
-  // root, returning the updated settings. In modes without a filesystem both
-  // resolve to `{ vaultRoot: null }`.
+  // root, returning the updated settings. `updateSettings` persists a partial
+  // patch of the renderer-owned fields (e.g. `enterToSend`) and returns the
+  // merged settings. In modes without a filesystem these resolve to the
+  // in-memory defaults.
   getSettings(): Promise<AppSettings>;
   setVaultRoot(): Promise<AppSettings>;
+  updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
 
   // Standalone Wiki pages (SPEC §6.7). Addressed by `name` (the `[[Name]]`
   // wikilink target) and backed by `wiki/<slug>.md` in the vault. `getWiki`
