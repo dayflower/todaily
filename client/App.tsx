@@ -1369,6 +1369,7 @@ export function App() {
           onSettings={openSettings}
           mode={mode}
           onMode={setMode}
+          onNewWiki={newWikiPage}
         />
         {settingsOpen ? (
           // Full-screen settings (Phase 5.1): spans everything right of the rail

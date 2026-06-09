@@ -224,6 +224,10 @@ export function WikiPage({
             key={`wiki-${name}`}
             value={page?.body ?? ""}
             onChange={onChangeBody}
+            // A brand-new page (no file yet — e.g. the rail/list "new scratch
+            // page" quick-create) opens with the cursor in the body, ready to
+            // type. Opening an existing page (page !== null) does not steal focus.
+            autoFocus={page === null}
             placeholder="Write…"
             minHeight="12rem"
             bordered={false}

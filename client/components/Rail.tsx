@@ -2,6 +2,7 @@ import {
   Library,
   ListChecks,
   NotebookPen,
+  Plus,
   Settings,
   Sun,
   Sunset,
@@ -23,13 +24,24 @@ interface Props {
    */
   mode: MainMode;
   onMode: (mode: MainMode) => void;
+  /**
+   * Create a fresh scratch wiki page (the date+time-named quick-capture page),
+   * revealed by hovering the Wiki toggle. Navigates straight into the new page.
+   */
+  onNewWiki: () => void;
 }
 
 // The thin left icon rail (SPEC §5.10): always present — including loading and
 // detail routes. App mark on top (static brand, not a control); a Todo/Notes/Wiki
 // view toggle in the middle; settings + End of day on the bottom. Icons are
 // placeholders; no text labels — icon + tooltip only.
-export function Rail({ onEndOfDay, onSettings, mode, onMode }: Props) {
+export function Rail({
+  onEndOfDay,
+  onSettings,
+  mode,
+  onMode,
+  onNewWiki,
+}: Props) {
   return (
     <nav className="relative z-30 flex w-14 shrink-0 flex-col items-center justify-between border-r border-slate-200 bg-slate-100 py-3">
       {/* Top cluster: the brand mark with the mode toggle pinned directly below
@@ -85,21 +97,42 @@ export function Rail({ onEndOfDay, onSettings, mode, onMode }: Props) {
           >
             <NotebookPen size={20} />
           </button>
-          <button
-            type="button"
-            onClick={() => onMode("wiki")}
-            aria-label="Wiki"
-            title="Wiki"
-            aria-pressed={mode === "wiki"}
-            className={[
-              "grid size-9 cursor-pointer place-items-center rounded-lg",
-              mode === "wiki"
-                ? "bg-primary-100 text-primary-700"
-                : "text-slate-500 hover:bg-slate-200",
-            ].join(" ")}
-          >
-            <Library size={20} />
-          </button>
+          {/* Wiki toggle with a hover-reveal quick-create (mirrors the brand
+              badge's slide-out): the slot holds a size-9 box, but the inner panel
+              is absolutely positioned and grows rightward on hover to expose a
+              "+" that mints a fresh scratch page. Nested buttons aren't allowed,
+              so the toggle and the "+" are siblings inside the expanding panel
+              rather than one button containing another. */}
+          <div className="group/wiki relative size-9">
+            <div
+              className={[
+                "absolute top-0 left-0 z-50 flex h-9 w-9 items-center overflow-hidden rounded-lg transition-all duration-300 ease-out group-hover/wiki:w-[4.5rem]",
+                mode === "wiki"
+                  ? "bg-primary-100 text-primary-700 group-hover/wiki:shadow-lg"
+                  : "text-slate-500 group-hover/wiki:bg-slate-200 group-hover/wiki:shadow-lg",
+              ].join(" ")}
+            >
+              <button
+                type="button"
+                onClick={() => onMode("wiki")}
+                aria-label="Wiki"
+                title="Wiki"
+                aria-pressed={mode === "wiki"}
+                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg"
+              >
+                <Library size={20} />
+              </button>
+              <button
+                type="button"
+                onClick={onNewWiki}
+                aria-label="New wiki page"
+                title="New scratch wiki page"
+                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-500 hover:text-primary-700"
+              >
+                <Plus size={18} />
+              </button>
+            </div>
+          </div>
         </div>
       </div>
       <div className="flex flex-col items-center gap-1">

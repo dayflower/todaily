@@ -1,3 +1,4 @@
+import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 import { useMemo } from "react";
 import {
   WIKILINK_TRANSFORMER,
@@ -113,6 +114,12 @@ interface Props {
    * clickable in every editor without extra wiring.
    */
   onWikiLinkClick?: (name: string) => void;
+  /**
+   * Focus the editor on mount. The Wiki view sets this for a brand-new page so
+   * the cursor lands in the body ready to type (the editor remounts per page via
+   * its `key`, so this fires once per page open, not on every keystroke).
+   */
+  autoFocus?: boolean;
 }
 
 // Thin adapter over the vendored etude-lexical-markdown editor
@@ -135,6 +142,7 @@ export function MarkdownEditor({
   bordered = true,
   textClassName = "text-sm text-slate-700",
   onWikiLinkClick = navigateToWiki,
+  autoFocus = false,
 }: Props) {
   const contentEditableProps = useMemo(
     () => ({
@@ -146,9 +154,14 @@ export function MarkdownEditor({
     [minHeight, maxHeight],
   );
 
-  const wikiLinkPlugin = useMemo(
-    () => <WikiLinkPlugin onWikiLinkClick={onWikiLinkClick} />,
-    [onWikiLinkClick],
+  const extraPlugins = useMemo(
+    () => (
+      <>
+        <WikiLinkPlugin onWikiLinkClick={onWikiLinkClick} />
+        {autoFocus && <AutoFocusPlugin />}
+      </>
+    ),
+    [onWikiLinkClick, autoFocus],
   );
 
   return (
@@ -172,7 +185,7 @@ export function MarkdownEditor({
         onChangeDebounceMs={onChangeDebounceMs}
         extraNodes={WIKILINK_NODES}
         extraTransformers={WIKILINK_TRANSFORMERS}
-        extraPlugins={wikiLinkPlugin}
+        extraPlugins={extraPlugins}
         // Keep blank lines verbatim across the Markdown round-trip so
         // "a\n\n\n\nb" survives a save → reload cycle instead of collapsing to
         // a single paragraph break (Lexical drops empty paragraphs by default).
