@@ -148,19 +148,14 @@ export function SubItemList({ items }: { items: Item[] }) {
 }
 
 // Detail preview shown in the description hover popover. Only the first line is
-// surfaced — any further lines collapse to an ellipsis, nudging the user to keep
-// detail short and move long content to the full detail page.
+// surfaced — any further lines collapse to a trailing ellipsis, nudging the user
+// to keep detail short and move long content to the full detail page.
 export function DetailPreview({ text }: { text: string }) {
   const { firstLine, hasMore } = detailFirstLine(text);
   return (
     <div className="max-h-48 overflow-hidden whitespace-pre-wrap">
       {firstLine}
-      {hasMore && (
-        <>
-          {"\n"}
-          <span className="text-slate-400">…</span>
-        </>
-      )}
+      {hasMore && <span className="text-slate-400"> …</span>}
     </div>
   );
 }

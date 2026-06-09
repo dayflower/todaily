@@ -169,10 +169,7 @@ export function ListView({
                             <p className="ml-[5.5rem] mr-2 mb-1 whitespace-pre-wrap rounded bg-slate-50 px-3 py-2 text-xs text-slate-500">
                               {firstLine}
                               {hasMore && (
-                                <>
-                                  {"\n"}
-                                  <span className="text-slate-400">…</span>
-                                </>
+                                <span className="text-slate-400"> …</span>
                               )}
                             </p>
                           );
