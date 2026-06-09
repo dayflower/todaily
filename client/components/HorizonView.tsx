@@ -43,6 +43,9 @@ interface Handlers {
 
 interface Props extends Handlers {
   items: Item[];
+  // childId → parent item, for a subtask row's breadcrumb (only relevant when
+  // the board includes subtasks; the parent may sit in another column).
+  parentById: Map<string, Item>;
   subStats: Map<string, SubStat>;
   subItems: Map<string, Item[]>;
   // Move a row to `toHorizon`, positioned before `beforeId` (or after `afterId`
@@ -68,11 +71,13 @@ function SortableRow({
   item,
   subStats,
   subItems,
+  parentCrumb,
   handlers,
 }: {
   item: Item;
   subStats?: SubStat;
   subItems?: Item[];
+  parentCrumb?: { id: string; title: string } | null;
   handlers: Handlers;
 }) {
   const {
@@ -88,6 +93,7 @@ function SortableRow({
       item={item}
       subStats={subStats}
       subItems={subItems}
+      parentCrumb={parentCrumb}
       drag={{
         setNodeRef,
         attributes,
@@ -104,6 +110,7 @@ function Column({
   horizon,
   ids,
   byId,
+  parentById,
   subStats,
   subItems,
   handlers,
@@ -111,6 +118,7 @@ function Column({
   horizon: ActiveHorizon;
   ids: string[];
   byId: Map<string, Item>;
+  parentById: Map<string, Item>;
   subStats: Map<string, SubStat>;
   subItems: Map<string, Item[]>;
   handlers: Handlers;
@@ -136,15 +144,20 @@ function Column({
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
           {ids.map((id) => {
             const item = byId.get(id);
-            return item ? (
+            if (!item) return null;
+            const parent = parentById.get(id);
+            return (
               <SortableRow
                 key={id}
                 item={item}
                 subStats={subStats.get(id)}
                 subItems={subItems.get(id)}
+                parentCrumb={
+                  parent ? { id: parent.id, title: parent.title } : null
+                }
                 handlers={handlers}
               />
-            ) : null;
+            );
           })}
         </SortableContext>
         {ids.length === 0 && (
@@ -157,6 +170,7 @@ function Column({
 
 export function HorizonView({
   items,
+  parentById,
   subStats,
   subItems,
   onMoveHorizon,
@@ -257,6 +271,7 @@ export function HorizonView({
               horizon={horizon}
               ids={cols[horizon]}
               byId={byId}
+              parentById={parentById}
               subStats={subStats}
               subItems={subItems}
               handlers={handlers}

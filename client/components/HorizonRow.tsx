@@ -2,7 +2,13 @@ import type {
   DraggableAttributes,
   DraggableSyntheticListeners,
 } from "@dnd-kit/core";
-import { AlignLeft, Check, Hash, ListChecks } from "lucide-react";
+import {
+  AlignLeft,
+  Check,
+  CornerDownRight,
+  Hash,
+  ListChecks,
+} from "lucide-react";
 import type { CSSProperties } from "react";
 import type { SubStat } from "../domain/selectors";
 import type { Item, Size, Status } from "../domain/types";
@@ -30,6 +36,9 @@ interface Props {
   subStats?: SubStat;
   subItems?: Item[];
   drag?: RowDragProps;
+  // Parent context for a subtask row — a breadcrumb back to its project, shown
+  // when the horizon board includes subtasks (SPEC §3.4). `null`/absent = none.
+  parentCrumb?: { id: string; title: string } | null;
 }
 
 // A compact list-style row for the horizon board. The whole row is the drag
@@ -46,6 +55,7 @@ export function HorizonRow({
   subStats,
   subItems,
   drag,
+  parentCrumb,
 }: Props) {
   const done = item.status === "done";
   const waitingDays =
@@ -107,6 +117,21 @@ export function HorizonRow({
         onChange={(s) => onChangeStatus(item.id, s)}
         dotOnly
       />
+
+      {parentCrumb && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen(parentCrumb.id);
+          }}
+          title={`In ${parentCrumb.title}`}
+          className="flex max-w-[8rem] shrink-0 items-center gap-0.5 truncate text-[11px] text-slate-400 hover:text-slate-600 hover:underline"
+        >
+          <CornerDownRight size={11} className="shrink-0" />
+          <span className="truncate">{parentCrumb.title}</span>
+        </button>
+      )}
 
       <span
         {...titleHover.triggerProps}

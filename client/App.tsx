@@ -23,6 +23,7 @@ import { WikiPage } from "./components/WikiPage";
 import { parseMessage } from "./domain/parseMessage";
 import {
   applyFilters,
+  boardTree,
   byHorizon,
   childMap,
   childStats,
@@ -319,6 +320,10 @@ export function App() {
 
   const [view, setView] = useState<View>("list");
   const [horizon, setHorizon] = useState<Horizon>("today");
+  // Whether the all-horizons board also shows subtasks (each in its own horizon
+  // column, with a breadcrumb back to its project). Off by default — the board
+  // stays a top-level planning overview unless the user opts in (SPEC §3.4).
+  const [showHorizonSubtasks, setShowHorizonSubtasks] = useState(false);
   const [filters, setFilters] = useState<Filters>({
     starredOnly: false,
   });
@@ -1368,18 +1373,45 @@ export function App() {
       view === "horizon"
         ? applyFilters(
             // The all-horizons board spans active horizons only — archived
-            // items live in their own view, never on a board.
-            items.filter((it) => !it.parentId && it.horizon !== "archived"),
+            // items live in their own view, never on a board. Subtasks are
+            // top-level-equivalent rows here only when the user opts in.
+            items.filter(
+              (it) =>
+                it.horizon !== "archived" &&
+                (showHorizonSubtasks || !it.parentId),
+            ),
             filters,
           )
         : applyFilters(byHorizon(items, horizon), filters),
-    [items, horizon, filters, view],
+    [items, horizon, filters, view, showHorizonSubtasks],
+  );
+
+  // List view rows (SPEC §3.4): top-level items carrying ALL children, plus
+  // detached rows for cross-horizon subtasks (a Today subtask of a Someday
+  // project shows on the Today tab with a breadcrumb). `byHorizon` alone would
+  // float those as bare orphans.
+  const boardNodes = useMemo(
+    () => boardTree(applyFilters(items, filters), horizon),
+    [items, filters, horizon],
   );
 
   // Sub-todo counts (badge) and the children themselves (hover popover), both
   // from the full item set so filters don't skew them.
   const subStats = useMemo(() => childStats(items), [items]);
   const subItems = useMemo(() => childMap(items), [items]);
+
+  // childId → parent item, for the Kanban child-card breadcrumb (the parent may
+  // live on another horizon, so it isn't in the column's own item set).
+  const parentById = useMemo(() => {
+    const byId = new Map(items.map((it) => [it.id, it]));
+    const m = new Map<string, Item>();
+    for (const it of items) {
+      if (!it.parentId) continue;
+      const parent = byId.get(it.parentId);
+      if (parent) m.set(it.id, parent);
+    }
+    return m;
+  }, [items]);
 
   // One-line board summary shown on the collapse handle (SPEC §5.10), scoped to
   // the currently selected lens: `{Horizon} ({done}/{all})` for a horizon board,
@@ -1461,7 +1493,7 @@ export function App() {
       />
     ) : view === "list" ? (
       <ListView
-        items={boardItems}
+        nodes={boardNodes}
         expanded={expanded}
         subStats={subStats}
         subItems={subItems}
@@ -1479,6 +1511,7 @@ export function App() {
     ) : view === "kanban" ? (
       <KanbanView
         items={boardItems}
+        parentById={parentById}
         subStats={subStats}
         subItems={subItems}
         onOpen={openDetail}
@@ -1490,6 +1523,7 @@ export function App() {
     ) : (
       <HorizonView
         items={boardItems}
+        parentById={parentById}
         subStats={subStats}
         subItems={subItems}
         onOpen={openDetail}
@@ -1785,6 +1819,10 @@ export function App() {
                       onHorizon={selectHorizon}
                       view={view}
                       onView={changeView}
+                      showHorizonSubtasks={showHorizonSubtasks}
+                      onToggleHorizonSubtasks={() =>
+                        setShowHorizonSubtasks((s) => !s)
+                      }
                       filters={filters}
                       onFilters={setFilters}
                       archived={archived}

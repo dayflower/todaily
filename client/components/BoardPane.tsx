@@ -1,4 +1,4 @@
-import { Archive, ChevronDown, ChevronRight } from "lucide-react";
+import { Archive, ChevronDown, ChevronRight, ListTree } from "lucide-react";
 import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
 import type { Filters } from "../domain/selectors";
 import {
@@ -31,6 +31,9 @@ interface Props {
   onHorizon: (h: Horizon) => void;
   view: View;
   onView: (v: View) => void;
+  /** Whether the all-horizons board also lists subtasks (Horizon view only). */
+  showHorizonSubtasks: boolean;
+  onToggleHorizonSubtasks: () => void;
   filters: Filters;
   onFilters: (f: Filters) => void;
   /** Whether the read-only Archived view is active. */
@@ -75,6 +78,8 @@ export function BoardPane({
   onHorizon,
   view,
   onView,
+  showHorizonSubtasks,
+  onToggleHorizonSubtasks,
   filters,
   onFilters,
   archived,
@@ -204,6 +209,28 @@ export function BoardPane({
                 </button>
               ))}
             </div>
+
+            {/* subtasks toggle — only meaningful on the all-horizons board,
+                where it adds each subtask to its own horizon column (with a
+                breadcrumb back to its project). Disabled otherwise. */}
+            <button
+              type="button"
+              disabled={view !== "horizon" || archived}
+              onClick={onToggleHorizonSubtasks}
+              aria-pressed={showHorizonSubtasks}
+              title="Show subtasks on the horizon board"
+              className={[
+                "flex items-center gap-1 rounded-lg border px-3 py-1 text-sm",
+                view === "horizon" && !archived
+                  ? showHorizonSubtasks
+                    ? "border-primary-600 bg-white text-primary-700"
+                    : "border-transparent text-slate-500 hover:bg-slate-100"
+                  : "cursor-not-allowed border-transparent text-slate-400 opacity-50",
+              ].join(" ")}
+            >
+              <ListTree size={14} />
+              Subtasks
+            </button>
 
             <div className="ml-auto flex items-center gap-2">
               {/* Archived view — a selection peer of the horizon tabs (not a

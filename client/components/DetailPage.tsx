@@ -422,6 +422,9 @@ export function DetailPage({
                   expandable={false}
                   expanded={false}
                   onToggleExpand={() => {}}
+                  // Flag a subitem scheduled on a different horizon than its
+                  // parent (SPEC §3.4), matching the board's nested-child pill.
+                  showHorizonPill={c.horizon !== item.horizon}
                   onOpen={onOpen}
                   onRename={onRename}
                   onToggleDone={onToggleDone}

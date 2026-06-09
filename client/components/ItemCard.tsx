@@ -2,7 +2,7 @@ import type {
   DraggableAttributes,
   DraggableSyntheticListeners,
 } from "@dnd-kit/core";
-import { AlignLeft, ListChecks } from "lucide-react";
+import { AlignLeft, CornerDownRight, ListChecks } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { SubStat } from "../domain/selectors";
 import type { Item, Size, Status } from "../domain/types";
@@ -30,6 +30,9 @@ interface Props {
   subStats?: SubStat;
   subItems?: Item[];
   drag?: CardDragProps;
+  // Parent context for a subtask card — a breadcrumb back to its project, since
+  // the Kanban is flat and the parent may live on another horizon (SPEC §3.4).
+  parentCrumb?: { id: string; title: string } | null;
 }
 
 export function ItemCard({
@@ -41,6 +44,7 @@ export function ItemCard({
   subStats,
   subItems,
   drag,
+  parentCrumb,
 }: Props) {
   const done = item.status === "done";
   const waitingDays =
@@ -67,6 +71,20 @@ export function ItemCard({
         drag?.isDragging ? "opacity-50" : "",
       ].join(" ")}
     >
+      {parentCrumb && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen(parentCrumb.id);
+          }}
+          title={`In ${parentCrumb.title}`}
+          className="mb-1 flex max-w-full items-center gap-0.5 truncate text-[11px] text-slate-400 hover:text-slate-600 hover:underline"
+        >
+          <CornerDownRight size={11} className="shrink-0" />
+          <span className="truncate">{parentCrumb.title}</span>
+        </button>
+      )}
       <div className="flex items-start gap-2">
         <StarButton on={item.starred} onToggle={() => onToggleStar(item.id)} />
         <span

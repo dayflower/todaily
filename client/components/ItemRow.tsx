@@ -10,6 +10,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  CornerDownRight,
   GripVertical,
   ListChecks,
   Trash2,
@@ -59,6 +60,13 @@ interface Props {
   subStats?: SubStat;
   subItems?: Item[];
   drag?: DragProps;
+  // Show the item's own horizon as an inline pill — set on a nested child whose
+  // horizon differs from its parent's, so a Today subtask stands out under a
+  // Someday project (SPEC §3.4).
+  showHorizonPill?: boolean;
+  // Parent context for a cross-horizon child shown on its own horizon tab (or a
+  // Kanban child card): a breadcrumb back to the project. `null`/absent = none.
+  parentCrumb?: { id: string; title: string } | null;
 }
 
 export function ItemRow({
@@ -79,6 +87,8 @@ export function ItemRow({
   subStats,
   subItems,
   drag,
+  showHorizonPill,
+  parentCrumb,
 }: Props) {
   const done = item.status === "done";
   const waitingDays =
@@ -166,6 +176,19 @@ export function ItemRow({
         onChange={(s) => onChangeStatus(item.id, s)}
       />
 
+      {/* parent breadcrumb — a cross-horizon child keeps its project context */}
+      {parentCrumb && (
+        <button
+          type="button"
+          onClick={() => onOpen(parentCrumb.id)}
+          title={`In ${parentCrumb.title}`}
+          className="flex max-w-[10rem] shrink-0 items-center gap-0.5 truncate text-xs text-slate-400 hover:text-slate-600 hover:underline"
+        >
+          <CornerDownRight size={12} className="shrink-0" />
+          <span className="truncate">{parentCrumb.title}</span>
+        </button>
+      )}
+
       {/* title — click to rename in place */}
       {editing ? (
         <input
@@ -223,6 +246,11 @@ export function ItemRow({
           </span>
         )}
         <TagChips tags={item.tags} />
+        {showHorizonPill && item.horizon !== "archived" && (
+          <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-500">
+            {HORIZON_LABEL[item.horizon]}
+          </span>
+        )}
         <SizePill size={item.size} onChange={(s) => onChangeSize(item.id, s)} />
         {/* age doubles as a link to the full detail page */}
         <button

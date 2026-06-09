@@ -31,22 +31,44 @@ export function childMap(items: Item[]): Map<string, Item[]> {
   return map;
 }
 
-export interface TreeNode {
+export interface BoardNode {
   item: Item;
+  // A top-level node carries ALL its children (any horizon), so a Someday
+  // project still lists its Today subtask under it. A detached cross-horizon
+  // child node carries none.
   children: Item[];
+  // Set only on a detached child node — the parent (living on another horizon),
+  // for a breadcrumb back to the project. `null` for top-level nodes.
+  parent: Item | null;
 }
 
-// Top-level items in array order, each carrying its children. Children whose
-// parent was filtered out are surfaced as their own top-level node.
-export function listTree(items: Item[]): TreeNode[] {
+// Rows for a List horizon tab (SPEC §3.4). A top-level item shows on its own
+// horizon, carrying ALL its children regardless of the children's horizon (the
+// renderer tags a child whose horizon differs with a horizon pill). A child
+// whose own horizon is this tab but whose parent lives elsewhere shows as its
+// own row, tagged with `parent` for a breadcrumb back to the project — so a
+// Someday project's Today subtask appears on the Today tab without losing its
+// context, instead of floating as a bare orphan.
+export function boardTree(items: Item[], horizon: Horizon): BoardNode[] {
   const children = childMap(items);
-  const top = new Set(items.filter((it) => !it.parentId).map((it) => it.id));
-  const nodes: TreeNode[] = [];
+  const byId = new Map(items.map((it) => [it.id, it]));
+  const nodes: BoardNode[] = [];
   for (const it of items) {
     if (!it.parentId) {
-      nodes.push({ item: it, children: children.get(it.id) ?? [] });
-    } else if (!top.has(it.parentId)) {
-      nodes.push({ item: it, children: [] });
+      if (it.horizon === horizon) {
+        nodes.push({
+          item: it,
+          children: children.get(it.id) ?? [],
+          parent: null,
+        });
+      }
+    } else if (it.horizon === horizon) {
+      const parent = byId.get(it.parentId) ?? null;
+      // Skip when the parent is on this same tab — the child already shows
+      // nested under it there.
+      if (!parent || parent.horizon !== horizon) {
+        nodes.push({ item: it, children: [], parent });
+      }
     }
   }
   return nodes;

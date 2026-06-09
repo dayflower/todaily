@@ -11,7 +11,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { listTree, type SubStat } from "../domain/selectors";
+import type { BoardNode, SubStat } from "../domain/selectors";
 import type { Horizon, Item, Size, Status } from "../domain/types";
 import { detailFirstLine } from "../lib/visuals";
 import { ItemRow } from "./ItemRow";
@@ -30,7 +30,7 @@ interface RowHandlers {
 }
 
 interface Props extends RowHandlers {
-  items: Item[];
+  nodes: BoardNode[];
   expanded: Set<string>;
   subStats: Map<string, SubStat>;
   subItems: Map<string, Item[]>;
@@ -89,7 +89,7 @@ function SortableRow({
 }
 
 export function ListView({
-  items,
+  nodes,
   expanded,
   subStats,
   subItems,
@@ -97,7 +97,10 @@ export function ListView({
   onReorder,
   ...handlers
 }: Props) {
-  const tree = listTree(items);
+  // Only top-level rows reorder; detached cross-horizon child rows are static.
+  const sortableIds = nodes
+    .filter((n) => n.parent === null)
+    .map((n) => n.item.id);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
@@ -113,11 +116,33 @@ export function ListView({
     <div className="mx-auto max-w-5xl px-4 py-4">
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
         <SortableContext
-          items={tree.map((n) => n.item.id)}
+          items={sortableIds}
           strategy={verticalListSortingStrategy}
         >
           <div className="space-y-0.5">
-            {tree.map((node) => {
+            {nodes.map((node) => {
+              // A detached cross-horizon child: a static row carrying a
+              // breadcrumb back to its project (no nesting, not draggable).
+              if (node.parent) {
+                return (
+                  <ItemRow
+                    key={node.item.id}
+                    item={node.item}
+                    isChild={false}
+                    expandable={false}
+                    expanded={false}
+                    onToggleExpand={() => {}}
+                    subStats={subStats.get(node.item.id)}
+                    subItems={subItems.get(node.item.id)}
+                    parentCrumb={{
+                      id: node.parent.id,
+                      title: node.parent.title,
+                    }}
+                    {...handlers}
+                  />
+                );
+              }
+
               const isExpanded = expanded.has(node.item.id);
               const expandable =
                 node.children.length > 0 || !!node.item.description;
@@ -160,6 +185,9 @@ export function ListView({
                           expandable={false}
                           expanded={false}
                           onToggleExpand={() => {}}
+                          // A child on another horizon than its project is
+                          // flagged with a horizon pill (SPEC §3.4).
+                          showHorizonPill={c.horizon !== node.item.horizon}
                           {...handlers}
                         />
                       ))}
@@ -171,7 +199,7 @@ export function ListView({
           </div>
         </SortableContext>
       </DndContext>
-      {tree.length === 0 && (
+      {nodes.length === 0 && (
         <p className="text-center text-slate-400 py-12">No items</p>
       )}
     </div>
