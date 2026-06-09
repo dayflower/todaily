@@ -15,6 +15,8 @@ import type {
   Meeting,
   NewItem,
   SessionState,
+  TagCount,
+  TagSearchResult,
   TodoClient,
   WikiPage,
   WikiRef,
@@ -69,6 +71,12 @@ export class LocalStore implements TodoClient {
     return Promise.reject(new Error(SPEC_OUT));
   }
   listWiki(): Promise<WikiRef[]> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  searchTag(_tag: string): Promise<TagSearchResult> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  listTags(): Promise<TagCount[]> {
     return Promise.reject(new Error(SPEC_OUT));
   }
   renameWiki(_from: string, _page: WikiPage): Promise<WikiPage> {

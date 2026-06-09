@@ -16,6 +16,8 @@ import type {
   ArchivedRef,
   ExportSummary,
   SessionState,
+  TagCount,
+  TagSearchResult,
   WikiRef,
 } from "./types";
 
@@ -63,6 +65,8 @@ export interface TodaiilyBridge {
   getWiki(name: string): Promise<WikiPage | null>;
   saveWiki(page: WikiPage): Promise<WikiPage>;
   listWiki(): Promise<WikiRef[]>;
+  searchTag(tag: string): Promise<TagSearchResult>;
+  listTags(): Promise<TagCount[]>;
   renameWiki(from: string, page: WikiPage): Promise<WikiPage>;
   removeWiki(name: string): Promise<void>;
 

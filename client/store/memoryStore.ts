@@ -12,8 +12,15 @@ import {
   wikiCreatedEntry,
   wikiDeletedEntry,
 } from "../domain/events";
+import { bodyHasTag, bodyTags } from "../domain/parseMessage";
 import { buildTimeline } from "../domain/timeline";
-import type { Item, LogEntry, Meeting, WikiPage } from "../domain/types";
+import type {
+  Item,
+  LogEntry,
+  Meeting,
+  UserLogEntry,
+  WikiPage,
+} from "../domain/types";
 import { newString } from "../lib/hqid7";
 import { seedItems } from "../mock/data";
 import type {
@@ -22,6 +29,8 @@ import type {
   ExportSummary,
   NewItem,
   SessionState,
+  TagCount,
+  TagSearchResult,
   TodoClient,
   WikiRef,
 } from "./types";
@@ -332,6 +341,53 @@ export class MemoryStore implements TodoClient {
       updatedAt: this.wikiUpdatedAt.get(name) ?? now(),
     }));
   }
+
+  // Cross-cutting tag search (parity with TodoService) — everything is already
+  // in memory here (items / meetings / logs / wiki pages), so no file scan.
+  async searchTag(tag: string): Promise<TagSearchResult> {
+    const want = tag.toLowerCase();
+    const hasTag = (tags: string[]) =>
+      tags.some((t) => t.toLowerCase() === want);
+    return {
+      items: this.items.filter((it) => hasTag(it.tags)).map(clone),
+      meetings: this.meetings.filter((m) => hasTag(m.tags)).map(clone),
+      notes: this.logs
+        .filter(
+          (l): l is UserLogEntry =>
+            l.kind === "user" && bodyHasTag(l.body, tag),
+        )
+        .map(clone),
+      wiki: [...this.wikis.entries()]
+        .filter(([, page]) => hasTag(page.tags))
+        .map(([name]) => ({
+          name,
+          updatedAt: this.wikiUpdatedAt.get(name) ?? now(),
+        })),
+    };
+  }
+
+  // Every distinct tag with its count (parity with TodoService) — all sources
+  // are in memory here, so no file scan.
+  async listTags(): Promise<TagCount[]> {
+    const counts = new Map<string, TagCount>();
+    const add = (tags: string[]) => {
+      const seen = new Set<string>();
+      for (const t of tags) {
+        const key = t.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const cur = counts.get(key);
+        if (cur) cur.count++;
+        else counts.set(key, { tag: t, count: 1 });
+      }
+    };
+    for (const it of this.items) add(it.tags);
+    for (const m of this.meetings) add(m.tags);
+    for (const l of this.logs) if (l.kind === "user") add(bodyTags(l.body));
+    for (const page of this.wikis.values()) add(page.tags);
+    return [...counts.values()].sort((a, b) => a.tag.localeCompare(b.tag));
+  }
+
   async renameWiki(from: string, page: WikiPage): Promise<WikiPage> {
     if (page.name !== from && this.wikis.has(page.name))
       throw new Error("wiki-rename-conflict");

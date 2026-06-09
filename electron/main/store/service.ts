@@ -17,12 +17,14 @@ import {
   wikiDeletedEntry,
 } from "../../../client/domain/events";
 import { meetingHasContent } from "../../../client/domain/meetingMarkdown";
+import { bodyHasTag, bodyTags } from "../../../client/domain/parseMessage";
 import { buildTimeline } from "../../../client/domain/timeline";
 import type {
   Item,
   LogEntry,
   Meeting,
   NewItem,
+  UserLogEntry,
   WikiPage,
 } from "../../../client/domain/types";
 import { newString } from "../../../client/lib/hqid7";
@@ -30,6 +32,8 @@ import type {
   ArchivedRef,
   ExportSummary,
   SessionState,
+  TagCount,
+  TagSearchResult,
   TodoStore,
   WikiRef,
 } from "../../../client/store/types";
@@ -44,10 +48,12 @@ import { readItemFileByPath, writeItemFile } from "./itemFiles";
 import { writeMeetingFile } from "./meetingFiles";
 import type { Vault } from "./vault";
 import {
+  collectWikiTags,
   listWikiFiles,
   readWikiByName,
   removeWikiFile,
   renameWikiFile,
+  searchWikiFilesByTag,
   writeWikiFile,
 } from "./wikiFiles";
 
@@ -769,6 +775,50 @@ export class TodoService implements TodoStore {
   async listWiki(): Promise<WikiRef[]> {
     if (!this.vault) return [];
     return listWikiFiles(this.vault);
+  }
+
+  // Cross-cutting tag search (SPEC §6.8). Tasks / meetings / log notes come from
+  // the in-memory working set (active items, the day's meetings + logs); wiki
+  // hits need a `wiki/**/*.md` scan. Matching is case-insensitive: structured
+  // `tags[]` for items / meetings, inline `#tag` body tokens for log notes
+  // (reusing `bodyHasTag`). Archived items and past EOD exports are out of scope.
+  async searchTag(tag: string): Promise<TagSearchResult> {
+    const want = tag.toLowerCase();
+    const hasTag = (tags: string[]) =>
+      tags.some((t) => t.toLowerCase() === want);
+    const items = this.items.filter((it) => hasTag(it.tags)).map(clone);
+    const meetings = this.meetings.filter((m) => hasTag(m.tags)).map(clone);
+    const notes = this.logs
+      .filter(
+        (l): l is UserLogEntry => l.kind === "user" && bodyHasTag(l.body, tag),
+      )
+      .map(clone);
+    const wiki = this.vault ? await searchWikiFilesByTag(this.vault, tag) : [];
+    return { items, meetings, notes, wiki };
+  }
+
+  // Every distinct tag with its count (SPEC §6.8), backing the Tags index. Same
+  // sources as `searchTag`; each entity counts once per tag, merged
+  // case-insensitively (display keeps the first-seen casing). Sorted by name.
+  async listTags(): Promise<TagCount[]> {
+    const counts = new Map<string, TagCount>();
+    const add = (tags: string[]) => {
+      const seen = new Set<string>();
+      for (const t of tags) {
+        const key = t.toLowerCase();
+        if (seen.has(key)) continue; // count each entity once per tag
+        seen.add(key);
+        const cur = counts.get(key);
+        if (cur) cur.count++;
+        else counts.set(key, { tag: t, count: 1 });
+      }
+    };
+    for (const it of this.items) add(it.tags);
+    for (const m of this.meetings) add(m.tags);
+    for (const l of this.logs) if (l.kind === "user") add(bodyTags(l.body));
+    if (this.vault)
+      for (const tags of await collectWikiTags(this.vault)) add(tags);
+    return [...counts.values()].sort((a, b) => a.tag.localeCompare(b.tag));
   }
 
   // Rename a page: move its file to the slug of `page.name` and write `page`

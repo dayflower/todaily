@@ -86,6 +86,21 @@
   text-underline-offset: 2px;
 }
 
+/* ---------- hashtag (#tag → filter the day's activity log) ---------- */
+/* Todaily hashtag extension (client/lexical-hashtag). The node keeps the literal
+ * #name text and only emits the data-hashtag attribute, so styling lives here
+ * (mirrors the wikilink / md-link convention). A distinct color from wikilink's
+ * purple keeps tags and wikilinks visually separable. */
+[data-hashtag] {
+  color: #0891b2;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+[data-hashtag]:hover {
+  text-decoration: underline;
+}
+
 /* ---------- markdown code block ---------- */
 .md-code-fence {
   color: #94a3b8;

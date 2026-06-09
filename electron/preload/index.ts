@@ -71,6 +71,9 @@ const bridge: TodaiilyBridge = {
   renameWiki: (from: string, page: WikiPage) =>
     ipcRenderer.invoke("todaily:wiki-rename", from, page),
   removeWiki: (name: string) => ipcRenderer.invoke("todaily:wiki-remove", name),
+  // Cross-cutting tag search + index (SPEC §6.8).
+  searchTag: (tag: string) => ipcRenderer.invoke("todaily:search-tag", tag),
+  listTags: () => ipcRenderer.invoke("todaily:list-tags"),
   // Working-day session (PLAN-WORKDAY).
   startDay: () => ipcRenderer.invoke("todaily:start-day"),
   getSessionState: () => ipcRenderer.invoke("todaily:session-state"),

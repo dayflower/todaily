@@ -1,6 +1,11 @@
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 import { useMemo } from "react";
 import {
+  HASHTAG_TRANSFORMER,
+  HashtagNode,
+  HashtagPlugin,
+} from "../lexical-hashtag";
+import {
   WIKILINK_TRANSFORMER,
   WikiLinkNode,
   WikiLinkPlugin,
@@ -63,9 +68,10 @@ const CLASS_NAMES: MarkdownClassNames = {
 const noop = () => {};
 
 // Stable references so the editor's initial config / transformer lists stay
-// memoized across renders (the wikilink node + transformer never change).
-const WIKILINK_NODES = [WikiLinkNode];
-const WIKILINK_TRANSFORMERS = [WIKILINK_TRANSFORMER];
+// memoized across renders (the wikilink + hashtag nodes / transformers never
+// change). Both Todaily-side inline extensions are registered here.
+const EXTRA_NODES = [WikiLinkNode, HashtagNode];
+const EXTRA_TRANSFORMERS = [WIKILINK_TRANSFORMER, HASHTAG_TRANSFORMER];
 
 // Default wikilink navigation: route to the standalone Wiki page via the hash
 // router (App.tsx `#/wiki/:name`). Every editor gets this for free, so `[[…]]`
@@ -73,6 +79,15 @@ const WIKILINK_TRANSFORMERS = [WIKILINK_TRANSFORMER];
 // without each call site wiring a handler. Overridable via `onWikiLinkClick`.
 function navigateToWiki(name: string): void {
   window.location.hash = `#/wiki/${encodeURIComponent(name)}`;
+}
+
+// Default hashtag navigation: route to the cross-cutting tag search page via the
+// hash router (App.tsx `#/tag/:name`). Like wikilinks, every editor gets this for
+// free, so `#foo` is clickable everywhere (detail / wiki / composer / read-only
+// notes) and lands on a page listing everything tagged `foo`. Overridable via
+// `onHashtagClick`.
+function navigateToTag(tag: string): void {
+  window.location.hash = `#/tag/${encodeURIComponent(tag)}`;
 }
 
 interface Props {
@@ -115,6 +130,12 @@ interface Props {
    */
   onWikiLinkClick?: (name: string) => void;
   /**
+   * Handle a click on a `#hashtag` token. Defaults to navigating to the
+   * cross-cutting tag search page (`#/tag/:name`) via the hash router, so
+   * hashtags are clickable in every editor (mirrors `onWikiLinkClick`).
+   */
+  onHashtagClick?: (tag: string) => void;
+  /**
    * Focus the editor on mount. The Wiki view sets this for a brand-new page so
    * the cursor lands in the body ready to type (the editor remounts per page via
    * its `key`, so this fires once per page open, not on every keystroke).
@@ -142,6 +163,7 @@ export function MarkdownEditor({
   bordered = true,
   textClassName = "text-sm text-slate-700",
   onWikiLinkClick = navigateToWiki,
+  onHashtagClick = navigateToTag,
   autoFocus = false,
 }: Props) {
   const contentEditableProps = useMemo(
@@ -158,10 +180,11 @@ export function MarkdownEditor({
     () => (
       <>
         <WikiLinkPlugin onWikiLinkClick={onWikiLinkClick} />
+        <HashtagPlugin onHashtagClick={onHashtagClick} />
         {autoFocus && <AutoFocusPlugin />}
       </>
     ),
-    [onWikiLinkClick, autoFocus],
+    [onWikiLinkClick, onHashtagClick, autoFocus],
   );
 
   return (
@@ -183,8 +206,8 @@ export function MarkdownEditor({
         contentEditableProps={contentEditableProps}
         onEnter={onEnter}
         onChangeDebounceMs={onChangeDebounceMs}
-        extraNodes={WIKILINK_NODES}
-        extraTransformers={WIKILINK_TRANSFORMERS}
+        extraNodes={EXTRA_NODES}
+        extraTransformers={EXTRA_TRANSFORMERS}
         extraPlugins={extraPlugins}
         // Keep blank lines verbatim across the Markdown round-trip so
         // "a\n\n\n\nb" survives a save → reload cycle instead of collapsing to

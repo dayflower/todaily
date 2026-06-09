@@ -220,4 +220,92 @@ describe("MemoryStore", () => {
     const store = new MemoryStore([]);
     expect(await store.dailyLogExists()).toBe(false);
   });
+
+  describe("searchTag (cross-cutting tag search)", () => {
+    test("collects matches across items, meetings, wiki, and notes", async () => {
+      const store = new MemoryStore([]);
+      await store.create(newItem({ title: "Tagged task", tags: ["foo"] }));
+      await store.create(newItem({ title: "Other task", tags: ["bar"] }));
+      await store.addMeetings(["Standup"]);
+      const [m] = await store.listMeetings();
+      await store.updateMeeting(m.id, { tags: ["foo"] });
+      await store.saveWiki({
+        name: "Foo notes",
+        body: "x",
+        tags: ["foo"],
+        comments: [],
+      });
+      await store.saveWiki({
+        name: "Bar notes",
+        body: "x",
+        tags: ["bar"],
+        comments: [],
+      });
+      await store.appendLog("working on #foo today");
+      await store.appendLog("an untagged note");
+
+      const res = await store.searchTag("foo");
+      expect(res.items.map((i) => i.title)).toEqual(["Tagged task"]);
+      expect(res.meetings.map((x) => x.title)).toEqual(["Standup"]);
+      expect(res.wiki.map((w) => w.name)).toEqual(["Foo notes"]);
+      expect(res.notes.map((n) => n.body)).toEqual(["working on #foo today"]);
+    });
+
+    test("is case-insensitive and returns empty groups when nothing matches", async () => {
+      const store = new MemoryStore([]);
+      await store.create(newItem({ title: "Mixed", tags: ["Foo"] }));
+      const hit = await store.searchTag("foo");
+      expect(hit.items.map((i) => i.title)).toEqual(["Mixed"]);
+
+      const miss = await store.searchTag("nope");
+      expect(miss).toEqual({ items: [], meetings: [], wiki: [], notes: [] });
+    });
+
+    test("note matching honors the C# boundary (does not match inline non-tags)", async () => {
+      const store = new MemoryStore([]);
+      await store.appendLog("I love C# code");
+      const res = await store.searchTag("c");
+      expect(res.notes).toEqual([]);
+    });
+  });
+
+  describe("listTags (cross-cutting tag index)", () => {
+    test("counts each entity once per tag across items, meetings, wiki, notes", async () => {
+      const store = new MemoryStore([]);
+      await store.create(newItem({ tags: ["foo", "bar"] }));
+      await store.create(newItem({ tags: ["foo"] }));
+      await store.addMeetings(["Standup"]);
+      const [m] = await store.listMeetings();
+      await store.updateMeeting(m.id, { tags: ["foo"] });
+      await store.saveWiki({
+        name: "Page",
+        body: "x",
+        tags: ["bar"],
+        comments: [],
+      });
+      await store.appendLog("ship #foo and #foo again");
+
+      const tags = await store.listTags();
+      const byTag = Object.fromEntries(tags.map((t) => [t.tag, t.count]));
+      // foo: 2 items + 1 meeting + 1 note (deduped within the note) = 4
+      expect(byTag.foo).toBe(4);
+      // bar: 1 item + 1 wiki page = 2
+      expect(byTag.bar).toBe(2);
+    });
+
+    test("merges tags case-insensitively, keeping the first-seen casing", async () => {
+      const store = new MemoryStore([]);
+      await store.create(newItem({ tags: ["Foo"] }));
+      await store.create(newItem({ tags: ["foo"] }));
+      const tags = await store.listTags();
+      expect(tags).toHaveLength(1);
+      expect(tags[0]).toEqual({ tag: "Foo", count: 2 });
+    });
+
+    test("empty when nothing is tagged", async () => {
+      const store = new MemoryStore([]);
+      await store.create(newItem({ tags: [] }));
+      expect(await store.listTags()).toEqual([]);
+    });
+  });
 });

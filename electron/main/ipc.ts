@@ -192,4 +192,8 @@ export function registerIpc(
   ipcMain.handle("todaily:wiki-remove", (_e, name: string) =>
     service.removeWiki(name),
   );
+  ipcMain.handle("todaily:search-tag", (_e, tag: string) =>
+    service.searchTag(tag),
+  );
+  ipcMain.handle("todaily:list-tags", () => service.listTags());
 }

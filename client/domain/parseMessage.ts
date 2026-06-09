@@ -80,6 +80,30 @@ function extractTags(text: string): { title: string; tags: string[] } {
   return { title, tags: [...new Set(tags)] };
 }
 
+// Does `text` contain the hashtag `#tag` (case-insensitive)? Reuses the same
+// tag shape as the composer (TAG_RE above) so `C#` stays excluded in exactly one
+// place. Exported for the activity-log timeline filter (`filterTimelineByTag`),
+// which scopes to the current day's user notes. A fresh regex per call avoids
+// the `/g` `lastIndex` statefulness.
+export function bodyHasTag(text: string, tag: string): boolean {
+  const re = /(?:^|\s)#([\p{L}\p{N}_-]+)/gu;
+  const want = tag.toLowerCase();
+  for (const m of text.matchAll(re)) {
+    if (m[1].toLowerCase() === want) return true;
+  }
+  return false;
+}
+
+// Every `#tag` token in `text` (without `#`), in order, dups included — the same
+// shape `bodyHasTag` matches, so the Tags index agrees with tag search on what a
+// note's tags are. Exported for the cross-cutting tag aggregation (`listTags`).
+export function bodyTags(text: string): string[] {
+  const re = /(?:^|\s)#([\p{L}\p{N}_-]+)/gu;
+  const out: string[] = [];
+  for (const m of text.matchAll(re)) out.push(m[1]);
+  return out;
+}
+
 // A list marker with at least one space before its content ("- foo"). The
 // no-space form is only honored when a checkbox follows immediately (LIST_TIGHT_RE
 // below), so plain prose like "-5 degrees" stays prose.

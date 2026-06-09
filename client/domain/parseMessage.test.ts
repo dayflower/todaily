@@ -1,5 +1,34 @@
 import { describe, expect, test } from "vitest";
-import { parseMessage } from "./parseMessage";
+import { bodyHasTag, parseMessage } from "./parseMessage";
+
+describe("bodyHasTag", () => {
+  test("true when the body mentions the tag", () => {
+    expect(bodyHasTag("hello #foo world", "foo")).toBe(true);
+    expect(bodyHasTag("#foo at the start", "foo")).toBe(true);
+    expect(bodyHasTag("trailing #foo", "foo")).toBe(true);
+  });
+
+  test("case-insensitive", () => {
+    expect(bodyHasTag("ship #Foo notes", "foo")).toBe(true);
+    expect(bodyHasTag("ship #foo notes", "FOO")).toBe(true);
+  });
+
+  test("matches one of several tags", () => {
+    expect(bodyHasTag("#foo #bar #baz", "bar")).toBe(true);
+  });
+
+  test("does not match a substring (whole tag only)", () => {
+    expect(bodyHasTag("#foobar", "foo")).toBe(false);
+  });
+
+  test("ignores a `#` glued to a preceding word (C# guard)", () => {
+    expect(bodyHasTag("I love C# code", "c")).toBe(false);
+  });
+
+  test("false when the tag is absent", () => {
+    expect(bodyHasTag("just a plain note", "foo")).toBe(false);
+  });
+});
 
 describe("parseMessage", () => {
   describe("plain notes (no checkbox)", () => {

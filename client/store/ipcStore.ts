@@ -19,6 +19,8 @@ import type {
   ArchivedRef,
   ExportSummary,
   SessionState,
+  TagCount,
+  TagSearchResult,
   TodoClient,
   WikiRef,
 } from "./types";
@@ -137,6 +139,12 @@ export class IpcStore implements TodoClient {
   }
   listWiki(): Promise<WikiRef[]> {
     return bridge().listWiki();
+  }
+  searchTag(tag: string): Promise<TagSearchResult> {
+    return bridge().searchTag(tag);
+  }
+  listTags(): Promise<TagCount[]> {
+    return bridge().listTags();
   }
   renameWiki(from: string, page: WikiPage): Promise<WikiPage> {
     return bridge().renameWiki(from, page);

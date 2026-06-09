@@ -6,6 +6,7 @@ import {
   Settings,
   Sun,
   Sunset,
+  Tags,
 } from "lucide-react";
 import type { MainMode } from "../domain/types";
 
@@ -135,6 +136,24 @@ export function Rail({
               </button>
             </div>
           </div>
+          {/* Tags index (SPEC §6.8): the cross-cutting tag list — a peer view of
+              Todo / Notes / Wiki. Opening a tag routes to its `#/tag/:name`
+              search page. Like Wiki, it hosts no composer. */}
+          <button
+            type="button"
+            onClick={() => onMode("tags")}
+            aria-label="Tags"
+            title="Tags"
+            aria-pressed={mode === "tags"}
+            className={[
+              "grid size-9 cursor-pointer place-items-center rounded-lg",
+              mode === "tags"
+                ? "bg-primary-100 text-primary-700"
+                : "text-slate-500 hover:bg-slate-200",
+            ].join(" ")}
+          >
+            <Tags size={20} />
+          </button>
         </div>
       </div>
       <div className="flex flex-col items-center gap-1">

@@ -73,6 +73,41 @@ export interface TodoStore {
   // clears it. Renderer-driven autosave (no `store-changed` broadcast).
   getDailyNotes(): Promise<string>;
   saveDailyNotes(body: string): Promise<string>;
+
+  // Cross-cutting tag search (SPEC §6.8): given a tag name (without `#`), collect
+  // everything carrying it across the app — clicking a `#foo` token anywhere
+  // routes here. Matching is case-insensitive. For tasks / wiki / meetings the
+  // structured `tags[]` is matched; activity-log notes have no structured field,
+  // so their inline `#foo` body tokens are matched instead. Scope is the current
+  // working set: active items, all wiki pages (a `wiki/**/*.md` scan), and the
+  // day-scoped meetings + log notes — archived items and past EOD exports are NOT
+  // searched (a documented first-cut limitation).
+  searchTag(tag: string): Promise<TagSearchResult>;
+
+  // Every distinct tag in the current working set with its count (SPEC §6.8) —
+  // backs the Tags index (the Rail's fourth mode). Aggregated over the same
+  // sources as `searchTag` (active items, all wiki pages, the day's meetings +
+  // log notes), counting each entity once per tag. Tags are merged
+  // case-insensitively (the count sums "Foo" + "foo"); the display keeps the
+  // first-seen casing.
+  listTags(): Promise<TagCount[]>;
+}
+
+// One row of the Tags index (SPEC §6.8): a tag and how many things carry it.
+export interface TagCount {
+  tag: string;
+  count: number;
+}
+
+// The result of a cross-cutting tag search (SPEC §6.8), grouped by kind so the
+// renderer can render labelled sections, each row linking to its own page. Wiki
+// hits are the lightweight `WikiRef` (name + mtime); the rest carry the full
+// record the list rows need.
+export interface TagSearchResult {
+  items: Item[]; // active items whose `tags[]` includes the tag
+  wiki: WikiRef[]; // wiki pages whose `tags:` frontmatter includes the tag
+  meetings: Meeting[]; // day-scoped meetings whose `tags[]` includes the tag
+  notes: UserLogEntry[]; // day-scoped log notes whose body mentions `#tag`
 }
 
 // A lightweight reference to an archived item, read from `todo/archived.md`

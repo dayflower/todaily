@@ -15,6 +15,8 @@ import { MeetingsPane } from "./components/MeetingsPane";
 import { Rail } from "./components/Rail";
 import { ResizeHandle } from "./components/ResizeHandle";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { TagSearchPage } from "./components/TagSearchPage";
+import { TagsIndexPage } from "./components/TagsIndexPage";
 import { TitleBar } from "./components/TitleBar";
 import { WikiListPage } from "./components/WikiListPage";
 import { WikiPage } from "./components/WikiPage";
@@ -48,6 +50,8 @@ import type {
   AppSettings,
   ArchivedRef,
   SessionState,
+  TagCount,
+  TagSearchResult,
   WikiRef,
 } from "./store/types";
 
@@ -242,10 +246,10 @@ export function App() {
     navigate("#/");
     setArchived(false);
     // The composer (the single capture surface) is hosted by the Todo (ActivityLog)
-    // and Notes (DailyNotesPage) views but NOT the Wiki index, so fall back to Todo
-    // when capturing from Wiki; the other two are left as-is. Then reveal the board
-    // and flag the composer to focus.
-    setMode((m) => (m === "wiki" ? "todo" : m));
+    // and Notes (DailyNotesPage) views but NOT the Wiki / Tags index, so fall back
+    // to Todo when capturing from those; the other two are left as-is. Then reveal
+    // the board and flag the composer to focus.
+    setMode((m) => (m === "wiki" || m === "tags" ? "todo" : m));
     setBoardCollapsed(false);
     setPendingCapture(true);
   }, []);
@@ -312,6 +316,14 @@ export function App() {
   // (names + mtime), loaded on entering the index and after a create/delete.
   const [wikiList, setWikiList] = useState<WikiRef[]>([]);
   const [wikiListLoading, setWikiListLoading] = useState(false);
+  // Cross-cutting tag search (`#/tag/:name`, SPEC §6.8): results for the active
+  // tag, loaded on demand; `null` means not-yet-loaded (the page shows a spinner).
+  const [tagResult, setTagResult] = useState<TagSearchResult | null>(null);
+  const [tagLoading, setTagLoading] = useState(false);
+  // The Tags index (`tags` mode, SPEC §6.8): every tag in the working set with
+  // its count, loaded when the index is on screen.
+  const [tagList, setTagList] = useState<TagCount[]>([]);
+  const [tagListLoading, setTagListLoading] = useState(false);
   // Settings modal (PLAN-FILE-STORAGE Phase 5.1): `settingsOpen` toggles the
   // dialog; its contents are loaded on demand when it opens.
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -354,19 +366,38 @@ export function App() {
   const meetingId = hash.startsWith("#/meeting/")
     ? hash.slice("#/meeting/".length)
     : null;
+  // Cross-cutting tag search route (SPEC §6.8): `#/tag/<name>`, name URL-encoded
+  // (clicking a `#foo` token in any editor routes here, MarkdownEditor default).
+  const tagName = hash.startsWith("#/tag/")
+    ? decodeURIComponent(hash.slice("#/tag/".length)) || null
+    : null;
   // The Wiki index is showing when `wiki` mode is selected and no overlaying
   // route (a wiki page, item detail, meeting, or settings) is active. Drives both
   // the list load (re-runs when returning from a page, picking up new pages) and
   // the render branch below.
   const wikiListVisible =
-    mode === "wiki" && !wikiName && !detailId && !meetingId && !settingsOpen;
+    mode === "wiki" &&
+    !wikiName &&
+    !detailId &&
+    !meetingId &&
+    !tagName &&
+    !settingsOpen;
+  // The Tags index is showing when `tags` mode is selected and no overlaying
+  // route (a tag search page, item / wiki / meeting detail, or settings) is up.
+  const tagsIndexVisible =
+    mode === "tags" &&
+    !tagName &&
+    !wikiName &&
+    !detailId &&
+    !meetingId &&
+    !settingsOpen;
 
   // The Rail highlights a mode only when that mode's main view is actually on
   // screen. Any overlaying page (item / wiki / meeting detail) or the Settings
   // overlay is "no mode" — all three Rail toggles show unselected (the shadow
   // state). Back returns to the preserved `mode`.
   const railMode: MainMode | null =
-    detailId || wikiName || meetingId || settingsOpen ? null : mode;
+    detailId || wikiName || meetingId || tagName || settingsOpen ? null : mode;
 
   // Load the archived index when the Archived view opens (Phase 6). Re-runs on
   // toggling into the view; restore/EOD update the rows alongside their refresh.
@@ -424,6 +455,59 @@ export function App() {
       alive = false;
     };
   }, [wikiName, notify]);
+
+  // Load cross-cutting tag-search results for the active `#/tag/:name` route
+  // (SPEC §6.8). Re-runs whenever the tag changes; cleared when the route leaves
+  // so a stale result never flashes on the next open.
+  useEffect(() => {
+    if (!tagName) {
+      setTagResult(null);
+      setTagLoading(false);
+      return;
+    }
+    let alive = true;
+    setTagLoading(true);
+    store
+      .searchTag(tagName)
+      .then((res) => {
+        if (!alive) return;
+        setTagResult(res);
+        setTagLoading(false);
+      })
+      .catch((err) => {
+        if (!alive) return;
+        console.error("Todaily: tag search failed", err);
+        setTagLoading(false);
+        notify("Failed to search the tag.", "error");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [tagName, notify]);
+
+  // Load the Tags index when its mode becomes visible (SPEC §6.8). Re-runs when
+  // returning from a tag search page, so newly-added tags show up.
+  useEffect(() => {
+    if (!tagsIndexVisible) return;
+    let alive = true;
+    setTagListLoading(true);
+    store
+      .listTags()
+      .then((rows) => {
+        if (!alive) return;
+        setTagList(rows);
+        setTagListLoading(false);
+      })
+      .catch((err) => {
+        if (!alive) return;
+        console.error("Todaily: tag list load failed", err);
+        setTagListLoading(false);
+        notify("Failed to load the tag list.", "error");
+      });
+    return () => {
+      alive = false;
+    };
+  }, [tagsIndexVisible, notify]);
 
   // Re-pull the Wiki index (cheap names + mtime scan). Used by the index load
   // effect and after a create/delete from the list.
@@ -577,6 +661,13 @@ export function App() {
   // Open a page from the Wiki index (`#/wiki/:name`).
   const openWiki = useCallback(
     (name: string) => navigate(`#/wiki/${encodeURIComponent(name)}`),
+    [],
+  );
+
+  // Open a tag's cross-cutting search page (`#/tag/:name`) — from a Tags-index
+  // row (clicking a `#foo` token in an editor navigates here via MarkdownEditor).
+  const openTag = useCallback(
+    (tag: string) => navigate(`#/tag/${encodeURIComponent(tag)}`),
     [],
   );
 
@@ -1400,14 +1491,18 @@ export function App() {
         ? { label: "Wiki", onBack: backToBoard }
         : meetingId
           ? { label: "Meeting notes", onBack: backToBoard }
-          : {
-              label:
-                mode === "todo"
-                  ? "Todo"
-                  : mode === "notes"
-                    ? "Daily notes"
-                    : "Wiki",
-            };
+          : tagName
+            ? { label: "Tag", onBack: backToBoard }
+            : {
+                label:
+                  mode === "todo"
+                    ? "Todo"
+                    : mode === "notes"
+                      ? "Daily notes"
+                      : mode === "tags"
+                        ? "Tags"
+                        : "Wiki",
+              };
 
   // Persistent two-column shell (SPEC §5.10): the icon rail is always present
   // (loading, detail, and board states alike); only the main column swaps. The
@@ -1569,6 +1664,20 @@ export function App() {
                     onToggleMeetings={toggleMeetings}
                   />
                 </div>
+              ) : tagName ? (
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <TagSearchPage
+                    tag={tagName}
+                    result={tagResult}
+                    loading={tagLoading}
+                    onBack={backToBoard}
+                    onOpenItem={openDetail}
+                    onOpenWiki={openWiki}
+                    onOpenMeeting={openMeeting}
+                    meetingsVisible={meetingsVisible}
+                    onToggleMeetings={toggleMeetings}
+                  />
+                </div>
               ) : mode === "wiki" ? (
                 // Wiki mode (SPEC §6.7): the standalone Wiki index takes over the
                 // whole column (a peer of the Todo / Daily-notes views, picked from
@@ -1582,6 +1691,20 @@ export function App() {
                     onOpen={openWiki}
                     onNew={newWikiPage}
                     onDelete={deleteWikiFromList}
+                    meetingsVisible={meetingsVisible}
+                    onToggleMeetings={toggleMeetings}
+                  />
+                </div>
+              ) : mode === "tags" ? (
+                // Tags mode (SPEC §6.8): the cross-cutting tag index takes over
+                // the column (a peer of Todo / Notes / Wiki, picked from the
+                // Rail). Like Wiki it hosts no composer; opening a row routes to
+                // that tag's `#/tag/:name` search page.
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <TagsIndexPage
+                    tags={tagList}
+                    loading={tagListLoading}
+                    onOpen={openTag}
                     meetingsVisible={meetingsVisible}
                     onToggleMeetings={toggleMeetings}
                   />

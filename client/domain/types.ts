@@ -19,8 +19,9 @@ export type View = "list" | "kanban" | "horizon";
 // The main column view, picked by the Rail's toggle group (PLAN-DAILY-NOTES
 // Phase 4 + the Wiki index): `todo` shows the TODO board over the activity log,
 // `notes` the day-scoped daily-notes document, `wiki` the standalone Wiki index
-// (SPEC §6.7). Renderer-only state — not persisted.
-export type MainMode = "todo" | "notes" | "wiki";
+// (SPEC §6.7), `tags` the cross-cutting tag index (SPEC §6.8). Renderer-only
+// state — not persisted.
+export type MainMode = "todo" | "notes" | "wiki" | "tags";
 
 export interface Comment {
   id: string;

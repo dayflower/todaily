@@ -83,6 +83,75 @@ export async function listWikiFiles(vault: Vault): Promise<WikiRef[]> {
   return refs;
 }
 
+// Cross-cutting tag search over the wiki (SPEC §6.8): a recursive `wiki/**/*.md`
+// scan that reads each page and keeps those whose `tags:` frontmatter includes
+// `tag` (case-insensitive). Unlike `listWikiFiles` this must read every file (a
+// page's tags live in its content, not its path/mtime), so it is the heavier of
+// the two — acceptable for a personal vault. Returns the same lightweight
+// `WikiRef`s (name + mtime) the index uses, so the renderer reuses its row UI.
+export async function searchWikiFilesByTag(
+  vault: Vault,
+  tag: string,
+): Promise<WikiRef[]> {
+  const want = tag.toLowerCase();
+  const dir = vault.wikiDir();
+  let entries: string[];
+  try {
+    entries = await readdir(dir, { recursive: true });
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return [];
+    throw err;
+  }
+  const refs: WikiRef[] = [];
+  for (const rel of entries) {
+    if (!rel.endsWith(".md")) continue;
+    const abs = join(dir, rel);
+    try {
+      const s = await stat(abs);
+      if (!s.isFile()) continue;
+      const name = nameFromRelPath(rel);
+      const page = parseWiki(name, await readFile(abs, "utf8"));
+      if (page.tags.some((t) => t.toLowerCase() === want)) {
+        refs.push({ name, updatedAt: s.mtime.toISOString() });
+      }
+    } catch {
+      // Raced with a delete, or unreadable — skip rather than fail the search.
+    }
+  }
+  return refs;
+}
+
+// Collect every wiki page's tags for the Tags index (SPEC §6.8): a recursive
+// `wiki/**/*.md` scan returning one `string[]` per page (its `tags:` frontmatter,
+// possibly empty). Like `searchWikiFilesByTag` this reads every file; the caller
+// aggregates the counts. Empty when `wiki/` is absent.
+export async function collectWikiTags(vault: Vault): Promise<string[][]> {
+  const dir = vault.wikiDir();
+  let entries: string[];
+  try {
+    entries = await readdir(dir, { recursive: true });
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return [];
+    throw err;
+  }
+  const out: string[][] = [];
+  for (const rel of entries) {
+    if (!rel.endsWith(".md")) continue;
+    const abs = join(dir, rel);
+    try {
+      const s = await stat(abs);
+      if (!s.isFile()) continue;
+      const page = parseWiki(nameFromRelPath(rel), await readFile(abs, "utf8"));
+      out.push(page.tags);
+    } catch {
+      // Raced with a delete, or unreadable — skip rather than fail the scan.
+    }
+  }
+  return out;
+}
+
 // Rename `from` → `page.name`, writing `page` at the new slug. The slug is the
 // file identity, so the move is: write the new file, then drop the old one.
 // When both names slug to the same file (a display-only change, or a slug
