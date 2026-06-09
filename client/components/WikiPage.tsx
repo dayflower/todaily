@@ -182,7 +182,7 @@ export function WikiPage({
           </button>
         )}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pb-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-2">
         {(page?.tags ?? []).map((t) => (
           <span
             key={t}

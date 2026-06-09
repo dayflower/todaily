@@ -134,7 +134,7 @@ export function MeetingPage({
       <h1 className="shrink-0 px-6 pt-6 pb-1 text-2xl font-semibold text-slate-800">
         {meeting.title}
       </h1>
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pb-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-2">
         {/* `?? []` guards a meeting persisted before `tags` existed; the store
             backfills it on next load, but this keeps the session from crashing. */}
         {(meeting.tags ?? []).map((t) => (
