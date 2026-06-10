@@ -15,6 +15,7 @@ function userLog(over: Partial<UserLogEntry> = {}): UserLogEntry {
     createdAt: at(11, 0),
     editedAt: null,
     deletedAt: null,
+    replies: [],
     ...over,
   };
 }

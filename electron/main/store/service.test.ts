@@ -157,6 +157,36 @@ describe("TodoService", () => {
     expect(tl.some((e) => e.kind === "user")).toBe(false);
   });
 
+  test("note replies CRUD and persist across a restart", async () => {
+    const { service, path } = await openService();
+    const note = await service.appendLog("parent");
+    const withReply = await service.appendLogReply(note.id, "a reply");
+    const replyId = withReply.kind === "user" ? withReply.replies[0].id : "";
+    expect(replyId).toBeTruthy();
+    await service.editLogReply(note.id, replyId, "edited reply");
+    await service.flush();
+
+    // The reply survives a restart.
+    const reopened = await TodoService.open(new FileStore(path, 1));
+    let parent = (await reopened.timeline()).find((e) => e.id === note.id);
+    expect(parent?.kind === "user" && parent.replies[0].body).toBe(
+      "edited reply",
+    );
+
+    await reopened.removeLogReply(note.id, replyId);
+    parent = (await reopened.timeline()).find((e) => e.id === note.id);
+    expect(parent?.kind === "user" && parent.replies).toHaveLength(0);
+  });
+
+  test("reply mutations reject a system / unknown parent", async () => {
+    const { service } = await openService();
+    await service.create(newItem({ title: "Task" }));
+    const sys = (await service.timeline()).find((e) => e.kind === "system");
+    if (!sys) throw new Error("expected a system entry");
+    await expect(service.appendLogReply(sys.id, "x")).rejects.toThrow();
+    await expect(service.appendLogReply("nope", "x")).rejects.toThrow();
+  });
+
   test("editLog / removeLog reject a system (immutable) entry", async () => {
     const { service } = await openService();
     // A `create` mints an immutable `item.created` system entry.

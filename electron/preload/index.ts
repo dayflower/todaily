@@ -41,6 +41,12 @@ const bridge: TodaiilyBridge = {
   editLog: (id: string, body: string) =>
     ipcRenderer.invoke("todaily:log-edit", id, body),
   removeLog: (id: string) => ipcRenderer.invoke("todaily:log-remove", id),
+  appendLogReply: (parentId: string, body: string) =>
+    ipcRenderer.invoke("todaily:log-reply-append", parentId, body),
+  editLogReply: (parentId: string, replyId: string, body: string) =>
+    ipcRenderer.invoke("todaily:log-reply-edit", parentId, replyId, body),
+  removeLogReply: (parentId: string, replyId: string) =>
+    ipcRenderer.invoke("todaily:log-reply-remove", parentId, replyId),
   endOfDay: () => ipcRenderer.invoke("todaily:end-of-day"),
   undoEndOfDay: () => ipcRenderer.invoke("todaily:undo-end-of-day"),
   // Meetings (right-pane Meetings list).

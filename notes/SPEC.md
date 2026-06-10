@@ -252,7 +252,16 @@ type LogEntry = UserLogEntry | SystemLogEntry; // client/domain/types.ts
 | `createdAt` | ISO 8601 string  |                                              |
 | `editedAt`  | ISO 8601 \| null | Set when edited; `null` if never edited.     |
 | `deletedAt` | ISO 8601 \| null | Reserved (logical vs physical delete — §8).  |
+| `replies`   | `Comment[]`      | One-level thread of sub-comments (below).    |
 
+- **Replies (one-level threads).** A user note carries a `replies: Comment[]` —
+  a Slack-style, **single-level** thread (replies have no replies). Each reuses the
+  shared `Comment` shape (§3.6: `id` + `body` + `createdAt`) and is independently
+  editable/deletable. Replies hang **only** off user notes; **system entries (§3.5)
+  carry none.** They render indented under their note in the timeline (§5.10) and as
+  nested bullets under the note in the daily-log export (§8). The store mints each
+  reply's `id` / `createdAt` (`appendLogReply` / `editLogReply` / `removeLogReply`,
+  §4.1); a missing `replies` on a pre-existing entry reads back as `[]`.
 - User entries MAY be edited and deleted; **system entries (§3.5) MAY NOT.**
 - Both kinds share the day-scoped `logs[]` array. The timeline is **day-scoped**
   (§5.10): on the end-of-day export (§8) the day's entries are written to a

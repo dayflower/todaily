@@ -38,6 +38,7 @@ const note = (over: Partial<UserLogEntry> = {}): LogEntry => ({
   createdAt: at(9, 5),
   editedAt: null,
   deletedAt: null,
+  replies: [],
   ...over,
 });
 

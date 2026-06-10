@@ -1347,6 +1347,47 @@ export function App() {
     [refreshTimeline, notify],
   );
 
+  // One-level thread replies on an activity-log note (SPEC §3.7). Each touches
+  // only the parent user entry's `replies`, so only the timeline needs re-syncing.
+  const addNoteReply = useCallback(
+    (parentId: string, body: string) => {
+      store
+        .appendLogReply(parentId, body)
+        .then(() => refreshTimeline())
+        .catch((err) => {
+          console.error("Todaily: add reply failed", err);
+          notify("Could not add reply.", "error");
+        });
+    },
+    [refreshTimeline, notify],
+  );
+
+  const editNoteReply = useCallback(
+    (parentId: string, replyId: string, body: string) => {
+      store
+        .editLogReply(parentId, replyId, body)
+        .then(() => refreshTimeline())
+        .catch((err) => {
+          console.error("Todaily: edit reply failed", err);
+          notify("Could not edit reply.", "error");
+        });
+    },
+    [refreshTimeline, notify],
+  );
+
+  const removeNoteReply = useCallback(
+    (parentId: string, replyId: string) => {
+      store
+        .removeLogReply(parentId, replyId)
+        .then(() => refreshTimeline())
+        .catch((err) => {
+          console.error("Todaily: delete reply failed", err);
+          notify("Could not delete reply.", "error");
+        });
+    },
+    [refreshTimeline, notify],
+  );
+
   // Remove an item and any of its sub-todos.
   const deleteItem = useCallback(
     (id: string) => {
@@ -1925,6 +1966,9 @@ export function App() {
                     onSend={onSend}
                     onEditLog={editNote}
                     onRemoveLog={removeNote}
+                    onAddReply={addNoteReply}
+                    onEditReply={editNoteReply}
+                    onRemoveReply={removeNoteReply}
                     emptyState={dayGreeting}
                     enterToSend={enterToSend}
                     bottomHeight={bottomPaneResize.size}
@@ -1946,6 +1990,9 @@ export function App() {
                   onAddTodo={onAddTodo}
                   onEditLog={editNote}
                   onRemoveLog={removeNote}
+                  onAddReply={addNoteReply}
+                  onEditReply={editNoteReply}
+                  onRemoveReply={removeNoteReply}
                   emptyState={dayGreeting}
                   enterToSend={enterToSend}
                   collapsed={bottomCollapsed}

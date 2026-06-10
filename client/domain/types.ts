@@ -143,6 +143,11 @@ export interface UserLogEntry {
   // Reserved for a later logical-delete switch (SPEC §8). The first cut deletes
   // physically (drop from logs[]), so this stays null in practice for now.
   deletedAt: string | null;
+  // One-level thread of sub-comments hung off this note (Slack-style replies).
+  // Only user notes carry replies; system lines never do. Reuses the shared
+  // `Comment` shape (id + body + createdAt). A blob written before this field
+  // reads back without it — readers default a missing value to `[]`.
+  replies: Comment[];
 }
 
 // A generated, immutable milestone line (item create/done/archive/delete, meeting

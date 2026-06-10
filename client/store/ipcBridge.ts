@@ -36,6 +36,13 @@ export interface TodaiilyBridge {
   appendLog(body: string): Promise<LogEntry>;
   editLog(id: string, body: string): Promise<LogEntry>;
   removeLog(id: string): Promise<void>;
+  appendLogReply(parentId: string, body: string): Promise<LogEntry>;
+  editLogReply(
+    parentId: string,
+    replyId: string,
+    body: string,
+  ): Promise<LogEntry>;
+  removeLogReply(parentId: string, replyId: string): Promise<void>;
   endOfDay(): Promise<ExportSummary | null>;
   undoEndOfDay(): Promise<boolean>;
 

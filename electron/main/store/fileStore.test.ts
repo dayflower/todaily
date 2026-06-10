@@ -128,6 +128,7 @@ describe("FileStore", () => {
           createdAt: "2026-06-06T12:00:00Z",
           editedAt: null,
           deletedAt: null,
+          replies: [],
         },
         {
           kind: "system",

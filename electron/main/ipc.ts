@@ -82,6 +82,23 @@ export function registerIpc(
   ipcMain.handle("todaily:log-remove", (_e, id: string) =>
     service.removeLog(id),
   );
+  // One-level note replies (SPEC §3.7) — renderer-driven like the log channels,
+  // so no store-changed broadcast (the renderer re-reads the timeline itself).
+  ipcMain.handle(
+    "todaily:log-reply-append",
+    (_e, parentId: string, body: string) =>
+      service.appendLogReply(parentId, body),
+  );
+  ipcMain.handle(
+    "todaily:log-reply-edit",
+    (_e, parentId: string, replyId: string, body: string) =>
+      service.editLogReply(parentId, replyId, body),
+  );
+  ipcMain.handle(
+    "todaily:log-reply-remove",
+    (_e, parentId: string, replyId: string) =>
+      service.removeLogReply(parentId, replyId),
+  );
 
   // --- Meetings (right-pane Meetings list) -------------------------------
   // Day-scoped, renderer-driven (like the log channels), so no store-changed

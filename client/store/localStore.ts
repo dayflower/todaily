@@ -98,6 +98,19 @@ export class LocalStore implements TodoClient {
   removeLog(_id: string): Promise<void> {
     return Promise.reject(new Error(SPEC_OUT));
   }
+  appendLogReply(_parentId: string, _body: string): Promise<LogEntry> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  editLogReply(
+    _parentId: string,
+    _replyId: string,
+    _body: string,
+  ): Promise<LogEntry> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  removeLogReply(_parentId: string, _replyId: string): Promise<void> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
   // Meetings (right-pane Meetings list) — spec'd out with the rest of the demo.
   listMeetings(): Promise<Meeting[]> {
     return Promise.reject(new Error(SPEC_OUT));

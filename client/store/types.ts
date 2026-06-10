@@ -55,6 +55,18 @@ export interface TodoStore {
   // Physical delete for the first cut (SPEC §8).
   removeLog(id: string): Promise<void>;
 
+  // One-level thread replies on a user note (SPEC §3.7). Replies hang only off
+  // user entries (system lines are immutable); each call returns the updated
+  // parent entry so the renderer can re-render the thread. The store mints the
+  // reply's id / `createdAt`.
+  appendLogReply(parentId: string, body: string): Promise<LogEntry>;
+  editLogReply(
+    parentId: string,
+    replyId: string,
+    body: string,
+  ): Promise<LogEntry>;
+  removeLogReply(parentId: string, replyId: string): Promise<void>;
+
   // Meetings (right-pane Meetings list). Day-scoped like `logs`: the EOD pipeline
   // mirrors each to a `meeting/YYYYMM/` file and clears the list. `addMeetings`
   // appends new meetings from the registration popover's titles (existing rows

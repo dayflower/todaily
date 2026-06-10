@@ -25,6 +25,9 @@ interface Props {
   onSend: (markdown: string) => void;
   onEditLog: (id: string, body: string) => void;
   onRemoveLog: (id: string) => void;
+  onAddReply: (parentId: string, body: string) => void;
+  onEditReply: (parentId: string, replyId: string, body: string) => void;
+  onRemoveReply: (parentId: string, replyId: string) => void;
   /** Forwarded to the embedded ActivityLog's empty state (PLAN-WORKDAY §6). */
   emptyState?: ReactNode;
   /** Composer send/newline key assignment (settings, SPEC §5.10). */
@@ -70,6 +73,9 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       onSend,
       onEditLog,
       onRemoveLog,
+      onAddReply,
+      onEditReply,
+      onRemoveReply,
       emptyState,
       enterToSend,
       bottomHeight,
@@ -143,6 +149,9 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
             onSend={onSend}
             onEditLog={onEditLog}
             onRemoveLog={onRemoveLog}
+            onAddReply={onAddReply}
+            onEditReply={onEditReply}
+            onRemoveReply={onRemoveReply}
             emptyState={emptyState}
             enterToSend={enterToSend}
             collapsed={activityCollapsed}

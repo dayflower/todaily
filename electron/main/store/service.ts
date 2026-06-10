@@ -314,6 +314,7 @@ export class TodoService implements TodoStore {
       createdAt: at,
       editedAt: null,
       deletedAt: null,
+      replies: [],
     };
     this.logs.push(entry);
     this.persist();
@@ -339,6 +340,47 @@ export class TodoService implements TodoStore {
     const before = this.logs.length;
     this.logs = this.logs.filter((l) => !(l.id === id && l.kind === "user"));
     if (this.logs.length !== before) this.persist();
+  }
+
+  // Resolve a user note by id for reply mutations, defaulting its `replies` for
+  // entries written before the field existed. Rejects a system / missing id —
+  // replies hang only off user notes (SPEC §3.7).
+  private userNote(id: string): UserLogEntry {
+    const entry = this.logs.find((l) => l.id === id);
+    if (entry?.kind !== "user")
+      throw new Error(`TodoService: unknown user log ${id}`);
+    if (!entry.replies) entry.replies = [];
+    return entry;
+  }
+
+  // Append a one-level reply to a user note. The store mints the reply's id /
+  // `createdAt`; returns the updated parent entry (mirrors `appendLog`).
+  async appendLogReply(parentId: string, body: string): Promise<LogEntry> {
+    const parent = this.userNote(parentId);
+    parent.replies.push({ id: newString(), body, createdAt: now() });
+    this.persist();
+    return clone(parent);
+  }
+
+  async editLogReply(
+    parentId: string,
+    replyId: string,
+    body: string,
+  ): Promise<LogEntry> {
+    const parent = this.userNote(parentId);
+    const reply = parent.replies.find((r) => r.id === replyId);
+    if (!reply)
+      throw new Error(`TodoService.editLogReply: unknown reply ${replyId}`);
+    reply.body = body;
+    this.persist();
+    return clone(parent);
+  }
+
+  async removeLogReply(parentId: string, replyId: string): Promise<void> {
+    const parent = this.userNote(parentId);
+    const before = parent.replies.length;
+    parent.replies = parent.replies.filter((r) => r.id !== replyId);
+    if (parent.replies.length !== before) this.persist();
   }
 
   // --- Meetings (right-pane Meetings list) ---------------------------------

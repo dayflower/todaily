@@ -140,6 +140,33 @@ describe("MemoryStore", () => {
     await expect(store.editLog("nope", "x")).rejects.toThrow();
   });
 
+  test("appendLogReply / editLogReply / removeLogReply CRUD a note reply", async () => {
+    const store = new MemoryStore([]);
+    const note = await store.appendLog("parent note");
+
+    const withReply = await store.appendLogReply(note.id, "a reply");
+    expect(withReply.kind === "user" && withReply.replies).toHaveLength(1);
+    const reply =
+      withReply.kind === "user" ? withReply.replies[0] : { id: "", body: "" };
+    expect(reply.body).toBe("a reply");
+    expect(reply.id).toBeTruthy();
+
+    const edited = await store.editLogReply(note.id, reply.id, "edited reply");
+    expect(edited.kind === "user" && edited.replies[0].body).toBe(
+      "edited reply",
+    );
+
+    await store.removeLogReply(note.id, reply.id);
+    const tl = await store.timeline();
+    const parent = tl.find((e) => e.id === note.id);
+    expect(parent?.kind === "user" && parent.replies).toHaveLength(0);
+  });
+
+  test("appendLogReply rejects a system / unknown parent", async () => {
+    const store = new MemoryStore([]);
+    await expect(store.appendLogReply("nope", "x")).rejects.toThrow();
+  });
+
   test("timeline interleaves a note and a curated created event in time order", async () => {
     const store = new MemoryStore([]);
     // A `create` produces a curated `created` event; a note is its own stream.

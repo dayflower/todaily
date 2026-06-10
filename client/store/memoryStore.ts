@@ -210,6 +210,7 @@ export class MemoryStore implements TodoClient {
       createdAt: at,
       editedAt: null,
       deletedAt: null,
+      replies: [],
     };
     this.logs.push(entry);
     return clone(entry);
@@ -228,6 +229,41 @@ export class MemoryStore implements TodoClient {
   // Physical delete for the first cut (SPEC §8); only `user` entries removable.
   async removeLog(id: string): Promise<void> {
     this.logs = this.logs.filter((l) => !(l.id === id && l.kind === "user"));
+  }
+
+  // One-level note replies (parity with TodoService). Replies hang only off
+  // user notes; a system / missing id is rejected. `replies` is defaulted for
+  // entries that predate the field.
+  private userNote(id: string): UserLogEntry {
+    const entry = this.logs.find((l) => l.id === id);
+    if (entry?.kind !== "user")
+      throw new Error(`MemoryStore: unknown user log ${id}`);
+    if (!entry.replies) entry.replies = [];
+    return entry;
+  }
+
+  async appendLogReply(parentId: string, body: string): Promise<LogEntry> {
+    const parent = this.userNote(parentId);
+    parent.replies.push({ id: newString(), body, createdAt: now() });
+    return clone(parent);
+  }
+
+  async editLogReply(
+    parentId: string,
+    replyId: string,
+    body: string,
+  ): Promise<LogEntry> {
+    const parent = this.userNote(parentId);
+    const reply = parent.replies.find((r) => r.id === replyId);
+    if (!reply)
+      throw new Error(`MemoryStore.editLogReply: unknown reply ${replyId}`);
+    reply.body = body;
+    return clone(parent);
+  }
+
+  async removeLogReply(parentId: string, replyId: string): Promise<void> {
+    const parent = this.userNote(parentId);
+    parent.replies = parent.replies.filter((r) => r.id !== replyId);
   }
 
   // --- Meetings (right-pane Meetings list) — parity with TodoService -------

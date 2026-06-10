@@ -3,12 +3,13 @@ import {
   ChevronDown,
   ChevronRight,
   Copy,
+  MessageSquare,
   Pencil,
   Trash2,
   X,
 } from "lucide-react";
 import { forwardRef, type ReactNode, useEffect, useRef, useState } from "react";
-import type { LogEntry, UserLogEntry } from "../domain/types";
+import type { Comment, LogEntry, UserLogEntry } from "../domain/types";
 import { formatTime } from "../lib/visuals";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -33,6 +34,12 @@ interface Props {
   onEditLog: (id: string, body: string) => void;
   /** Delete a user note (physical delete for the first cut, `store.removeLog`). */
   onRemoveLog: (id: string) => void;
+  /** Add a one-level thread reply to a user note (`store.appendLogReply`). */
+  onAddReply: (parentId: string, body: string) => void;
+  /** Edit a note reply (`store.editLogReply`). */
+  onEditReply: (parentId: string, replyId: string, body: string) => void;
+  /** Delete a note reply (`store.removeLogReply`). */
+  onRemoveReply: (parentId: string, replyId: string) => void;
   /**
    * The TODO board pane (SPEC §5.10), stacked in-flow above the log. The pinned
    * composer below stays exposed in every state. The board owns its own
@@ -82,6 +89,9 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
       onAddTodo,
       onEditLog,
       onRemoveLog,
+      onAddReply,
+      onEditReply,
+      onRemoveReply,
       board,
       boardMaximized,
       emptyState,
@@ -186,6 +196,9 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                           showTime={showTime}
                           onEdit={onEditLog}
                           onRemove={onRemoveLog}
+                          onAddReply={onAddReply}
+                          onEditReply={onEditReply}
+                          onRemoveReply={onRemoveReply}
                         />
                       );
                     }
@@ -288,15 +301,29 @@ interface LogBubbleProps {
   showTime: boolean;
   onEdit: (id: string, body: string) => void;
   onRemove: (id: string) => void;
+  onAddReply: (parentId: string, body: string) => void;
+  onEditReply: (parentId: string, replyId: string, body: string) => void;
+  onRemoveReply: (parentId: string, replyId: string) => void;
 }
 
 // A user note rendered as a dense, Slack-style line: a fixed time gutter, the
-// note text (read-only Markdown, no box), and hover-revealed edit/delete
-// actions. Editing swaps the line for an inline bordered editor seeded with the
-// body (the remount-to-clear pattern, SPEC §5.5).
-function LogBubble({ entry, showTime, onEdit, onRemove }: LogBubbleProps) {
+// note text (read-only Markdown, no box), and hover-revealed copy/edit/delete/
+// reply actions. Editing swaps the line for an inline bordered editor seeded with
+// the body (the remount-to-clear pattern, SPEC §5.5). One-level thread replies
+// (SPEC §3.7) hang indented below the note, with a pinned reply editor when the
+// thread is open.
+function LogBubble({
+  entry,
+  showTime,
+  onEdit,
+  onRemove,
+  onAddReply,
+  onEditReply,
+  onRemoveReply,
+}: LogBubbleProps) {
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [replying, setReplying] = useState(false);
   // Latest edited Markdown (kept in a ref so Save reads it without a stale
   // closure). Seeded from the entry body each time editing starts.
   const draftRef = useRef(entry.body);
@@ -307,6 +334,8 @@ function LogBubble({ entry, showTime, onEdit, onRemove }: LogBubbleProps) {
     },
     [],
   );
+
+  const replies = entry.replies ?? [];
 
   const startEdit = () => {
     draftRef.current = entry.body;
@@ -332,45 +361,43 @@ function LogBubble({ entry, showTime, onEdit, onRemove }: LogBubbleProps) {
     setEditing(false);
   };
 
-  if (editing) {
-    return (
-      <li className="flex items-start gap-2 px-2 py-1">
-        <TimeGutter at={entry.createdAt} show={showTime} className="pt-1.5" />
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <MarkdownEditor
-            key={`edit-${entry.id}`}
-            value={entry.body}
-            onChange={(md) => {
-              draftRef.current = md;
-            }}
-            onChangeDebounceMs={0}
-            placeholder="Edit note…"
-            minHeight="2rem"
-            textClassName="text-base text-slate-700"
-          />
-          <div className="flex gap-1.5 text-xs">
-            <button
-              type="button"
-              onClick={save}
-              className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-white hover:bg-primary-700"
-            >
-              <Check size={13} /> Save
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditing(false)}
-              className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-slate-500 hover:bg-slate-200"
-            >
-              <X size={13} /> Cancel
-            </button>
-          </div>
+  // The note row — the editor when editing, else the read-only line with its
+  // hover actions. Wrapped (with the thread below) in one `<li>` per entry.
+  const noteRow = editing ? (
+    <div className="flex items-start gap-2 px-2 py-1">
+      <TimeGutter at={entry.createdAt} show={showTime} className="pt-1.5" />
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <MarkdownEditor
+          key={`edit-${entry.id}`}
+          value={entry.body}
+          onChange={(md) => {
+            draftRef.current = md;
+          }}
+          onChangeDebounceMs={0}
+          placeholder="Edit note…"
+          minHeight="2rem"
+          textClassName="text-base text-slate-700"
+        />
+        <div className="flex gap-1.5 text-xs">
+          <button
+            type="button"
+            onClick={save}
+            className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-white hover:bg-primary-700"
+          >
+            <Check size={13} /> Save
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditing(false)}
+            className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-slate-500 hover:bg-slate-200"
+          >
+            <X size={13} /> Cancel
+          </button>
         </div>
-      </li>
-    );
-  }
-
-  return (
-    <li className="group flex items-baseline gap-2 rounded px-2 py-0.5 hover:bg-slate-100">
+      </div>
+    </div>
+  ) : (
+    <div className="group flex items-baseline gap-2 rounded px-2 py-0.5 hover:bg-slate-100">
       <TimeGutter at={entry.createdAt} show={showTime} />
       <div className="min-w-0 flex-1">
         <MarkdownEditor
@@ -386,6 +413,14 @@ function LogBubble({ entry, showTime, onEdit, onRemove }: LogBubbleProps) {
         <span className="shrink-0 text-xs text-slate-300 italic">edited</span>
       )}
       <span className="mt-1 shrink-0 flex gap-0.5 self-start opacity-0 transition-opacity group-hover:opacity-100">
+        <button
+          type="button"
+          onClick={() => setReplying(true)}
+          aria-label="Reply to note"
+          className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+        >
+          <MessageSquare size={12} />
+        </button>
         <button
           type="button"
           onClick={copyBody}
@@ -411,6 +446,238 @@ function LogBubble({ entry, showTime, onEdit, onRemove }: LogBubbleProps) {
           <Trash2 size={12} />
         </button>
       </span>
+    </div>
+  );
+
+  return (
+    <li>
+      {noteRow}
+      {(replies.length > 0 || replying) && (
+        // The thread: replies indented under the note (past the time gutter)
+        // with a thin rail, plus the reply editor when open.
+        <div className="ml-12 border-l-2 border-slate-200 pl-1.5">
+          {replies.length > 0 && (
+            <ul className="space-y-0.5">
+              {replies.map((reply, i) => (
+                <ReplyLine
+                  key={reply.id}
+                  reply={reply}
+                  // Collapse the timestamp when this reply shares its minute with
+                  // the one above it (mirrors the main timeline).
+                  showTime={
+                    i === 0 ||
+                    formatTime(reply.createdAt) !==
+                      formatTime(replies[i - 1].createdAt)
+                  }
+                  onEdit={(body) => onEditReply(entry.id, reply.id, body)}
+                  onRemove={() => onRemoveReply(entry.id, reply.id)}
+                />
+              ))}
+            </ul>
+          )}
+          {replying && (
+            <ReplyComposer
+              onSend={(body) => onAddReply(entry.id, body)}
+              onExit={() => setReplying(false)}
+            />
+          )}
+        </div>
+      )}
     </li>
+  );
+}
+
+interface ReplyLineProps {
+  reply: Comment;
+  /** Hide the timestamp when this reply shares its minute with the one above. */
+  showTime: boolean;
+  onEdit: (body: string) => void;
+  onRemove: () => void;
+}
+
+// One thread reply under a note: the same dense, borderless Slack line as a note
+// (smaller text), with hover-revealed copy/edit/delete. Editing swaps in an inline
+// editor; an empty save deletes the reply (mirrors the note bubble).
+function ReplyLine({ reply, showTime, onEdit, onRemove }: ReplyLineProps) {
+  const [editing, setEditing] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const draftRef = useRef(reply.body);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+    },
+    [],
+  );
+
+  const startEdit = () => {
+    draftRef.current = reply.body;
+    setEditing(true);
+  };
+
+  const copyBody = async () => {
+    try {
+      await navigator.clipboard.writeText(reply.body);
+      setCopied(true);
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard denied/unavailable — leave icon unchanged.
+    }
+  };
+
+  const save = () => {
+    const body = draftRef.current.trim();
+    if (body === "") onRemove();
+    else if (body !== reply.body) onEdit(body);
+    setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <li className="flex items-start gap-2 px-2 py-1">
+        <TimeGutter at={reply.createdAt} show={showTime} className="pt-1.5" />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <MarkdownEditor
+            key={`reply-edit-${reply.id}`}
+            value={reply.body}
+            onChange={(md) => {
+              draftRef.current = md;
+            }}
+            onChangeDebounceMs={0}
+            placeholder="Edit reply…"
+            minHeight="2rem"
+            textClassName="text-base text-slate-700"
+          />
+          <div className="flex gap-1.5 text-xs">
+            <button
+              type="button"
+              onClick={save}
+              className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-white hover:bg-primary-700"
+            >
+              <Check size={13} /> Save
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(false)}
+              className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-slate-500 hover:bg-slate-200"
+            >
+              <X size={13} /> Cancel
+            </button>
+          </div>
+        </div>
+      </li>
+    );
+  }
+
+  return (
+    <li className="group/reply flex items-baseline gap-2 rounded px-2 py-0.5 hover:bg-slate-100">
+      <TimeGutter at={reply.createdAt} show={showTime} />
+      <div className="min-w-0 flex-1">
+        <MarkdownEditor
+          key={`reply-view-${reply.id}`}
+          value={reply.body}
+          editable={false}
+          bordered={false}
+          minHeight="0"
+          textClassName="text-base text-slate-700"
+        />
+      </div>
+      <span className="mt-1 shrink-0 flex gap-0.5 self-start opacity-0 transition-opacity group-hover/reply:opacity-100">
+        <button
+          type="button"
+          onClick={copyBody}
+          aria-label="Copy reply"
+          className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+        >
+          {copied ? <Check size={12} /> : <Copy size={12} />}
+        </button>
+        <button
+          type="button"
+          onClick={startEdit}
+          aria-label="Edit reply"
+          className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+        >
+          <Pencil size={12} />
+        </button>
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label="Delete reply"
+          className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-600"
+        >
+          <Trash2 size={12} />
+        </button>
+      </span>
+    </li>
+  );
+}
+
+// The inline editor for a new reply, pinned under the thread — chat-style, no
+// buttons: Shift+Enter sends and keeps the thread open (the editor remounts empty
+// for the next reply), while plain Enter inserts a newline so a reply can hold
+// multi-line prose / Markdown lists. Escape exits; losing focus (clicking away)
+// also exits. Auto-focused on open; each send bumps `editorKey` to remount empty,
+// and the new editor's AutoFocus refocuses it — the transient blur during that
+// remount is filtered out by the `contains` check below.
+function ReplyComposer({
+  onSend,
+  onExit,
+}: {
+  onSend: (body: string) => void;
+  onExit: () => void;
+}) {
+  const draftRef = useRef("");
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const [editorKey, setEditorKey] = useState(0);
+
+  const send = () => {
+    const body = draftRef.current.trim();
+    if (body === "") return; // empty Enter: nothing to send, stay open
+    onSend(body);
+    draftRef.current = "";
+    setEditorKey((k) => k + 1); // remount empty for the next reply
+  };
+
+  return (
+    <div
+      ref={wrapperRef}
+      className="px-2 py-1"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          onExit();
+        }
+      }}
+      onBlur={() => {
+        // Exit when focus leaves the composer for good — but not on the brief
+        // blur while a send remounts the editor (AutoFocus lands back inside).
+        setTimeout(() => {
+          const el = wrapperRef.current;
+          if (el && !el.contains(document.activeElement)) onExit();
+        }, 0);
+      }}
+    >
+      <MarkdownEditor
+        key={editorKey}
+        value=""
+        onChange={(md) => {
+          draftRef.current = md;
+        }}
+        onEnter={(event) => {
+          // Shift+Enter sends; plain Enter inserts a newline (so a reply can
+          // hold multi-line prose / a `- ` list).
+          if (!event?.shiftKey) return false;
+          event?.preventDefault();
+          send();
+          return true;
+        }}
+        onChangeDebounceMs={0}
+        autoFocus
+        placeholder="Reply…  (Shift+Enter to send, Esc to close)"
+        minHeight="2rem"
+        textClassName="text-sm text-slate-700"
+      />
+    </div>
   );
 }
