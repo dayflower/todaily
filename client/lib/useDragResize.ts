@@ -27,6 +27,12 @@ interface Options {
 interface Resizable {
   size: number;
   onPointerDown: (e: ReactPointerEvent) => void;
+  /**
+   * Programmatically set the size (clamped to [min, max] and persisted), for
+   * code that wants to force a pane to a sensible size — e.g. End of day opening
+   * the activity pane to a usable height.
+   */
+  setSize: (next: number) => void;
 }
 
 // A pointer-driven resize handle backing one persisted pane size. Reads the
@@ -43,7 +49,7 @@ export function useDragResize({
   max,
   sign = 1,
 }: Options): Resizable {
-  const [size, setSize] = useState<number>(() => {
+  const [size, setSizeState] = useState<number>(() => {
     try {
       const raw = localStorage.getItem(storageKey);
       const n = raw == null ? Number.NaN : Number(raw);
@@ -72,7 +78,7 @@ export function useDragResize({
         if (next < min) next = min;
         if (cap != null && next > cap) next = cap;
         sizeRef.current = next;
-        setSize(next);
+        setSizeState(next);
       };
 
       const onUp = () => {
@@ -95,5 +101,24 @@ export function useDragResize({
     [axis, max, min, sign, storageKey],
   );
 
-  return { size, onPointerDown };
+  // Set the size directly (same clamp + persist as a drag), for programmatic
+  // callers that want to force a sensible size.
+  const setSize = useCallback(
+    (next: number) => {
+      const cap = typeof max === "function" ? max() : max;
+      let n = next;
+      if (n < min) n = min;
+      if (cap != null && n > cap) n = cap;
+      sizeRef.current = n;
+      setSizeState(n);
+      try {
+        localStorage.setItem(storageKey, String(n));
+      } catch {
+        // ignore persistence failures (private mode, quota, etc.)
+      }
+    },
+    [max, min, storageKey],
+  );
+
+  return { size, onPointerDown, setSize };
 }

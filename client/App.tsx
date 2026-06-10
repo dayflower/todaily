@@ -859,6 +859,21 @@ export function App() {
   // store-changed (which re-syncs); the refresh here also covers no-filesystem
   // modes where the streams are cleared but nothing is written (summary null).
   const endOfDay = useCallback(() => {
+    // Land the user in a clean wrap-up state: jump to the Daily notes view, drop
+    // out of focus mode (reveal the bottom pane), and force the activity pane to
+    // a usable height — so the post-EOD greeting / undo and a fresh day's log are
+    // right there to act on. Done up front so the transition feels immediate.
+    setSettingsOpen(false);
+    navigate("#/");
+    setMode("notes");
+    setBottomCollapsed(false);
+    try {
+      localStorage.setItem("todaily.bottomPaneCollapsed", "false");
+    } catch {
+      // ignore persistence failures
+    }
+    bottomPaneResize.setSize(Math.round(window.innerHeight * 0.4));
+
     store
       .endOfDay()
       .then((summary) => {
@@ -878,7 +893,7 @@ export function App() {
         console.error("Todaily: end-of-day failed", err);
         notify("End of day failed.", "error");
       });
-  }, [refresh, refreshArchived, notify]);
+  }, [refresh, refreshArchived, notify, bottomPaneResize.setSize]);
 
   // Undo the most recent end-of-day (SPEC §5.10): main restores the day's
   // streams (logs / meetings / notes) from its session-only snapshot and
