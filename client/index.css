@@ -54,8 +54,11 @@
   color: #2563eb;
   cursor: pointer;
   text-decoration: underline;
-  font-size: 1rem;
-  line-height: 1.5;
+  /* Match the editor's own font size (MarkdownEditor exposes it as a CSS var
+     per `textClassName`) so this collapsed view stays the same size as the
+     focused `[label](url)` markup view. Falls back to the base size. */
+  font-size: var(--md-link-fs, 1rem);
+  line-height: var(--md-link-lh, 1.5);
 }
 
 .md-link::after {

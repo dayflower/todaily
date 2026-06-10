@@ -187,9 +187,9 @@ export function DetailPage({
         </div>
       )}
 
-      {/* Fixed title band: breadcrumb, star + title, meta, the supplementary
-          description, the status/horizon/size controls, and tags — all stay put
-          with the header while the body below scrolls. */}
+      {/* Fixed title band: breadcrumb, star + title, meta, tags, the
+          status/horizon/size controls, and the supplementary description — all
+          stay put with the header while the body below scrolls. */}
       <div className="shrink-0 space-y-3 border-b border-slate-200 px-6 pt-5 pb-4">
         {readOnly && (
           <div className="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-500">
@@ -276,19 +276,44 @@ export function DetailPage({
           </span>
         </div>
 
-        {/* Description: supplementary info shown like a subtitle right under the
-            title (borderless, muted) — not a labelled section. */}
-        <MarkdownEditor
-          key={`description-${item.id}`}
-          value={item.description}
-          editable={!readOnly}
-          onChange={(md) => onChangeDescription(item.id, md)}
-          placeholder="Add a description…"
-          minHeight="1.25rem"
-          maxHeight="3.75rem"
-          bordered={false}
-          textClassName="text-sm text-slate-500"
-        />
+        {/* tags */}
+        <div className="flex flex-wrap items-center gap-2">
+          {item.tags.length === 0 && readOnly && (
+            <span className="text-sm text-slate-400">No tags</span>
+          )}
+          {item.tags.map((t) => (
+            <span
+              key={t}
+              className="flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-sm text-slate-600"
+            >
+              #{t}
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => onRemoveTag(item.id, t)}
+                  className="cursor-pointer text-slate-400 hover:text-slate-600"
+                  aria-label={`remove ${t}`}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </span>
+          ))}
+          {!readOnly && (
+            <input
+              spellCheck={false}
+              value={tagDraft}
+              onChange={(e) => setTagDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                  commitTag();
+              }}
+              onBlur={commitTag}
+              placeholder="Add tag…"
+              className="w-28 rounded border border-slate-200 px-2 py-0.5 text-sm focus:border-primary-300 focus:outline-none"
+            />
+          )}
+        </div>
 
         {/* controls */}
         <div className="flex flex-wrap items-center gap-3">
@@ -353,44 +378,26 @@ export function DetailPage({
           </div>
         </div>
 
-        {/* tags */}
-        <div className="flex flex-wrap items-center gap-2">
-          {item.tags.length === 0 && readOnly && (
-            <span className="text-sm text-slate-400">No tags</span>
-          )}
-          {item.tags.map((t) => (
-            <span
-              key={t}
-              className="flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-sm text-slate-600"
-            >
-              #{t}
-              {!readOnly && (
-                <button
-                  type="button"
-                  onClick={() => onRemoveTag(item.id, t)}
-                  className="cursor-pointer text-slate-400 hover:text-slate-600"
-                  aria-label={`remove ${t}`}
-                >
-                  <X size={12} />
-                </button>
-              )}
-            </span>
-          ))}
-          {!readOnly && (
-            <input
-              spellCheck={false}
-              value={tagDraft}
-              onChange={(e) => setTagDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing)
-                  commitTag();
-              }}
-              onBlur={commitTag}
-              placeholder="Add tag…"
-              className="w-28 rounded border border-slate-200 px-2 py-0.5 text-sm focus:border-primary-300 focus:outline-none"
-            />
-          )}
-        </div>
+        {/* Description: supplementary info, borderless and muted — not a
+            labelled section. Sits below the controls as the title band's last
+            line. A subtle hover background hints it's editable (Notes, being an
+            obvious document body, doesn't need the cue). */}
+        <MarkdownEditor
+          key={`description-${item.id}`}
+          value={item.description}
+          editable={!readOnly}
+          onChange={(md) => onChangeDescription(item.id, md)}
+          placeholder="Add a description…"
+          minHeight="1.75rem"
+          maxHeight="4.5rem"
+          bordered={false}
+          textClassName="text-sm text-slate-500"
+          className={
+            readOnly
+              ? ""
+              : "-mx-2 rounded px-2 py-1 transition-colors hover:bg-slate-50"
+          }
+        />
       </div>
 
       {/* Scrolling body: the Subitems list, a divider, then the Notes as a
@@ -465,8 +472,9 @@ export function DetailPage({
         </section>
 
         {/* Divider between the Subitems list and the Notes body — stands in for
-            a "Notes" heading the user didn't want. */}
-        <hr className="my-5 border-slate-200" />
+            a "Notes" heading the user didn't want. Bleeds past the body's
+            horizontal padding (`-mx-6`) to span the full pane width. */}
+        <hr className="-mx-6 my-5 border-slate-200" />
 
         {/* Notes: the borderless, document-style long-form body (like the
             MeetingPage notes), headingless. */}

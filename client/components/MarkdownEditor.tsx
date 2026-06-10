@@ -1,5 +1,5 @@
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
-import { useMemo } from "react";
+import { type CSSProperties, useMemo } from "react";
 import {
   HASHTAG_TRANSFORMER,
   HashtagNode,
@@ -66,6 +66,27 @@ const CLASS_NAMES: MarkdownClassNames = {
 };
 
 const noop = () => {};
+
+// Tailwind `text-*` size → {font-size, line-height}. The collapsed (link-text-
+// only) view of a Markdown link can't inherit the editor's font size — its
+// `.md-link` parent is zeroed to hide the raw `[label](url)` syntax — so we hand
+// the size to CSS as `--md-link-fs` / `--md-link-lh`, keeping the collapsed
+// label the same size as the markup view (index.css `.md-link-label::before`).
+const TEXT_SIZE_VARS: Record<string, { fs: string; lh: string }> = {
+  "text-xs": { fs: "0.75rem", lh: "1rem" },
+  "text-sm": { fs: "0.875rem", lh: "1.25rem" },
+  "text-base": { fs: "1rem", lh: "1.5rem" },
+  "text-lg": { fs: "1.125rem", lh: "1.75rem" },
+  "text-xl": { fs: "1.25rem", lh: "1.75rem" },
+};
+
+function linkSizeVars(textClassName: string): Record<string, string> {
+  for (const token of textClassName.split(/\s+/)) {
+    const size = TEXT_SIZE_VARS[token];
+    if (size) return { "--md-link-fs": size.fs, "--md-link-lh": size.lh };
+  }
+  return {};
+}
 
 // Stable references so the editor's initial config / transformer lists stay
 // memoized across renders (the wikilink + hashtag nodes / transformers never
@@ -141,6 +162,11 @@ interface Props {
    * its `key`, so this fires once per page open, not on every keystroke).
    */
   autoFocus?: boolean;
+  /**
+   * Extra Tailwind classes merged onto the wrapper. DetailPage uses this to give
+   * the borderless description a hover background, hinting it's editable.
+   */
+  className?: string;
 }
 
 // Thin adapter over the vendored etude-lexical-markdown editor
@@ -165,6 +191,7 @@ export function MarkdownEditor({
   onWikiLinkClick = navigateToWiki,
   onHashtagClick = navigateToTag,
   autoFocus = false,
+  className = "",
 }: Props) {
   const contentEditableProps = useMemo(
     () => ({
@@ -189,11 +216,15 @@ export function MarkdownEditor({
 
   return (
     <div
-      className={
+      className={[
         bordered
           ? `relative rounded border border-slate-200 px-3 py-2 ${textClassName} focus-within:border-primary-300`
-          : `relative ${textClassName}`
-      }
+          : `relative ${textClassName}`,
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      style={linkSizeVars(textClassName) as CSSProperties}
     >
       <LexicalMarkdownEditor
         value={value}
