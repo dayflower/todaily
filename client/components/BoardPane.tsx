@@ -1,6 +1,12 @@
-import { Archive, ChevronDown, ChevronRight, ListTree } from "lucide-react";
+import {
+  Archive,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ListTree,
+} from "lucide-react";
 import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
-import type { Filters } from "../domain/selectors";
+import type { Filters, HorizonOccupancy } from "../domain/selectors";
 import {
   HORIZON_LABEL,
   HORIZON_ORDER,
@@ -29,6 +35,8 @@ export interface BoardSummary {
 interface Props {
   horizon: Horizon;
   onHorizon: (h: Horizon) => void;
+  /** Per-horizon occupancy for the selector-button dot. */
+  horizonStatus: Record<Horizon, HorizonOccupancy>;
   view: View;
   onView: (v: View) => void;
   /** Whether the all-horizons board also lists subtasks (Horizon view only). */
@@ -76,6 +84,7 @@ interface Props {
 export function BoardPane({
   horizon,
   onHorizon,
+  horizonStatus,
   view,
   onView,
   showHorizonSubtasks,
@@ -152,21 +161,40 @@ export function BoardPane({
                 mutually-exclusive selection (the Archived toggle lives in the
                 right cluster). Picking a horizon here leaves Archived. */}
             <nav className="flex gap-1 text-sm">
-              {HORIZON_ORDER.map((h) => (
-                <button
-                  key={h}
-                  type="button"
-                  onClick={() => onHorizon(h)}
-                  className={[
-                    "rounded-lg px-3 py-1",
-                    !archived && view !== "horizon" && horizon === h
-                      ? "bg-primary-600 text-white"
-                      : "text-slate-500 hover:bg-slate-100",
-                  ].join(" ")}
-                >
-                  {HORIZON_LABEL[h]}
-                </button>
-              ))}
+              {HORIZON_ORDER.map((h) => {
+                const occ = horizonStatus[h] ?? "empty";
+                return (
+                  <button
+                    key={h}
+                    type="button"
+                    onClick={() => onHorizon(h)}
+                    className={[
+                      "flex items-center gap-1.5 rounded-lg px-3 py-1",
+                      !archived && view !== "horizon" && horizon === h
+                        ? "bg-primary-600 text-white"
+                        : "text-slate-500 hover:bg-slate-100",
+                    ].join(" ")}
+                  >
+                    {HORIZON_LABEL[h]}
+                    {/* Occupancy indicator: an amber dot means open items, a
+                        check means all done (clear completion cue, in
+                        currentColor so it adapts to the active button's white
+                        text rather than fighting the amber primary), nothing
+                        means empty. Wrapped in a fixed-size box so button
+                        widths stay steady across states. */}
+                    <span
+                      aria-hidden
+                      className="grid size-3.5 place-items-center"
+                    >
+                      {occ === "open" ? (
+                        <span className="size-1.5 rounded-full bg-amber-400" />
+                      ) : occ === "done" ? (
+                        <Check size={12} className="opacity-60" />
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
               <button
                 type="button"
                 onClick={() => onView("horizon")}

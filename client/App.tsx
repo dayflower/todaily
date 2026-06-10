@@ -28,6 +28,7 @@ import {
   childMap,
   childStats,
   type Filters,
+  horizonOccupancy,
   moveTopLevel,
 } from "./domain/selectors";
 import { subitemDrafts } from "./domain/subitems";
@@ -1408,6 +1409,10 @@ export function App() {
   const subStats = useMemo(() => childStats(items), [items]);
   const subItems = useMemo(() => childMap(items), [items]);
 
+  // Per-horizon occupancy for the selector-button dot (empty / all-done / has
+  // open), so the user can see at a glance which horizons hold work.
+  const horizonStatus = useMemo(() => horizonOccupancy(items), [items]);
+
   // childId → parent item, for the Kanban child-card breadcrumb (the parent may
   // live on another horizon, so it isn't in the column's own item set).
   const parentById = useMemo(() => {
@@ -1826,6 +1831,7 @@ export function App() {
                     <BoardPane
                       horizon={horizon}
                       onHorizon={selectHorizon}
+                      horizonStatus={horizonStatus}
                       view={view}
                       onView={changeView}
                       showHorizonSubtasks={showHorizonSubtasks}

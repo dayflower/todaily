@@ -16,6 +16,24 @@ export function byHorizon(items: Item[], horizon: Horizon): Item[] {
   return items.filter((it) => it.horizon === horizon);
 }
 
+// Per-horizon occupancy for the selector-button indicator (SPEC §5.10):
+// "empty" — no items on the horizon; "done" — items exist but all are done;
+// "open" — at least one item is still unfinished. Computed from the full item
+// set so the star filter doesn't hide the dot.
+export type HorizonOccupancy = "empty" | "done" | "open";
+
+export function horizonOccupancy(
+  items: Item[],
+): Record<Horizon, HorizonOccupancy> {
+  const out = {} as Record<Horizon, HorizonOccupancy>;
+  for (const it of items) {
+    const cur = out[it.horizon] ?? "empty";
+    if (it.status !== "done") out[it.horizon] = "open";
+    else if (cur === "empty") out[it.horizon] = "done";
+  }
+  return out;
+}
+
 // (Archived items no longer live in `items` — they are sourced from the
 // `archived.md` index via `store.archivedRefs()`, PLAN-FILE-STORAGE Phase 6 —
 // so the former `archivedItems(items)` selector was removed.)

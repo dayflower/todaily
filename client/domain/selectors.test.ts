@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { boardTree } from "./selectors";
+import { boardTree, horizonOccupancy } from "./selectors";
 import type { Horizon, Item } from "./types";
 
 function item(over: Partial<Item> & { id: string }): Item {
@@ -89,5 +89,20 @@ describe("boardTree", () => {
       "b",
       "c",
     ]);
+  });
+});
+
+describe("horizonOccupancy", () => {
+  test("classifies each horizon as empty / done / open", () => {
+    const items = [
+      item({ id: "t1", horizon: "today", status: "doing" }),
+      item({ id: "t2", horizon: "today", status: "done" }),
+      item({ id: "w1", horizon: "week", status: "done" }),
+      // someday has no items
+    ];
+    const occ = horizonOccupancy(items);
+    expect(occ.today).toBe("open");
+    expect(occ.week).toBe("done");
+    expect(occ.someday).toBeUndefined();
   });
 });
