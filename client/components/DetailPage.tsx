@@ -33,6 +33,7 @@ import {
   STATUS_STYLE,
 } from "../lib/visuals";
 import { Composer } from "./Composer";
+import { CopyButton } from "./CopyButton";
 import { ItemRow } from "./ItemRow";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
@@ -475,6 +476,12 @@ export function DetailPage({
             a "Notes" heading the user didn't want. Bleeds past the body's
             horizontal padding (`-mx-6`) to span the full pane width. */}
         <hr className="-mx-6 my-5 border-slate-200" />
+
+        {/* A copy button just under the divider, right-aligned above the notes,
+            that lifts the notes out as rich text / Markdown. */}
+        <div className="mb-1 flex justify-end">
+          <CopyButton getMarkdown={() => item.notes} label="Copy notes" />
+        </div>
 
         {/* Notes: the borderless, document-style long-form body (like the
             MeetingPage notes), headingless. */}

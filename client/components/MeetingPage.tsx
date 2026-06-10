@@ -9,6 +9,7 @@ import type { Comment, Meeting } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
 import { Composer } from "./Composer";
+import { CopyButton } from "./CopyButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
 import { ResizeHandle } from "./ResizeHandle";
@@ -131,9 +132,12 @@ export function MeetingPage({
       />
 
       {/* Fixed title + tags — stay put with the header while the notes scroll. */}
-      <h1 className="shrink-0 px-6 pt-6 pb-1 text-2xl font-semibold text-slate-800">
-        {meeting.title}
-      </h1>
+      <div className="flex shrink-0 items-baseline gap-3 px-6 pt-6 pb-1">
+        <h1 className="flex-1 text-2xl font-semibold text-slate-800">
+          {meeting.title}
+        </h1>
+        <CopyButton getMarkdown={() => meeting.notes} />
+      </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-2">
         {/* `?? []` guards a meeting persisted before `tags` existed; the store
             backfills it on next load, but this keeps the session from crashing. */}

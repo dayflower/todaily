@@ -9,6 +9,7 @@ import type { Comment, WikiPage as WikiPageModel } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
 import { Composer } from "./Composer";
+import { CopyButton } from "./CopyButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
 import { ResizeHandle } from "./ResizeHandle";
@@ -168,6 +169,7 @@ export function WikiPage({
             New page — type to create it
           </span>
         )}
+        {!loading && <CopyButton getMarkdown={() => page?.body ?? ""} />}
         {!loading && page !== null && (
           <button
             type="button"
