@@ -10,6 +10,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { isMac } from "../lib/platform";
 import { formatDate } from "../lib/visuals";
 import type { WikiRef } from "../store/types";
+import { CopyTextButton } from "./CopyTextButton";
 import { MeetingsToggle } from "./MeetingsToggle";
 
 type SortMode = "recent" | "name";
@@ -227,6 +228,12 @@ function WikiRow({ page, onOpen, onDelete }: WikiRowProps) {
       >
         {formatDate(page.updatedAt)}
       </time>
+      <CopyTextButton
+        getText={() => page.name}
+        label="Copy title"
+        size={13}
+        className="grid size-6 place-items-center p-0 opacity-0 transition-opacity group-hover:opacity-100"
+      />
       <button
         type="button"
         onClick={() => {

@@ -6,6 +6,7 @@ import { formatDate, formatTime } from "../lib/visuals";
 import { CommentPane } from "./CommentPane";
 import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
+import { CopyTextButton } from "./CopyTextButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
 
@@ -160,6 +161,7 @@ export function WikiPage({
             New page — type to create it
           </span>
         )}
+        <CopyTextButton getText={() => name} label="Copy title" />
         {!loading && <CopyButton getMarkdown={() => page?.body ?? ""} />}
         {!loading && page !== null && (
           <button
