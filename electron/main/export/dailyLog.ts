@@ -30,6 +30,7 @@
 // `# heading` and the filename, never scopes the content.
 
 import { buildTimeline } from "../../../client/domain/timeline";
+import { entryToMarkdown } from "../../../client/domain/timelineMarkdown";
 import type {
   Item,
   LogEntry,
@@ -45,30 +46,6 @@ function localDayKey(d: Date): string {
   const m = `${d.getMonth() + 1}`.padStart(2, "0");
   const day = `${d.getDate()}`.padStart(2, "0");
   return `${y}-${m}-${day}`;
-}
-
-// Local time of day (HH:MM) for an instant — the per-entry prefix.
-function timeOfDay(iso: string): string {
-  const d = new Date(iso);
-  const h = `${d.getHours()}`.padStart(2, "0");
-  const m = `${d.getMinutes()}`.padStart(2, "0");
-  return `${h}:${m}`;
-}
-
-// One Markdown block per timeline entry: a time-prefixed bullet. System lines get
-// a ✓ marker and their pre-rendered `message`; user notes render their (possibly
-// multi-line) body with continuation lines indented under the bullet.
-function entryToMarkdown(entry: LogEntry): string {
-  const time = timeOfDay(entry.createdAt);
-  if (entry.kind === "system") {
-    return `- ${time} ✓ ${entry.message}`;
-  }
-  const lines = entry.body.trimEnd().split("\n");
-  const [first = "", ...rest] = lines;
-  const head = `- ${time} ${first}`;
-  if (rest.length === 0) return head;
-  // Indent continuation lines so the whole note stays under its bullet.
-  return [head, ...rest.map((l) => `  ${l}`)].join("\n");
 }
 
 // Alias text for an Obsidian `[[stem|alias]]` wikilink: flatten newlines and

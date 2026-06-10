@@ -1,4 +1,4 @@
-import { Check, Pencil, Trash2, X } from "lucide-react";
+import { Check, Copy, Pencil, Trash2, X } from "lucide-react";
 import { forwardRef, type ReactNode, useEffect, useRef, useState } from "react";
 import type { LogEntry, UserLogEntry } from "../domain/types";
 import { formatTime } from "../lib/visuals";
@@ -208,13 +208,32 @@ interface LogBubbleProps {
 // body (the remount-to-clear pattern, SPEC §5.5).
 function LogBubble({ entry, showTime, onEdit, onRemove }: LogBubbleProps) {
   const [editing, setEditing] = useState(false);
+  const [copied, setCopied] = useState(false);
   // Latest edited Markdown (kept in a ref so Save reads it without a stale
   // closure). Seeded from the entry body each time editing starts.
   const draftRef = useRef(entry.body);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+    },
+    [],
+  );
 
   const startEdit = () => {
     draftRef.current = entry.body;
     setEditing(true);
+  };
+
+  const copyBody = async () => {
+    try {
+      await navigator.clipboard.writeText(entry.body);
+      setCopied(true);
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard denied/unavailable — leave icon unchanged.
+    }
   };
 
   const save = () => {
@@ -279,6 +298,14 @@ function LogBubble({ entry, showTime, onEdit, onRemove }: LogBubbleProps) {
         <span className="shrink-0 text-xs text-slate-300 italic">edited</span>
       )}
       <span className="mt-1 shrink-0 flex gap-0.5 self-start opacity-0 transition-opacity group-hover:opacity-100">
+        <button
+          type="button"
+          onClick={copyBody}
+          aria-label="Copy note"
+          className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+        >
+          {copied ? <Check size={12} /> : <Copy size={12} />}
+        </button>
         <button
           type="button"
           onClick={startEdit}
