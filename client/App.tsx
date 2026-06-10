@@ -1880,12 +1880,14 @@ export function App() {
               )}
             </main>
             {/* Right pane: the day-scoped Meetings list, toggled from the Rail.
-                When shown, its left edge is a draggable width boundary. */}
+                The ResizeHandle is absolutely positioned, centered on the
+                MeetingsPane's left border so it doesn't add extra whitespace. */}
             {meetingsVisible && (
-              <>
+              <div className="relative flex shrink-0">
                 <ResizeHandle
                   axis="x"
                   onPointerDown={meetingsResize.onPointerDown}
+                  className="absolute inset-y-0 -left-0.5 z-30"
                 />
                 <MeetingsPane
                   meetings={meetings}
@@ -1896,7 +1898,7 @@ export function App() {
                   onDelete={deleteMeeting}
                   width={meetingsResize.size}
                 />
-              </>
+              </div>
             )}
           </>
         )}
