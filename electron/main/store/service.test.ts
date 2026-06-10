@@ -56,19 +56,27 @@ describe("TodoService", () => {
   test("only milestone changes surface as curated system entries", async () => {
     const { service } = await openService();
     const created = await service.create(newItem({ title: "Task" }));
-    // Non-milestone edits (rename, ongoing status, star) surface nothing new…
+    // Pure non-milestone edits (rename, star, tags) surface nothing new…
     await service.update(created.id, {
       title: "Renamed",
-      status: "ongoing",
       starred: true,
       tags: ["x"],
     });
     let tl = await service.timeline();
     expect(tl.filter((e) => e.kind === "system")).toHaveLength(1); // just `created`
-    // …but → done does.
+    // …a status change surfaces an `item.status` entry…
+    await service.update(created.id, { status: "ongoing" });
+    tl = await service.timeline();
+    let messages = tl
+      .filter((e) => e.kind === "system")
+      .map((e) => (e.kind === "system" ? e.message : ""));
+    expect(messages).toContain(
+      "Changed task 'Renamed' status to Ongoing (was Inbox)",
+    );
+    // …and → done surfaces the distinct `item.done` entry.
     await service.update(created.id, { status: "done" });
     tl = await service.timeline();
-    const messages = tl
+    messages = tl
       .filter((e) => e.kind === "system")
       .map((e) => (e.kind === "system" ? e.message : ""));
     expect(messages).toContain("Marked task 'Renamed' as Done (was Ongoing)");

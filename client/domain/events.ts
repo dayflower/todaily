@@ -30,6 +30,9 @@ import {
 //   is gone, but the link/id are still recorded).
 // - both present, → done    → `item.done`, `Marked task '<title>' as Done (was
 //   <PrevStatus>)`.
+// - both present, other status move → `item.status`, `Changed task '<title>'
+//   status to <Status> (was <PrevStatus>)` (any status change that isn't the
+//   into-done case above — including leaving Done).
 // - both present, → archived → `item.archived`, `Archived task '<title>'`.
 // - both present, archived → active → `item.restored`, `Restored task '<title>'
 //   to <Horizon>` (the Archived-view restore; `service.restore` mints it here too).
@@ -82,6 +85,16 @@ export function curatedSystemEntries(
       createdAt: at,
       type: "item.done",
       message: `Marked task '${next.title}' as Done (was ${STATUS_LABEL[prev.status]})`,
+      link: { kind: "item", id: next.id },
+      subjectTitle: next.title,
+    });
+  } else if (next.status !== prev.status) {
+    entries.push({
+      kind: "system",
+      id: newString(),
+      createdAt: at,
+      type: "item.status",
+      message: `Changed task '${next.title}' status to ${STATUS_LABEL[next.status]} (was ${STATUS_LABEL[prev.status]})`,
       link: { kind: "item", id: next.id },
       subjectTitle: next.title,
     });

@@ -104,17 +104,33 @@ describe("curatedSystemEntries", () => {
     });
   });
 
-  test("status change other than → done emits nothing", () => {
-    expect(
-      curatedSystemEntries(makeItem(), makeItem({ status: "ongoing" }), AT),
-    ).toEqual([]);
+  test("status change other than → done emits a single item.status entry", () => {
+    const entries = curatedSystemEntries(
+      makeItem(),
+      makeItem({ status: "ongoing" }),
+      AT,
+    );
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      type: "item.status",
+      message: "Changed task 'Title' status to Ongoing (was Inbox)",
+      link: { kind: "item", id: "i1" },
+      subjectTitle: "Title",
+    });
   });
 
-  test("already-done item leaving done emits nothing", () => {
+  test("already-done item leaving done emits a single item.status entry", () => {
     const prev = makeItem({ status: "done" });
-    expect(
-      curatedSystemEntries(prev, makeItem({ status: "inbox" }), AT),
-    ).toEqual([]);
+    const entries = curatedSystemEntries(
+      prev,
+      makeItem({ status: "inbox" }),
+      AT,
+    );
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      type: "item.status",
+      message: "Changed task 'Title' status to Inbox (was Done)",
+    });
   });
 
   test("horizon → archived emits a single item.archived entry", () => {

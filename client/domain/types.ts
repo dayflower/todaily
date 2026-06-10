@@ -122,6 +122,7 @@ export interface LogLink {
 export type LogType =
   | "item.created"
   | "item.done"
+  | "item.status"
   | "item.archived"
   | "item.restored"
   | "item.horizon"
