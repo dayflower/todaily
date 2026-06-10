@@ -133,10 +133,21 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                           : link.kind === "wiki"
                             ? () => onOpenWiki(link.id)
                             : () => onOpenItem(link.id);
+                      // Merge a run of consecutive system lines into one gray
+                      // block: `space-y-0.5` puts the inter-row gap on each item's
+                      // margin-bottom (a white seam), so drop it (`mb-0`) when the
+                      // next line is also a system entry. The per-line breathing
+                      // room then comes from padding (`py-1.25`) inside the gray,
+                      // so the block stays continuous with no seam.
+                      const nextIsSystem =
+                        i < timeline.length - 1 &&
+                        timeline[i + 1].kind === "system";
                       return (
                         <li
                           key={`system-${entry.id}`}
-                          className="flex items-baseline gap-2 rounded bg-slate-100/70 px-2 py-1 text-sm hover:bg-slate-200/70"
+                          className={`flex items-baseline gap-2 bg-slate-100/70 px-2 py-1.25 text-sm hover:bg-slate-200/70 ${
+                            nextIsSystem ? "mb-0" : ""
+                          }`}
                         >
                           <TimeGutter at={entry.createdAt} show={showTime} />
                           {onClick ? (
