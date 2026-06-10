@@ -71,6 +71,11 @@ interface Props {
   // Parent context for a cross-horizon child shown on its own horizon tab (or a
   // Kanban child card): a breadcrumb back to the project. `null`/absent = none.
   parentCrumb?: { id: string; title: string } | null;
+  // Start the row in editing mode immediately (used for freshly created items).
+  // When editing ends, `onInitialEditDone` is called so the parent can update
+  // its "something is being created" state.
+  initialEditing?: boolean;
+  onInitialEditDone?: () => void;
 }
 
 export function ItemRow({
@@ -94,6 +99,8 @@ export function ItemRow({
   drag,
   showHorizonPill,
   parentCrumb,
+  initialEditing,
+  onInitialEditDone,
 }: Props) {
   const done = item.status === "done";
   const waitingDays =
@@ -102,7 +109,7 @@ export function ItemRow({
       : 0;
   const hasDetail = item.description.trim() !== "";
 
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(initialEditing ?? false);
   const [draft, setDraft] = useState(item.title);
 
   const titleHover = useHoverPopover(item.title, { whenTruncated: true });
@@ -115,10 +122,20 @@ export function ItemRow({
     setDraft(item.title);
     setEditing(true);
   };
+  const finishEdit = () => {
+    setEditing(false);
+    onInitialEditDone?.();
+  };
   const commit = () => {
     const t = draft.trim();
-    if (t && t !== item.title) onRename(item.id, t);
-    setEditing(false);
+    if (!t) {
+      // Freshly created item with no title typed — clean it up.
+      if (item.title === "") onDelete(item.id);
+      finishEdit();
+      return;
+    }
+    if (t !== item.title) onRename(item.id, t);
+    finishEdit();
   };
 
   return (
@@ -205,7 +222,10 @@ export function ItemRow({
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) commit();
-            if (e.key === "Escape") setEditing(false);
+            if (e.key === "Escape") {
+              if (item.title === "") onDelete(item.id);
+              finishEdit();
+            }
           }}
           className="flex-1 rounded border border-primary-300 px-1 py-0.5 text-slate-800 focus:outline-none"
         />

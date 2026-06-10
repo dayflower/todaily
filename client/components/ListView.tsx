@@ -11,7 +11,6 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useEffect, useRef, useState } from "react";
 import type { BoardNode, SubStat } from "../domain/selectors";
 import type { Horizon, Item, Size, Status } from "../domain/types";
 import { detailFirstLine } from "../lib/visuals";
@@ -37,11 +36,9 @@ interface Props extends RowHandlers {
   subItems: Map<string, Item[]>;
   onToggleExpand: (id: string) => void;
   onReorder: (dragId: string, targetId: string) => void;
-  // Inline add row — controlled by the parent (FAB lives outside the scroll
-  // container in BoardPane so it stays fixed at the corner while content scrolls).
-  quickAdding?: boolean;
-  onQuickAdd?: (title: string) => void;
-  onQuickAddDone?: () => void;
+  // ID of a freshly created item that should start in editing mode.
+  editingItemId?: string | null;
+  onEditingItemDone?: () => void;
 }
 
 // A single top-level row wired into dnd-kit sortable.
@@ -53,6 +50,8 @@ function SortableRow({
   subStats,
   subItems,
   handlers,
+  initialEditing,
+  onInitialEditDone,
 }: {
   item: Item;
   expandable: boolean;
@@ -61,6 +60,8 @@ function SortableRow({
   subStats?: SubStat;
   subItems?: Item[];
   handlers: RowHandlers;
+  initialEditing?: boolean;
+  onInitialEditDone?: () => void;
 }) {
   const {
     setNodeRef,
@@ -89,6 +90,8 @@ function SortableRow({
         style: { transform: CSS.Transform.toString(transform), transition },
         isDragging,
       }}
+      initialEditing={initialEditing}
+      onInitialEditDone={onInitialEditDone}
       {...handlers}
     />
   );
@@ -101,25 +104,10 @@ export function ListView({
   subItems,
   onToggleExpand,
   onReorder,
-  quickAdding,
-  onQuickAdd,
-  onQuickAddDone,
+  editingItemId,
+  onEditingItemDone,
   ...handlers
 }: Props) {
-  const [addDraft, setAddDraft] = useState("");
-  const addRowRef = useRef<HTMLDivElement>(null);
-
-  // Reset draft and scroll the add row into view whenever the FAB opens it.
-  useEffect(() => {
-    if (quickAdding) {
-      setAddDraft("");
-      addRowRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest",
-      });
-    }
-  }, [quickAdding]);
-
   // Only top-level rows reorder; detached cross-horizon child rows are static.
   const sortableIds = nodes
     .filter((n) => n.parent === null)
@@ -135,14 +123,7 @@ export function ListView({
     }
   };
 
-  const commitAdd = () => {
-    const t = addDraft.trim();
-    if (t) onQuickAdd?.(t);
-    onQuickAddDone?.();
-  };
-  const cancelAdd = () => onQuickAddDone?.();
-
-  if (nodes.length === 0 && !quickAdding) {
+  if (nodes.length === 0) {
     return (
       <div className="flex h-full items-center justify-center">
         <p className="text-slate-400">No items</p>
@@ -194,6 +175,12 @@ export function ListView({
                     subStats={subStats.get(node.item.id)}
                     subItems={subItems.get(node.item.id)}
                     handlers={handlers}
+                    initialEditing={node.item.id === editingItemId}
+                    onInitialEditDone={
+                      node.item.id === editingItemId
+                        ? onEditingItemDone
+                        : undefined
+                    }
                   />
 
                   {isExpanded && (
@@ -234,35 +221,6 @@ export function ListView({
           </div>
         </SortableContext>
       </DndContext>
-
-      {/* Inline add row — shown when the FAB is activated. Placeholders mirror
-          ItemRow's left-side elements so the input aligns with other titles. */}
-      {quickAdding && (
-        <div
-          ref={addRowRef}
-          className="mt-1 flex items-center gap-2 rounded-lg px-2 py-1.5 ring-1 ring-primary-300"
-        >
-          <span className="size-4 shrink-0" />
-          <span className="size-4 shrink-0" />
-          <span className="size-4 shrink-0" />
-          <span className="size-5 shrink-0 rounded border-2 border-slate-200" />
-          <span className="w-20 shrink-0" />
-          <input
-            // biome-ignore lint/a11y/noAutofocus: add row is user-initiated via FAB
-            autoFocus
-            spellCheck={false}
-            placeholder="New item…"
-            value={addDraft}
-            onChange={(e) => setAddDraft(e.target.value)}
-            onBlur={commitAdd}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) commitAdd();
-              if (e.key === "Escape") cancelAdd();
-            }}
-            className="min-w-0 flex-1 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
-          />
-        </div>
-      )}
     </div>
   );
 }
