@@ -1221,6 +1221,60 @@ export function App() {
     [refresh, notify],
   );
 
+  // Composer TODO-capture mode: each send creates TODO item(s) instead of
+  // logging a note (the bottom-left toggle in the Todo-board composer). Runs the
+  // same `parseMessage` as `onSend` so `[ongoing]` / `- [ ]` still work, but the
+  // top-level prose that `onSend` would log becomes a plain inbox item — nothing
+  // here is a note. New items land on the current horizon, or Today on the
+  // all-horizons board (which has no single selected horizon).
+  const onAddTodo = useCallback(
+    async (markdown: string) => {
+      const targetHorizon: Horizon = view === "horizon" ? "today" : horizon;
+      // Capture mode treats a bare "[doing] foo" as a task (no `- [ ]` needed).
+      const parsed = parseMessage(markdown, { bareBracketTasks: true });
+      try {
+        for (const item of parsed.items) {
+          const created = await store.create(
+            draftOf({
+              title: item.title,
+              status: item.status,
+              tags: item.tags,
+              notes: item.notes,
+              horizon: targetHorizon,
+            }),
+          );
+          for (const child of item.children) {
+            await store.create(
+              draftOf({
+                title: child.title,
+                status: child.status,
+                tags: child.tags,
+                description: child.description,
+                parentId: created.id,
+                horizon: targetHorizon,
+              }),
+            );
+          }
+        }
+        if (parsed.note) {
+          await store.create(
+            draftOf({
+              title: parsed.note,
+              status: "inbox",
+              horizon: targetHorizon,
+            }),
+          );
+        }
+        await refresh();
+      } catch (err) {
+        console.error("Todaily: add todo failed", err);
+        notify("Could not add task.", "error");
+        await refresh();
+      }
+    },
+    [view, horizon, refresh, notify],
+  );
+
   // Quick-add a single item from the FAB in the list view: create immediately
   // with an empty title, then let ItemRow's initialEditing mode handle naming.
   const [editingNewItemId, setEditingNewItemId] = useState<string | null>(null);
@@ -1889,6 +1943,7 @@ export function App() {
                   onOpenMeeting={openMeeting}
                   onOpenWiki={openWiki}
                   onSend={onSend}
+                  onAddTodo={onAddTodo}
                   onEditLog={editNote}
                   onRemoveLog={removeNote}
                   emptyState={dayGreeting}

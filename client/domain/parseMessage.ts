@@ -134,7 +134,7 @@ function asTask(indent: number, content: string): Token | null {
   return { kind: "task", indent, title, status, tags };
 }
 
-function classify(line: string): Token {
+function classify(line: string, bareBracketTasks: boolean): Token {
   if (line.trim() === "") return { kind: "blank" };
 
   const list = LIST_RE.exec(line);
@@ -156,6 +156,13 @@ function classify(line: string): Token {
   }
 
   const m = LEADING_WS_RE.exec(line) as RegExpExecArray;
+  // Capture mode (`bareBracketTasks`): a bare "[doing] foo" line — a status
+  // bracket with no list marker — is a task too, so the user can set a status
+  // without typing "- [ ]". A non-status bracket ("[foo] bar") stays prose.
+  if (bareBracketTasks) {
+    const task = asTask(indentWidth(m[1]), m[2]);
+    if (task) return task;
+  }
   return { kind: "text", indent: indentWidth(m[1]), text: m[2].trim() };
 }
 
@@ -174,7 +181,18 @@ interface ItemBuilder {
   notes: string[];
 }
 
-export function parseMessage(markdown: string): ParsedDraft {
+export interface ParseOptions {
+  // Recognize a bare "[status] text" line (no `- ` list marker) as a task. Used
+  // by the composer's TODO-capture mode so a status can be set without typing a
+  // checkbox. Off by default — the normal note-vs-task split is unchanged.
+  bareBracketTasks?: boolean;
+}
+
+export function parseMessage(
+  markdown: string,
+  options?: ParseOptions,
+): ParsedDraft {
+  const bareBracketTasks = options?.bareBracketTasks ?? false;
   const items: ItemBuilder[] = [];
   const noteLines: string[] = [];
 
@@ -185,7 +203,7 @@ export function parseMessage(markdown: string): ParsedDraft {
   let level1Indent: number | null = null;
 
   for (const line of markdown.split("\n")) {
-    const tok = classify(line);
+    const tok = classify(line, bareBracketTasks);
     if (tok.kind === "blank") continue;
 
     // Top-level checkbox → a new top-level item.

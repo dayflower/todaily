@@ -1,4 +1,4 @@
-import { ListMinus, SendHorizontal } from "lucide-react";
+import { ListMinus, ListTodo, SendHorizontal } from "lucide-react";
 import {
   forwardRef,
   useCallback,
@@ -17,6 +17,18 @@ export interface ComposerHandle {
 interface Props {
   /** Send the current Markdown draft (the send-time parse runs in App, §5.10). */
   onSend: (markdown: string) => void;
+  /**
+   * Enable the TODO-capture toggle (Todo board only). When the toggle is on,
+   * Enter creates TODO item(s) via `onAddTodo` instead of logging a note, and
+   * the mode stays on across sends for rapid task entry. The on/off state is
+   * session-only (not persisted). Defaults to off.
+   */
+  todoCapture?: boolean;
+  /**
+   * Create TODO item(s) from the draft (capture mode); App parses it and lands
+   * the items on the current horizon. Required when `todoCapture` is set.
+   */
+  onAddTodo?: (markdown: string) => void;
   /** Editor placeholder. Defaults to the activity-log note/task prompt. */
   placeholder?: string;
   /**
@@ -41,7 +53,7 @@ interface Props {
 // a 0ms debounce so the latest draft is in `draftRef` synchronously when Enter
 // fires.
 export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
-  { onSend, placeholder, enterToSend = true },
+  { onSend, todoCapture = false, onAddTodo, placeholder, enterToSend = true },
   ref,
 ) {
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -53,10 +65,16 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   // Ephemeral "Enter inserts a newline" toggle for this draft only (only used
   // when `enterToSend`); reset to off on send.
   const [invert, setInvert] = useState(false);
-  // Does a plain (unshifted) Enter send? The base assignment from settings,
-  // flipped by the ephemeral toggle. When `enterToSend` is off the toggle is
-  // hidden, so this stays false (plain Enter inserts a newline, Shift+Enter sends).
-  const plainEnterSends = enterToSend && !invert;
+  // TODO-capture mode (Todo board only): each Enter creates a task via
+  // `onAddTodo` instead of logging a note. Session-only and persists across
+  // sends (the point is rapid entry); only meaningful when `todoCapture` is set.
+  const [todoMode, setTodoMode] = useState(false);
+  const captureOn = todoCapture && todoMode;
+  // Does a plain (unshifted) Enter send? In capture mode plain Enter always adds
+  // a task (Shift+Enter inserts a newline). Otherwise it's the base assignment
+  // from settings, flipped by the ephemeral toggle: when `enterToSend` is off the
+  // toggle is hidden, so this stays false (plain Enter newline, Shift+Enter sends).
+  const plainEnterSends = captureOn ? true : enterToSend && !invert;
   // Bumped to remount the editor empty after a send (the established
   // remount-to-clear pattern, SPEC §5.5).
   const [editorKey, setEditorKey] = useState(0);
@@ -84,12 +102,15 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const send = useCallback(() => {
     const markdown = draftRef.current.trim();
     if (markdown === "") return;
-    onSend(markdown);
+    // Capture mode routes to task creation; `todoMode` is deliberately left on
+    // so the next line keeps adding tasks.
+    if (captureOn) onAddTodo?.(markdown);
+    else onSend(markdown);
     draftRef.current = "";
     setHasContent(false);
     setInvert(false);
     setEditorKey((k) => k + 1); // remount empty
-  }, [onSend]);
+  }, [captureOn, onAddTodo, onSend]);
 
   // Runs at CRITICAL priority inside the editor (PLAN-ACTIVITY D1). The send key
   // is the one that does NOT match `plainEnterSends`'s "plain Enter" expectation:
@@ -107,7 +128,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     [plainEnterSends, send],
   );
 
-  const resolvedPlaceholder = placeholder ?? "Write a note, or `- [ ] a task`…";
+  const resolvedPlaceholder = captureOn
+    ? "Add a task… (Enter adds, Shift+Enter for a newline)"
+    : (placeholder ?? "Write a note, or `- [ ] a task`…");
 
   return (
     <div className="border-t border-slate-200 bg-white px-2 py-1.5">
@@ -127,34 +150,60 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           />
         </div>
         <div className="flex items-center justify-between px-2 pb-1.5">
-          {/* Left: ephemeral Enter-inserts-newline toggle (only when plain Enter
-              sends). Icon is highlighted when the flip is active. */}
-          {enterToSend ? (
-            <button
-              type="button"
-              onClick={() => setInvert((v) => !v)}
-              title={
-                invert
-                  ? "Enter inserts a newline — click to turn off"
-                  : "Enter sends — click to make Enter insert a newline"
-              }
-              className={`cursor-pointer rounded p-1 transition-colors ${
-                invert
-                  ? "bg-slate-100 text-slate-700"
-                  : "text-slate-400 hover:text-slate-600"
-              }`}
-            >
-              <ListMinus size={15} />
-            </button>
-          ) : (
-            <span />
-          )}
+          {/* Left: bottom icon toggles. The ephemeral Enter-inserts-newline toggle
+              is leftmost (shown whenever plain Enter sends a note); the TODO-capture
+              toggle (Todo board only) follows. In capture mode the Enter toggle is
+              disabled but keeps its slot, so the TODO toggle never shifts. Each icon
+              highlights when active. */}
+          <div className="flex items-center gap-1">
+            {enterToSend && (
+              <button
+                type="button"
+                onClick={() => setInvert((v) => !v)}
+                disabled={captureOn}
+                title={
+                  captureOn
+                    ? "Enter adds a task while TODO capture is on"
+                    : invert
+                      ? "Enter inserts a newline — click to turn off"
+                      : "Enter sends — click to make Enter insert a newline"
+                }
+                className={`rounded p-1 transition-colors ${
+                  captureOn
+                    ? "cursor-default text-slate-200"
+                    : invert
+                      ? "cursor-pointer bg-slate-100 text-slate-700"
+                      : "cursor-pointer text-slate-400 hover:text-slate-600"
+                }`}
+              >
+                <ListMinus size={15} />
+              </button>
+            )}
+            {todoCapture && (
+              <button
+                type="button"
+                onClick={() => setTodoMode((v) => !v)}
+                title={
+                  captureOn
+                    ? "Adding tasks — Enter creates a TODO. Click to switch back to notes"
+                    : "Switch to TODO capture — Enter creates a task on the current horizon"
+                }
+                className={`cursor-pointer rounded p-1 transition-colors ${
+                  captureOn
+                    ? "bg-primary-100 text-primary-700"
+                    : "text-slate-400 hover:text-slate-600"
+                }`}
+              >
+                <ListTodo size={15} />
+              </button>
+            )}
+          </div>
           {/* Right: Send */}
           <button
             type="button"
             onClick={send}
             disabled={!hasContent}
-            title="Send"
+            title={captureOn ? "Add task" : "Send"}
             className="cursor-pointer rounded p-1 text-primary-600 transition-colors hover:text-primary-700 disabled:cursor-default disabled:text-slate-300"
           >
             <SendHorizontal size={15} />

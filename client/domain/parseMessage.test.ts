@@ -241,4 +241,37 @@ describe("parseMessage", () => {
     expect(() => parseMessage("- [ ]\n    \n- [x]")).not.toThrow();
     expect(() => parseMessage("```\n- [ ] x\n```")).not.toThrow();
   });
+
+  describe("bareBracketTasks (capture mode)", () => {
+    test("a bare `[status] text` line is a task", () => {
+      const r = parseMessage("[doing] ship it", { bareBracketTasks: true });
+      expect(r.items).toHaveLength(1);
+      expect(r.items[0]).toMatchObject({ title: "ship it", status: "doing" });
+      expect(r.note).toBeNull();
+    });
+
+    test("`[ ]` / aliases still map their status, tags are lifted", () => {
+      expect(
+        parseMessage("[ ] plain", { bareBracketTasks: true }).items[0],
+      ).toMatchObject({ title: "plain", status: "inbox" });
+      const r = parseMessage("[active] fix #bug", { bareBracketTasks: true });
+      expect(r.items[0]).toMatchObject({
+        title: "fix",
+        status: "ongoing",
+        tags: ["bug"],
+      });
+    });
+
+    test("a non-status bracket stays prose", () => {
+      const r = parseMessage("[foo] bar", { bareBracketTasks: true });
+      expect(r.items).toEqual([]);
+      expect(r.note).toBe("[foo] bar");
+    });
+
+    test("off by default: a bare bracket line is a note", () => {
+      const r = parseMessage("[doing] ship it");
+      expect(r.items).toEqual([]);
+      expect(r.note).toBe("[doing] ship it");
+    });
+  });
 });

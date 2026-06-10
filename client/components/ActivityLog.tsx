@@ -23,6 +23,12 @@ interface Props {
   onOpenWiki: (name: string) => void;
   /** Send a composer draft (App runs the note-vs-task parse, §5.10). */
   onSend: (markdown: string) => void;
+  /**
+   * Create TODO item(s) from the composer draft (capture-mode toggle). When
+   * provided the composer shows the TODO-capture toggle; omitted (e.g. the Notes
+   * view's embedded log) means no capture mode.
+   */
+  onAddTodo?: (markdown: string) => void;
   /** Edit a user note (`store.editLog`). */
   onEditLog: (id: string, body: string) => void;
   /** Delete a user note (physical delete for the first cut, `store.removeLog`). */
@@ -73,6 +79,7 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
       onOpenMeeting,
       onOpenWiki,
       onSend,
+      onAddTodo,
       onEditLog,
       onRemoveLog,
       board,
@@ -245,6 +252,8 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
           <Composer
             ref={composerRef}
             onSend={onSend}
+            todoCapture={!!onAddTodo}
+            onAddTodo={onAddTodo}
             enterToSend={enterToSend}
           />
         )}
