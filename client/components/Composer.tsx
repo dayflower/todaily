@@ -1,4 +1,4 @@
-import { CornerDownLeft } from "lucide-react";
+import { ListMinus, SendHorizontal } from "lucide-react";
 import {
   forwardRef,
   useCallback,
@@ -107,52 +107,60 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     [plainEnterSends, send],
   );
 
-  // Default placeholder reflects which key sends, so the hint matches settings.
   const resolvedPlaceholder =
-    placeholder ??
-    `Write a note, or \`- [ ] a task\`…  (${
-      enterToSend ? "Enter" : "Shift+Enter"
-    } to send)`;
+    placeholder ?? "Write a note, or `- [ ] a task`…";
 
   return (
     <div className="border-t border-slate-200 bg-white px-4 py-2">
-      <div ref={wrapperRef}>
-        <MarkdownEditor
-          key={editorKey}
-          value=""
-          onChange={handleChange}
-          onEnter={onEnter}
-          onChangeDebounceMs={0}
-          placeholder={resolvedPlaceholder}
-          minHeight="2.5rem"
-        />
-      </div>
-      <div className="mt-1.5 flex items-center justify-between text-xs text-slate-400">
-        {/* The ephemeral toggle only makes sense when plain Enter sends — it
-            flips this draft to "Enter inserts a newline" for multi-line input.
-            With the inverse assignment, Enter already inserts newlines, so it's
-            hidden (an empty span keeps the Send button right-aligned). */}
-        {enterToSend ? (
-          <label className="flex cursor-pointer select-none items-center gap-1.5">
-            <input
-              type="checkbox"
-              checked={invert}
-              onChange={(e) => setInvert(e.target.checked)}
-              className="size-3 cursor-pointer accent-primary-500"
-            />
-            Enter inserts a newline
-          </label>
-        ) : (
-          <span />
-        )}
-        <button
-          type="button"
-          onClick={send}
-          disabled={!hasContent}
-          className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-3 py-1 text-white hover:bg-primary-700 disabled:cursor-default disabled:bg-slate-300"
-        >
-          <CornerDownLeft size={14} /> Send
-        </button>
+      {/* Slack-style input box: text area + bottom icon buttons in one border */}
+      <div className="rounded-lg border border-slate-200 focus-within:border-primary-300">
+        <div ref={wrapperRef} className="px-3 pt-2 pb-1">
+          <MarkdownEditor
+            key={editorKey}
+            value=""
+            onChange={handleChange}
+            onEnter={onEnter}
+            onChangeDebounceMs={0}
+            placeholder={resolvedPlaceholder}
+            minHeight="1.5rem"
+            maxHeight="7.5rem"
+            bordered={false}
+          />
+        </div>
+        <div className="flex items-center justify-between px-2 pb-1.5">
+          {/* Left: ephemeral Enter-inserts-newline toggle (only when plain Enter
+              sends). Icon is highlighted when the flip is active. */}
+          {enterToSend ? (
+            <button
+              type="button"
+              onClick={() => setInvert((v) => !v)}
+              title={
+                invert
+                  ? "Enter inserts a newline — click to turn off"
+                  : "Enter sends — click to make Enter insert a newline"
+              }
+              className={`cursor-pointer rounded p-1 transition-colors ${
+                invert
+                  ? "bg-slate-100 text-slate-700"
+                  : "text-slate-400 hover:text-slate-600"
+              }`}
+            >
+              <ListMinus size={15} />
+            </button>
+          ) : (
+            <span />
+          )}
+          {/* Right: Send */}
+          <button
+            type="button"
+            onClick={send}
+            disabled={!hasContent}
+            title="Send"
+            className="cursor-pointer rounded p-1 text-primary-600 transition-colors hover:text-primary-700 disabled:cursor-default disabled:text-slate-300"
+          >
+            <SendHorizontal size={15} />
+          </button>
+        </div>
       </div>
     </div>
   );
