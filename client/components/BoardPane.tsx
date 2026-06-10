@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronRight,
   ListTree,
+  Plus,
 } from "lucide-react";
 import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
 import type { Filters, HorizonOccupancy } from "../domain/selectors";
@@ -71,6 +72,10 @@ interface Props {
   onToggleMeetings: () => void;
   /** The board body (List / Kanban / Horizon / Archived) rendered by App. */
   children: ReactNode;
+  /** FAB — shown only in list view; calls back to open the inline add row. */
+  onQuickAdd?: () => void;
+  /** Whether the inline add row is currently open (hides the FAB while active). */
+  quickAdding?: boolean;
 }
 
 // The TODO board pane (SPEC §5.10): the top section of the main column, with
@@ -102,11 +107,13 @@ export function BoardPane({
   meetingsVisible,
   onToggleMeetings,
   children,
+  onQuickAdd,
+  quickAdding,
 }: Props) {
   return (
     <div
       className={[
-        "flex flex-col border-slate-200 border-b bg-white",
+        "relative flex flex-col border-slate-200 border-b bg-white",
         !collapsed && maximized ? "min-h-0 flex-1" : "shrink-0",
       ].join(" ")}
     >
@@ -310,6 +317,25 @@ export function BoardPane({
           {children}
         </div>
       )}
+
+      {/* FAB — list view only, hidden while the inline add row is open so it
+          doesn't overlap. Positioned absolute within this `relative` wrapper so
+          it stays pinned to the corner regardless of scroll position. */}
+      {!collapsed &&
+        !archived &&
+        view === "list" &&
+        onQuickAdd &&
+        !quickAdding && (
+          <button
+            type="button"
+            onClick={onQuickAdd}
+            title="Add item"
+            aria-label="Add item"
+            className="absolute right-5 bottom-5 z-10 grid size-11 place-items-center rounded-full bg-primary-600 text-white shadow-lg hover:bg-primary-700 active:scale-95"
+          >
+            <Plus size={20} />
+          </button>
+        )}
 
       {/* Draggable board ↔ log boundary — only meaningful in the List view
           (collapsed has no body; a maximized lens hides the log entirely). */}

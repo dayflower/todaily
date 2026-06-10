@@ -1180,6 +1180,23 @@ export function App() {
     [refresh, notify],
   );
 
+  // Quick-add a single item from the FAB in the list view. Uses the currently
+  // selected horizon so the new item lands where the user is looking.
+  const [quickAdding, setQuickAdding] = useState(false);
+  const quickAdd = useCallback(
+    async (title: string) => {
+      setQuickAdding(false);
+      try {
+        await store.create(draftOf({ title, status: "inbox", horizon }));
+        await refresh();
+      } catch (err) {
+        console.error("Todaily: quick add failed", err);
+        notify("Could not add item.", "error");
+      }
+    },
+    [horizon, refresh, notify],
+  );
+
   // Add subitem(s) from the DetailPage (SPEC §3.4). The field reuses
   // `subitemDrafts` — a bare line is one inbox subitem, a `- [ ]` checklist is
   // bulk-added and flattened to one level. New subitems inherit the parent's
@@ -1520,6 +1537,9 @@ export function App() {
         onToggleStar={toggleStar}
         onDelete={deleteItem}
         onReorder={reorder}
+        quickAdding={quickAdding}
+        onQuickAdd={quickAdd}
+        onQuickAddDone={() => setQuickAdding(false)}
       />
     ) : view === "kanban" ? (
       <KanbanView
@@ -1850,6 +1870,8 @@ export function App() {
                       onResizeStart={boardResize.onPointerDown}
                       meetingsVisible={meetingsVisible}
                       onToggleMeetings={toggleMeetings}
+                      onQuickAdd={() => setQuickAdding(true)}
+                      quickAdding={quickAdding}
                     >
                       {boardBody}
                     </BoardPane>
