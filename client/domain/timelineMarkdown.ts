@@ -15,12 +15,12 @@ function timeOfDay(iso: string): string {
 }
 
 // One Markdown block per timeline entry: a time-prefixed bullet. System lines get
-// a ✓ marker and their pre-rendered `message`; user notes render their (possibly
+// a ℹ️ marker and their pre-rendered `message`; user notes render their (possibly
 // multi-line) body with continuation lines indented under the bullet.
 export function entryToMarkdown(entry: LogEntry): string {
   const time = timeOfDay(entry.createdAt);
   if (entry.kind === "system") {
-    return `- ${time} ✓ ${entry.message}`;
+    return `- ${time} ℹ️ ${entry.message}`;
   }
   const lines = entry.body.trimEnd().split("\n");
   const [first = "", ...rest] = lines;

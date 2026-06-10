@@ -98,7 +98,7 @@ describe("exportDailyLog", () => {
     expect(md).toContain("# 2026-06-06");
     // Activity section keeps the full timeline: system (09:00) before note (09:30)
     expect(md).toContain("## Activity");
-    expect(md).toContain("- 09:00 ✓ Created 'Buy milk'");
+    expect(md).toContain("- 09:00 ℹ️ Created 'Buy milk'");
     expect(md).toContain("- 09:30 morning thoughts");
     expect(md.indexOf("09:00")).toBeLessThan(md.indexOf("09:30"));
   });
