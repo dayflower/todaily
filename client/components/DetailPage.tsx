@@ -8,12 +8,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import {
-  type PointerEvent as ReactPointerEvent,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type PointerEvent as ReactPointerEvent, useState } from "react";
 import type { Comment } from "../domain/types";
 import {
   HORIZON_LABEL,
@@ -32,12 +27,12 @@ import {
   SIZE_LABEL,
   STATUS_STYLE,
 } from "../lib/visuals";
+import { CommentPane } from "./CommentPane";
 import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
 import { ItemRow } from "./ItemRow";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
-import { ResizeHandle } from "./ResizeHandle";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
@@ -77,6 +72,9 @@ interface Props {
   bottomHeight: number;
   /** Begins a bottom-pane drag (from `useDragResize`). */
   onResizeBottom: (e: ReactPointerEvent) => void;
+  /** Bottom-pane collapse — the shared App flag (comments + activity together). */
+  bottomCollapsed: boolean;
+  onToggleBottom: () => void;
   /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
   meetingsVisible: boolean;
   onToggleMeetings: () => void;
@@ -110,21 +108,14 @@ export function DetailPage({
   readOnly = false,
   bottomHeight,
   onResizeBottom,
+  bottomCollapsed,
+  onToggleBottom,
   meetingsVisible,
   onToggleMeetings,
 }: Props) {
   const [tagDraft, setTagDraft] = useState("");
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(item.title);
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  // Auto-scroll the comment pane to its newest entry (like the activity log)
-  // whenever the comment list changes or we switch to another item.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll on each change
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [item.id, item.comments.length]);
 
   const startEditTitle = () => {
     setTitleDraft(item.title);
@@ -497,60 +488,57 @@ export function DetailPage({
         />
       </div>
 
-      {/* Bottom comment pane: a fixed-height (~30vh) activity-log-style region
-          that scrolls independently of the detail above it, with the composer
-          pinned at its bottom. Comments are bottom-aligned (newest near the
-          composer) and auto-scrolled, mirroring the activity log. */}
-      <section
-        style={{ height: bottomHeight }}
-        className="flex shrink-0 flex-col border-t border-slate-200 bg-slate-50"
+      {/* Bottom comment pane: a fixed-height (~30vh), collapsible
+          activity-log-style region that scrolls independently of the detail
+          above it, with the composer pinned at its bottom. Comments are
+          bottom-aligned (newest near the composer) and auto-scrolled, mirroring
+          the activity log. */}
+      <CommentPane
+        count={item.comments.length}
+        resetKey={item.id}
+        bottomHeight={bottomHeight}
+        onResizeBottom={onResizeBottom}
+        collapsed={bottomCollapsed}
+        onToggleCollapsed={onToggleBottom}
+        composer={
+          // Pinned composer. Reuses the activity-log Composer so comment entry
+          // matches the timeline: Enter sends, Shift+Enter inserts a newline.
+          // Keyed per item so switching items resets the draft. Omitted when
+          // the item is read-only (archived).
+          readOnly ? undefined : (
+            <Composer
+              key={`comment-composer-${item.id}`}
+              onSend={(md) => onAddComment(item.id, md)}
+              placeholder="Add a comment…  (Enter to send)"
+            />
+          )
+        }
       >
-        {/* Draggable detail ↔ comments boundary (the pinned composer below keeps
-            its fixed height). */}
-        <ResizeHandle axis="y" onPointerDown={onResizeBottom} />
-        <header className="shrink-0 px-4 pt-2 text-xs font-semibold uppercase text-slate-400">
-          Comments
-        </header>
-        <div
-          ref={scrollRef}
-          className="min-h-0 flex-1 overflow-y-auto px-2 py-2"
-        >
-          {item.comments.length === 0 ? (
-            <div className="grid h-full place-items-center text-slate-400">
-              <p className="text-sm">No comments yet.</p>
-            </div>
-          ) : (
-            // Slack-style timeline (like the activity log): a fixed time gutter,
-            // the comment body as borderless read-only Markdown, and a
-            // hover-revealed delete. Repeated minutes collapse their timestamp.
-            <ul className="flex min-h-full flex-col justify-end space-y-0.5">
-              {item.comments.map((c, i) => (
-                <CommentLine
-                  key={c.id}
-                  comment={c}
-                  showTime={
-                    i === 0 ||
-                    formatTime(c.createdAt) !==
-                      formatTime(item.comments[i - 1].createdAt)
-                  }
-                  readOnly={readOnly}
-                  onRemove={() => onRemoveComment(item.id, c.id)}
-                />
-              ))}
-            </ul>
-          )}
-        </div>
-        {/* Pinned composer. Reuses the activity-log Composer so comment entry
-            matches the timeline: Enter sends, Shift+Enter inserts a newline.
-            Keyed per item so switching items resets the draft. */}
-        {!readOnly && (
-          <Composer
-            key={`comment-composer-${item.id}`}
-            onSend={(md) => onAddComment(item.id, md)}
-            placeholder="Add a comment…  (Enter to send)"
-          />
+        {item.comments.length === 0 ? (
+          <div className="grid h-full place-items-center text-slate-400">
+            <p className="text-sm">No comments yet.</p>
+          </div>
+        ) : (
+          // Slack-style timeline (like the activity log): a fixed time gutter,
+          // the comment body as borderless read-only Markdown, and a
+          // hover-revealed delete. Repeated minutes collapse their timestamp.
+          <ul className="flex min-h-full flex-col justify-end space-y-0.5">
+            {item.comments.map((c, i) => (
+              <CommentLine
+                key={c.id}
+                comment={c}
+                showTime={
+                  i === 0 ||
+                  formatTime(c.createdAt) !==
+                    formatTime(item.comments[i - 1].createdAt)
+                }
+                readOnly={readOnly}
+                onRemove={() => onRemoveComment(item.id, c.id)}
+              />
+            ))}
+          </ul>
         )}
-      </section>
+      </CommentPane>
     </div>
   );
 }

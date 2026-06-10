@@ -107,8 +107,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     [plainEnterSends, send],
   );
 
-  const resolvedPlaceholder =
-    placeholder ?? "Write a note, or `- [ ] a task`…";
+  const resolvedPlaceholder = placeholder ?? "Write a note, or `- [ ] a task`…";
 
   return (
     <div className="border-t border-slate-200 bg-white px-2 py-1.5">

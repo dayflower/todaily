@@ -106,6 +106,29 @@ export function App() {
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   // Collapse the TODO board so the activity log gets full height (SPEC §5.10).
   const [boardCollapsed, setBoardCollapsed] = useState(false);
+  // Collapse the bottom pane to just its header bar — ONE shared flag for both
+  // the activity log (timeline + composer, Todo/Notes) and the document-page
+  // comment panes (Detail/Wiki/Meeting), so "hide the bottom pane" is a single
+  // preference. Hands the freed space to whatever's above (board / notes / body);
+  // the mirror of `boardCollapsed`. Persisted like the other pane prefs.
+  const [bottomCollapsed, setBottomCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("todaily.bottomPaneCollapsed") === "true";
+    } catch {
+      return false;
+    }
+  });
+  const toggleBottom = useCallback(() => {
+    setBottomCollapsed((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem("todaily.bottomPaneCollapsed", String(next));
+      } catch {
+        // ignore persistence failures
+      }
+      return next;
+    });
+  }, []);
   // Drag-resizable pane boundaries (persisted to localStorage). The Rail width
   // and Composer height stay fixed by design, so only the Meetings-pane width
   // and the board ↔ log height are adjustable.
@@ -275,6 +298,9 @@ export function App() {
     // the board and flag the composer to focus.
     setMode((m) => (m === "wiki" || m === "tags" ? "todo" : m));
     setBoardCollapsed(false);
+    // Expand the bottom pane so the composer (the capture surface) is mounted
+    // and focusable; a collapsed pane hides it.
+    setBottomCollapsed(false);
     setPendingCapture(true);
   }, []);
 
@@ -1625,6 +1651,8 @@ export function App() {
           mode={railMode}
           onMode={selectMode}
           onNewWiki={newWikiPage}
+          focusMode={bottomCollapsed}
+          onToggleFocus={toggleBottom}
         />
         {settingsOpen ? (
           // Full-screen settings (Phase 5.1): spans everything right of the rail
@@ -1676,6 +1704,8 @@ export function App() {
                     readOnly={detailItem.horizon === "archived"}
                     bottomHeight={bottomPaneResize.size}
                     onResizeBottom={bottomPaneResize.onPointerDown}
+                    bottomCollapsed={bottomCollapsed}
+                    onToggleBottom={toggleBottom}
                     meetingsVisible={meetingsVisible}
                     onToggleMeetings={toggleMeetings}
                   />
@@ -1737,6 +1767,8 @@ export function App() {
                         }
                         bottomHeight={bottomPaneResize.size}
                         onResizeBottom={bottomPaneResize.onPointerDown}
+                        bottomCollapsed={bottomCollapsed}
+                        onToggleBottom={toggleBottom}
                         meetingsVisible={meetingsVisible}
                         onToggleMeetings={toggleMeetings}
                       />
@@ -1755,6 +1787,8 @@ export function App() {
                     onRemoveComment={removeMeetingComment}
                     bottomHeight={bottomPaneResize.size}
                     onResizeBottom={bottomPaneResize.onPointerDown}
+                    bottomCollapsed={bottomCollapsed}
+                    onToggleBottom={toggleBottom}
                     meetingsVisible={meetingsVisible}
                     onToggleMeetings={toggleMeetings}
                   />
@@ -1826,6 +1860,8 @@ export function App() {
                     enterToSend={enterToSend}
                     bottomHeight={bottomPaneResize.size}
                     onResizeBottom={bottomPaneResize.onPointerDown}
+                    activityCollapsed={bottomCollapsed}
+                    onToggleActivity={toggleBottom}
                     meetingsVisible={meetingsVisible}
                     onToggleMeetings={toggleMeetings}
                   />
@@ -1842,6 +1878,8 @@ export function App() {
                   onRemoveLog={removeNote}
                   emptyState={dayGreeting}
                   enterToSend={enterToSend}
+                  collapsed={bottomCollapsed}
+                  onToggleCollapsed={toggleBottom}
                   boardMaximized={
                     (view !== "list" || archived) && !boardCollapsed
                   }
@@ -1863,7 +1901,10 @@ export function App() {
                       collapsed={boardCollapsed}
                       onToggleCollapsed={() => setBoardCollapsed((c) => !c)}
                       summary={boardSummary}
-                      maximized={view !== "list" || archived}
+                      // Fill the column when a maximized lens is up, OR when the
+                      // bottom pane is collapsed (so the board takes the space the
+                      // log gave back, instead of leaving a dead gap below it).
+                      maximized={view !== "list" || archived || bottomCollapsed}
                       boardHeight={boardResize.size}
                       onResizeStart={boardResize.onPointerDown}
                       meetingsVisible={meetingsVisible}

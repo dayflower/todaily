@@ -1,4 +1,5 @@
 import {
+  Focus,
   Library,
   ListChecks,
   NotebookPen,
@@ -32,6 +33,13 @@ interface Props {
    * revealed by hovering the Wiki toggle. Navigates straight into the new page.
    */
   onNewWiki: () => void;
+  /**
+   * Focus mode — the shared "bottom pane collapsed" flag. When on, the comment /
+   * activity pane is hidden everywhere to maximize the main content; the toggle
+   * stays in sync with the in-pane chevron headers.
+   */
+  focusMode: boolean;
+  onToggleFocus: () => void;
 }
 
 // The thin left icon rail (SPEC §5.10): always present — including loading and
@@ -44,6 +52,8 @@ export function Rail({
   mode,
   onMode,
   onNewWiki,
+  focusMode,
+  onToggleFocus,
 }: Props) {
   return (
     <nav className="relative z-30 flex w-14 shrink-0 flex-col items-center justify-between border-r border-slate-200 bg-slate-100 py-3">
@@ -157,6 +167,28 @@ export function Rail({
         </div>
       </div>
       <div className="flex flex-col items-center gap-1">
+        {/* Focus toggle: collapse the comment / activity pane everywhere to
+            maximize the main content (the shared `bottomCollapsed` flag). Tinted
+            "pressed" while focus mode is on, like the view toggles above. */}
+        <button
+          type="button"
+          onClick={onToggleFocus}
+          aria-label="Focus mode"
+          aria-pressed={focusMode}
+          title={
+            focusMode
+              ? "Show comments / activity"
+              : "Focus mode — hide comments / activity"
+          }
+          className={[
+            "grid size-9 cursor-pointer place-items-center rounded-lg",
+            focusMode
+              ? "bg-primary-100 text-primary-700"
+              : "text-slate-500 hover:bg-slate-200",
+          ].join(" ")}
+        >
+          <Focus size={20} />
+        </button>
         <button
           type="button"
           onClick={onSettings}

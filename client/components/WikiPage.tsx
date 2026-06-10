@@ -1,18 +1,13 @@
 import { ArrowLeft, Trash2, X } from "lucide-react";
-import {
-  type PointerEvent as ReactPointerEvent,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type PointerEvent as ReactPointerEvent, useState } from "react";
 import type { Comment, WikiPage as WikiPageModel } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
+import { CommentPane } from "./CommentPane";
 import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
-import { ResizeHandle } from "./ResizeHandle";
 
 interface Props {
   /** The page name from the `#/wiki/:name` route (the wikilink target). */
@@ -35,6 +30,9 @@ interface Props {
   bottomHeight: number;
   /** Begins a bottom-pane drag (from `useDragResize`). */
   onResizeBottom: (e: ReactPointerEvent) => void;
+  /** Bottom-pane collapse — the shared App flag (comments + activity together). */
+  bottomCollapsed: boolean;
+  onToggleBottom: () => void;
   /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
   meetingsVisible: boolean;
   onToggleMeetings: () => void;
@@ -95,10 +93,11 @@ export function WikiPage({
   onRemoveComment,
   bottomHeight,
   onResizeBottom,
+  bottomCollapsed,
+  onToggleBottom,
   meetingsVisible,
   onToggleMeetings,
 }: Props) {
-  const scrollRef = useRef<HTMLDivElement>(null);
   const [tagDraft, setTagDraft] = useState("");
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(name);
@@ -114,14 +113,6 @@ export function WikiPage({
     if (next && next !== name) onRename(next);
     setEditingName(false);
   };
-
-  // Auto-scroll the comment pane to its newest entry whenever the list changes
-  // or we switch pages (mirrors MeetingPage / the activity log).
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll on each change
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [name, comments.length]);
 
   const commitTag = () => {
     // Strip leading "#" so "#foo"/"##foo" are stored as "foo".
@@ -241,49 +232,45 @@ export function WikiPage({
         )}
       </div>
 
-      {/* Bottom comment pane: a fixed-height activity-log-style region with the
-          composer pinned at its bottom (mirrors MeetingPage / the item DetailPage). */}
-      <section
-        style={{ height: bottomHeight }}
-        className="flex shrink-0 flex-col border-t border-slate-200 bg-slate-50"
+      {/* Bottom comment pane: a fixed-height, collapsible activity-log-style
+          region with the composer pinned at its bottom (mirrors MeetingPage /
+          the item DetailPage). */}
+      <CommentPane
+        count={comments.length}
+        resetKey={name}
+        bottomHeight={bottomHeight}
+        onResizeBottom={onResizeBottom}
+        collapsed={bottomCollapsed}
+        onToggleCollapsed={onToggleBottom}
+        composer={
+          <Composer
+            key={`wiki-comment-composer-${name}`}
+            onSend={onAddComment}
+            placeholder="Add a comment…  (Enter to send)"
+          />
+        }
       >
-        {/* Draggable body ↔ comments boundary (the pinned composer below keeps
-            its fixed height). */}
-        <ResizeHandle axis="y" onPointerDown={onResizeBottom} />
-        <header className="shrink-0 px-4 pt-2 text-xs font-semibold uppercase text-slate-400">
-          Comments
-        </header>
-        <div
-          ref={scrollRef}
-          className="min-h-0 flex-1 overflow-y-auto px-2 py-2"
-        >
-          {comments.length === 0 ? (
-            <div className="grid h-full place-items-center text-slate-400">
-              <p className="text-sm">No comments yet.</p>
-            </div>
-          ) : (
-            <ul className="flex min-h-full flex-col justify-end space-y-0.5">
-              {comments.map((c, i) => (
-                <CommentLine
-                  key={c.id}
-                  comment={c}
-                  showTime={
-                    i === 0 ||
-                    formatTime(c.createdAt) !==
-                      formatTime(comments[i - 1].createdAt)
-                  }
-                  onRemove={() => onRemoveComment(c.id)}
-                />
-              ))}
-            </ul>
-          )}
-        </div>
-        <Composer
-          key={`wiki-comment-composer-${name}`}
-          onSend={onAddComment}
-          placeholder="Add a comment…  (Enter to send)"
-        />
-      </section>
+        {comments.length === 0 ? (
+          <div className="grid h-full place-items-center text-slate-400">
+            <p className="text-sm">No comments yet.</p>
+          </div>
+        ) : (
+          <ul className="flex min-h-full flex-col justify-end space-y-0.5">
+            {comments.map((c, i) => (
+              <CommentLine
+                key={c.id}
+                comment={c}
+                showTime={
+                  i === 0 ||
+                  formatTime(c.createdAt) !==
+                    formatTime(comments[i - 1].createdAt)
+                }
+                onRemove={() => onRemoveComment(c.id)}
+              />
+            ))}
+          </ul>
+        )}
+      </CommentPane>
     </div>
   );
 }

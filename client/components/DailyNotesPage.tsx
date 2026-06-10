@@ -33,6 +33,9 @@ interface Props {
   bottomHeight: number;
   /** Begins a bottom-pane drag (from `useDragResize`). */
   onResizeBottom: (e: ReactPointerEvent) => void;
+  /** Collapse the bottom activity pane to its header bar (maximizes the notes). */
+  activityCollapsed: boolean;
+  onToggleActivity: () => void;
   /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
   meetingsVisible: boolean;
   onToggleMeetings: () => void;
@@ -71,6 +74,8 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       enterToSend,
       bottomHeight,
       onResizeBottom,
+      activityCollapsed,
+      onToggleActivity,
       meetingsVisible,
       onToggleMeetings,
     },
@@ -118,14 +123,17 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
         {/* Bottom activity-log pane: a fixed-height region reusing the Todo-mode
             ActivityLog (timeline + pinned composer, which renders its own
             "Activity" header), mirroring MeetingPage's comment pane. The composer
-            ref is forwarded to it. */}
+            ref is forwarded to it. Collapsing it (via the "Activity" header
+            chevron) drops the fixed height to just the bar, maximizing the notes. */}
         <section
-          style={{ height: bottomHeight }}
+          style={activityCollapsed ? undefined : { height: bottomHeight }}
           className="flex shrink-0 flex-col border-t border-slate-200 bg-slate-50"
         >
-          {/* Draggable notes ↔ activity boundary (the pinned composer below
-              keeps its fixed height). */}
-          <ResizeHandle axis="y" onPointerDown={onResizeBottom} />
+          {/* Draggable notes ↔ activity boundary — only while expanded (the
+              pinned composer keeps its fixed height; a collapsed bar has none). */}
+          {!activityCollapsed && (
+            <ResizeHandle axis="y" onPointerDown={onResizeBottom} />
+          )}
           <ActivityLog
             ref={composerRef}
             timeline={timeline}
@@ -137,6 +145,8 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
             onRemoveLog={onRemoveLog}
             emptyState={emptyState}
             enterToSend={enterToSend}
+            collapsed={activityCollapsed}
+            onToggleCollapsed={onToggleActivity}
           />
         </section>
       </div>
