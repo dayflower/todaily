@@ -112,6 +112,14 @@ export function ListView({
     }
   };
 
+  if (nodes.length === 0) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <p className="text-slate-400">No items</p>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-4">
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
@@ -196,9 +204,6 @@ export function ListView({
           </div>
         </SortableContext>
       </DndContext>
-      {nodes.length === 0 && (
-        <p className="text-center text-slate-400 py-12">No items</p>
-      )}
     </div>
   );
 }
