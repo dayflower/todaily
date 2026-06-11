@@ -258,26 +258,25 @@ export function BoardPane({
 
             {/* subtasks toggle — only meaningful on the all-horizons board,
                 where it adds each subtask to its own horizon column (with a
-                breadcrumb back to its project). Disabled otherwise. */}
-            <Tooltip label="Show subtasks on the horizon board">
-              <button
-                type="button"
-                disabled={view !== "horizon" || archived}
-                onClick={onToggleHorizonSubtasks}
-                aria-pressed={showHorizonSubtasks}
-                className={[
-                  "flex items-center gap-1 rounded-lg border px-3 py-1 text-sm",
-                  view === "horizon" && !archived
-                    ? showHorizonSubtasks
+                breadcrumb back to its project). Shown only there. */}
+            {view === "horizon" && !archived && (
+              <Tooltip label="Show subtasks on the horizon board">
+                <button
+                  type="button"
+                  onClick={onToggleHorizonSubtasks}
+                  aria-pressed={showHorizonSubtasks}
+                  className={[
+                    "flex items-center gap-1 rounded-lg border px-3 py-1 text-sm",
+                    showHorizonSubtasks
                       ? "border-primary-600 bg-white text-primary-700"
-                      : "border-transparent text-slate-500 hover:bg-slate-100"
-                    : "cursor-not-allowed border-transparent text-slate-400 opacity-50",
-                ].join(" ")}
-              >
-                <ListTree size={14} />
-                Subtasks
-              </button>
-            </Tooltip>
+                      : "border-transparent text-slate-500 hover:bg-slate-100",
+                  ].join(" ")}
+                >
+                  <ListTree size={14} />
+                  Subtasks
+                </button>
+              </Tooltip>
+            )}
 
             <div className="ml-auto flex items-center gap-2">
               {/* Archived view — a selection peer of the horizon tabs (not a
