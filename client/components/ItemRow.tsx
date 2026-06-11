@@ -14,6 +14,7 @@ import {
   CornerDownRight,
   GripVertical,
   ListChecks,
+  ListTree,
   Trash2,
 } from "lucide-react";
 import { type CSSProperties, useState } from "react";
@@ -59,6 +60,9 @@ interface Props {
   onToggleStar: (id: string) => void;
   onDelete: (id: string) => void;
   onArchive?: (id: string) => void;
+  // Quick-add an empty subitem from the overflow menu (SPEC §3.4). Offered only
+  // for a top-level item, since sub-todos are single-level (a child can't nest).
+  onAddSubitem?: (id: string) => void;
   // Promote a subtask to a top-level item (clears `parentId`). Offered in the
   // overflow menu only for an item that has a parent (SPEC §3.4).
   onPromote?: (id: string) => void;
@@ -94,6 +98,7 @@ export function ItemRow({
   onToggleStar,
   onDelete,
   onArchive,
+  onAddSubitem,
   onPromote,
   subStats,
   subItems,
@@ -313,6 +318,18 @@ export function ItemRow({
             icon: ArrowUpRight,
             onSelect: () => onOpen(item.id),
           },
+          // Add subitem is offered only for a top-level item (SPEC §3.4):
+          // sub-todos are single-level, so a child can't gain children.
+          ...(onAddSubitem && item.parentId == null
+            ? [
+                {
+                  kind: "action" as const,
+                  label: "Add subitem",
+                  icon: ListTree,
+                  onSelect: () => onAddSubitem(item.id),
+                },
+              ]
+            : []),
           // Promote is offered only for a subtask (SPEC §3.4): detaches it into
           // a top-level item by clearing its parent.
           ...(onPromote && item.parentId != null

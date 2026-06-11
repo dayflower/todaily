@@ -1314,6 +1314,27 @@ export function App() {
     [items, refresh, notify],
   );
 
+  // Quick-add a subitem from a top-level row's overflow menu (SPEC §3.4):
+  // mirror `quickAdd` — create one empty inbox subitem (inheriting the parent's
+  // horizon), expand the parent so it shows, and start it in inline edit mode.
+  const quickAddSubitem = useCallback(
+    async (parentId: string) => {
+      const horizon = items.find((x) => x.id === parentId)?.horizon ?? "today";
+      try {
+        const item = await store.create(
+          draftOf({ title: "", status: "inbox", horizon, parentId }),
+        );
+        await refresh();
+        setExpanded((prev) => new Set(prev).add(parentId));
+        setEditingNewItemId(item.id);
+      } catch (err) {
+        console.error("Todaily: add subitem failed", err);
+        notify("Could not add subitem.", "error");
+      }
+    },
+    [items, refresh, notify],
+  );
+
   // Activity-log note edits (SPEC §5.10). `editLog`/`removeLog` only touch user
   // entries in the unified log, so only the timeline needs re-syncing.
   const editNote = useCallback(
@@ -1671,6 +1692,7 @@ export function App() {
         onChangeSize={changeSize}
         onToggleStar={toggleStar}
         onDelete={deleteItem}
+        onAddSubitem={quickAddSubitem}
         onReorder={reorder}
         editingItemId={editingNewItemId}
         onEditingItemDone={() => setEditingNewItemId(null)}

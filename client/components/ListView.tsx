@@ -25,6 +25,7 @@ interface RowHandlers {
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
   onDelete: (id: string) => void;
+  onAddSubitem: (id: string) => void;
   // No per-item archive: archiving happens only at end-of-day now
   // (PLAN-FILE-STORAGE Phase 6). `ItemRow.onArchive` stays optional and unset.
 }
@@ -210,6 +211,13 @@ export function ListView({
                           // A child on another horizon than its project is
                           // flagged with a horizon pill (SPEC §3.4).
                           showHorizonPill={c.horizon !== node.item.horizon}
+                          // A freshly quick-added subitem starts in edit mode.
+                          initialEditing={c.id === editingItemId}
+                          onInitialEditDone={
+                            c.id === editingItemId
+                              ? onEditingItemDone
+                              : undefined
+                          }
                           {...handlers}
                         />
                       ))}
