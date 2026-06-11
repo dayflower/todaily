@@ -18,9 +18,13 @@ const EDGE = 8;
 const MAX_W = 320;
 
 interface Anchor {
+  // Exactly one of left / right is set: a right-edge anchor lets a tooltip on a
+  // right-side trigger grow leftward by its own width instead of being yanked a
+  // full MAX_W to the left by the on-screen clamp.
+  left?: number;
+  right?: number;
   // Exactly one of top / bottom is set so the tooltip can flip above the
   // trigger when it would overflow near the viewport bottom.
-  left: number;
   top?: number;
   bottom?: number;
 }
@@ -85,16 +89,20 @@ export function Tooltip({ label, children }: Props) {
       timer.current = setTimeout(() => {
         if (!el.isConnected) return;
         const r = el.getBoundingClientRect();
-        const left = Math.max(
-          EDGE,
-          Math.min(r.left, window.innerWidth - MAX_W - EDGE),
-        );
+        // Left-anchoring a right-side trigger would force the tip up to MAX_W
+        // to the left to keep it on screen (the clamp reserves the worst-case
+        // width). Anchor to the right edge there so it grows leftward by only
+        // its real width, mirroring the top/bottom flip below.
+        const x =
+          r.left > window.innerWidth - MAX_W - EDGE
+            ? { right: Math.max(EDGE, window.innerWidth - r.right) }
+            : { left: Math.max(EDGE, r.left) };
         // Flip above when there's little room below the trigger.
         const flip = r.bottom > window.innerHeight - 120;
         setAnchor(
           flip
-            ? { left, bottom: window.innerHeight - r.top + GAP }
-            : { left, top: r.bottom + GAP },
+            ? { ...x, bottom: window.innerHeight - r.top + GAP }
+            : { ...x, top: r.bottom + GAP },
         );
       }, OPEN_DELAY);
     },
@@ -148,6 +156,7 @@ export function Tooltip({ label, children }: Props) {
             role="tooltip"
             style={{
               left: anchor.left,
+              right: anchor.right,
               top: anchor.top,
               bottom: anchor.bottom,
             }}

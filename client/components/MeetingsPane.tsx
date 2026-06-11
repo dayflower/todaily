@@ -175,11 +175,9 @@ function MeetingRow({
       {titleHover.popover}
 
       {!editing && meetingHasContent(meeting) && (
-        <FileText
-          size={12}
-          className="shrink-0 text-slate-400"
-          aria-label="Has notes or comments"
-        />
+        <Tooltip label="Has notes or comments">
+          <FileText size={12} className="shrink-0 text-slate-400" />
+        </Tooltip>
       )}
 
       {!editing && (
