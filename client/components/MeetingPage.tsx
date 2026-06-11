@@ -177,6 +177,10 @@ export function MeetingPage({
           minHeight="12rem"
           bordered={false}
           textClassName="text-base text-slate-700"
+          // Opening a meeting lands the cursor in its notes, ready to type (the
+          // editor remounts per meeting via its `key`, so this fires once per
+          // open, not on every keystroke).
+          autoFocus
           // A longer debounce: each onChange persists the whole field.
           onChangeDebounceMs={600}
         />

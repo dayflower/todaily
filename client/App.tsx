@@ -1999,6 +1999,9 @@ export function App() {
               ) : (
                 <ActivityLog
                   ref={composerRef}
+                  // Switching to the Todo view lands the cursor in the composer
+                  // (the capture surface) ready to type.
+                  autoFocusComposer
                   timeline={timeline}
                   onOpenItem={openDetail}
                   onOpenMeeting={openMeeting}

@@ -471,24 +471,25 @@ export function DetailPage({
             horizontal padding (`-mx-6`) to span the full pane width. */}
         <hr className="-mx-6 my-5 border-slate-200" />
 
-        {/* A copy button just under the divider, right-aligned above the notes,
-            that lifts the notes out as rich text / Markdown. */}
-        <div className="mb-1 flex justify-end">
-          <CopyButton getMarkdown={() => item.notes} label="Copy notes" />
-        </div>
-
         {/* Notes: the borderless, document-style long-form body (like the
-            MeetingPage notes), headingless. */}
-        <MarkdownEditor
-          key={`notes-${item.id}`}
-          value={item.notes}
-          editable={!readOnly}
-          onChange={(md) => onChangeNotes(item.id, md)}
-          placeholder="Write notes…"
-          minHeight="8rem"
-          bordered={false}
-          textClassName="text-base text-slate-700"
-        />
+            MeetingPage notes), headingless. The copy button floats at the
+            top-right (absolutely positioned) rather than taking its own row, so
+            the notes start right under the divider. */}
+        <div className="relative">
+          <div className="absolute right-0 top-0 z-10">
+            <CopyButton getMarkdown={() => item.notes} label="Copy notes" />
+          </div>
+          <MarkdownEditor
+            key={`notes-${item.id}`}
+            value={item.notes}
+            editable={!readOnly}
+            onChange={(md) => onChangeNotes(item.id, md)}
+            placeholder="Write notes…"
+            minHeight="8rem"
+            bordered={false}
+            textClassName="text-base text-slate-700"
+          />
+        </div>
       </div>
 
       {/* Bottom comment pane: a fixed-height (~30vh), collapsible

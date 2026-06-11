@@ -91,6 +91,12 @@ interface Props {
    */
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
+  /**
+   * Focus the composer on mount. The Todo view sets this so switching to it
+   * lands the cursor in the composer (the capture surface) ready to type; the
+   * Notes view's embedded log leaves it off so the notes body keeps focus.
+   */
+  autoFocusComposer?: boolean;
 }
 
 // The activity-log pane (SPEC §3.7 / §5.10): a flat, chronological timeline
@@ -123,6 +129,7 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
       enterToSend,
       collapsed = false,
       onToggleCollapsed,
+      autoFocusComposer = false,
     },
     composerRef,
   ) {
@@ -351,6 +358,7 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                 todoCapture={!!onAddTodo}
                 onAddTodo={onAddTodo}
                 enterToSend={enterToSend}
+                autoFocus={autoFocusComposer}
               />
             </div>
           </div>

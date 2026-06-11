@@ -39,6 +39,12 @@ interface Props {
    * a newline" toggle is only meaningful — and only shown — when this is `true`.
    */
   enterToSend?: boolean;
+  /**
+   * Focus the editor on mount (in addition to the imperative `focus()` handle).
+   * The Todo board passes this so switching to the Todo view lands the cursor in
+   * the composer — the single capture surface — ready to type.
+   */
+  autoFocus?: boolean;
 }
 
 // The Slack-style composer pinned at the bottom of the activity-log pane (SPEC
@@ -54,7 +60,14 @@ interface Props {
 // a 0ms debounce so the latest draft is in `draftRef` synchronously when Enter
 // fires.
 export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
-  { onSend, todoCapture = false, onAddTodo, placeholder, enterToSend = true },
+  {
+    onSend,
+    todoCapture = false,
+    onAddTodo,
+    placeholder,
+    enterToSend = true,
+    autoFocus = false,
+  },
   ref,
 ) {
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -87,6 +100,14 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   }, []);
 
   useImperativeHandle(ref, () => ({ focus: focusEditor }), [focusEditor]);
+
+  // Focus on mount when asked (e.g. switching to the Todo view, where the
+  // composer is the capture surface). Mount-only — the post-send refocus below
+  // handles the remount case, and a stable dep would re-fire on every keystroke.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: focus once on mount
+  useEffect(() => {
+    if (autoFocus) focusEditor();
+  }, []);
 
   // After a send remounts the editor (clearing it), restore focus so the user
   // keeps typing — Enter shouldn't blur the composer. Skipped on first mount

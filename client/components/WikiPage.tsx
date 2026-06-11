@@ -222,10 +222,11 @@ export function WikiPage({
             key={`wiki-${name}`}
             value={page?.body ?? ""}
             onChange={onChangeBody}
-            // A brand-new page (no file yet — e.g. the rail/list "new scratch
-            // page" quick-create) opens with the cursor in the body, ready to
-            // type. Opening an existing page (page !== null) does not steal focus.
-            autoFocus={page === null}
+            // Opening a page lands the cursor in the body, ready to type —
+            // whether it's a brand-new scratch page or an existing one. The
+            // editor remounts per page (its `key`) so this fires once per open,
+            // not on every keystroke.
+            autoFocus
             placeholder="Write…"
             minHeight="12rem"
             bordered={false}

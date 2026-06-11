@@ -120,6 +120,10 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
             minHeight="16rem"
             placeholder="Write up the day…"
             textClassName="text-base text-slate-700"
+            // Switching to the Notes view lands the cursor in the body, ready
+            // to type (the page mounts fresh on each switch, so this fires once
+            // per open, not on every keystroke).
+            autoFocus
             // A longer debounce: each onChange persists the whole field.
             onChangeDebounceMs={600}
           />

@@ -88,6 +88,8 @@ export function TagsIndexPage({
         <div className="flex flex-1 items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 focus-within:border-primary-300">
           <Search size={15} className="shrink-0 text-slate-400" />
           <input
+            // biome-ignore lint/a11y/noAutofocus: switching to the Tags view should land the cursor in the filter
+            autoFocus
             spellCheck={false}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
