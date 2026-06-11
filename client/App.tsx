@@ -2038,12 +2038,16 @@ export function App() {
             </main>
             {/* Right pane: the day-scoped Meetings list, toggled from the Rail.
                 The ResizeHandle is absolutely positioned, centered on the
-                MeetingsPane's left border so it doesn't add extra whitespace. */}
-            {meetingsVisible && (
+                MeetingsPane's left border so it doesn't add extra whitespace.
+                Double-clicking the handle collapses the pane; when collapsed a
+                thin strip stays pinned to the window's right edge so a second
+                double-click reopens it. */}
+            {meetingsVisible ? (
               <div className="relative flex shrink-0">
                 <ResizeHandle
                   axis="x"
                   onPointerDown={meetingsResize.onPointerDown}
+                  onDoubleClick={toggleMeetings}
                   className="absolute inset-y-0 -left-0.5 z-30"
                 />
                 <MeetingsPane
@@ -2056,6 +2060,8 @@ export function App() {
                   width={meetingsResize.size}
                 />
               </div>
+            ) : (
+              <ResizeHandle axis="x" onDoubleClick={toggleMeetings} />
             )}
           </>
         )}
