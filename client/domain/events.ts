@@ -19,15 +19,34 @@ import {
   type SystemLogEntry,
 } from "./types";
 
+// The `item.created` milestone for `item`, stamped `at`. Factored out because
+// it is minted either at creation (titled up front, e.g. from the Composer) or
+// deferred to the empty→titled rename of an inline-edited quick-add.
+function createdEntry(item: Item, at: string): SystemLogEntry {
+  return {
+    kind: "system",
+    id: newString(),
+    createdAt: at,
+    type: "item.created",
+    message: `Created task '${item.title}' in ${HORIZON_LABEL[item.horizon]}`,
+    link: { kind: "item", id: item.id },
+    subjectTitle: item.title,
+  };
+}
+
 // Emit the curated milestone system entries a `prev` → `next` item change
 // produced, stamped `at`. Only milestones surface — no general field diff. The
 // messages name the subject as a "task" (so a TODO milestone is distinct from a
 // free-form user note in the timeline) and carry the relevant board context —
 // the destination horizon on create, the prior status on done:
 //
-// - prev null, next present → `item.created`, `Created task '<title>' in <Horizon>`.
+// - prev null, next present → `item.created`, `Created task '<title>' in <Horizon>`
+//   — UNLESS the title is empty (an inline-edited quick-add starts untitled), in
+//   which case creation is deferred to the empty→titled rename below.
 // - prev present, next null → `item.deleted`, `Deleted task '<title>'` (the item
-//   is gone, but the link/id are still recorded).
+//   is gone, but the link/id are still recorded) — skipped for an untitled item
+//   (its deferred creation never logged, so neither should its cleanup).
+// - both present, title empty → non-empty → `item.created` (the deferred create).
 // - both present, → done    → `item.done`, `Marked task '<title>' as Done (was
 //   <PrevStatus>)`.
 // - both present, other status move → `item.status`, `Changed task '<title>'
@@ -47,20 +66,17 @@ export function curatedSystemEntries(
   at: string,
 ): SystemLogEntry[] {
   if (!prev && next) {
-    return [
-      {
-        kind: "system",
-        id: newString(),
-        createdAt: at,
-        type: "item.created",
-        message: `Created task '${next.title}' in ${HORIZON_LABEL[next.horizon]}`,
-        link: { kind: "item", id: next.id },
-        subjectTitle: next.title,
-      },
-    ];
+    // A quick-added item starts untitled (empty title, inline-edited in place).
+    // Defer the `item.created` milestone until the title is first set — see the
+    // empty→titled rename case below — so the log never shows `Created task ''`.
+    if (next.title.trim() === "") return [];
+    return [createdEntry(next, at)];
   }
 
   if (prev && !next) {
+    // An untitled quick-add cleaned up on an empty commit never logged a
+    // creation, so it should not log a deletion either.
+    if (prev.title.trim() === "") return [];
     return [
       {
         kind: "system",
@@ -77,6 +93,12 @@ export function curatedSystemEntries(
   if (!prev || !next) return [];
 
   const entries: SystemLogEntry[] = [];
+
+  // A quick-added item's creation is logged the moment its title is first set
+  // (empty → non-empty), the real "created" moment for an inline-edited item.
+  if (prev.title.trim() === "" && next.title.trim() !== "") {
+    entries.push(createdEntry(next, at));
+  }
 
   if (next.status === "done" && prev.status !== "done") {
     entries.push({

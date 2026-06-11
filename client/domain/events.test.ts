@@ -71,6 +71,32 @@ describe("curatedSystemEntries", () => {
     });
   });
 
+  test("created untitled → no entry (deferred to the first rename)", () => {
+    expect(curatedSystemEntries(null, makeItem({ title: "" }), AT)).toEqual([]);
+    expect(curatedSystemEntries(null, makeItem({ title: "  " }), AT)).toEqual(
+      [],
+    );
+  });
+
+  test("untitled item deleted → no entry (its create never logged)", () => {
+    expect(curatedSystemEntries(makeItem({ title: "" }), null, AT)).toEqual([]);
+  });
+
+  test("untitled → titled rename emits the deferred item.created", () => {
+    const entries = curatedSystemEntries(
+      makeItem({ title: "" }),
+      makeItem({ title: "Now named" }),
+      AT,
+    );
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      type: "item.created",
+      message: "Created task 'Now named' in Today",
+      link: { kind: "item", id: "i1" },
+      subjectTitle: "Now named",
+    });
+  });
+
   test("no milestone change → no entries", () => {
     expect(curatedSystemEntries(makeItem(), makeItem(), AT)).toEqual([]);
   });
