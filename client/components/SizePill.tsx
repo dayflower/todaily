@@ -26,6 +26,7 @@ export function SizePill({ size, onChange }: Props) {
       onSelect={(v) => onChange(v === NONE ? null : (v as Size))}
       buttonClass="bg-slate-100 text-slate-500 hover:bg-slate-200"
       widthClass="w-10"
+      title="Estimated size — click to change"
     />
   );
 }

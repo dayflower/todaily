@@ -23,6 +23,7 @@ export function StatusPill({ status, onChange, dotOnly = false }: Props) {
       buttonClass={STATUS_STYLE[status].chip}
       widthClass="w-20"
       dotOnly={dotOnly}
+      title={`Status: ${STATUS_LABEL[status]} — click to change`}
     />
   );
 }

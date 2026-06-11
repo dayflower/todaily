@@ -1,4 +1,5 @@
 import { ArrowLeft, PanelRight } from "lucide-react";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   /**
@@ -53,22 +54,24 @@ export function TitleBar({
       </span>
       {/* Show/hide the right-hand Meetings pane — pushed to the far right of the
           titlebar. Opts out of the drag region so the click registers. */}
-      <button
-        type="button"
-        onClick={onToggleMeetings}
-        aria-label="Toggle Meetings pane"
-        title={meetingsVisible ? "Hide Meetings pane" : "Show Meetings pane"}
-        aria-pressed={meetingsVisible}
-        className={[
-          "ml-auto grid size-7 cursor-pointer place-items-center rounded-lg",
-          meetingsVisible
-            ? "text-primary-700 hover:bg-primary-200"
-            : "text-primary-400 hover:bg-primary-200 hover:text-primary-600",
-        ].join(" ")}
-        style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
+      <Tooltip
+        label={meetingsVisible ? "Hide Meetings pane" : "Show Meetings pane"}
       >
-        <PanelRight size={16} />
-      </button>
+        <button
+          type="button"
+          onClick={onToggleMeetings}
+          aria-pressed={meetingsVisible}
+          className={[
+            "ml-auto grid size-7 cursor-pointer place-items-center rounded-lg",
+            meetingsVisible
+              ? "text-primary-700 hover:bg-primary-200"
+              : "text-primary-400 hover:bg-primary-200 hover:text-primary-600",
+          ].join(" ")}
+          style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
+        >
+          <PanelRight size={16} />
+        </button>
+      </Tooltip>
     </div>
   );
 }

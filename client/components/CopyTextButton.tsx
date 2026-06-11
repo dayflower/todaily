@@ -1,5 +1,6 @@
 import { Check, ClipboardType } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   /** The plain text to copy. Resolved lazily on click so it stays current. */
@@ -47,22 +48,22 @@ export function CopyTextButton({
   };
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className={[
-        "shrink-0 cursor-pointer rounded p-1 transition-colors",
-        copied
-          ? "text-emerald-600"
-          : "text-slate-400 hover:bg-slate-100 hover:text-slate-600",
-        className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
-    >
-      {copied ? <Check size={size} /> : <ClipboardType size={size} />}
-    </button>
+    <Tooltip label={label}>
+      <button
+        type="button"
+        onClick={onClick}
+        className={[
+          "shrink-0 cursor-pointer rounded p-1 transition-colors",
+          copied
+            ? "text-emerald-600"
+            : "text-slate-400 hover:bg-slate-100 hover:text-slate-600",
+          className,
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        {copied ? <Check size={size} /> : <ClipboardType size={size} />}
+      </button>
+    </Tooltip>
   );
 }

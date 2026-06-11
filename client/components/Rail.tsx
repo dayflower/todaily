@@ -10,6 +10,7 @@ import {
   Tags,
 } from "lucide-react";
 import type { MainMode } from "../domain/types";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   /**
@@ -80,36 +81,36 @@ export function Rail({
             tint (distinct from the saturated brand badge above). Todo/Notes keep
             the log + composer; Wiki is a standalone index. */}
         <div className="flex flex-col items-center gap-1">
-          <button
-            type="button"
-            onClick={() => onMode("todo")}
-            aria-label="Todo"
-            title="Todo board"
-            aria-pressed={mode === "todo"}
-            className={[
-              "grid size-9 cursor-pointer place-items-center rounded-lg",
-              mode === "todo"
-                ? "bg-primary-100 text-primary-700"
-                : "text-slate-500 hover:bg-slate-200",
-            ].join(" ")}
-          >
-            <ListChecks size={20} />
-          </button>
-          <button
-            type="button"
-            onClick={() => onMode("notes")}
-            aria-label="Notes"
-            title="Daily notes"
-            aria-pressed={mode === "notes"}
-            className={[
-              "grid size-9 cursor-pointer place-items-center rounded-lg",
-              mode === "notes"
-                ? "bg-primary-100 text-primary-700"
-                : "text-slate-500 hover:bg-slate-200",
-            ].join(" ")}
-          >
-            <NotebookPen size={20} />
-          </button>
+          <Tooltip label="Todo board">
+            <button
+              type="button"
+              onClick={() => onMode("todo")}
+              aria-pressed={mode === "todo"}
+              className={[
+                "grid size-9 cursor-pointer place-items-center rounded-lg",
+                mode === "todo"
+                  ? "bg-primary-100 text-primary-700"
+                  : "text-slate-500 hover:bg-slate-200",
+              ].join(" ")}
+            >
+              <ListChecks size={20} />
+            </button>
+          </Tooltip>
+          <Tooltip label="Daily notes">
+            <button
+              type="button"
+              onClick={() => onMode("notes")}
+              aria-pressed={mode === "notes"}
+              className={[
+                "grid size-9 cursor-pointer place-items-center rounded-lg",
+                mode === "notes"
+                  ? "bg-primary-100 text-primary-700"
+                  : "text-slate-500 hover:bg-slate-200",
+              ].join(" ")}
+            >
+              <NotebookPen size={20} />
+            </button>
+          </Tooltip>
           {/* Wiki toggle with a hover-reveal quick-create (mirrors the brand
               badge's slide-out): the slot holds a size-9 box, but the inner panel
               is absolutely positioned and grows rightward on hover to expose a
@@ -125,90 +126,92 @@ export function Rail({
                   : "text-slate-500 group-hover/wiki:bg-slate-200 group-hover/wiki:shadow-lg",
               ].join(" ")}
             >
-              <button
-                type="button"
-                onClick={() => onMode("wiki")}
-                aria-label="Wiki"
-                title="Wiki"
-                aria-pressed={mode === "wiki"}
-                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg"
-              >
-                <Library size={20} />
-              </button>
-              <button
-                type="button"
-                onClick={onNewWiki}
-                aria-label="New wiki page"
-                title="New scratch wiki page"
-                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-500 hover:text-primary-700"
-              >
-                <Plus size={18} />
-              </button>
+              <Tooltip label="Wiki">
+                <button
+                  type="button"
+                  onClick={() => onMode("wiki")}
+                  aria-pressed={mode === "wiki"}
+                  className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg"
+                >
+                  <Library size={20} />
+                </button>
+              </Tooltip>
+              <Tooltip label="New scratch wiki page">
+                <button
+                  type="button"
+                  onClick={onNewWiki}
+                  className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-500 hover:text-primary-700"
+                >
+                  <Plus size={18} />
+                </button>
+              </Tooltip>
             </div>
           </div>
           {/* Tags index (SPEC §6.8): the cross-cutting tag list — a peer view of
               Todo / Notes / Wiki. Opening a tag routes to its `#/tag/:name`
               search page. Like Wiki, it hosts no composer. */}
-          <button
-            type="button"
-            onClick={() => onMode("tags")}
-            aria-label="Tags"
-            title="Tags"
-            aria-pressed={mode === "tags"}
-            className={[
-              "grid size-9 cursor-pointer place-items-center rounded-lg",
-              mode === "tags"
-                ? "bg-primary-100 text-primary-700"
-                : "text-slate-500 hover:bg-slate-200",
-            ].join(" ")}
-          >
-            <Tags size={20} />
-          </button>
+          <Tooltip label="Tags">
+            <button
+              type="button"
+              onClick={() => onMode("tags")}
+              aria-pressed={mode === "tags"}
+              className={[
+                "grid size-9 cursor-pointer place-items-center rounded-lg",
+                mode === "tags"
+                  ? "bg-primary-100 text-primary-700"
+                  : "text-slate-500 hover:bg-slate-200",
+              ].join(" ")}
+            >
+              <Tags size={20} />
+            </button>
+          </Tooltip>
         </div>
       </div>
       <div className="flex flex-col items-center gap-1">
         {/* Focus toggle: collapse the comment / activity pane everywhere to
             maximize the main content (the shared `bottomCollapsed` flag). Tinted
             "pressed" while focus mode is on, like the view toggles above. */}
-        <button
-          type="button"
-          onClick={onToggleFocus}
-          aria-label="Focus mode"
-          aria-pressed={focusMode}
-          title={
+        <Tooltip
+          label={
             focusMode
               ? "Show comments / activity"
               : "Focus mode — hide comments / activity"
           }
-          className={[
-            "grid size-9 cursor-pointer place-items-center rounded-lg",
-            focusMode
-              ? "bg-primary-100 text-primary-700"
-              : "text-slate-500 hover:bg-slate-200",
-          ].join(" ")}
         >
-          <Focus size={20} />
-        </button>
-        <button
-          type="button"
-          onClick={onSettings}
-          aria-label="Settings"
-          title="Settings"
-          className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-200"
-        >
-          <Settings size={20} />
-        </button>
+          <button
+            type="button"
+            onClick={onToggleFocus}
+            aria-pressed={focusMode}
+            className={[
+              "grid size-9 cursor-pointer place-items-center rounded-lg",
+              focusMode
+                ? "bg-primary-100 text-primary-700"
+                : "text-slate-500 hover:bg-slate-200",
+            ].join(" ")}
+          >
+            <Focus size={20} />
+          </button>
+        </Tooltip>
+        <Tooltip label="Settings">
+          <button
+            type="button"
+            onClick={onSettings}
+            className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-200"
+          >
+            <Settings size={20} />
+          </button>
+        </Tooltip>
         {/* Undo end-of-day lives in the post-EOD greeting card (DayGreeting),
             not here — the rail keeps just Settings + End of day. */}
-        <button
-          type="button"
-          onClick={onEndOfDay}
-          aria-label="End of day"
-          title="Export the day's log, then clear it and archive done items"
-          className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-200"
-        >
-          <Sunset size={20} />
-        </button>
+        <Tooltip label="Export the day's log, then clear it and archive done items">
+          <button
+            type="button"
+            onClick={onEndOfDay}
+            className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-200"
+          >
+            <Sunset size={20} />
+          </button>
+        </Tooltip>
       </div>
     </nav>
   );

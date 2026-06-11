@@ -12,6 +12,7 @@ import { formatDate } from "../lib/visuals";
 import type { WikiRef } from "../store/types";
 import { CopyTextButton } from "./CopyTextButton";
 import { MeetingsToggle } from "./MeetingsToggle";
+import { Tooltip } from "./Tooltip";
 
 type SortMode = "recent" | "name";
 
@@ -234,17 +235,18 @@ function WikiRow({ page, onOpen, onDelete }: WikiRowProps) {
         size={13}
         className="grid size-6 place-items-center p-0 opacity-0 transition-opacity group-hover:opacity-100"
       />
-      <button
-        type="button"
-        onClick={() => {
-          if (window.confirm(`Delete wiki page "${page.name}"?`))
-            onDelete(page.name);
-        }}
-        aria-label="Delete page"
-        className="grid size-6 shrink-0 cursor-pointer place-items-center rounded text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 hover:text-red-600 group-hover:opacity-100"
-      >
-        <Trash2 size={13} />
-      </button>
+      <Tooltip label="Delete page">
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm(`Delete wiki page "${page.name}"?`))
+              onDelete(page.name);
+          }}
+          className="grid size-6 shrink-0 cursor-pointer place-items-center rounded text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 hover:text-red-600 group-hover:opacity-100"
+        >
+          <Trash2 size={13} />
+        </button>
+      </Tooltip>
     </li>
   );
 }

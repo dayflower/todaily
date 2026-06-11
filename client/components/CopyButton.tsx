@@ -1,6 +1,7 @@
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { copyMarkdown } from "../lib/copyMarkdown";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   /**
@@ -47,22 +48,22 @@ export function CopyButton({
   };
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      title={label}
-      className={[
-        "shrink-0 cursor-pointer rounded p-1 transition-colors",
-        copied
-          ? "text-emerald-600"
-          : "text-slate-400 hover:bg-slate-100 hover:text-slate-600",
-        className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
-    >
-      {copied ? <Check size={16} /> : <Copy size={16} />}
-    </button>
+    <Tooltip label={label}>
+      <button
+        type="button"
+        onClick={onClick}
+        className={[
+          "shrink-0 cursor-pointer rounded p-1 transition-colors",
+          copied
+            ? "text-emerald-600"
+            : "text-slate-400 hover:bg-slate-100 hover:text-slate-600",
+          className,
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
+        {copied ? <Check size={16} /> : <Copy size={16} />}
+      </button>
+    </Tooltip>
   );
 }

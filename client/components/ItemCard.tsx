@@ -88,6 +88,7 @@ export function ItemCard({
       <div className="flex items-start gap-2">
         <StarButton on={item.starred} onToggle={() => onToggleStar(item.id)} />
         <span
+          title="Open detail"
           className={[
             "flex-1 text-sm",
             done ? "line-through text-slate-400" : "text-slate-800",

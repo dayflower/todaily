@@ -36,6 +36,7 @@ import { MeetingsToggle } from "./MeetingsToggle";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   item: Item;
@@ -254,6 +255,7 @@ export function DetailPage({
           ) : (
             <h1
               onClick={readOnly ? undefined : startEditTitle}
+              title={readOnly ? undefined : "Click to rename"}
               className={[
                 "flex-1 rounded border border-transparent px-1 text-2xl font-semibold text-slate-800",
                 readOnly ? "" : "cursor-text hover:border-slate-200",
@@ -280,14 +282,15 @@ export function DetailPage({
             >
               #{t}
               {!readOnly && (
-                <button
-                  type="button"
-                  onClick={() => onRemoveTag(item.id, t)}
-                  className="cursor-pointer text-slate-400 hover:text-slate-600"
-                  aria-label={`remove ${t}`}
-                >
-                  <X size={12} />
-                </button>
+                <Tooltip label={`Remove tag ${t}`}>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveTag(item.id, t)}
+                    className="cursor-pointer text-slate-400 hover:text-slate-600"
+                  >
+                    <X size={12} />
+                  </button>
+                </Tooltip>
               )}
             </span>
           ))}
@@ -614,14 +617,15 @@ function CommentLine({
         />
       </div>
       {!readOnly && (
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label="Delete comment"
-          className="shrink-0 cursor-pointer self-start rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 hover:text-red-600 group-hover:opacity-100"
-        >
-          <Trash2 size={12} />
-        </button>
+        <Tooltip label="Delete comment">
+          <button
+            type="button"
+            onClick={onRemove}
+            className="shrink-0 cursor-pointer self-start rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 hover:text-red-600 group-hover:opacity-100"
+          >
+            <Trash2 size={12} />
+          </button>
+        </Tooltip>
       )}
     </li>
   );

@@ -13,6 +13,7 @@ import type { Comment, LogEntry, UserLogEntry } from "../domain/types";
 import { formatTime } from "../lib/visuals";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   timeline: LogEntry[];
@@ -145,20 +146,21 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
             }`}
           >
             {onToggleCollapsed ? (
-              <button
-                type="button"
-                onClick={onToggleCollapsed}
-                aria-expanded={!collapsed}
-                title={collapsed ? "Show activity" : "Hide activity"}
-                className="flex cursor-pointer items-center gap-1.5 hover:text-slate-600"
-              >
-                {collapsed ? (
-                  <ChevronRight size={14} />
-                ) : (
-                  <ChevronDown size={14} />
-                )}
-                Activity
-              </button>
+              <Tooltip label={collapsed ? "Show activity" : "Hide activity"}>
+                <button
+                  type="button"
+                  onClick={onToggleCollapsed}
+                  aria-expanded={!collapsed}
+                  className="flex cursor-pointer items-center gap-1.5 hover:text-slate-600"
+                >
+                  {collapsed ? (
+                    <ChevronRight size={14} />
+                  ) : (
+                    <ChevronDown size={14} />
+                  )}
+                  Activity
+                </button>
+              </Tooltip>
             ) : (
               "Activity"
             )}
@@ -413,38 +415,42 @@ function LogBubble({
         <span className="shrink-0 text-xs text-slate-300 italic">edited</span>
       )}
       <span className="mt-1 shrink-0 flex gap-0.5 self-start opacity-0 transition-opacity group-hover:opacity-100">
-        <button
-          type="button"
-          onClick={() => setReplying(true)}
-          aria-label="Reply to note"
-          className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-        >
-          <MessageSquare size={12} />
-        </button>
-        <button
-          type="button"
-          onClick={copyBody}
-          aria-label="Copy note"
-          className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-        >
-          {copied ? <Check size={12} /> : <Copy size={12} />}
-        </button>
-        <button
-          type="button"
-          onClick={startEdit}
-          aria-label="Edit note"
-          className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-        >
-          <Pencil size={12} />
-        </button>
-        <button
-          type="button"
-          onClick={() => onRemove(entry.id)}
-          aria-label="Delete note"
-          className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-600"
-        >
-          <Trash2 size={12} />
-        </button>
+        <Tooltip label="Reply to note">
+          <button
+            type="button"
+            onClick={() => setReplying(true)}
+            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+          >
+            <MessageSquare size={12} />
+          </button>
+        </Tooltip>
+        <Tooltip label="Copy note">
+          <button
+            type="button"
+            onClick={copyBody}
+            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+          >
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+          </button>
+        </Tooltip>
+        <Tooltip label="Edit note">
+          <button
+            type="button"
+            onClick={startEdit}
+            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+          >
+            <Pencil size={12} />
+          </button>
+        </Tooltip>
+        <Tooltip label="Delete note">
+          <button
+            type="button"
+            onClick={() => onRemove(entry.id)}
+            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-600"
+          >
+            <Trash2 size={12} />
+          </button>
+        </Tooltip>
       </span>
     </div>
   );
@@ -584,30 +590,33 @@ function ReplyLine({ reply, showTime, onEdit, onRemove }: ReplyLineProps) {
         />
       </div>
       <span className="mt-1 shrink-0 flex gap-0.5 self-start opacity-0 transition-opacity group-hover/reply:opacity-100">
-        <button
-          type="button"
-          onClick={copyBody}
-          aria-label="Copy reply"
-          className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-        >
-          {copied ? <Check size={12} /> : <Copy size={12} />}
-        </button>
-        <button
-          type="button"
-          onClick={startEdit}
-          aria-label="Edit reply"
-          className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-        >
-          <Pencil size={12} />
-        </button>
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label="Delete reply"
-          className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-600"
-        >
-          <Trash2 size={12} />
-        </button>
+        <Tooltip label="Copy reply">
+          <button
+            type="button"
+            onClick={copyBody}
+            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+          >
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+          </button>
+        </Tooltip>
+        <Tooltip label="Edit reply">
+          <button
+            type="button"
+            onClick={startEdit}
+            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+          >
+            <Pencil size={12} />
+          </button>
+        </Tooltip>
+        <Tooltip label="Delete reply">
+          <button
+            type="button"
+            onClick={onRemove}
+            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-600"
+          >
+            <Trash2 size={12} />
+          </button>
+        </Tooltip>
       </span>
     </li>
   );

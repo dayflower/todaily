@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   /** The day's free-form Markdown document (PLAN-DAILY-NOTES §1.1). */
@@ -28,15 +29,17 @@ export function DailyNotesOverlay({
       {/* Fixed min-height so the collapse chevron holds its vertical position
           whether expanded or collapsed (mirrors BoardPane's handle). */}
       <div className="flex min-h-12 items-center gap-3 px-4 py-2">
-        <button
-          type="button"
-          onClick={onToggleCollapsed}
-          aria-expanded={!collapsed}
-          className="flex cursor-pointer items-center gap-1.5 font-medium text-slate-700 text-sm hover:text-slate-900"
-        >
-          {collapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
-          <span>Daily notes</span>
-        </button>
+        <Tooltip label={collapsed ? "Show daily notes" : "Hide daily notes"}>
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-expanded={!collapsed}
+            className="flex cursor-pointer items-center gap-1.5 font-medium text-slate-700 text-sm hover:text-slate-900"
+          >
+            {collapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
+            <span>Daily notes</span>
+          </button>
+        </Tooltip>
       </div>
 
       {/* The notes document. Capped at 70vh (then scrolls) so the log stays

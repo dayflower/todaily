@@ -6,6 +6,7 @@ import {
   useRef,
 } from "react";
 import { ResizeHandle } from "./ResizeHandle";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   /** Comment count — shown as a badge (and the only content cue when collapsed). */
@@ -65,25 +66,26 @@ export function CommentPane({
       {!collapsed && <ResizeHandle axis="y" onPointerDown={onResizeBottom} />}
 
       {/* Clickable header: chevron + label + count badge. Toggles the pane. */}
-      <button
-        type="button"
-        onClick={onToggleCollapsed}
-        aria-expanded={!collapsed}
-        title={collapsed ? "Show comments" : "Hide comments"}
-        className={`flex w-full shrink-0 cursor-pointer items-center gap-1.5 px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors hover:text-slate-600 ${
-          // Collapsed, this bar is the whole pane — give its bottom edge the same
-          // breathing room as the top; expanded, the scroll list sits right below.
-          collapsed ? "pb-2.5" : "pb-1.5"
-        }`}
-      >
-        {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-        Comments
-        {count > 0 && (
-          <span className="rounded-full bg-slate-200 px-1.5 text-[10px] font-medium normal-case tabular-nums text-slate-500">
-            {count}
-          </span>
-        )}
-      </button>
+      <Tooltip label={collapsed ? "Show comments" : "Hide comments"}>
+        <button
+          type="button"
+          onClick={onToggleCollapsed}
+          aria-expanded={!collapsed}
+          className={`flex w-full shrink-0 cursor-pointer items-center gap-1.5 px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors hover:text-slate-600 ${
+            // Collapsed, this bar is the whole pane — give its bottom edge the same
+            // breathing room as the top; expanded, the scroll list sits right below.
+            collapsed ? "pb-2.5" : "pb-1.5"
+          }`}
+        >
+          {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+          Comments
+          {count > 0 && (
+            <span className="rounded-full bg-slate-200 px-1.5 text-[10px] font-medium normal-case tabular-nums text-slate-500">
+              {count}
+            </span>
+          )}
+        </button>
+      </Tooltip>
 
       {!collapsed && (
         <>

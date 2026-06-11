@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { meetingHasContent } from "../domain/meetingMarkdown";
 import { parseMeetingLines } from "../domain/parseMeetings";
 import type { Meeting } from "../domain/types";
+import { useHoverPopover } from "./HoverCard";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   meetings: Meeting[];
@@ -45,15 +47,15 @@ export function MeetingsPane({
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
           Meetings
         </h2>
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          aria-label="Add meetings"
-          title="Register meetings"
-          className="grid size-7 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-        >
-          <Plus size={16} />
-        </button>
+        <Tooltip label="Register meetings">
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="grid size-7 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+          >
+            <Plus size={16} />
+          </button>
+        </Tooltip>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
@@ -110,6 +112,10 @@ function MeetingRow({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(meeting.title);
 
+  // Full-title popover, shown only when the row's title is actually clipped
+  // (mirrors the ItemRow / HorizonRow titles).
+  const titleHover = useHoverPopover(meeting.title, { whenTruncated: true });
+
   const startEdit = () => {
     setDraft(meeting.title);
     setEditing(true);
@@ -122,19 +128,20 @@ function MeetingRow({
 
   return (
     <li className="group flex items-center gap-1.5 rounded px-1.5 py-1 hover:bg-slate-200/60">
-      <button
-        type="button"
-        onClick={() => onToggleDone(meeting.id)}
-        className={[
-          "grid size-4 shrink-0 cursor-pointer place-items-center rounded border-2",
-          meeting.done
-            ? "border-primary-500 bg-primary-500 text-white"
-            : "border-slate-300 hover:border-slate-400",
-        ].join(" ")}
-        aria-label="toggle done"
-      >
-        {meeting.done && <Check size={11} strokeWidth={3} />}
-      </button>
+      <Tooltip label={meeting.done ? "Mark as not done" : "Mark as done"}>
+        <button
+          type="button"
+          onClick={() => onToggleDone(meeting.id)}
+          className={[
+            "grid size-4 shrink-0 cursor-pointer place-items-center rounded border-2",
+            meeting.done
+              ? "border-primary-500 bg-primary-500 text-white"
+              : "border-slate-300 hover:border-slate-400",
+          ].join(" ")}
+        >
+          {meeting.done && <Check size={11} strokeWidth={3} />}
+        </button>
+      </Tooltip>
 
       {editing ? (
         <input
@@ -152,9 +159,9 @@ function MeetingRow({
         />
       ) : (
         <button
+          {...titleHover.triggerProps}
           type="button"
           onClick={() => onOpen(meeting.id)}
-          title={meeting.title}
           className={[
             "min-w-0 flex-1 cursor-pointer truncate rounded px-1 py-0.5 text-left text-sm hover:underline",
             meeting.done
@@ -165,6 +172,7 @@ function MeetingRow({
           {meeting.title}
         </button>
       )}
+      {titleHover.popover}
 
       {!editing && meetingHasContent(meeting) && (
         <FileText
@@ -176,25 +184,27 @@ function MeetingRow({
 
       {!editing && (
         <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-          <button
-            type="button"
-            onClick={startEdit}
-            aria-label="Rename meeting"
-            className="grid size-5 cursor-pointer place-items-center rounded text-slate-400 hover:bg-slate-300/60 hover:text-slate-600"
-          >
-            <Pencil size={12} />
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm(`Delete "${meeting.title}"?`))
-                onDelete(meeting.id);
-            }}
-            aria-label="Delete meeting"
-            className="grid size-5 cursor-pointer place-items-center rounded text-slate-400 hover:bg-slate-300/60 hover:text-red-600"
-          >
-            <Trash2 size={12} />
-          </button>
+          <Tooltip label="Rename meeting">
+            <button
+              type="button"
+              onClick={startEdit}
+              className="grid size-5 cursor-pointer place-items-center rounded text-slate-400 hover:bg-slate-300/60 hover:text-slate-600"
+            >
+              <Pencil size={12} />
+            </button>
+          </Tooltip>
+          <Tooltip label="Delete meeting">
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm(`Delete "${meeting.title}"?`))
+                  onDelete(meeting.id);
+              }}
+              className="grid size-5 cursor-pointer place-items-center rounded text-slate-400 hover:bg-slate-300/60 hover:text-red-600"
+            >
+              <Trash2 size={12} />
+            </button>
+          </Tooltip>
         </span>
       )}
     </li>

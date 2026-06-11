@@ -17,6 +17,7 @@ import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
+import { Tooltip } from "./Tooltip";
 
 export interface RowDragProps {
   setNodeRef: (el: HTMLElement | null) => void;
@@ -95,22 +96,23 @@ export function HorizonRow({
       <StarButton on={item.starred} onToggle={() => onToggleStar(item.id)} />
 
       {/* checkbox: quick done toggle */}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleDone(item.id);
-        }}
-        className={[
-          "size-5 shrink-0 cursor-pointer rounded border-2 grid place-items-center",
-          done
-            ? "bg-primary-500 border-primary-500 text-white"
-            : "border-slate-300 hover:border-slate-400",
-        ].join(" ")}
-        aria-label="toggle done"
-      >
-        {done && <Check size={14} strokeWidth={3} />}
-      </button>
+      <Tooltip label={done ? "Mark as not done" : "Mark as done"}>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleDone(item.id);
+          }}
+          className={[
+            "size-5 shrink-0 cursor-pointer rounded border-2 grid place-items-center",
+            done
+              ? "bg-primary-500 border-primary-500 text-white"
+              : "border-slate-300 hover:border-slate-400",
+          ].join(" ")}
+        >
+          {done && <Check size={14} strokeWidth={3} />}
+        </button>
+      </Tooltip>
 
       <StatusPill
         status={item.status}

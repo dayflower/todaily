@@ -1,6 +1,7 @@
 import { FolderOpen, X } from "lucide-react";
 import { useEffect } from "react";
 import type { AppSettings } from "../store/types";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   /** The loaded settings, or null while loading. */
@@ -42,15 +43,15 @@ export function SettingsScreen({
     <div className="flex h-full min-h-0 flex-col bg-white">
       <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
         <h1 className="text-xl font-semibold text-slate-800">Settings</h1>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          title="Close (Esc)"
-          className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
-        >
-          <X size={20} />
-        </button>
+        <Tooltip label="Close (Esc)">
+          <button
+            type="button"
+            onClick={onClose}
+            className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
+          >
+            <X size={20} />
+          </button>
+        </Tooltip>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto">

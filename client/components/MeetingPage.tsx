@@ -8,6 +8,7 @@ import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   /** The meeting being viewed, or null while loading / once it no longer exists
@@ -138,14 +139,15 @@ export function MeetingPage({
             className="flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600"
           >
             #{t}
-            <button
-              type="button"
-              onClick={() => onRemoveTag(meeting.id, t)}
-              className="cursor-pointer text-slate-400 hover:text-slate-600"
-              aria-label={`remove ${t}`}
-            >
-              <X size={12} />
-            </button>
+            <Tooltip label={`Remove tag ${t}`}>
+              <button
+                type="button"
+                onClick={() => onRemoveTag(meeting.id, t)}
+                className="cursor-pointer text-slate-400 hover:text-slate-600"
+              >
+                <X size={12} />
+              </button>
+            </Tooltip>
           </span>
         ))}
         <input
@@ -251,14 +253,15 @@ function CommentLine({ comment, showTime, onRemove }: CommentLineProps) {
           textClassName="text-base text-slate-700"
         />
       </div>
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label="Delete comment"
-        className="shrink-0 cursor-pointer self-start rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 hover:text-red-600 group-hover:opacity-100"
-      >
-        <Trash2 size={12} />
-      </button>
+      <Tooltip label="Delete comment">
+        <button
+          type="button"
+          onClick={onRemove}
+          className="shrink-0 cursor-pointer self-start rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 hover:text-red-600 group-hover:opacity-100"
+        >
+          <Trash2 size={12} />
+        </button>
+      </Tooltip>
     </li>
   );
 }

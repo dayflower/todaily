@@ -1,4 +1,5 @@
 import { Star } from "lucide-react";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   on: boolean;
@@ -8,19 +9,20 @@ interface Props {
 // Star toggle living at the head of every row/card. Click to flip importance.
 export function StarButton({ on, onToggle }: Props) {
   return (
-    <button
-      type="button"
-      aria-label="toggle star"
-      onClick={(e) => {
-        e.stopPropagation();
-        onToggle();
-      }}
-      className={[
-        "shrink-0 cursor-pointer leading-none",
-        on ? "text-amber-400" : "text-slate-300 hover:text-amber-300",
-      ].join(" ")}
-    >
-      <Star size={16} fill={on ? "currentColor" : "none"} />
-    </button>
+    <Tooltip label={on ? "Starred — click to unstar" : "Star this item"}>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggle();
+        }}
+        className={[
+          "shrink-0 cursor-pointer leading-none",
+          on ? "text-amber-400" : "text-slate-300 hover:text-amber-300",
+        ].join(" ")}
+      >
+        <Star size={16} fill={on ? "currentColor" : "none"} />
+      </button>
+    </Tooltip>
   );
 }

@@ -1,6 +1,7 @@
 import { RotateCcw } from "lucide-react";
 import { ageLabel, formatDate } from "../lib/visuals";
 import type { ArchivedRef } from "../store/types";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   refs: ArchivedRef[]; // already ordered newest-archived first
@@ -45,14 +46,15 @@ export function ArchivedView({ refs, onOpen, onRestore }: Props) {
             </span>
 
             {/* restore — the one available mutation */}
-            <button
-              type="button"
-              onClick={() => onRestore(ref.id)}
-              title="Restore to the board (Someday)"
-              className="flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-xs text-slate-400 opacity-0 hover:text-slate-700 group-hover:opacity-100"
-            >
-              <RotateCcw size={14} /> Restore
-            </button>
+            <Tooltip label="Restore to the board (Someday)">
+              <button
+                type="button"
+                onClick={() => onRestore(ref.id)}
+                className="flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-xs text-slate-400 opacity-0 hover:text-slate-700 group-hover:opacity-100"
+              >
+                <RotateCcw size={14} /> Restore
+              </button>
+            </Tooltip>
           </div>
         ))}
       </div>

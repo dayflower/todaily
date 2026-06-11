@@ -9,6 +9,7 @@ import { CopyButton } from "./CopyButton";
 import { CopyTextButton } from "./CopyTextButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   /** The page name from the `#/wiki/:name` route (the wikilink target). */
@@ -151,6 +152,7 @@ export function WikiPage({
         ) : (
           <h1
             onClick={startEditName}
+            title="Click to rename"
             className="flex-1 cursor-text rounded border border-transparent px-1 text-2xl font-semibold text-slate-800 hover:border-slate-200"
           >
             {name}
@@ -164,17 +166,17 @@ export function WikiPage({
         <CopyTextButton getText={() => name} label="Copy title" />
         {!loading && <CopyButton getMarkdown={() => page?.body ?? ""} />}
         {!loading && page !== null && (
-          <button
-            type="button"
-            onClick={() => {
-              if (window.confirm(`Delete wiki page "${name}"?`)) onDelete();
-            }}
-            aria-label="Delete page"
-            title="Delete page"
-            className="shrink-0 cursor-pointer rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
-          >
-            <Trash2 size={16} />
-          </button>
+          <Tooltip label="Delete page">
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm(`Delete wiki page "${name}"?`)) onDelete();
+              }}
+              className="shrink-0 cursor-pointer rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
+            >
+              <Trash2 size={16} />
+            </button>
+          </Tooltip>
         )}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-2">
@@ -184,14 +186,15 @@ export function WikiPage({
             className="flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600"
           >
             #{t}
-            <button
-              type="button"
-              onClick={() => onRemoveTag(t)}
-              className="cursor-pointer text-slate-400 hover:text-slate-600"
-              aria-label={`remove ${t}`}
-            >
-              <X size={12} />
-            </button>
+            <Tooltip label={`Remove tag ${t}`}>
+              <button
+                type="button"
+                onClick={() => onRemoveTag(t)}
+                className="cursor-pointer text-slate-400 hover:text-slate-600"
+              >
+                <X size={12} />
+              </button>
+            </Tooltip>
           </span>
         ))}
         <input
@@ -305,14 +308,15 @@ function CommentLine({ comment, showTime, onRemove }: CommentLineProps) {
           textClassName="text-base text-slate-700"
         />
       </div>
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label="Delete comment"
-        className="shrink-0 cursor-pointer self-start rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 hover:text-red-600 group-hover:opacity-100"
-      >
-        <Trash2 size={12} />
-      </button>
+      <Tooltip label="Delete comment">
+        <button
+          type="button"
+          onClick={onRemove}
+          className="shrink-0 cursor-pointer self-start rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 hover:text-red-600 group-hover:opacity-100"
+        >
+          <Trash2 size={12} />
+        </button>
+      </Tooltip>
     </li>
   );
 }

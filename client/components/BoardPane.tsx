@@ -17,6 +17,7 @@ import {
 import { isMac } from "../lib/platform";
 import { MeetingsToggle } from "./MeetingsToggle";
 import { ResizeHandle } from "./ResizeHandle";
+import { Tooltip } from "./Tooltip";
 
 const VIEW_LABEL: Record<View, string> = {
   list: "List",
@@ -139,28 +140,30 @@ export function BoardPane({
           (collapsed) — otherwise the handle jumps as the row height changes. */}
       <div className="flex min-h-12 flex-wrap items-center gap-3 px-6 py-2">
         {/* Collapse handle + horizon-scoped summary. */}
-        <button
-          type="button"
-          onClick={onToggleCollapsed}
-          aria-expanded={!collapsed}
-          className="flex cursor-pointer items-center gap-1.5 font-medium text-slate-700 text-sm hover:text-slate-900"
-        >
-          {collapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
-          {collapsed && (
-            <>
-              <span>{summary.label}</span>
-              {summary.all != null && (
-                <span className="text-slate-400">
-                  (
-                  {summary.done == null
-                    ? summary.all
-                    : `${summary.done}/${summary.all}`}
-                  )
-                </span>
-              )}
-            </>
-          )}
-        </button>
+        <Tooltip label={collapsed ? "Show board" : "Hide board"}>
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-expanded={!collapsed}
+            className="flex cursor-pointer items-center gap-1.5 font-medium text-slate-700 text-sm hover:text-slate-900"
+          >
+            {collapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
+            {collapsed && (
+              <>
+                <span>{summary.label}</span>
+                {summary.all != null && (
+                  <span className="text-slate-400">
+                    (
+                    {summary.done == null
+                      ? summary.all
+                      : `${summary.done}/${summary.all}`}
+                    )
+                  </span>
+                )}
+              </>
+            )}
+          </button>
+        </Tooltip>
 
         {!collapsed && (
           <>
@@ -248,57 +251,67 @@ export function BoardPane({
             {/* subtasks toggle — only meaningful on the all-horizons board,
                 where it adds each subtask to its own horizon column (with a
                 breadcrumb back to its project). Disabled otherwise. */}
-            <button
-              type="button"
-              disabled={view !== "horizon" || archived}
-              onClick={onToggleHorizonSubtasks}
-              aria-pressed={showHorizonSubtasks}
-              title="Show subtasks on the horizon board"
-              className={[
-                "flex items-center gap-1 rounded-lg border px-3 py-1 text-sm",
-                view === "horizon" && !archived
-                  ? showHorizonSubtasks
-                    ? "border-primary-600 bg-white text-primary-700"
-                    : "border-transparent text-slate-500 hover:bg-slate-100"
-                  : "cursor-not-allowed border-transparent text-slate-400 opacity-50",
-              ].join(" ")}
-            >
-              <ListTree size={14} />
-              Subtasks
-            </button>
+            <Tooltip label="Show subtasks on the horizon board">
+              <button
+                type="button"
+                disabled={view !== "horizon" || archived}
+                onClick={onToggleHorizonSubtasks}
+                aria-pressed={showHorizonSubtasks}
+                className={[
+                  "flex items-center gap-1 rounded-lg border px-3 py-1 text-sm",
+                  view === "horizon" && !archived
+                    ? showHorizonSubtasks
+                      ? "border-primary-600 bg-white text-primary-700"
+                      : "border-transparent text-slate-500 hover:bg-slate-100"
+                    : "cursor-not-allowed border-transparent text-slate-400 opacity-50",
+                ].join(" ")}
+              >
+                <ListTree size={14} />
+                Subtasks
+              </button>
+            </Tooltip>
 
             <div className="ml-auto flex items-center gap-2">
               {/* Archived view — a selection peer of the horizon tabs (not a
                   filter), placed left of the star. Click again to return. */}
-              <button
-                type="button"
-                onClick={onToggleArchived}
-                aria-label="Archived"
-                title="Archived"
-                aria-pressed={archived}
-                className={[
-                  "grid size-8 place-items-center rounded-lg",
-                  archived
-                    ? "bg-primary-600 text-white"
-                    : "text-slate-400 hover:bg-slate-100",
-                ].join(" ")}
-              >
-                <Archive size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  onFilters({ ...filters, starredOnly: !filters.starredOnly })
-                }
-                className={[
-                  "rounded-lg px-2.5 py-1 text-sm",
+              <Tooltip label="Archived">
+                <button
+                  type="button"
+                  onClick={onToggleArchived}
+                  aria-pressed={archived}
+                  className={[
+                    "grid size-8 place-items-center rounded-lg",
+                    archived
+                      ? "bg-primary-600 text-white"
+                      : "text-slate-400 hover:bg-slate-100",
+                  ].join(" ")}
+                >
+                  <Archive size={16} />
+                </button>
+              </Tooltip>
+              <Tooltip
+                label={
                   filters.starredOnly
-                    ? "bg-amber-100 text-amber-700"
-                    : "text-slate-400 hover:bg-slate-100",
-                ].join(" ")}
+                    ? "Showing starred only — click to show all"
+                    : "Show starred only"
+                }
               >
-                ★
-              </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onFilters({ ...filters, starredOnly: !filters.starredOnly })
+                  }
+                  aria-pressed={filters.starredOnly}
+                  className={[
+                    "rounded-lg px-2.5 py-1 text-sm",
+                    filters.starredOnly
+                      ? "bg-amber-100 text-amber-700"
+                      : "text-slate-400 hover:bg-slate-100",
+                  ].join(" ")}
+                >
+                  ★
+                </button>
+              </Tooltip>
             </div>
           </>
         )}
@@ -326,15 +339,15 @@ export function BoardPane({
         view === "list" &&
         onQuickAdd &&
         !quickAdding && (
-          <button
-            type="button"
-            onClick={onQuickAdd}
-            title="Add item"
-            aria-label="Add item"
-            className="absolute right-5 bottom-5 z-10 grid size-11 place-items-center rounded-full bg-primary-600 text-white shadow-lg hover:bg-primary-700 active:scale-95"
-          >
-            <Plus size={20} />
-          </button>
+          <Tooltip label="Add item">
+            <button
+              type="button"
+              onClick={onQuickAdd}
+              className="absolute right-5 bottom-5 z-10 grid size-11 place-items-center rounded-full bg-primary-600 text-white shadow-lg hover:bg-primary-700 active:scale-95"
+            >
+              <Plus size={20} />
+            </button>
+          </Tooltip>
         )}
 
       {/* Draggable board ↔ log boundary — only meaningful in the List view

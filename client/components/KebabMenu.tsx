@@ -1,6 +1,7 @@
 import { ChevronRight, type LucideIcon, MoreVertical } from "lucide-react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { Tooltip } from "./Tooltip";
 import { useAnchoredMenu } from "./useAnchoredMenu";
 
 export type KebabItem =
@@ -47,15 +48,16 @@ export function KebabMenu({ items, align = "right" }: Props) {
 
   return (
     <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
-      <button
-        ref={triggerRef}
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="cursor-pointer text-slate-300 hover:text-slate-600"
-        aria-label="more actions"
-      >
-        <MoreVertical size={16} />
-      </button>
+      <Tooltip label="More actions">
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          className="cursor-pointer text-slate-300 hover:text-slate-600"
+        >
+          <MoreVertical size={16} />
+        </button>
+      </Tooltip>
 
       {open &&
         pos &&

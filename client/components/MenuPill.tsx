@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { Tooltip } from "./Tooltip";
 import { useAnchoredMenu } from "./useAnchoredMenu";
 
 export interface PillOption {
@@ -19,6 +20,8 @@ interface Props {
   /** Render the trigger as a bare colored dot (from the current option's
    * `dot`) instead of a labeled pill — for space-constrained rows. */
   dotOnly?: boolean;
+  /** Hover tooltip for the trigger. Defaults to the current option's label. */
+  title?: string;
 }
 
 // A small click-to-open picker rendered as a pill. Used for both status and
@@ -31,6 +34,7 @@ export function MenuPill({
   widthClass = "",
   align = "left",
   dotOnly = false,
+  title,
 }: Props) {
   const { open, setOpen, pos, triggerRef, menuRef, menuStyle } =
     useAnchoredMenu(align);
@@ -41,27 +45,29 @@ export function MenuPill({
   return (
     <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
       {dotOnly ? (
-        <button
-          ref={triggerRef}
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          aria-label={currentLabel}
-          title={currentLabel}
-          className="grid size-5 cursor-pointer place-items-center"
-        >
-          <span
-            className={`size-2.5 rounded-full ${currentOption?.dot ?? "bg-slate-300"}`}
-          />
-        </button>
+        <Tooltip label={title ?? currentLabel}>
+          <button
+            ref={triggerRef}
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            className="grid size-5 cursor-pointer place-items-center"
+          >
+            <span
+              className={`size-2.5 rounded-full ${currentOption?.dot ?? "bg-slate-300"}`}
+            />
+          </button>
+        </Tooltip>
       ) : (
-        <button
-          ref={triggerRef}
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          className={`block cursor-pointer rounded px-2 py-0.5 text-center text-xs font-medium ${widthClass} ${buttonClass}`}
-        >
-          {currentLabel}
-        </button>
+        <Tooltip label={title ?? currentLabel}>
+          <button
+            ref={triggerRef}
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            className={`block cursor-pointer rounded px-2 py-0.5 text-center text-xs font-medium ${widthClass} ${buttonClass}`}
+          >
+            {currentLabel}
+          </button>
+        </Tooltip>
       )}
 
       {open &&

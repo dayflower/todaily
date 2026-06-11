@@ -33,6 +33,7 @@ import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
 import { TagChips } from "./TagChips";
+import { Tooltip } from "./Tooltip";
 
 export interface DragProps {
   setNodeRef: (el: HTMLElement | null) => void;
@@ -150,28 +151,31 @@ export function ItemRow({
     >
       {/* drag handle (top-level only) */}
       {drag ? (
-        <span
-          ref={drag.setActivatorNodeRef}
-          {...drag.attributes}
-          {...drag.listeners}
-          className="cursor-grab text-slate-300 group-hover:text-slate-400"
-        >
-          <GripVertical size={16} />
-        </span>
+        <Tooltip label="Drag to reorder">
+          <span
+            ref={drag.setActivatorNodeRef}
+            {...drag.attributes}
+            {...drag.listeners}
+            className="cursor-grab text-slate-300 group-hover:text-slate-400"
+          >
+            <GripVertical size={16} />
+          </span>
+        </Tooltip>
       ) : (
         <span className="w-4" />
       )}
 
       {/* expand / collapse */}
       {expandable ? (
-        <button
-          type="button"
-          onClick={onToggleExpand}
-          className="cursor-pointer text-slate-400 hover:text-slate-600"
-          aria-label="toggle expand"
-        >
-          {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-        </button>
+        <Tooltip label={expanded ? "Collapse subtasks" : "Expand subtasks"}>
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            className="cursor-pointer text-slate-400 hover:text-slate-600"
+          >
+            {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+          </button>
+        </Tooltip>
       ) : (
         <span className="w-4" />
       )}
@@ -179,19 +183,20 @@ export function ItemRow({
       <StarButton on={item.starred} onToggle={() => onToggleStar(item.id)} />
 
       {/* checkbox: quick done toggle */}
-      <button
-        type="button"
-        onClick={() => onToggleDone(item.id)}
-        className={[
-          "size-5 shrink-0 cursor-pointer rounded border-2 grid place-items-center",
-          done
-            ? "bg-primary-500 border-primary-500 text-white"
-            : "border-slate-300 hover:border-slate-400",
-        ].join(" ")}
-        aria-label="toggle done"
-      >
-        {done && <Check size={14} strokeWidth={3} />}
-      </button>
+      <Tooltip label={done ? "Mark as not done" : "Mark as done"}>
+        <button
+          type="button"
+          onClick={() => onToggleDone(item.id)}
+          className={[
+            "size-5 shrink-0 cursor-pointer rounded border-2 grid place-items-center",
+            done
+              ? "bg-primary-500 border-primary-500 text-white"
+              : "border-slate-300 hover:border-slate-400",
+          ].join(" ")}
+        >
+          {done && <Check size={14} strokeWidth={3} />}
+        </button>
+      </Tooltip>
 
       <StatusPill
         status={item.status}

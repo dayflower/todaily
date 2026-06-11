@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { Tooltip } from "./Tooltip";
 
 export interface ComposerHandle {
   /** Focus the editor (driven by the global quick-capture hotkey, SPEC §6.3). */
@@ -157,57 +158,64 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
               highlights when active. */}
           <div className="flex items-center gap-1">
             {enterToSend && (
-              <button
-                type="button"
-                onClick={() => setInvert((v) => !v)}
-                disabled={captureOn}
-                title={
+              <Tooltip
+                label={
                   captureOn
                     ? "Enter adds a task while TODO capture is on"
                     : invert
                       ? "Enter inserts a newline — click to turn off"
                       : "Enter sends — click to make Enter insert a newline"
                 }
-                className={`rounded p-1 transition-colors ${
-                  captureOn
-                    ? "cursor-default text-slate-200"
-                    : invert
-                      ? "cursor-pointer bg-slate-100 text-slate-700"
-                      : "cursor-pointer text-slate-400 hover:text-slate-600"
-                }`}
               >
-                <ListMinus size={15} />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setInvert((v) => !v)}
+                  disabled={captureOn}
+                  className={`rounded p-1 transition-colors ${
+                    captureOn
+                      ? "cursor-default text-slate-200"
+                      : invert
+                        ? "cursor-pointer bg-slate-100 text-slate-700"
+                        : "cursor-pointer text-slate-400 hover:text-slate-600"
+                  }`}
+                >
+                  <ListMinus size={15} />
+                </button>
+              </Tooltip>
             )}
             {todoCapture && (
-              <button
-                type="button"
-                onClick={() => setTodoMode((v) => !v)}
-                title={
+              <Tooltip
+                label={
                   captureOn
                     ? "Adding tasks — Enter creates a TODO. Click to switch back to notes"
                     : "Switch to TODO capture — Enter creates a task on the current horizon"
                 }
-                className={`cursor-pointer rounded p-1 transition-colors ${
-                  captureOn
-                    ? "bg-primary-100 text-primary-700"
-                    : "text-slate-400 hover:text-slate-600"
-                }`}
               >
-                <ListTodo size={15} />
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setTodoMode((v) => !v)}
+                  className={`cursor-pointer rounded p-1 transition-colors ${
+                    captureOn
+                      ? "bg-primary-100 text-primary-700"
+                      : "text-slate-400 hover:text-slate-600"
+                  }`}
+                >
+                  <ListTodo size={15} />
+                </button>
+              </Tooltip>
             )}
           </div>
           {/* Right: Send */}
-          <button
-            type="button"
-            onClick={send}
-            disabled={!hasContent}
-            title={captureOn ? "Add task" : "Send"}
-            className="cursor-pointer rounded p-1 text-primary-600 transition-colors hover:text-primary-700 disabled:cursor-default disabled:text-slate-300"
-          >
-            <SendHorizontal size={15} />
-          </button>
+          <Tooltip label={captureOn ? "Add task" : "Send"}>
+            <button
+              type="button"
+              onClick={send}
+              disabled={!hasContent}
+              className="cursor-pointer rounded p-1 text-primary-600 transition-colors hover:text-primary-700 disabled:cursor-default disabled:text-slate-300"
+            >
+              <SendHorizontal size={15} />
+            </button>
+          </Tooltip>
         </div>
       </div>
     </div>
