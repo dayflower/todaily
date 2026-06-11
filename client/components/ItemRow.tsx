@@ -193,13 +193,15 @@ export function ItemRow({
           type="button"
           onClick={() => onToggleDone(item.id)}
           className={[
-            "size-5 shrink-0 cursor-pointer rounded border-2 grid place-items-center",
+            "size-5 shrink-0 cursor-pointer rounded border-2 grid place-items-center transition-colors duration-150 active:scale-90",
             done
               ? "bg-primary-500 border-primary-500 text-white"
               : "border-slate-300 hover:border-slate-400",
           ].join(" ")}
         >
-          {done && <Check size={14} strokeWidth={3} />}
+          {done && (
+            <Check size={14} strokeWidth={3} className="animate-check-pop" />
+          )}
         </button>
       </Tooltip>
 
@@ -245,7 +247,7 @@ export function ItemRow({
           type="button"
           onClick={startEdit}
           className={[
-            "flex-1 cursor-text truncate rounded border border-transparent px-1 py-0.5 text-left",
+            "flex-1 cursor-text truncate rounded border border-transparent px-1 py-0.5 text-left transition-colors duration-150",
             done ? "line-through text-slate-400" : "text-slate-800",
           ].join(" ")}
         >

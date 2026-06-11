@@ -19,7 +19,7 @@ export function MeetingsToggle({ visible, onToggle, className = "" }: Props) {
         onClick={onToggle}
         aria-pressed={visible}
         className={[
-          "grid size-7 cursor-pointer place-items-center rounded-lg",
+          "grid size-7 cursor-pointer place-items-center rounded-lg transition-colors duration-150 active:scale-95",
           visible
             ? "bg-primary-100 text-primary-700"
             : "text-slate-400 hover:bg-slate-100 hover:text-slate-600",

@@ -133,13 +133,15 @@ function MeetingRow({
           type="button"
           onClick={() => onToggleDone(meeting.id)}
           className={[
-            "grid size-4 shrink-0 cursor-pointer place-items-center rounded border-2",
+            "grid size-4 shrink-0 cursor-pointer place-items-center rounded border-2 transition-colors duration-150 active:scale-90",
             meeting.done
               ? "border-primary-500 bg-primary-500 text-white"
               : "border-slate-300 hover:border-slate-400",
           ].join(" ")}
         >
-          {meeting.done && <Check size={11} strokeWidth={3} />}
+          {meeting.done && (
+            <Check size={11} strokeWidth={3} className="animate-check-pop" />
+          )}
         </button>
       </Tooltip>
 
@@ -163,7 +165,7 @@ function MeetingRow({
           type="button"
           onClick={() => onOpen(meeting.id)}
           className={[
-            "min-w-0 flex-1 cursor-pointer truncate rounded px-1 py-0.5 text-left text-sm hover:underline",
+            "min-w-0 flex-1 cursor-pointer truncate rounded px-1 py-0.5 text-left text-sm transition-colors duration-150 hover:underline",
             meeting.done
               ? "text-slate-400 line-through"
               : "text-slate-700 hover:text-slate-900",
@@ -227,7 +229,7 @@ function MeetingComposer({ onCancel, onAdd }: MeetingComposerProps) {
 
   return (
     <div
-      className="absolute inset-0 z-30 bg-slate-900/10"
+      className="animate-fade-in absolute inset-0 z-30 bg-slate-900/10"
       onClick={onCancel}
       onKeyDown={(e) => {
         if (e.key === "Escape") onCancel();
@@ -235,7 +237,7 @@ function MeetingComposer({ onCancel, onAdd }: MeetingComposerProps) {
       role="presentation"
     >
       <div
-        className="absolute top-10 right-2 left-2 rounded-lg border border-slate-200 bg-white p-2 shadow-lg"
+        className="animate-pop-in absolute top-10 right-2 left-2 rounded-lg border border-slate-200 bg-white p-2 shadow-lg"
         onClick={(e) => e.stopPropagation()}
         role="presentation"
       >

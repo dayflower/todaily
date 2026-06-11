@@ -94,7 +94,7 @@ export function Rail({
               onClick={() => onMode("todo")}
               aria-pressed={mode === "todo"}
               className={[
-                "grid size-9 cursor-pointer place-items-center rounded-lg",
+                "grid size-9 cursor-pointer place-items-center rounded-lg transition-colors duration-150 active:scale-95",
                 mode === "todo"
                   ? "bg-primary-100 text-primary-700"
                   : "text-slate-500 hover:bg-slate-200",
@@ -109,7 +109,7 @@ export function Rail({
               onClick={() => onMode("notes")}
               aria-pressed={mode === "notes"}
               className={[
-                "relative grid size-9 cursor-pointer place-items-center rounded-lg",
+                "relative grid size-9 cursor-pointer place-items-center rounded-lg transition-colors duration-150 active:scale-95",
                 mode === "notes"
                   ? "bg-primary-100 text-primary-700"
                   : "text-slate-500 hover:bg-slate-200",
@@ -146,7 +146,7 @@ export function Rail({
                   type="button"
                   onClick={() => onMode("wiki")}
                   aria-pressed={mode === "wiki"}
-                  className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg"
+                  className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg transition-transform duration-150 active:scale-95"
                 >
                   <Library size={20} />
                 </button>
@@ -155,7 +155,7 @@ export function Rail({
                 <button
                   type="button"
                   onClick={onNewWiki}
-                  className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-500 hover:text-primary-700"
+                  className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors duration-150 hover:text-primary-700 active:scale-90"
                 >
                   <Plus size={18} />
                 </button>
@@ -171,7 +171,7 @@ export function Rail({
               onClick={() => onMode("tags")}
               aria-pressed={mode === "tags"}
               className={[
-                "grid size-9 cursor-pointer place-items-center rounded-lg",
+                "grid size-9 cursor-pointer place-items-center rounded-lg transition-colors duration-150 active:scale-95",
                 mode === "tags"
                   ? "bg-primary-100 text-primary-700"
                   : "text-slate-500 hover:bg-slate-200",
@@ -211,7 +211,7 @@ export function Rail({
           <button
             type="button"
             onClick={onSettings}
-            className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-200"
+            className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors duration-150 hover:bg-slate-200 active:scale-95"
           >
             <Settings size={20} />
           </button>
@@ -222,7 +222,7 @@ export function Rail({
           <button
             type="button"
             onClick={onEndOfDay}
-            className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-200"
+            className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors duration-150 hover:bg-slate-200 active:scale-95"
           >
             <Sunset size={20} />
           </button>

@@ -76,7 +76,7 @@ export function MenuPill({
           <div
             ref={menuRef}
             style={menuStyle}
-            className="z-50 w-28 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+            className="animate-pop-in z-50 w-28 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
             onClick={(e) => e.stopPropagation()}
           >
             {options.map((o) => (

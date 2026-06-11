@@ -7,7 +7,7 @@ import {
   ListTree,
   Plus,
 } from "lucide-react";
-import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
+import type { ReactNode } from "react";
 import type { Filters, HorizonOccupancy } from "../domain/selectors";
 import {
   HORIZON_LABEL,
@@ -17,7 +17,6 @@ import {
 } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { MeetingsToggle } from "./MeetingsToggle";
-import { ResizeHandle } from "./ResizeHandle";
 import { Tooltip } from "./Tooltip";
 
 const VIEW_LABEL: Record<View, string> = {
@@ -55,20 +54,6 @@ interface Props {
   onToggleCollapsed: () => void;
   /** Horizon-scoped summary for the collapse handle. */
   summary: BoardSummary;
-  /**
-   * Full-screen lens (Kanban / Horizon / Archived) — derived by App as
-   * `view !== "list" || archived`. Maximized takes the whole column (the log
-   * hides below); the List view instead shrinks to `min(content, 70vh)` and
-   * lets the log show beneath it.
-   */
-  maximized: boolean;
-  /**
-   * Board body height (px) in the List view, set by the draggable boundary at
-   * its bottom edge. Ignored when maximized (the lens fills the column).
-   */
-  boardHeight: number;
-  /** Begins a board-height drag (from `useDragResize`). */
-  onResizeStart: (e: ReactPointerEvent) => void;
   /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
   meetingsVisible: boolean;
   onToggleMeetings: () => void;
@@ -80,14 +65,13 @@ interface Props {
   quickAdding?: boolean;
 }
 
-// The TODO board pane (SPEC §5.10): the top section of the main column, with
-// the activity log stacked below it (in-flow, not floating — so its scroll
-// container can't crop the board's menus). Collapsed, it shows only the
-// one-line handle and the log fills the column; expanded, the board-specific
-// controls (horizon nav + horizon board, list/kanban toggle, Archived toggle,
-// Star filter) ride its header. A maximized lens (Kanban / Horizon / Archived)
-// grows to fill the column (flex-1); the List view shrinks to its content. End
-// of day is NOT here — it moved to the rail.
+// The TODO board pane (SPEC §5.10): the upper, flex-1 region of the main column
+// — it fills the space above the activity log, which sits below it as a
+// fixed-height pane (in-flow, not floating — so its scroll container can't crop
+// the board's menus). The board-specific controls (horizon nav + horizon board,
+// list/kanban toggle, Archived toggle, Star filter) ride its header. Collapsed,
+// it shrinks to just its one-line handle and the log takes the column. End of
+// day is NOT here — it moved to the rail.
 export function BoardPane({
   horizon,
   onHorizon,
@@ -103,9 +87,6 @@ export function BoardPane({
   collapsed,
   onToggleCollapsed,
   summary,
-  maximized,
-  boardHeight,
-  onResizeStart,
   meetingsVisible,
   onToggleMeetings,
   children,
@@ -116,7 +97,9 @@ export function BoardPane({
     <div
       className={[
         "relative flex flex-col border-slate-200 border-b bg-white",
-        !collapsed && maximized ? "min-h-0 flex-1" : "shrink-0",
+        // Expanded, the board is the column's flex-1 filler (the log below is a
+        // fixed-height pane); collapsed, it shrinks to its handle.
+        collapsed ? "shrink-0" : "min-h-0 flex-1",
       ].join(" ")}
     >
       {/* Column header mirroring the right-pane "Meetings" label, so the left
@@ -180,7 +163,7 @@ export function BoardPane({
                     type="button"
                     onClick={() => onHorizon(h)}
                     className={[
-                      "flex items-center gap-1.5 rounded-lg px-3 py-1",
+                      "flex items-center gap-1.5 rounded-lg px-3 py-1 transition-colors duration-150",
                       !archived && view !== "horizon" && horizon === h
                         ? "bg-primary-600 text-white"
                         : "text-slate-500 hover:bg-slate-100",
@@ -198,9 +181,12 @@ export function BoardPane({
                       className="grid size-3.5 place-items-center"
                     >
                       {occ === "open" ? (
-                        <span className="size-1.5 rounded-full bg-amber-400" />
+                        <span className="size-1.5 rounded-full bg-amber-400 animate-fade-in" />
                       ) : occ === "done" ? (
-                        <Check size={12} className="opacity-60" />
+                        <Check
+                          size={12}
+                          className="opacity-60 animate-fade-in"
+                        />
                       ) : null}
                     </span>
                   </button>
@@ -216,7 +202,7 @@ export function BoardPane({
                   aria-label={VIEW_LABEL.horizon}
                   aria-pressed={!archived && view === "horizon"}
                   className={[
-                    "grid size-8 place-items-center rounded-lg border",
+                    "grid size-8 place-items-center rounded-lg border transition-colors duration-150 active:scale-95",
                     !archived && view === "horizon"
                       ? "border-primary-600 bg-white text-primary-700"
                       : "border-transparent text-slate-500 hover:bg-slate-100",
@@ -233,10 +219,24 @@ export function BoardPane({
                 has no single horizon to lay out as a list or kanban. */}
             <div
               className={[
-                "flex rounded-lg bg-slate-100 p-0.5 text-sm",
+                "relative grid grid-cols-2 rounded-lg bg-slate-100 p-0.5 text-sm",
                 view === "horizon" || archived ? "opacity-50" : "",
               ].join(" ")}
             >
+              {/* The selected segment is a single white pill that slides between
+                  the two cells (each an equal grid column) instead of the bg
+                  jumping per-button. Hidden when no list/kanban lens is active
+                  (the all-horizons board / Archived), where neither is selected. */}
+              {!archived && view !== "horizon" && (
+                <span
+                  aria-hidden
+                  className="absolute inset-y-0.5 left-0.5 w-[calc(50%-0.125rem)] rounded-md bg-white shadow transition-transform duration-200 ease-out"
+                  style={{
+                    transform:
+                      view === "kanban" ? "translateX(100%)" : "translateX(0)",
+                  }}
+                />
+              )}
               {(["list", "kanban"] as View[]).map((v) => (
                 <button
                   key={v}
@@ -244,9 +244,9 @@ export function BoardPane({
                   disabled={view === "horizon" || archived}
                   onClick={() => onView(v)}
                   className={[
-                    "rounded-md px-3 py-1",
+                    "relative z-10 rounded-md px-3 py-1 transition-colors duration-150",
                     !archived && view === v
-                      ? "bg-white text-slate-800 shadow"
+                      ? "text-slate-800"
                       : "text-slate-500",
                     view === "horizon" || archived ? "cursor-not-allowed" : "",
                   ].join(" ")}
@@ -266,7 +266,7 @@ export function BoardPane({
                   onClick={onToggleHorizonSubtasks}
                   aria-pressed={showHorizonSubtasks}
                   className={[
-                    "flex items-center gap-1 rounded-lg border px-3 py-1 text-sm",
+                    "flex items-center gap-1 rounded-lg border px-3 py-1 text-sm transition-colors duration-150 active:scale-95",
                     showHorizonSubtasks
                       ? "border-primary-600 bg-white text-primary-700"
                       : "border-transparent text-slate-500 hover:bg-slate-100",
@@ -287,7 +287,7 @@ export function BoardPane({
                   onClick={onToggleArchived}
                   aria-pressed={archived}
                   className={[
-                    "grid size-8 place-items-center rounded-lg",
+                    "grid size-8 place-items-center rounded-lg transition-colors duration-150 active:scale-95",
                     archived
                       ? "bg-primary-600 text-white"
                       : "text-slate-400 hover:bg-slate-100",
@@ -310,7 +310,7 @@ export function BoardPane({
                   }
                   aria-pressed={filters.starredOnly}
                   className={[
-                    "rounded-lg px-2.5 py-1 text-sm",
+                    "rounded-lg px-2.5 py-1 text-sm transition-colors duration-150 active:scale-95",
                     filters.starredOnly
                       ? "bg-amber-100 text-amber-700"
                       : "text-slate-400 hover:bg-slate-100",
@@ -324,18 +324,11 @@ export function BoardPane({
         )}
       </div>
 
-      {/* Board body. A maximized lens fills the log scroll region above the
-          composer; the List view takes an explicit, drag-resizable height (the
-          board ↔ log boundary) and scrolls internally. */}
+      {/* Board body — fills the space above the log and scrolls internally. The
+          board↔log boundary now lives on the log pane below (it owns the
+          fixed height), so the board has no resize handle of its own. */}
       {!collapsed && (
-        <div
-          className={
-            maximized ? "min-h-0 flex-1 overflow-y-auto" : "overflow-y-auto"
-          }
-          style={maximized ? undefined : { height: boardHeight }}
-        >
-          {children}
-        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
       )}
 
       {/* FAB — list view only, hidden while the inline add row is open so it
@@ -356,12 +349,6 @@ export function BoardPane({
             </button>
           </Tooltip>
         )}
-
-      {/* Draggable board ↔ log boundary — only meaningful in the List view
-          (collapsed has no body; a maximized lens hides the log entirely). */}
-      {!collapsed && !maximized && (
-        <ResizeHandle axis="y" onPointerDown={onResizeStart} />
-      )}
     </div>
   );
 }

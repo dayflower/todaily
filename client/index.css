@@ -20,6 +20,65 @@
 }
 
 /*
+ * Shared motion primitives. The app is otherwise animation-free; these are the
+ * one-shot enter keyframes (used by menus/popovers/tooltips on mount, and the
+ * checkbox tick on toggle). Bidirectional state changes (toggle colors, the
+ * segmented-control indicator) animate via Tailwind `transition-*` classes at
+ * the call site instead. Keep these short — UI feedback, not decoration.
+ */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Menu / popover entrance: fade up from a hair smaller, anchored at the top so
+   it grows out of the trigger below it. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* The done-checkbox tick springing into place. */
+@keyframes check-pop {
+  from {
+    transform: scale(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fade-in 120ms ease-out;
+}
+
+.animate-pop-in {
+  animation: pop-in 120ms ease-out;
+  transform-origin: top;
+}
+
+.animate-check-pop {
+  animation: check-pop 150ms ease-out;
+}
+
+/* Respect the OS "reduce motion" setting: drop every animation and transition
+   so the UI snaps instantly rather than moving. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* !important: a global motion kill-switch must beat Tailwind's transition-*
+       utility classes, whose selectors outrank `*`. */
+    /* biome-ignore lint/complexity/noImportantStyles: see above */
+    animation-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: see above */
+    animation-iteration-count: 1 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: see above */
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/*
  * Styling for the vendored Markdown editor (client/lib/lexical-markdown).
  * Typography, inline formats, lists, and the task-list checkbox are supplied
  * inline via the editor's `classNames` prop (see components/MarkdownEditor.tsx).

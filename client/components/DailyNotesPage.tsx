@@ -9,7 +9,6 @@ import { ActivityLog } from "./ActivityLog";
 import type { ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
-import { ResizeHandle } from "./ResizeHandle";
 
 interface Props {
   /** The day's free-form Markdown document (PLAN-DAILY-NOTES §1.1). */
@@ -128,36 +127,29 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
 
         {/* Bottom activity-log pane: a fixed-height region reusing the Todo-mode
             ActivityLog (timeline + pinned composer, which renders its own
-            "Activity" header), mirroring MeetingPage's comment pane. The composer
-            ref is forwarded to it. Collapsing it (via the "Activity" header
-            chevron) drops the fixed height to just the bar, maximizing the notes. */}
-        <section
-          style={activityCollapsed ? undefined : { height: bottomHeight }}
-          className="flex shrink-0 flex-col border-t border-slate-200 bg-slate-50"
-        >
-          {/* Draggable notes ↔ activity boundary — only while expanded (the
-              pinned composer keeps its fixed height; a collapsed bar has none). */}
-          {!activityCollapsed && (
-            <ResizeHandle axis="y" onPointerDown={onResizeBottom} />
-          )}
-          <ActivityLog
-            ref={composerRef}
-            timeline={timeline}
-            onOpenItem={onOpenItem}
-            onOpenMeeting={onOpenMeeting}
-            onOpenWiki={onOpenWiki}
-            onSend={onSend}
-            onEditLog={onEditLog}
-            onRemoveLog={onRemoveLog}
-            onAddReply={onAddReply}
-            onEditReply={onEditReply}
-            onRemoveReply={onRemoveReply}
-            emptyState={emptyState}
-            enterToSend={enterToSend}
-            collapsed={activityCollapsed}
-            onToggleCollapsed={onToggleActivity}
-          />
-        </section>
+            "Activity" header, top border, draggable boundary, and collapse
+            animation), mirroring MeetingPage's comment pane. The composer ref is
+            forwarded to it. Collapsing it (via the "Activity" header chevron)
+            slides the pane shut, maximizing the notes above. */}
+        <ActivityLog
+          ref={composerRef}
+          timeline={timeline}
+          onOpenItem={onOpenItem}
+          onOpenMeeting={onOpenMeeting}
+          onOpenWiki={onOpenWiki}
+          onSend={onSend}
+          onEditLog={onEditLog}
+          onRemoveLog={onRemoveLog}
+          onAddReply={onAddReply}
+          onEditReply={onEditReply}
+          onRemoveReply={onRemoveReply}
+          emptyState={emptyState}
+          enterToSend={enterToSend}
+          collapsed={activityCollapsed}
+          onToggleCollapsed={onToggleActivity}
+          bottomHeight={bottomHeight}
+          onResizeBottom={onResizeBottom}
+        />
       </div>
     );
   },

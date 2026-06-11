@@ -65,7 +65,7 @@ export function KebabMenu({ items, align = "right" }: Props) {
           <div
             ref={menuRef}
             style={menuStyle}
-            className="z-50 w-36 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+            className="animate-pop-in z-50 w-36 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
             onClick={(e) => e.stopPropagation()}
           >
             {items.map((item, i) =>
@@ -108,7 +108,7 @@ export function KebabMenu({ items, align = "right" }: Props) {
                   </button>
 
                   {openSub === i && (
-                    <div className="absolute top-0 right-full mr-1 w-28 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                    <div className="animate-pop-in absolute top-0 right-full mr-1 w-28 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
                       {item.options.map((o) => (
                         <button
                           key={o.value}

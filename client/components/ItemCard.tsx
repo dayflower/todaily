@@ -90,7 +90,7 @@ export function ItemCard({
         <span
           title="Open detail"
           className={[
-            "flex-1 text-sm",
+            "flex-1 text-sm transition-colors duration-150",
             done ? "line-through text-slate-400" : "text-slate-800",
           ].join(" ")}
         >

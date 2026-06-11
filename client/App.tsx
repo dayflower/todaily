@@ -131,7 +131,7 @@ export function App() {
   }, []);
   // Drag-resizable pane boundaries (persisted to localStorage). The Rail width
   // and Composer height stay fixed by design, so only the Meetings-pane width
-  // and the board ↔ log height are adjustable.
+  // and the bottom pane (comments / activity log) height are adjustable.
   const meetingsResize = useDragResize({
     storageKey: "todaily.meetingsWidth",
     fallback: 240,
@@ -140,17 +140,11 @@ export function App() {
     max: 560,
     sign: -1,
   });
-  const boardResize = useDragResize({
-    storageKey: "todaily.boardHeight",
-    fallback: 320,
-    axis: "y",
-    min: 120,
-    max: () => Math.round(window.innerHeight * 0.7),
-  });
-  // The bottom comment/activity pane shared by the document-style pages (Daily
-  // notes, Detail, Meeting, Wiki). It's anchored to the window bottom (the
-  // document scrolls above it), so dragging the boundary up grows it (sign -1);
-  // the pinned Composer inside keeps its fixed height.
+  // The bottom comment/activity pane shared by every surface: the board-mode
+  // activity log AND the document-style pages (Daily notes, Detail, Meeting,
+  // Wiki). It's anchored to the window bottom (the board / document fills the
+  // space above it), so dragging the boundary up grows it (sign -1); the pinned
+  // Composer inside keeps its fixed height.
   const bottomPaneResize = useDragResize({
     storageKey: "todaily.bottomPaneHeight",
     fallback: 280,
@@ -2023,6 +2017,14 @@ export function App() {
                   boardMaximized={
                     (view !== "list" || archived) && !boardCollapsed
                   }
+                  // The log is the fixed-height bottom pane below the flex-1
+                  // board; its boundary + height are the shared bottom-pane ones
+                  // (unified with the doc/notes comment panes). When the board is
+                  // collapsed to its handle there's no filler above, so the log
+                  // fills the column instead (`fill`).
+                  bottomHeight={bottomPaneResize.size}
+                  onResizeBottom={bottomPaneResize.onPointerDown}
+                  fill={boardCollapsed}
                   board={
                     <BoardPane
                       horizon={horizon}
@@ -2041,12 +2043,6 @@ export function App() {
                       collapsed={boardCollapsed}
                       onToggleCollapsed={() => setBoardCollapsed((c) => !c)}
                       summary={boardSummary}
-                      // Fill the column when a maximized lens is up, OR when the
-                      // bottom pane is collapsed (so the board takes the space the
-                      // log gave back, instead of leaving a dead gap below it).
-                      maximized={view !== "list" || archived || bottomCollapsed}
-                      boardHeight={boardResize.size}
-                      onResizeStart={boardResize.onPointerDown}
                       meetingsVisible={meetingsVisible}
                       onToggleMeetings={toggleMeetings}
                       onQuickAdd={quickAdd}

@@ -106,7 +106,7 @@ export function useHoverPopover(
     createPortal(
       <div
         style={{ left: anchor.left, top: anchor.top, bottom: anchor.bottom }}
-        className="pointer-events-none fixed z-50 max-w-xs rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 shadow-lg"
+        className="animate-fade-in pointer-events-none fixed z-50 max-w-xs rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 shadow-lg"
       >
         {content}
       </div>,

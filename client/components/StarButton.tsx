@@ -17,7 +17,7 @@ export function StarButton({ on, onToggle }: Props) {
           onToggle();
         }}
         className={[
-          "shrink-0 cursor-pointer leading-none",
+          "shrink-0 cursor-pointer leading-none transition-colors duration-150 active:scale-90",
           on ? "text-amber-400" : "text-slate-300 hover:text-amber-300",
         ].join(" ")}
       >

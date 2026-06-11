@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
@@ -47,8 +47,8 @@ export function CommentPane({
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to the newest comment whenever the list changes, we switch pages,
-  // or the pane is (re)opened (mirrors the activity log). No-ops while collapsed
-  // since the scroll container isn't mounted.
+  // or the pane is (re)opened (mirrors the activity log). Skipped while collapsed
+  // — the content stays mounted to animate, but its height is clipped to 0.
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll on each change / re-open
   useEffect(() => {
     if (collapsed) return;
@@ -57,10 +57,7 @@ export function CommentPane({
   }, [resetKey, count, collapsed]);
 
   return (
-    <section
-      style={collapsed ? undefined : { height: bottomHeight }}
-      className="flex shrink-0 flex-col border-t border-slate-200 bg-slate-50"
-    >
+    <section className="flex shrink-0 flex-col border-t border-slate-200 bg-slate-50">
       {/* Draggable body ↔ comments boundary — only while expanded (a collapsed
           pane has no height to resize; the pinned composer keeps its own). */}
       {!collapsed && <ResizeHandle axis="y" onPointerDown={onResizeBottom} />}
@@ -77,7 +74,12 @@ export function CommentPane({
             collapsed ? "pb-2.5" : "pb-1.5"
           }`}
         >
-          {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+          {/* One chevron that rotates between down (open) and right (closed),
+              so the toggle animates instead of swapping glyphs. */}
+          <ChevronDown
+            size={14}
+            className={`shrink-0 transition-transform duration-200 ${collapsed ? "-rotate-90" : ""}`}
+          />
           Comments
           {count > 0 && (
             <span className="rounded-full bg-slate-200 px-1.5 text-[10px] font-medium normal-case tabular-nums text-slate-500">
@@ -87,17 +89,38 @@ export function CommentPane({
         </button>
       </Tooltip>
 
-      {!collapsed && (
-        <>
+      {/* Collapsible body. The content stays mounted and a grid row animates
+          between 0fr (closed) and 1fr (open) — clipped by the overflow-hidden
+          child — so the pane slides open/shut instead of snapping. The expanded
+          height is the draggable `bottomHeight`, carried on the inner flex box. */}
+      <div
+        className={`grid transition-[grid-template-rows] duration-200 ease-out ${
+          collapsed ? "grid-rows-[0fr]" : "grid-rows-[1fr]"
+        }`}
+      >
+        <div
+          // `inert` while closed: the content stays mounted (so it can animate)
+          // but drops out of tab order and pointer interaction, matching the
+          // old unmount behaviour.
+          inert={collapsed || undefined}
+          className={`min-h-0 overflow-hidden transition-opacity duration-200 ${
+            collapsed ? "opacity-0" : "opacity-100"
+          }`}
+        >
           <div
-            ref={scrollRef}
-            className="min-h-0 flex-1 overflow-y-auto px-2 py-2"
+            style={{ height: bottomHeight }}
+            className="flex min-h-0 flex-col"
           >
-            {children}
+            <div
+              ref={scrollRef}
+              className="min-h-0 flex-1 overflow-y-auto px-2 py-2"
+            >
+              {children}
+            </div>
+            {composer}
           </div>
-          {composer}
-        </>
-      )}
+        </div>
+      </div>
     </section>
   );
 }

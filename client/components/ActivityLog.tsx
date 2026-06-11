@@ -1,18 +1,25 @@
 import {
   Check,
   ChevronDown,
-  ChevronRight,
   Copy,
   MessageSquare,
   Pencil,
   Trash2,
   X,
 } from "lucide-react";
-import { forwardRef, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  forwardRef,
+  type ReactNode,
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { Comment, LogEntry, UserLogEntry } from "../domain/types";
 import { formatTime } from "../lib/visuals";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { ResizeHandle } from "./ResizeHandle";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
@@ -53,6 +60,20 @@ interface Props {
    * hidden — only the board and the composer remain.
    */
   boardMaximized?: boolean;
+  /**
+   * Expanded height (px) of the log region — the fixed-height bottom pane the
+   * board (or the notes document) sits above. Set by the draggable boundary.
+   * Ignored when `fill` is true (the log fills the column instead).
+   */
+  bottomHeight?: number;
+  /** Begins a drag of the board↔log (or notes↔log) boundary (from `useDragResize`). */
+  onResizeBottom?: (e: ReactPointerEvent) => void;
+  /**
+   * Let the log fill the remaining column height (flex-1) instead of taking the
+   * fixed `bottomHeight`. Used when the board above is collapsed to its handle —
+   * there's no board body to hand the space to, so the log takes it all.
+   */
+  fill?: boolean;
   /**
    * What to render in the empty log region (timeline is empty). Defaults to the
    * plain "No activity yet."; App passes the working-day greeting here (PLAN-
@@ -95,6 +116,9 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
       onRemoveReply,
       board,
       boardMaximized,
+      bottomHeight,
+      onResizeBottom,
+      fill = false,
       emptyState,
       enterToSend,
       collapsed = false,
@@ -114,24 +138,44 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
       if (el) el.scrollTop = el.scrollHeight;
     }, [timeline, collapsed]);
 
-    // What the log region shows, by board state:
-    //  - timeline: only when expanded AND no maximized lens is filling the column
-    //    (Kanban / Horizon / Archived hide it by design).
-    //  - composer: whenever expanded — the capture surface stays exposed in List,
-    //    Kanban, Horizon, and Notes alike; collapsing hides it everywhere.
+    // What the log region holds (independent of the collapse animation, which is
+    // driven separately so the content can stay mounted and clip smoothly):
+    //  - timeline: present unless a maximized lens (Kanban / Horizon / Archived)
+    //    is filling the column, which hides it by design.
+    //  - composer: always present — the capture surface stays exposed in List,
+    //    Kanban, Horizon, and Notes alike.
     //  - header (the chevron toggle): the timeline's label when expanded, and the
     //    sole re-open affordance when collapsed — so it must survive into the
     //    maximized lenses (where there's no timeline) once collapsed.
-    const showTimeline = !boardMaximized && !collapsed;
-    const showComposer = !collapsed;
+    const hasTimeline = !boardMaximized;
     const showHeader = !boardMaximized || collapsed;
+    // The board (or the notes document) above is the flex-1 filler, so the log is
+    // a fixed-height pane below it — EXCEPT when `fill` (the board is collapsed to
+    // its handle, leaving no filler above), where the log takes the column.
+    const fixedHeight = hasTimeline && !fill;
 
     return (
-      <section className="flex min-h-0 flex-1 flex-col bg-slate-50">
+      <section
+        className={[
+          "flex min-h-0 flex-col bg-slate-50",
+          // Board mode: this section IS the main column (fills it), with the
+          // board as its flex-1 child. Notes mode (no board): a content-sized
+          // bottom pane below the notes document, with its own top border.
+          board ? "flex-1" : "shrink-0 border-t border-slate-200",
+        ].join(" ")}
+      >
         {/* The board pane stacks above the log (in-flow), pushing it down rather
-            than floating over it. A maximized lens fills the column, so the log
-            is omitted entirely — only the board and the pinned composer show. */}
+            than floating over it. It's the flex-1 filler, so collapsing the log
+            below just hands it the freed height (it absorbs the change). */}
         {board}
+
+        {/* Draggable board↔log (or notes↔log) boundary — only when the log is a
+            fixed-height pane (a filling log has no boundary to drag, a collapsed
+            one no height). Sits above the header, mirroring the CommentPane. */}
+        {fixedHeight && !collapsed && onResizeBottom && (
+          <ResizeHandle axis="y" onPointerDown={onResizeBottom} />
+        )}
+
         {showHeader && (
           // Section header — shown above the log region in every mode that
           // exposes the log (Todo board + Notes), so the two stay consistent.
@@ -153,11 +197,12 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                   aria-expanded={!collapsed}
                   className="flex cursor-pointer items-center gap-1.5 hover:text-slate-600"
                 >
-                  {collapsed ? (
-                    <ChevronRight size={14} />
-                  ) : (
-                    <ChevronDown size={14} />
-                  )}
+                  {/* One chevron that rotates between down (open) and right
+                      (closed) so the toggle animates rather than swapping. */}
+                  <ChevronDown
+                    size={14}
+                    className={`shrink-0 transition-transform duration-200 ${collapsed ? "-rotate-90" : ""}`}
+                  />
                   Activity
                 </button>
               </Tooltip>
@@ -166,112 +211,150 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
             )}
           </header>
         )}
-        {showTimeline && (
-          <div className="relative min-h-0 flex-1">
+
+        {/* Collapsible body (timeline + composer). The content stays mounted and
+            a grid row animates between 0fr (closed) and 1fr (open) — clipped by
+            the overflow-hidden child — so the pane slides shut instead of
+            snapping (mirrors the CommentPane). Expanded, it's `bottomHeight` tall
+            (or fills the column when `fill`); the board above absorbs the change. */}
+        <div
+          className={[
+            "grid transition-[grid-template-rows] duration-200 ease-out",
+            fill && !collapsed ? "min-h-0 flex-1" : "shrink-0",
+            collapsed ? "grid-rows-[0fr]" : "grid-rows-[1fr]",
+          ].join(" ")}
+        >
+          <div
+            // `inert` while closed: the content stays mounted (to animate) but
+            // drops out of tab order and pointer interaction.
+            inert={collapsed || undefined}
+            className={`min-h-0 overflow-hidden transition-opacity duration-200 ${
+              collapsed ? "opacity-0" : "opacity-100"
+            }`}
+          >
             <div
-              ref={scrollRef}
-              className="absolute inset-0 overflow-y-auto px-2 py-2"
+              className="flex min-h-0 flex-col"
+              // Fixed-height pane (List / Notes) → the draggable height; filling
+              // (board collapsed) → 100% of the flex-1 row; a maximized lens has
+              // no timeline, so the composer just sizes itself (auto).
+              style={
+                fixedHeight
+                  ? { height: bottomHeight }
+                  : fill
+                    ? { height: "100%" }
+                    : undefined
+              }
             >
-              {timeline.length === 0 ? (
-                (emptyState ?? (
-                  <div className="grid h-full place-items-center text-slate-400">
-                    <p className="text-sm">No activity yet.</p>
+              {hasTimeline && (
+                <div className="relative min-h-0 flex-1">
+                  <div
+                    ref={scrollRef}
+                    className="absolute inset-0 overflow-y-auto px-2 py-2"
+                  >
+                    {timeline.length === 0 ? (
+                      (emptyState ?? (
+                        <div className="grid h-full place-items-center text-slate-400">
+                          <p className="text-sm">No activity yet.</p>
+                        </div>
+                      ))
+                    ) : (
+                      // Bottom-aligned (Slack-style): a short timeline sits just above
+                      // the composer; once it overflows the region it scrolls normally.
+                      <ul className="flex min-h-full flex-col justify-end space-y-0.5">
+                        {timeline.map((entry, i) => {
+                          // Collapse the time gutter when this entry shares its minute
+                          // with the one above it, so a burst of activity reads as a
+                          // single block instead of repeating the same HH:MM.
+                          const showTime =
+                            i === 0 ||
+                            formatTime(entry.createdAt) !==
+                              formatTime(timeline[i - 1].createdAt);
+                          if (entry.kind === "user") {
+                            return (
+                              <LogBubble
+                                key={`user-${entry.id}`}
+                                entry={entry}
+                                showTime={showTime}
+                                onEdit={onEditLog}
+                                onRemove={onRemoveLog}
+                                onAddReply={onAddReply}
+                                onEditReply={onEditReply}
+                                onRemoveReply={onRemoveReply}
+                              />
+                            );
+                          }
+                          // System message lines (item milestones + meeting completions):
+                          // read-only, italic, linking via `entry.link.kind` to the item
+                          // / meeting page. A null link is not clickable (subject gone).
+                          const link = entry.link;
+                          const onClick = !link
+                            ? undefined
+                            : link.kind === "meeting"
+                              ? () => onOpenMeeting(link.id)
+                              : link.kind === "wiki"
+                                ? () => onOpenWiki(link.id)
+                                : () => onOpenItem(link.id);
+                          // Merge a run of consecutive system lines into one gray
+                          // block: `space-y-0.5` puts the inter-row gap on each item's
+                          // margin-bottom (a white seam), so drop it (`mb-0`) when the
+                          // next line is also a system entry. The per-line breathing
+                          // room then comes from padding (`py-1.25`) inside the gray,
+                          // so the block stays continuous with no seam.
+                          const nextIsSystem =
+                            i < timeline.length - 1 &&
+                            timeline[i + 1].kind === "system";
+                          return (
+                            <li
+                              key={`system-${entry.id}`}
+                              className={`flex items-baseline gap-2 bg-slate-100/70 px-2 py-1.25 text-sm hover:bg-slate-200/70 ${
+                                nextIsSystem ? "mb-0" : ""
+                              }`}
+                            >
+                              <TimeGutter
+                                at={entry.createdAt}
+                                show={showTime}
+                              />
+                              {onClick ? (
+                                <button
+                                  type="button"
+                                  onClick={onClick}
+                                  className="min-w-0 cursor-pointer truncate text-left text-slate-500 italic hover:text-slate-700 hover:underline"
+                                  title={
+                                    entry.link?.kind === "meeting"
+                                      ? "Open meeting"
+                                      : entry.link?.kind === "wiki"
+                                        ? "Open wiki page"
+                                        : "Open item"
+                                  }
+                                >
+                                  {entry.message}
+                                </button>
+                              ) : (
+                                <span className="min-w-0 truncate text-slate-500 italic">
+                                  {entry.message}
+                                </span>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                   </div>
-                ))
-              ) : (
-                // Bottom-aligned (Slack-style): a short timeline sits just above
-                // the composer; once it overflows the region it scrolls normally.
-                <ul className="flex min-h-full flex-col justify-end space-y-0.5">
-                  {timeline.map((entry, i) => {
-                    // Collapse the time gutter when this entry shares its minute
-                    // with the one above it, so a burst of activity reads as a
-                    // single block instead of repeating the same HH:MM.
-                    const showTime =
-                      i === 0 ||
-                      formatTime(entry.createdAt) !==
-                        formatTime(timeline[i - 1].createdAt);
-                    if (entry.kind === "user") {
-                      return (
-                        <LogBubble
-                          key={`user-${entry.id}`}
-                          entry={entry}
-                          showTime={showTime}
-                          onEdit={onEditLog}
-                          onRemove={onRemoveLog}
-                          onAddReply={onAddReply}
-                          onEditReply={onEditReply}
-                          onRemoveReply={onRemoveReply}
-                        />
-                      );
-                    }
-                    // System message lines (item milestones + meeting completions):
-                    // read-only, italic, linking via `entry.link.kind` to the item
-                    // / meeting page. A null link is not clickable (subject gone).
-                    const link = entry.link;
-                    const onClick = !link
-                      ? undefined
-                      : link.kind === "meeting"
-                        ? () => onOpenMeeting(link.id)
-                        : link.kind === "wiki"
-                          ? () => onOpenWiki(link.id)
-                          : () => onOpenItem(link.id);
-                    // Merge a run of consecutive system lines into one gray
-                    // block: `space-y-0.5` puts the inter-row gap on each item's
-                    // margin-bottom (a white seam), so drop it (`mb-0`) when the
-                    // next line is also a system entry. The per-line breathing
-                    // room then comes from padding (`py-1.25`) inside the gray,
-                    // so the block stays continuous with no seam.
-                    const nextIsSystem =
-                      i < timeline.length - 1 &&
-                      timeline[i + 1].kind === "system";
-                    return (
-                      <li
-                        key={`system-${entry.id}`}
-                        className={`flex items-baseline gap-2 bg-slate-100/70 px-2 py-1.25 text-sm hover:bg-slate-200/70 ${
-                          nextIsSystem ? "mb-0" : ""
-                        }`}
-                      >
-                        <TimeGutter at={entry.createdAt} show={showTime} />
-                        {onClick ? (
-                          <button
-                            type="button"
-                            onClick={onClick}
-                            className="min-w-0 cursor-pointer truncate text-left text-slate-500 italic hover:text-slate-700 hover:underline"
-                            title={
-                              entry.link?.kind === "meeting"
-                                ? "Open meeting"
-                                : entry.link?.kind === "wiki"
-                                  ? "Open wiki page"
-                                  : "Open item"
-                            }
-                          >
-                            {entry.message}
-                          </button>
-                        ) : (
-                          <span className="min-w-0 truncate text-slate-500 italic">
-                            {entry.message}
-                          </span>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+                </div>
               )}
+              {/* Pinned composer — the capture surface (List / Kanban / Horizon
+                  / Notes). It stays mounted while collapsed (clipped by the grid
+                  above) so the pane can animate shut around it. */}
+              <Composer
+                ref={composerRef}
+                onSend={onSend}
+                todoCapture={!!onAddTodo}
+                onAddTodo={onAddTodo}
+                enterToSend={enterToSend}
+              />
             </div>
           </div>
-        )}
-        {/* Pinned composer — the capture surface, shown whenever the pane is
-            expanded (List / Kanban / Horizon / Notes); collapsing hides it
-            everywhere, with the header bar above as the re-open affordance. */}
-        {showComposer && (
-          <Composer
-            ref={composerRef}
-            onSend={onSend}
-            todoCapture={!!onAddTodo}
-            onAddTodo={onAddTodo}
-            enterToSend={enterToSend}
-          />
-        )}
+        </div>
       </section>
     );
   },
