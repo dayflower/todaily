@@ -1760,6 +1760,7 @@ export function App() {
           onSettings={openSettings}
           mode={railMode}
           onMode={selectMode}
+          notesIndicator={dailyNotes.trim().length > 0}
           onNewWiki={newWikiPage}
           focusMode={bottomCollapsed}
           onToggleFocus={toggleBottom}

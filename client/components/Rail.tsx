@@ -30,6 +30,12 @@ interface Props {
   mode: MainMode | null;
   onMode: (mode: MainMode) => void;
   /**
+   * Whether today's daily-notes document has any content — drives a small dot on
+   * the Daily notes icon so the day's notes are discoverable at a glance even
+   * when another view is on screen.
+   */
+  notesIndicator: boolean;
+  /**
    * Create a fresh scratch wiki page (the date+time-named quick-capture page),
    * revealed by hovering the Wiki toggle. Navigates straight into the new page.
    */
@@ -52,6 +58,7 @@ export function Rail({
   onSettings,
   mode,
   onMode,
+  notesIndicator,
   onNewWiki,
   focusMode,
   onToggleFocus,
@@ -102,13 +109,21 @@ export function Rail({
               onClick={() => onMode("notes")}
               aria-pressed={mode === "notes"}
               className={[
-                "grid size-9 cursor-pointer place-items-center rounded-lg",
+                "relative grid size-9 cursor-pointer place-items-center rounded-lg",
                 mode === "notes"
                   ? "bg-primary-100 text-primary-700"
                   : "text-slate-500 hover:bg-slate-200",
               ].join(" ")}
             >
               <NotebookPen size={20} />
+              {/* A small dot when the day's notes hold any content — a glanceable
+                  hint that there's something written, even from another view. */}
+              {notesIndicator ? (
+                <span
+                  aria-hidden
+                  className="absolute right-1 bottom-1 size-1.5 rounded-full bg-primary-500"
+                />
+              ) : null}
             </button>
           </Tooltip>
           {/* Wiki toggle with a hover-reveal quick-create (mirrors the brand
