@@ -3,6 +3,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  GalleryHorizontalEnd,
   ListTree,
   Plus,
 } from "lucide-react";
@@ -205,18 +206,25 @@ export function BoardPane({
                   </button>
                 );
               })}
-              <button
-                type="button"
-                onClick={() => onView("horizon")}
-                className={[
-                  "rounded-lg border px-3 py-1",
-                  !archived && view === "horizon"
-                    ? "border-primary-600 bg-white text-primary-700"
-                    : "border-transparent text-slate-500 hover:bg-slate-100",
-                ].join(" ")}
-              >
-                {VIEW_LABEL.horizon}
-              </button>
+              {/* All-horizons board — a view switch, not a horizon, so it's an
+                  icon-only button (set apart from the Today/Week/Someday tabs
+                  it sits beside). */}
+              <Tooltip label={VIEW_LABEL.horizon}>
+                <button
+                  type="button"
+                  onClick={() => onView("horizon")}
+                  aria-label={VIEW_LABEL.horizon}
+                  aria-pressed={!archived && view === "horizon"}
+                  className={[
+                    "grid size-8 place-items-center rounded-lg border",
+                    !archived && view === "horizon"
+                      ? "border-primary-600 bg-white text-primary-700"
+                      : "border-transparent text-slate-500 hover:bg-slate-100",
+                  ].join(" ")}
+                >
+                  <GalleryHorizontalEnd size={16} />
+                </button>
+              </Tooltip>
             </nav>
 
             <span className="h-5 w-px bg-slate-200" />
