@@ -117,6 +117,10 @@ export function DetailPage({
   const [tagDraft, setTagDraft] = useState("");
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(item.title);
+  // Start expanded only when there are subitems; collapse by default otherwise.
+  const [subitemsCollapsed, setSubitemsCollapsed] = useState(
+    subItems.length === 0,
+  );
 
   const startEditTitle = () => {
     setTitleDraft(item.title);
@@ -401,10 +405,26 @@ export function DetailPage({
           title band and the comment pane. */}
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
         <section>
-          <h2 className="text-xs font-semibold uppercase text-slate-400 mb-1">
+          <button
+            type="button"
+            onClick={() => setSubitemsCollapsed((c) => !c)}
+            className="mb-1 flex items-center gap-1 text-xs font-semibold uppercase text-slate-400 transition-colors hover:text-slate-600"
+          >
+            <ChevronRight
+              size={12}
+              className={[
+                "transition-transform",
+                subitemsCollapsed ? "" : "rotate-90",
+              ].join(" ")}
+            />
             Subitems
-          </h2>
-          {subItems.length === 0 ? (
+            {subItems.length > 0 && (
+              <span className="font-normal normal-case">
+                ({subItems.length})
+              </span>
+            )}
+          </button>
+          {subitemsCollapsed ? null : subItems.length === 0 ? (
             <p className="text-sm text-slate-400">None</p>
           ) : readOnly ? (
             <div className="space-y-0.5">
@@ -461,7 +481,7 @@ export function DetailPage({
           )}
           {/* Inline add field — top-level items only: a subitem cannot have its
               own subitems (SPEC §3.4), and archived items are read-only. */}
-          {!readOnly && item.parentId == null && (
+          {!subitemsCollapsed && !readOnly && item.parentId == null && (
             <SubitemAdder parentId={item.id} onAdd={onAddSubitem} />
           )}
         </section>
