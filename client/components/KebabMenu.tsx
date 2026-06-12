@@ -108,7 +108,7 @@ export function KebabMenu({ items, align = "right" }: Props) {
                   </button>
 
                   {openSub === i && (
-                    <div className="animate-pop-in absolute top-0 right-full mr-1 w-28 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                    <div className="animate-pop-in absolute top-0 right-full w-28 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
                       {item.options.map((o) => (
                         <button
                           key={o.value}
