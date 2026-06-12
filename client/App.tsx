@@ -844,7 +844,20 @@ export function App() {
   );
 
   const changeHorizon = useCallback(
-    (id: string, h: Horizon) => patch(id, { horizon: h }),
+    (id: string, h: Horizon) => {
+      const item = itemsRef.current.find((x) => x.id === id);
+      patch(id, { horizon: h });
+      // A parent's horizon change carries along any sub-items that shared its
+      // old horizon, so a project and its same-scheduled subtasks stay together
+      // (SPEC §3.4). Subtasks deliberately placed on a different horizon stay put.
+      if (item) {
+        for (const child of itemsRef.current) {
+          if (child.parentId === id && child.horizon === item.horizon) {
+            patch(child.id, { horizon: h });
+          }
+        }
+      }
+    },
     [patch],
   );
 
@@ -1468,7 +1481,28 @@ export function App() {
       const dragged = snapshot.find((x) => x.id === id);
       if (!dragged) return;
       const moved = { ...dragged, ...change };
-      const rest = snapshot.filter((x) => x.id !== id);
+      // A parent's horizon move on the board carries along any sub-items that
+      // shared its old horizon, so a project and its same-scheduled subtasks
+      // stay together (SPEC §3.4). Status drags (no horizon change) leave
+      // children be, as do subtasks deliberately placed on another horizon.
+      const cascadeHorizon =
+        change.horizon !== undefined && change.horizon !== dragged.horizon
+          ? change.horizon
+          : null;
+      const followers =
+        cascadeHorizon !== null
+          ? snapshot.filter(
+              (x) => x.parentId === id && x.horizon === dragged.horizon,
+            )
+          : [];
+      const followerIds = new Set(followers.map((x) => x.id));
+      const rest = snapshot
+        .filter((x) => x.id !== id)
+        .map((x) =>
+          followerIds.has(x.id)
+            ? { ...x, horizon: cascadeHorizon as Horizon }
+            : x,
+        );
       let at: number;
       if (beforeId) at = rest.findIndex((x) => x.id === beforeId);
       else if (afterId) {
@@ -1491,6 +1525,17 @@ export function App() {
             .then((authoritative) =>
               setItems((prev) =>
                 prev.map((it) => (it.id === id ? authoritative : it)),
+              ),
+            ),
+        );
+      }
+      for (const child of followers) {
+        writes.push(
+          store
+            .update(child.id, { horizon: cascadeHorizon as Horizon })
+            .then((authoritative) =>
+              setItems((prev) =>
+                prev.map((it) => (it.id === child.id ? authoritative : it)),
               ),
             ),
         );
