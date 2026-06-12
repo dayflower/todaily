@@ -390,11 +390,10 @@ export function DetailPage({
           minHeight="1.75rem"
           maxHeight="4.5rem"
           bordered={false}
+          padding={readOnly ? undefined : "px-2 py-1"}
           textClassName="text-sm text-slate-500"
           className={
-            readOnly
-              ? ""
-              : "-mx-2 rounded px-2 py-1 transition-colors hover:bg-slate-50"
+            readOnly ? "" : "-mx-2 rounded transition-colors hover:bg-slate-50"
           }
         />
       </div>

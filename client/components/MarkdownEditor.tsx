@@ -139,6 +139,14 @@ interface Props {
    */
   bordered?: boolean;
   /**
+   * Tailwind padding classes for the content area. Defaults to `px-3 py-2` when
+   * `bordered`, otherwise none. The same padding is applied to the placeholder
+   * so it lines up with the first typed character regardless of how much inset
+   * the caller asks for (DetailPage's borderless-but-padded description uses
+   * this instead of baking padding into `className`).
+   */
+  padding?: string;
+  /**
    * Tailwind classes for the editor's base font size / color. Default
    * `text-sm text-slate-700`; the activity log bumps this up so notes read
    * comfortably in the timeline.
@@ -187,6 +195,7 @@ export function MarkdownEditor({
   onEnter,
   onChangeDebounceMs,
   bordered = true,
+  padding,
   textClassName = "text-sm text-slate-700",
   onWikiLinkClick = navigateToWiki,
   onHashtagClick = navigateToTag,
@@ -214,12 +223,17 @@ export function MarkdownEditor({
     [onWikiLinkClick, onHashtagClick, autoFocus],
   );
 
+  // Content padding lives in one place so the placeholder can mirror it exactly
+  // (see below). Bordered editors default to `px-3 py-2`; borderless ones to
+  // none, unless the caller overrides via `padding`.
+  const pad = padding ?? (bordered ? "px-3 py-2" : "");
+
   return (
     <div
       className={[
         bordered
-          ? `relative rounded border border-slate-200 px-3 py-2 ${textClassName} focus-within:border-primary-300`
-          : `relative ${textClassName}`,
+          ? `relative rounded border border-slate-200 ${pad} ${textClassName} focus-within:border-primary-300`
+          : `relative ${pad} ${textClassName}`,
         className,
       ]
         .filter(Boolean)
@@ -247,13 +261,12 @@ export function MarkdownEditor({
         ariaPlaceholder={placeholder}
         placeholder={
           placeholder ? (
-            // Track the wrapper's padding: bordered editors inset by `px-3 py-2`,
-            // borderless ones have none, so the placeholder must sit at the very
-            // edge to line up with the first typed character (no low-right drift).
+            // Mirror the content area's padding so the placeholder lines up with
+            // the first typed character. `inset-0` spans the box and the shared
+            // `pad` insets the text to match the ContentEditable's content box,
+            // regardless of how much padding the caller asks for (no drift).
             <span
-              className={`pointer-events-none absolute select-none text-slate-300 ${
-                bordered ? "left-3 top-2" : "left-0 top-0"
-              }`}
+              className={`pointer-events-none absolute inset-0 select-none text-slate-300 ${pad}`}
             >
               {placeholder}
             </span>
