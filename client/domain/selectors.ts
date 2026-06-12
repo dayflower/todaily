@@ -18,9 +18,11 @@ export function byHorizon(items: Item[], horizon: Horizon): Item[] {
 
 // Per-horizon occupancy for the selector-button indicator (SPEC §5.10):
 // "empty" — no items on the horizon; "done" — items exist but all are done;
-// "open" — at least one item is still unfinished. Computed from the full item
-// set so the star filter doesn't hide the dot.
-export type HorizonOccupancy = "empty" | "done" | "open";
+// "open" — at least one item is still unfinished; "starred" — at least one of
+// those unfinished items is starred (the strongest cue, rendered red). Computed
+// from the full item set so the star filter doesn't hide the dot. Priority on
+// collision: starred > open > done > empty.
+export type HorizonOccupancy = "empty" | "done" | "open" | "starred";
 
 export function horizonOccupancy(
   items: Item[],
@@ -28,8 +30,14 @@ export function horizonOccupancy(
   const out = {} as Record<Horizon, HorizonOccupancy>;
   for (const it of items) {
     const cur = out[it.horizon] ?? "empty";
-    if (it.status !== "done") out[it.horizon] = "open";
-    else if (cur === "empty") out[it.horizon] = "done";
+    if (it.status !== "done") {
+      // An unfinished starred item outranks everything; a plain unfinished
+      // item is "open" but must never downgrade an already-flagged "starred".
+      if (it.starred) out[it.horizon] = "starred";
+      else if (cur !== "starred") out[it.horizon] = "open";
+    } else if (cur === "empty") {
+      out[it.horizon] = "done";
+    }
   }
   return out;
 }

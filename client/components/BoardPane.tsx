@@ -169,6 +169,8 @@ export function BoardPane({
             <nav className="flex gap-1 text-sm">
               {HORIZON_ORDER.map((h) => {
                 const occ = horizonStatus[h] ?? "empty";
+                const selected =
+                  !archived && view !== "horizon" && horizon === h;
                 return (
                   <button
                     key={h}
@@ -176,23 +178,36 @@ export function BoardPane({
                     onClick={() => onHorizon(h)}
                     className={[
                       "flex items-center gap-1.5 rounded-lg px-3 py-1 transition-colors duration-150",
-                      !archived && view !== "horizon" && horizon === h
+                      selected
                         ? "bg-primary-600 text-white"
                         : "text-slate-500 hover:bg-slate-100",
                     ].join(" ")}
                   >
                     {HORIZON_LABEL[h]}
-                    {/* Occupancy indicator: an amber dot means open items, a
-                        check means all done (clear completion cue, in
-                        currentColor so it adapts to the active button's white
-                        text rather than fighting the amber primary), nothing
-                        means empty. Wrapped in a fixed-size box so button
-                        widths stay steady across states. */}
+                    {/* Occupancy indicator: a red dot flags an unfinished
+                        starred item (the urgent cue), an amber dot means other
+                        open items, a check means all done (clear completion
+                        cue, in currentColor so it adapts to the active button's
+                        white text rather than fighting the amber primary),
+                        nothing means empty. Wrapped in a fixed-size box so
+                        button widths stay steady across states. */}
                     <span
                       aria-hidden
                       className="grid size-3.5 place-items-center"
                     >
-                      {occ === "open" ? (
+                      {occ === "starred" ? (
+                        // The red dot must read on both the white unselected tab
+                        // and the selected tab's amber-primary fill, where any
+                        // red blends into the warm background — so it goes pure
+                        // white when selected (matching the tab's white text),
+                        // red-500 otherwise.
+                        <span
+                          className={[
+                            "size-1.5 rounded-full animate-fade-in",
+                            selected ? "bg-white" : "bg-red-500",
+                          ].join(" ")}
+                        />
+                      ) : occ === "open" ? (
                         <span className="size-1.5 rounded-full bg-amber-400 animate-fade-in" />
                       ) : occ === "done" ? (
                         <Check

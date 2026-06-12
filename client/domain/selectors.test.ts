@@ -105,4 +105,19 @@ describe("horizonOccupancy", () => {
     expect(occ.week).toBe("done");
     expect(occ.someday).toBeUndefined();
   });
+
+  test("flags an unfinished starred item as 'starred', outranking open", () => {
+    const items = [
+      item({ id: "t1", horizon: "today", status: "doing" }),
+      item({ id: "t2", horizon: "today", status: "doing", starred: true }),
+    ];
+    expect(horizonOccupancy(items).today).toBe("starred");
+  });
+
+  test("a done starred item does not flag the horizon", () => {
+    const items = [
+      item({ id: "w1", horizon: "week", status: "done", starred: true }),
+    ];
+    expect(horizonOccupancy(items).week).toBe("done");
+  });
 });
