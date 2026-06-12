@@ -37,9 +37,9 @@ const CLASS_NAMES: MarkdownClassNames = {
   paragraph: "mb-2 last:mb-0",
   quote: "border-l-2 border-slate-300 pl-3 text-slate-500 my-2",
   heading: {
-    h1: "text-xl font-bold mb-2",
-    h2: "text-lg font-bold mb-2",
-    h3: "text-base font-semibold mb-1",
+    h1: "text-2xl font-bold mb-2",
+    h2: "text-xl font-bold mb-2",
+    h3: "text-lg font-semibold mb-1",
     h4: "font-semibold mb-1",
     h5: "font-semibold mb-1",
     h6: "font-semibold mb-1",
