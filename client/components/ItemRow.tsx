@@ -148,8 +148,18 @@ export function ItemRow({
     <div
       ref={drag?.setNodeRef}
       style={drag?.style}
+      // Clicking the row's empty space opens the detail page (mirrors the
+      // Kanban card). Clicks on interactive controls (buttons/inputs, the drag
+      // handle) are let through untouched, so the title still renames in place.
+      onClick={(e) => {
+        if (
+          (e.target as HTMLElement).closest("button,input,[data-drag-handle]")
+        )
+          return;
+        onOpen(item.id);
+      }}
       className={[
-        "group flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50",
+        "group flex cursor-cell items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50",
         isChild ? "ml-7" : "",
         drag?.isDragging ? "opacity-50" : "",
       ].join(" ")}
@@ -161,6 +171,7 @@ export function ItemRow({
             ref={drag.setActivatorNodeRef}
             {...drag.attributes}
             {...drag.listeners}
+            data-drag-handle
             className="cursor-grab text-slate-300 group-hover:text-slate-400"
           >
             <GripVertical size={16} />
@@ -247,7 +258,9 @@ export function ItemRow({
           type="button"
           onClick={startEdit}
           className={[
-            "flex-1 cursor-text truncate rounded border border-transparent px-1 py-0.5 text-left transition-colors duration-150",
+            // Sized to its text (not flex-1) so only the title itself is the
+            // click-to-rename target; the leftover row space opens detail.
+            "block min-w-0 max-w-full cursor-text truncate rounded border border-transparent px-1 py-0.5 text-left transition-colors duration-150",
             done ? "line-through text-slate-400" : "text-slate-800",
           ].join(" ")}
         >
@@ -255,6 +268,11 @@ export function ItemRow({
         </button>
       )}
       {titleHover.popover}
+
+      {/* spacer: fills the gap so the meta block stays right-aligned, and its
+          empty area opens the detail page via the row's onClick. Omitted while
+          editing, where the input already takes flex-1. */}
+      {!editing && <div className="flex-1 self-stretch" />}
 
       {/* meta: indicators → waiting → tags → size → horizon → age */}
       <div className="flex items-center gap-2 text-xs text-slate-400">
