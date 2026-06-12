@@ -15,6 +15,7 @@ import { MeetingsPane } from "./components/MeetingsPane";
 import { Rail } from "./components/Rail";
 import { ResizeHandle } from "./components/ResizeHandle";
 import { SettingsScreen } from "./components/SettingsScreen";
+import { ShortcutHelp } from "./components/ShortcutHelp";
 import { TagSearchPage } from "./components/TagSearchPage";
 import { TagsIndexPage } from "./components/TagsIndexPage";
 import { TitleBar } from "./components/TitleBar";
@@ -47,7 +48,9 @@ import {
 } from "./domain/types";
 import { newString } from "./lib/hqid7";
 import { isMac } from "./lib/platform";
+import { ShortcutId } from "./lib/shortcuts";
 import { useDragResize } from "./lib/useDragResize";
+import { useKeybindings } from "./lib/useKeybindings";
 import { store } from "./store";
 import type {
   AppSettings,
@@ -210,6 +213,13 @@ export function App() {
   // detail page or the loading state.
   const composerRef = useRef<ComposerHandle>(null);
   const [pendingCapture, setPendingCapture] = useState(false);
+  // Keyboard shortcuts (SPEC §6.x): `showHelp` drives the ⌘? cheat-sheet overlay;
+  // `meetingRegisterSignal` is bumped by ⌘⇧M to pop the Meetings-pane register
+  // popover (which owns its own open/close state); `pendingComposerFocus` defers
+  // the ⌘↩ "focus the composer" until the bottom pane has expanded and rendered.
+  const [showHelp, setShowHelp] = useState(false);
+  const [meetingRegisterSignal, setMeetingRegisterSignal] = useState(0);
+  const [pendingComposerFocus, setPendingComposerFocus] = useState(false);
   // A live mirror of `items` so mutators can read the current record without a
   // stale closure, and capture a precise snapshot for optimistic rollback.
   const itemsRef = useRef<Item[]>(items);
@@ -446,6 +456,15 @@ export function App() {
   // state). Back returns to the preserved `mode`.
   const railMode: MainMode | null =
     detailId || wikiName || meetingId || tagName || settingsOpen ? null : mode;
+
+  // Live mirrors of the board state so the keyboard dispatcher reads the current
+  // mode / view / horizon without a stale closure (it binds once via a ref).
+  const railModeRef = useRef(railMode);
+  railModeRef.current = railMode;
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const horizonRef = useRef(horizon);
+  horizonRef.current = horizon;
 
   // Load the archived index when the Archived view opens (Phase 6). Re-runs on
   // toggling into the view; restore/EOD update the rows alongside their refresh.
@@ -774,6 +793,20 @@ export function App() {
     composerRef.current?.focus();
     setPendingCapture(false);
   }, [pendingCapture, loading, detailId]);
+
+  // The ⌘↩ "focus the composer" shortcut: once the bottom pane is expanded (a
+  // collapsed pane keeps its composer inert/hidden), land the cursor in whichever
+  // composer the current view mounts — the activity log's or a page's comment
+  // composer (both carry `data-shortcut-composer`).
+  useEffect(() => {
+    if (!pendingComposerFocus || bottomCollapsed) return;
+    document
+      .querySelector<HTMLElement>(
+        '[data-shortcut-composer] [contenteditable="true"]',
+      )
+      ?.focus();
+    setPendingComposerFocus(false);
+  }, [pendingComposerFocus, bottomCollapsed]);
 
   // Mutators -----------------------------------------------------------------
   // Optimistic write (SPEC §4.4): apply to local state immediately, send the
@@ -1540,6 +1573,192 @@ export function App() {
     setMode(m);
   }, []);
 
+  // The Rail's mode click. Re-clicking the already-active Todo button toggles the
+  // board pane (the same action as ⌘⇧T) rather than being a no-op; every other
+  // case just selects the mode.
+  const onRailMode = useCallback(
+    (m: MainMode) => {
+      if (m === "todo" && railModeRef.current === "todo") {
+        setBoardCollapsed((c) => !c);
+        return;
+      }
+      selectMode(m);
+    },
+    [selectMode],
+  );
+
+  // Keyboard shortcuts (Layer 1 — modifier-based). The registry in
+  // `lib/shortcuts.ts` maps keys to action ids; this dispatcher maps ids to the
+  // existing handlers. Board actions first land on the Todo board (`selectMode`
+  // leaves any overlay and closes Settings) so the key has a visible result.
+  const focusComposer = useCallback(() => {
+    // Mirror the hotkey path: reveal the bottom pane, then focus once it renders.
+    setBottomCollapsed(false);
+    setPendingComposerFocus(true);
+  }, []);
+
+  const newMeeting = useCallback(() => {
+    setMeetingsVisible(true);
+    try {
+      localStorage.setItem("todaily.meetingsVisible", "true");
+    } catch {
+      // ignore persistence failures
+    }
+    setMeetingRegisterSignal((s) => s + 1);
+  }, []);
+
+  // ⌘[ / ⌘] step through the board's four planning views in order: the three
+  // horizons plus the all-horizons board as the last position (⌘0 jumps there
+  // directly). Wraps around. The current position is the horizon, or the
+  // all-board when the horizon view is up.
+  const cycleHorizon = useCallback(
+    (dir: 1 | -1) => {
+      const horizons: Horizon[] = ["today", "week", "someday"];
+      // 0..2 → horizons, 3 → all-horizons board.
+      const at =
+        viewRef.current === "horizon"
+          ? 3
+          : Math.max(0, horizons.indexOf(horizonRef.current));
+      const next = (at + dir + 4) % 4;
+      selectMode("todo");
+      if (next === 3) changeView("horizon");
+      else selectHorizon(horizons[next]);
+    },
+    [selectMode, selectHorizon, changeView],
+  );
+
+  const runShortcut = useCallback(
+    (id: string) => {
+      switch (id) {
+        case ShortcutId.ModeTodo:
+          selectMode("todo");
+          break;
+        case ShortcutId.ModeNotes:
+          selectMode("notes");
+          break;
+        case ShortcutId.ModeWiki:
+          selectMode("wiki");
+          break;
+        case ShortcutId.ModeTags:
+          selectMode("tags");
+          break;
+        case ShortcutId.HorizonAll:
+          selectMode("todo");
+          changeView("horizon");
+          break;
+        case ShortcutId.HorizonPrev:
+          cycleHorizon(-1);
+          break;
+        case ShortcutId.HorizonNext:
+          cycleHorizon(1);
+          break;
+        case ShortcutId.ViewToggle: {
+          selectMode("todo");
+          // From the all-horizons board, flip relative to the last list/kanban
+          // choice; otherwise just swap list ↔ kanban.
+          const v = viewRef.current;
+          const base = v === "horizon" ? lastBoardView.current : v;
+          changeView(base === "kanban" ? "list" : "kanban");
+          break;
+        }
+        case ShortcutId.BoardToggle:
+          // Already on the Todo board → toggle it; elsewhere → come back to it
+          // shown (matches re-clicking the Rail's Todo button).
+          if (railModeRef.current === "todo") {
+            setBoardCollapsed((c) => !c);
+          } else {
+            selectMode("todo");
+            setBoardCollapsed(false);
+          }
+          break;
+        case ShortcutId.FocusModeToggle:
+          toggleBottom();
+          break;
+        case ShortcutId.MeetingsToggle:
+          toggleMeetings();
+          break;
+        case ShortcutId.ComposerFocus:
+          focusComposer();
+          break;
+        case ShortcutId.ItemNew:
+          selectMode("todo");
+          changeView("list"); // quick-add opens an inline editor in the list
+          void quickAdd();
+          break;
+        case ShortcutId.MeetingNew:
+          newMeeting();
+          break;
+        case ShortcutId.WikiNew:
+          newWikiPage();
+          break;
+        case ShortcutId.ArchivedToggle:
+          selectMode("todo");
+          setArchived((a) => !a);
+          break;
+        case ShortcutId.StarToggle:
+          selectMode("todo");
+          setFilters((f) => ({ ...f, starredOnly: !f.starredOnly }));
+          break;
+        case ShortcutId.SettingsOpen:
+          openSettings();
+          break;
+        case ShortcutId.EndOfDay:
+          if (
+            window.confirm(
+              "End of day: export the activity log, clear it, and archive done items?",
+            )
+          ) {
+            endOfDay();
+          }
+          break;
+        case ShortcutId.HelpToggle:
+          setShowHelp((s) => !s);
+          break;
+      }
+    },
+    [
+      selectMode,
+      changeView,
+      cycleHorizon,
+      toggleBottom,
+      toggleMeetings,
+      focusComposer,
+      quickAdd,
+      newMeeting,
+      newWikiPage,
+      openSettings,
+      endOfDay,
+    ],
+  );
+
+  // Escape → close the topmost overlay (help → settings → a detail/wiki/meeting/
+  // tag route). Returns true when it consumed the key so the hook can preventDefault.
+  const handleBack = useCallback((): boolean => {
+    if (showHelp) {
+      setShowHelp(false);
+      return true;
+    }
+    if (settingsOpen) {
+      setSettingsOpen(false);
+      return true;
+    }
+    if (detailId || wikiName || meetingId || tagName) {
+      backToBoard();
+      return true;
+    }
+    return false;
+  }, [
+    showHelp,
+    settingsOpen,
+    detailId,
+    wikiName,
+    meetingId,
+    tagName,
+    backToBoard,
+  ]);
+
+  useKeybindings({ onAction: runShortcut, onBack: handleBack });
+
   // Board data ---------------------------------------------------------------
   // The horizon board spans all horizons (that's the point — it's where you
   // move items between them) and shows only top-level rows. List / Kanban stay
@@ -1775,7 +1994,7 @@ export function App() {
           onEndOfDay={endOfDay}
           onSettings={openSettings}
           mode={railMode}
-          onMode={selectMode}
+          onMode={onRailMode}
           notesIndicator={dailyNotes.trim().length > 0}
           onNewWiki={newWikiPage}
           focusMode={bottomCollapsed}
@@ -2079,6 +2298,7 @@ export function App() {
                   onRename={renameMeeting}
                   onDelete={deleteMeeting}
                   width={meetingsResize.size}
+                  openRegisterSignal={meetingRegisterSignal}
                 />
               </div>
             ) : (
@@ -2087,6 +2307,8 @@ export function App() {
           </>
         )}
       </div>
+      {/* Keyboard-shortcut cheat sheet (⌘?), a `fixed` overlay above everything. */}
+      {showHelp && <ShortcutHelp onClose={() => setShowHelp(false)} />}
       {/* Transient toast — `fixed`, so it renders at the root regardless of the
           active route (incl. settings, which spans the main + Meetings area). */}
       {toastEl}

@@ -20,6 +20,12 @@ interface Props {
   onDelete: (id: string) => void;
   /** Pane width (px), driven by the draggable boundary on its left edge. */
   width: number;
+  /**
+   * A monotonically increasing counter; each bump opens the registration
+   * popover. Driven by the "New meeting" shortcut (⌘⇧M) so App can pop it
+   * without owning the popover's own open/close state.
+   */
+  openRegisterSignal?: number;
 }
 
 // The right-pane Meetings list (day-scoped). A header with an add button that
@@ -35,8 +41,19 @@ export function MeetingsPane({
   onRename,
   onDelete,
   width,
+  openRegisterSignal,
 }: Props) {
   const [adding, setAdding] = useState(false);
+
+  // Open the registration popover when the shortcut bumps the signal (skip the
+  // initial mount value so it only reacts to actual presses).
+  const lastSignal = useRef(openRegisterSignal);
+  useEffect(() => {
+    if (openRegisterSignal !== lastSignal.current) {
+      lastSignal.current = openRegisterSignal;
+      setAdding(true);
+    }
+  }, [openRegisterSignal]);
 
   return (
     <aside

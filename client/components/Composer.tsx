@@ -155,7 +155,13 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     : (placeholder ?? "Write a note, or `- [ ] a task`…");
 
   return (
-    <div className="border-t border-slate-200 bg-white px-2 py-1.5">
+    // `data-shortcut-composer` marks this as the focus target for the
+    // "focus the composer" shortcut (⌘↩); App queries it to land the cursor in
+    // whichever composer (activity / comment) the current view mounts.
+    <div
+      data-shortcut-composer
+      className="border-t border-slate-200 bg-white px-2 py-1.5"
+    >
       {/* Slack-style input box: text area + bottom icon buttons in one border */}
       <div className="rounded-lg border border-slate-200 focus-within:border-primary-300">
         <div ref={wrapperRef} className="px-3 pt-2 pb-1">

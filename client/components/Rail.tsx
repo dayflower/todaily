@@ -10,7 +10,14 @@ import {
   Tags,
 } from "lucide-react";
 import type { MainMode } from "../domain/types";
+import { isMacPlatform, ShortcutId, shortcutLabel } from "../lib/shortcuts";
 import { Tooltip } from "./Tooltip";
+
+// Append a binding's display string to a tooltip label (e.g. "Todo board · ⌘1").
+function withKey(label: string, id: string, isMac: boolean): string {
+  const key = shortcutLabel(id, isMac);
+  return key ? `${label} · ${key}` : label;
+}
 
 interface Props {
   /**
@@ -63,6 +70,7 @@ export function Rail({
   focusMode,
   onToggleFocus,
 }: Props) {
+  const isMac = isMacPlatform();
   return (
     <nav className="relative z-30 flex w-14 shrink-0 flex-col items-center justify-between border-r border-slate-200 bg-slate-100 py-3">
       {/* Top cluster: the brand mark with the mode toggle pinned directly below
@@ -88,7 +96,7 @@ export function Rail({
             tint (distinct from the saturated brand badge above). Todo/Notes keep
             the log + composer; Wiki is a standalone index. */}
         <div className="flex flex-col items-center gap-1">
-          <Tooltip label="Todo board">
+          <Tooltip label={withKey("Todo board", ShortcutId.ModeTodo, isMac)}>
             <button
               type="button"
               onClick={() => onMode("todo")}
@@ -103,7 +111,7 @@ export function Rail({
               <ListChecks size={20} />
             </button>
           </Tooltip>
-          <Tooltip label="Daily notes">
+          <Tooltip label={withKey("Daily notes", ShortcutId.ModeNotes, isMac)}>
             <button
               type="button"
               onClick={() => onMode("notes")}
@@ -141,7 +149,7 @@ export function Rail({
                   : "text-slate-500 group-hover/wiki:bg-slate-200 group-hover/wiki:shadow-lg",
               ].join(" ")}
             >
-              <Tooltip label="Wiki">
+              <Tooltip label={withKey("Wiki", ShortcutId.ModeWiki, isMac)}>
                 <button
                   type="button"
                   onClick={() => onMode("wiki")}
@@ -151,7 +159,13 @@ export function Rail({
                   <Library size={20} />
                 </button>
               </Tooltip>
-              <Tooltip label="New scratch wiki page">
+              <Tooltip
+                label={withKey(
+                  "New scratch wiki page",
+                  ShortcutId.WikiNew,
+                  isMac,
+                )}
+              >
                 <button
                   type="button"
                   onClick={onNewWiki}
@@ -165,7 +179,7 @@ export function Rail({
           {/* Tags index (SPEC §6.8): the cross-cutting tag list — a peer view of
               Todo / Notes / Wiki. Opening a tag routes to its `#/tag/:name`
               search page. Like Wiki, it hosts no composer. */}
-          <Tooltip label="Tags">
+          <Tooltip label={withKey("Tags", ShortcutId.ModeTags, isMac)}>
             <button
               type="button"
               onClick={() => onMode("tags")}
@@ -187,11 +201,13 @@ export function Rail({
             maximize the main content (the shared `bottomCollapsed` flag). Tinted
             "pressed" while focus mode is on, like the view toggles above. */}
         <Tooltip
-          label={
+          label={withKey(
             focusMode
               ? "Show comments / activity"
-              : "Focus mode — hide comments / activity"
-          }
+              : "Focus mode — hide comments / activity",
+            ShortcutId.FocusModeToggle,
+            isMac,
+          )}
         >
           <button
             type="button"
@@ -207,7 +223,7 @@ export function Rail({
             <Focus size={20} />
           </button>
         </Tooltip>
-        <Tooltip label="Settings">
+        <Tooltip label={withKey("Settings", ShortcutId.SettingsOpen, isMac)}>
           <button
             type="button"
             onClick={onSettings}
@@ -218,7 +234,13 @@ export function Rail({
         </Tooltip>
         {/* Undo end-of-day lives in the post-EOD greeting card (DayGreeting),
             not here — the rail keeps just Settings + End of day. */}
-        <Tooltip label="Export the day's log, then clear it and archive done items">
+        <Tooltip
+          label={withKey(
+            "Export the day's log, then clear it and archive done items",
+            ShortcutId.EndOfDay,
+            isMac,
+          )}
+        >
           <button
             type="button"
             onClick={onEndOfDay}

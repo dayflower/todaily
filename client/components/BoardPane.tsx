@@ -16,6 +16,7 @@ import {
   type View,
 } from "../domain/types";
 import { isMac } from "../lib/platform";
+import { ShortcutId, shortcutLabel } from "../lib/shortcuts";
 import { MeetingsToggle } from "./MeetingsToggle";
 import { Tooltip } from "./Tooltip";
 
@@ -24,6 +25,12 @@ const VIEW_LABEL: Record<View, string> = {
   kanban: "Kanban",
   horizon: "Horizon",
 };
+
+// Append a binding's display string to a tooltip label (e.g. "Archived · ⌘⇧A").
+function withKey(label: string, id: string): string {
+  const key = shortcutLabel(id, isMac);
+  return key ? `${label} · ${key}` : label;
+}
 
 // One-line summary shown on the collapse handle (SPEC §5.10), scoped to the
 // currently selected lens. `done` is null for the Archived lens (count only);
@@ -124,7 +131,12 @@ export function BoardPane({
           (collapsed) — otherwise the handle jumps as the row height changes. */}
       <div className="flex min-h-12 flex-wrap items-center gap-3 px-6 py-2">
         {/* Collapse handle + horizon-scoped summary. */}
-        <Tooltip label={collapsed ? "Show board" : "Hide board"}>
+        <Tooltip
+          label={withKey(
+            collapsed ? "Show board" : "Hide board",
+            ShortcutId.BoardToggle,
+          )}
+        >
           <button
             type="button"
             onClick={onToggleCollapsed}
@@ -195,7 +207,9 @@ export function BoardPane({
               {/* All-horizons board — a view switch, not a horizon, so it's an
                   icon-only button (set apart from the Today/Week/Someday tabs
                   it sits beside). */}
-              <Tooltip label={VIEW_LABEL.horizon}>
+              <Tooltip
+                label={withKey(VIEW_LABEL.horizon, ShortcutId.HorizonAll)}
+              >
                 <button
                   type="button"
                   onClick={() => onView("horizon")}
@@ -281,7 +295,7 @@ export function BoardPane({
             <div className="ml-auto flex items-center gap-2">
               {/* Archived view — a selection peer of the horizon tabs (not a
                   filter), placed left of the star. Click again to return. */}
-              <Tooltip label="Archived">
+              <Tooltip label={withKey("Archived", ShortcutId.ArchivedToggle)}>
                 <button
                   type="button"
                   onClick={onToggleArchived}
@@ -297,11 +311,12 @@ export function BoardPane({
                 </button>
               </Tooltip>
               <Tooltip
-                label={
+                label={withKey(
                   filters.starredOnly
                     ? "Showing starred only — click to show all"
-                    : "Show starred only"
-                }
+                    : "Show starred only",
+                  ShortcutId.StarToggle,
+                )}
               >
                 <button
                   type="button"
@@ -339,7 +354,7 @@ export function BoardPane({
         view === "list" &&
         onQuickAdd &&
         !quickAdding && (
-          <Tooltip label="Add item">
+          <Tooltip label={withKey("Add item", ShortcutId.ItemNew)}>
             <button
               type="button"
               onClick={onQuickAdd}
