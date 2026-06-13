@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type {
-  Item,
+  ActivityLogEntry,
   LogEntry,
-  Meeting,
+  MeetingItem,
   SystemLogEntry,
-  UserLogEntry,
+  TaskItem,
 } from "../../../client/domain/types";
 import { exportDailyLog } from "./dailyLog";
 
@@ -28,11 +28,11 @@ const DAY = new Date(2026, 5, 6, 12, 0);
 
 // Stub wikilink-stem resolvers (the real ones are Vault.itemLinkTarget /
 // Vault.meetingLinkTarget).
-const linkTarget = (it: Item): string => `link-${it.id}`;
-const meetingLinkTarget = (m: Meeting): string => `mlink-${m.id}`;
+const linkTarget = (it: TaskItem): string => `link-${it.id}`;
+const meetingLinkTarget = (m: MeetingItem): string => `mlink-${m.id}`;
 
-const note = (over: Partial<UserLogEntry> = {}): LogEntry => ({
-  kind: "user",
+const note = (over: Partial<ActivityLogEntry> = {}): LogEntry => ({
+  kind: "activity",
   id: "l1",
   body: "a note",
   createdAt: at(9, 5),
@@ -53,7 +53,7 @@ const sys = (over: Partial<SystemLogEntry> = {}): LogEntry => ({
   ...over,
 });
 
-const item = (over: Partial<Item> = {}): Item => ({
+const item = (over: Partial<TaskItem> = {}): TaskItem => ({
   id: "i1",
   title: "Buy milk",
   description: "",
@@ -197,7 +197,7 @@ describe("exportDailyLog", () => {
 
   test("lists the day's meetings as wikilinks under Meetings", async () => {
     const dir = await tmpDir();
-    const meeting = (over: Partial<Meeting> = {}): Meeting => ({
+    const meeting = (over: Partial<MeetingItem> = {}): MeetingItem => ({
       id: "m1",
       title: "Standup",
       done: false,

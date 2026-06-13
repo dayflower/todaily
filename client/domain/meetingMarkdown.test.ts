@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { serializeMeeting } from "./meetingMarkdown";
-import type { Meeting } from "./types";
+import type { MeetingItem } from "./types";
 
-const meeting = (over: Partial<Meeting> = {}): Meeting => ({
+const meeting = (over: Partial<MeetingItem> = {}): MeetingItem => ({
   id: "m1",
   title: "Standup",
   done: false,

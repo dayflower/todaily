@@ -212,7 +212,7 @@ interface WikiRowProps {
 }
 
 // One page row: a leading page icon, the name (click → page), the last-modified
-// time, and a hover-revealed delete (mirrors the MeetingsPane row affordances).
+// time, and a hover-revealed delete (mirrors the MeetingPane row affordances).
 function WikiRow({ page, onOpen, onDelete }: WikiRowProps) {
   return (
     <li className="group flex items-center gap-2 rounded px-2 py-1.5 hover:bg-slate-100">

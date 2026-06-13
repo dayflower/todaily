@@ -12,9 +12,9 @@ import {
   type OpenDialogOptions,
 } from "electron";
 import type {
-  Item,
-  Meeting,
-  NewItem,
+  MeetingItem,
+  NewTaskItem,
+  TaskItem,
   WikiPage,
 } from "../../client/domain/types";
 import type { AppSettings } from "../../client/store/types";
@@ -57,10 +57,10 @@ export function registerIpc(
   ipcMain.handle("todaily:get", (_e, id: string) => service.get(id));
 
   // Writes — each appends curated events atomically with the blob write.
-  ipcMain.handle("todaily:create", (_e, input: NewItem) =>
+  ipcMain.handle("todaily:create", (_e, input: NewTaskItem) =>
     service.create(input),
   );
-  ipcMain.handle("todaily:update", (_e, id: string, patch: Partial<Item>) =>
+  ipcMain.handle("todaily:update", (_e, id: string, patch: Partial<TaskItem>) =>
     service.update(id, patch),
   );
   ipcMain.handle("todaily:remove", (_e, id: string) => service.remove(id));
@@ -113,7 +113,7 @@ export function registerIpc(
   );
   ipcMain.handle(
     "todaily:meeting-update",
-    (_e, id: string, patch: Partial<Meeting>) =>
+    (_e, id: string, patch: Partial<MeetingItem>) =>
       service.updateMeeting(id, patch),
   );
   ipcMain.handle("todaily:meeting-remove", (_e, id: string) =>

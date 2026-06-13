@@ -13,7 +13,7 @@ interface Props {
 }
 
 // The daily-notes overlay (PLAN-DAILY-NOTES Phase 4): the Notes-mode companion
-// to BoardPane. It floats down from the top of the main column over the
+// to BoardPane. It floats down from the top of the Main pane over the
 // activity log (positioned by its `absolute` root) and — like the List-view
 // board — never maximizes: it is capped at `min(content, 70vh)` so log entries
 // stay visible beneath it (referenceable while writing). Collapsed, it shows

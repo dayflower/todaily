@@ -98,7 +98,7 @@ end-of-day (§8).
 
 ## 3. Domain model
 
-### 3.1 `Item` (the **Task item** entity)
+### 3.1 `TaskItem` (the **Task item** entity)
 
 | Field        | Type                                   | Notes                                                        |
 | ------------ | -------------------------------------- | ------------------------------------------------------------ |
@@ -106,7 +106,7 @@ end-of-day (§8).
 | `title`      | string                                 | Required, non-empty.                                         |
 | `description` | string (Markdown)                      | Supplementary info shown under the title, like a subtitle. Edited via a **Lexical** (markdown) editor — see §5.5. |
 | `notes`      | string (Markdown)                      | The item's long-form body. Lexical (markdown) editor.        |
-| `comments`   | `Comment[]`                            | Threaded notes; each body is Markdown (Lexical). See §3.6.   |
+| `comments`   | `CommentEntry[]`                            | Threaded notes; each body is Markdown (Lexical). See §3.6.   |
 | `status`     | `Status`                               | See §3.2. Default `inbox`.                                   |
 | `horizon`    | `Horizon`                              | See §3.3. Default `today`.                                   |
 | `archivedAt` | ISO 8601 string \| null                | Set when `horizon` becomes `archived`; `null` otherwise. Orders the Archived list. See §3.3. |
@@ -238,18 +238,18 @@ curated-only.)
   `logs[]` for the current day only; the end-of-day export (§8) writes the day's
   entries out and clears them (§6.2).
 
-### 3.7 `LogEntry` — Timeline pane entries (`UserLogEntry | SystemLogEntry`)
+### 3.7 `LogEntry` — Timeline pane entries (`ActivityLogEntry | SystemLogEntry`)
 
 The **Timeline pane**'s stream (§5.10) is **one array** of `LogEntry`s,
 discriminated by `kind` (PLAN-UNIFIED-LOG.md):
 
 ```ts
-type LogEntry = UserLogEntry | SystemLogEntry; // client/domain/types.ts
+type LogEntry = ActivityLogEntry | SystemLogEntry; // client/domain/types.ts
 ```
 
 - **`SystemLogEntry`** (`kind: "system"`, §3.5) — a **System log** entry: a
   generated milestone, immutable.
-- **`UserLogEntry`** (`kind: "user"`) — an **Activity log** entry: a free, global,
+- **`ActivityLogEntry`** (`kind: "activity"`) — an **Activity log** entry: a free, global,
   **editable** note the user types into the **Composer** (§5.10), distinct from a
   per-item **Comment entry** (`Comment`, §3.6, scoped to one item):
 
@@ -261,10 +261,10 @@ type LogEntry = UserLogEntry | SystemLogEntry; // client/domain/types.ts
 | `createdAt` | ISO 8601 string  |                                              |
 | `editedAt`  | ISO 8601 \| null | Set when edited; `null` if never edited.     |
 | `deletedAt` | ISO 8601 \| null | Reserved (logical vs physical delete — §8).  |
-| `replies`   | `Comment[]`      | One-level thread of sub-comments (below).    |
+| `replies`   | `CommentEntry[]`      | One-level thread of sub-comments (below).    |
 
 - **Replies (one-level threads).** An Activity log entry carries a
-  `replies: Comment[]` — a Slack-style, **single-level** thread (replies have no
+  `replies: CommentEntry[]` — a Slack-style, **single-level** thread (replies have no
   replies). Each reuses the shared `Comment` shape (the **Comment entry** of §3.6:
   `id` + `body` + `createdAt`) and is independently editable/deletable. Replies hang
   **only** off Activity log entries; **System log entries (§3.5) carry none.** They
@@ -281,7 +281,7 @@ type LogEntry = UserLogEntry | SystemLogEntry; // client/domain/types.ts
   — there is no merge step: `buildTimeline` just filters `logs[]` by local day and
   sorts by `createdAt` (§4.1).
 
-### 3.8 `Meeting` — day-scoped **Meeting item** + notes
+### 3.8 `MeetingItem` — day-scoped **Meeting item** + notes
 
 A meeting attended that day, shown in the **Meeting pane** (§5.11) with its own
 notes page (`#/meeting/:id`). Like `LogEntry` (§3.7) a Meeting item is
@@ -297,7 +297,7 @@ clears it from JSON.
 | `completedAt` | ISO 8601 \| null | Stamped on the **first** `false → true` completion and **never cleared** — it doubles as the append-once guard for the `meeting.done` system log entry. |
 | `notes`       | string (Markdown)| Notes body; Lexical-edited (§5.5).                                     |
 | `tags`        | `string[]`       | Free-form labels, same shape + editor as an item's `tags` (§3.6).      |
-| `comments`    | `Comment[]`      | Threaded notes, same shape as items (§3.6).                            |
+| `comments`    | `CommentEntry[]`      | Threaded notes, same shape as items (§3.6).                            |
 | `createdAt`   | ISO 8601 string  | Drives the file's month folder + day stamp (§6.2).                     |
 | `updatedAt`   | ISO 8601 string  | Touched on every field change.                                         |
 
@@ -320,7 +320,7 @@ A single free-form Markdown document scoped to the current day (PLAN-DAILY-NOTES
 distinct from the **Timeline pane**'s stream (§3.7): the Timeline pane is an
 append-only stream of discrete entries (Activity log + System log), the daily
 note is **one editable document** for reflective, restructurable prose. Like
-`LogEntry` (§3.7) / `Meeting` (§3.8) it is
+`LogEntry` (§3.7) / `MeetingItem` (§3.8) it is
 **day-scoped** — it lives in the working-set JSON as a single `notes: string`
 field (§6.2), and the end-of-day export (§8) writes it into the daily Markdown
 file (as lede prose, before the auto-generated sections) and then clears it back
@@ -333,7 +333,7 @@ to `""`.
   `store-changed` broadcast** (§6.3).
 - Surfaced as the **Daily notes view** (§5.12), a full-page document (like the
   Meeting notes page, §5.11) that takes over the **Main pane** in Notes mode,
-  toggled from the Rail (§5.1). It is distinct from `Meeting.notes` (§3.8,
+  toggled from the Rail (§5.1). It is distinct from `MeetingItem.notes` (§3.8,
   per-meeting) and a Task item's `notes` / `description` (§3.1).
 
 ---
@@ -349,15 +349,15 @@ implementations**, selected at build time.
 export interface TodoStore {
   // Reads — the app loads everything and filters/sorts client-side (fine for a
   // single-user dataset).
-  list(): Promise<Item[]>;
-  get(id: string): Promise<Item | null>;
+  list(): Promise<TaskItem[]>;
+  get(id: string): Promise<TaskTaskItem | null>;
   // (No `events(itemId)` audit read API — the milestone log is curated and is
   // surfaced only through `timeline()`; the full-field audit log was removed,
   // §3.5.)
 
   // Writes — each write also appends the appropriate curated system log entries (§3.5).
-  create(input: NewItem): Promise<Item>;
-  update(id: string, patch: Partial<Item>): Promise<Item>;
+  create(input: NewTaskItem): Promise<TaskItem>;
+  update(id: string, patch: Partial<TaskItem>): Promise<TaskItem>;
   remove(id: string): Promise<void>;
 
   // Reorder top-level siblings (or children of one parent).
@@ -374,10 +374,10 @@ export interface TodoStore {
   // the list. `addMeetings` appends from the popover's titles and returns the
   // full list so the renderer can reconcile; a first `done: false → true`
   // through `updateMeeting` appends one `meeting.done` system entry (§3.8).
-  listMeetings(): Promise<Meeting[]>;
-  getMeeting(id: string): Promise<Meeting | null>;
-  addMeetings(titles: string[]): Promise<Meeting[]>;
-  updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting>;
+  listMeetings(): Promise<MeetingItemItem[]>;
+  getMeeting(id: string): Promise<MeetingItem | null>;
+  addMeetings(titles: string[]): Promise<MeetingItemItem[]>;
+  updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem>;
   removeMeeting(id: string): Promise<void>;
 
   // Daily note (§3.9, §5.12): a single day-scoped free-form Markdown buffer,
@@ -393,10 +393,10 @@ export interface TodoStore {
   the localStorage store resolves immediately).
 - `update` takes a partial patch; the store diffs it to append any curated system
   entries (§3.5).
-- `NewItem` = `Item` minus server-assigned fields (`id`, `createdAt`,
+- `NewTaskItem` = `TaskItem` minus server-assigned fields (`id`, `createdAt`,
   `updatedAt`, `sortOrder` may be assigned by the store).
 - `timeline()` returns the day-filtered, time-ordered `LogEntry[]` (§3.7): one
-  array already mixing Activity log entries (`kind: "user"`) and System log
+  array already mixing Activity log entries (`kind: "activity"`) and System log
   entries (`kind: "system"`), so the UI renders them differently off `kind` with
   no merge.
   There is no separate per-item audit read API — the milestone log is curated at
@@ -407,7 +407,7 @@ export interface TodoStore {
 ```
 client/store/
   index.ts        // selectStore(): TodoStore  — picks impl from build flag
-  types.ts        // Item, LogEntry (UserLogEntry | SystemLogEntry), Meeting, NewItem, TodoStore
+  types.ts        // TaskItem, LogEntry (ActivityLogEntry | SystemLogEntry), MeetingItem, NewTaskItem, TodoStore
   ipcStore.ts     // IpcStore   → window.todaily → Electron main → JSON file
   localStore.ts   // LocalStore → window.localStorage (demo only; spec'd out)
 ```
@@ -612,7 +612,7 @@ Reached via the Archived toggle in the board overlay header (§5.1), not the hor
   working-set JSON and live only as Markdown files (§6.2 /
   PLAN-FILE-STORAGE.ja.md), so this list is built from the `archived.md` index
   (link + minimal info per row), not from `list()`. Opening an item reads its
-  per-item file (parsing frontmatter → `Item`).
+  per-item file (parsing frontmatter → `TaskItem`).
 - **Read-only rows, minimal meta.** No inline rename, no pills, no drag reorder.
   Each row shows `title` + `archivedAt` only; the frozen `status` / `size` /
   `tags` are **not** shown in the list (they stay in the item's file and are
@@ -657,7 +657,7 @@ page's Comments pane, §5.11).
   never the Composer.
 - **Stream (above the Composer).** Newest at the bottom, auto-scrolled. It is
   one `LogEntry[]` (§3.7) interleaving two `kind`s, ordered by time:
-  - **Activity log entries** (`UserLogEntry`, `kind: "user"`, §3.7): editable and
+  - **Activity log entries** (`ActivityLogEntry`, `kind: "activity"`, §3.7): editable and
     deletable in place.
   - **System log entries** (`SystemLogEntry`, `kind: "system"`, §3.5): Task item
     created / done / archived / deleted + meeting done, rendered from the entry's
@@ -726,12 +726,12 @@ serialized Markdown, not raw keystrokes, because the Lexical editor turns
 - **No checkbox anywhere → the whole message is a single `LogEntry`** (a plain
   Activity log entry).
 
-### 5.11 Meeting pane (`MeetingsPane`) + notes page (`MeetingPage`)
+### 5.11 Meeting pane (`MeetingPane`) + notes page (`MeetingPage`)
 
 The **Meeting pane**: a right-hand list of the day's Meeting items (§3.8),
 alongside the Timeline pane.
 
-- **List (`MeetingsPane`).** A "Meetings" header with a `＋` button that opens a
+- **List (`MeetingPane`).** A "Meetings" header with a `＋` button that opens a
   small **registration popover** (`MeetingComposer`): a textarea, **one meeting
   per line**, leading list markers (`- `, `- [ ] `) stripped; Cmd/Ctrl+Enter or
   the button appends them (`addMeetings`). Each row (`MeetingRow`) shows a leading
@@ -766,16 +766,16 @@ notes page (§5.5). It edits the day's free-form daily note (§3.9).
 - **Full-page, like Meeting notes.** A fixed "Daily notes" header and today's
   date as the page title, over a borderless long-form `MarkdownEditor` (§5.5)
   notes body, with the **Timeline pane + Composer pinned at the bottom** as the
-  Sub pane (a fixed-height pane reusing the Todo-mode `ActivityLog`, §5.10 —
+  Sub pane (a fixed-height pane reusing the Todo-mode `TimelinePane`, §5.10 —
   exactly as MeetingPage pins its Comments pane). Switching back to **Todo** on
   the Rail returns to the full Timeline pane, so there is no Back button (the Rail
   toggle is the switcher).
 - **Notes body** bound to the day's `notes` (`store.getDailyNotes` /
   `saveDailyNotes`), debounced autosave like a Wiki page; `[[wikilink]]` (§6.7)
   works inside it.
-- The Composer is present in both modes (Todo's `ActivityLog` and Notes'
+- The Composer is present in both modes (Todo's `TimelinePane` and Notes'
   `DailyNotesPage` both host it), so the global focus-capture hotkey (§6.3) keeps
-  focusing it without changing mode. The **Meeting pane** (`MeetingsPane`, §5.11)
+  focusing it without changing mode. The **Meeting pane** (`MeetingPane`, §5.11)
   stays present in both modes.
 - **Day-scoped.** The note covers the current day; the end-of-day export (§8)
   writes it into the daily Markdown file (lede prose) and clears it (§3.9).
@@ -808,7 +808,7 @@ serializer):
 ```jsonc
 // data.json
 {
-  "items":    [ /* Item — ACTIVE only; archived items are evicted to files */ ],
+  "items":    [ /* TaskItem — ACTIVE only; archived items are evicted to files */ ],
   "logs":     [ /* LogEntry — current day only (§3.7): Activity log entries AND `kind:"system"`
                    System log milestones, incl. `meeting.done` (PLAN-UNIFIED-LOG.md) */ ],
   "meetings": [ /* Meeting — current day only (§3.8); mirrored to files + cleared at EOD */ ],
@@ -891,27 +891,27 @@ The preload maps each `TodoStore` method to an `ipcRenderer.invoke` channel
 
 | Channel                | Payload             | Returns            |
 | ---------------------- | ------------------- | ------------------ |
-| `todaily:list`         | —                   | `Item[]`           |
-| `todaily:get`          | `id`                | `Item \| null`     |
-| `todaily:create`       | `NewItem`           | `Item`             |
-| `todaily:update`       | `id, Partial<Item>` | `Item`             |
+| `todaily:list`         | —                   | `TaskItem[]`           |
+| `todaily:get`          | `id`                | `TaskItem \| null`     |
+| `todaily:create`       | `NewTaskItem`           | `TaskItem`             |
+| `todaily:update`       | `id, Partial<TaskItem>` | `TaskItem`             |
 | `todaily:remove`       | `id`                | —                  |
 | `todaily:reorder`      | `orderedIds`        | —                  |
 | `todaily:timeline`     | —                   | `LogEntry[]`       |
 | `todaily:log-append`   | `body`              | `LogEntry`         |
 | `todaily:log-edit`     | `id, body`          | `LogEntry`         |
 | `todaily:log-remove`   | `id`                | —                  |
-| `todaily:meetings-list`| —                   | `Meeting[]`        |
+| `todaily:meetings-list`| —                   | `MeetingItem[]`        |
 | `todaily:meeting-get`  | `id`                | `Meeting \| null`  |
-| `todaily:meetings-add` | `titles`            | `Meeting[]`        |
-| `todaily:meeting-update`| `id, Partial<Meeting>` | `Meeting`       |
+| `todaily:meetings-add` | `titles`            | `MeetingItem[]`        |
+| `todaily:meeting-update`| `id, Partial<MeetingItem>` | `MeetingItem`       |
 | `todaily:meeting-remove`| `id`               | —                  |
 | `todaily:daily-notes-get` | —                | `string`           |
 | `todaily:daily-notes-save`| `body`           | `string`           |
 | `todaily:end-of-day`   | —                   | export summary \| null |
 | `todaily:archived-refs`| —                   | `ArchivedRef[]`    |
-| `todaily:get-archived` | `id`                | `Item \| null`     |
-| `todaily:restore`      | `id`                | `Item`             |
+| `todaily:get-archived` | `id`                | `TaskItem \| null`     |
+| `todaily:restore`      | `id`                | `TaskItem`             |
 | `todaily:get-settings` | —                   | `AppSettings`      |
 | `todaily:set-vault-root`| —                  | `AppSettings`      |
 | `todaily:update-settings`| `Partial<AppSettings>` | `AppSettings`  |
@@ -928,7 +928,7 @@ The preload maps each `TodoStore` method to an `ipcRenderer.invoke` channel
 | `todaily:store-changed`   | main mutated data itself (end-of-day, restore, future import) → re-sync |
 | `todaily:external-change` | only if two-way file sync is added later                      |
 
-- `Item` JSON carries `tags` and `comments` inline.
+- `TaskItem` JSON carries `tags` and `comments` inline.
 - `update` appends the appropriate curated system entries (`item.done`,
   `item.archived`) to `logs[]` in the same write — atomic with the blob write (§3.5).
 - `todaily:end-of-day` is the single pipeline (§5.10, §8): mirror today's items
@@ -964,7 +964,7 @@ The static GitHub Pages demo keeps the **same blob** (§6.2) under a namespaced
 ```jsonc
 // key: "todaily/v1"
 {
-  "items":    [ /* Item — ACTIVE only; tags[] and comments[] inline */ ],
+  "items":    [ /* TaskItem — ACTIVE only; tags[] and comments[] inline */ ],
   "logs":     [ /* LogEntry — current day only (§3.7): Activity log + System log rows */ ],
   "meetings": [ /* Meeting — current day only (§3.8) */ ]
 }
@@ -1089,17 +1089,17 @@ client/                 # renderer (React UI, unchanged in spirit)
     index.ts            #   selectStore(): "ipc" (default) | "local"
     ipcStore.ts         #   IpcStore → window.todaily → main
     localStore.ts       #   LocalStore (demo only; spec'd out)
-  domain/ (or shared/)  # types.ts (incl. LogEntry = UserLogEntry | SystemLogEntry, Meeting),
+  domain/ (or shared/)  # types.ts (incl. LogEntry = ActivityLogEntry | SystemLogEntry, MeetingItem),
                         #   selectors.ts, curated system entries (events.ts),
                         #   timeline filter (timeline.ts), message-parse (§5.10),
-                        #   itemMarkdown.ts (Item ↔ Markdown serialize/parse),
+                        #   itemMarkdown.ts (TaskItem ↔ Markdown serialize/parse),
                         #   meetingMarkdown.ts (Meeting → Markdown, write-only, §3.8),
                         #   status/horizon constants — pure TS shared by renderer + main
   components/           # existing UI incl. MarkdownEditor.tsx (Lexical);
-                        #   ActivityLog (timeline + composer, §5.10), Rail +
+                        #   TimelinePane (timeline + composer, §5.10), Rail +
                         #   BoardOverlay (Slack-style shell, §5.1 / §5.10),
                         #   DailyNotesPage (daily note, §5.12),
-                        #   MeetingsPane + MeetingPage (meetings, §5.11)
+                        #   MeetingPane + MeetingPage (meetings, §5.11)
   App.tsx               # talks only to `store`
 electron/
   main/
@@ -1181,7 +1181,7 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   items + the current day's logs + meetings) plus a Markdown file tree
   (`todo/YYYYMM/<item>.md`, `todo/archived.md`, `daily/YYYYMM/`). Open
   sub-points: the `archived.md` index format (link + `archivedAt` + `title`); the
-  per-item file format and comments round-trip; the frontmatter → `Item` parse
+  per-item file format and comments round-trip; the frontmatter → `TaskItem` parse
   used to restore archived items; and a settings dialog for the tree root.
 - **`LogEntry` delete (first cut decided):** `removeLog` is a **physical** delete
   (the entry is dropped from `logs[]`); `LogEntry.deletedAt` stays a reserved

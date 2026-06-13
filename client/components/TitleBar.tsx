@@ -13,7 +13,7 @@ interface Props {
    * board / notes modes do.
    */
   onBack?: () => void;
-  /** Whether the right-hand Meetings pane is shown (toggle sits at the right). */
+  /** Whether the right-hand Meeting pane is shown (toggle sits at the right). */
   meetingsVisible: boolean;
   onToggleMeetings: () => void;
 }
@@ -52,10 +52,10 @@ export function TitleBar({
       <span className="font-semibold text-primary-700 text-xs uppercase tracking-wide">
         {label}
       </span>
-      {/* Show/hide the right-hand Meetings pane — pushed to the far right of the
+      {/* Show/hide the right-hand Meeting pane — pushed to the far right of the
           titlebar. Opts out of the drag region so the click registers. */}
       <Tooltip
-        label={meetingsVisible ? "Hide Meetings pane" : "Show Meetings pane"}
+        label={meetingsVisible ? "Hide Meeting pane" : "Show Meeting pane"}
       >
         <button
           type="button"

@@ -7,10 +7,10 @@ import {
   resolveCursor,
 } from "./navigation";
 import type { BoardNode } from "./selectors";
-import type { Item } from "./types";
+import type { TaskItem } from "./types";
 
-// A minimal Item stub — the navigation helpers only ever read `id`.
-function item(id: string): Item {
+// A minimal TaskItem stub — the navigation helpers only ever read `id`.
+function item(id: string): TaskItem {
   return {
     id,
     title: id,

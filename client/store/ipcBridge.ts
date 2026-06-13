@@ -5,10 +5,10 @@
 // two ever drift, the type error surfaces at build time.
 
 import type {
-  Item,
   LogEntry,
-  Meeting,
-  NewItem,
+  MeetingItem,
+  NewTaskItem,
+  TaskItem,
   WikiPage,
 } from "../domain/types";
 import type {
@@ -24,10 +24,10 @@ import type {
 export interface TodaiilyBridge {
   // invoke channels (renderer → main, request/response) — mirror TodoStore plus
   // the main-initiated actions.
-  list(): Promise<Item[]>;
-  get(id: string): Promise<Item | null>;
-  create(input: NewItem): Promise<Item>;
-  update(id: string, patch: Partial<Item>): Promise<Item>;
+  list(): Promise<TaskItem[]>;
+  get(id: string): Promise<TaskItem | null>;
+  create(input: NewTaskItem): Promise<TaskItem>;
+  update(id: string, patch: Partial<TaskItem>): Promise<TaskItem>;
   remove(id: string): Promise<void>;
   reorder(orderedIds: string[]): Promise<void>;
 
@@ -47,10 +47,10 @@ export interface TodaiilyBridge {
   undoEndOfDay(): Promise<boolean>;
 
   // Meetings (right-pane Meetings list).
-  listMeetings(): Promise<Meeting[]>;
-  getMeeting(id: string): Promise<Meeting | null>;
-  addMeetings(titles: string[]): Promise<Meeting[]>;
-  updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting>;
+  listMeetings(): Promise<MeetingItem[]>;
+  getMeeting(id: string): Promise<MeetingItem | null>;
+  addMeetings(titles: string[]): Promise<MeetingItem[]>;
+  updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem>;
   removeMeeting(id: string): Promise<void>;
 
   // Daily notes (PLAN-DAILY-NOTES, SPEC §3.7).
@@ -60,8 +60,8 @@ export interface TodaiilyBridge {
   // Archived items, sourced from the Markdown file tree (PLAN-FILE-STORAGE
   // Phase 6): list the index, fetch one full item, restore one to the board.
   archivedRefs(): Promise<ArchivedRef[]>;
-  getArchived(id: string): Promise<Item | null>;
-  restore(id: string): Promise<Item>;
+  getArchived(id: string): Promise<TaskItem | null>;
+  restore(id: string): Promise<TaskItem>;
 
   // Settings (PLAN-FILE-STORAGE Phase 5.1).
   getSettings(): Promise<AppSettings>;

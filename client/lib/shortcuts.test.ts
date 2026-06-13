@@ -235,7 +235,7 @@ describe("hintBarShortcuts", () => {
       "board-list",
       "board-kanban",
       "timeline",
-      "meetings",
+      "meeting",
       null,
     ] as const) {
       const ids = hintBarShortcuts(region).map((d) => d.id);

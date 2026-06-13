@@ -74,7 +74,7 @@ npx biome check --write    # apply lint/format fixes
 ```
 client/                # renderer (Vite root)
   App.tsx              # root: state, mutators, hash routing, Rail/center-column/Meeting-pane shell, send pipeline
-  components/          # List/Kanban views, DetailPage, WikiPage, MeetingsPane + MeetingPage, pills, MarkdownEditor, ActivityLog + Composer
+  components/          # List/Kanban views, DetailPage, WikiPage, MeetingPane + MeetingPage, pills, MarkdownEditor, TimelinePane + Composer
   domain/              # pure-TS model + selectors + curatedSystemEntries + timeline filter + parseMessage + item/meeting/wikiMarkdown
   store/               # TodoStore/TodoClient + IpcStore (ipc) / MemoryStore / LocalStore + selectStore
   lib/hqid7.ts         # id generator: UUIDv7 → 23-char Base58. newString()

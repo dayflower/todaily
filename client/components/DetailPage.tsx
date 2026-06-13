@@ -9,15 +9,15 @@ import {
   X,
 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
-import type { Comment } from "../domain/types";
+import type { CommentEntry } from "../domain/types";
 import {
   HORIZON_LABEL,
   HORIZON_ORDER,
   type Horizon,
-  type Item,
   type Size,
   STATUS_LABEL,
   type Status,
+  type TaskItem,
 } from "../domain/types";
 import { isMac } from "../lib/platform";
 import {
@@ -27,7 +27,7 @@ import {
   SIZE_LABEL,
   STATUS_STYLE,
 } from "../lib/visuals";
-import { CommentPane } from "./CommentPane";
+import { CommentsPane } from "./CommentsPane";
 import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
 import { ItemRow } from "./ItemRow";
@@ -39,9 +39,9 @@ import { StatusPill } from "./StatusPill";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
-  item: Item;
-  parent: Item | null;
-  subItems: Item[];
+  item: TaskItem;
+  parent: TaskItem | null;
+  subItems: TaskItem[];
   // Add subitem(s) from the inline field — text is parsed by `subitemDrafts`
   // (bare line → one inbox subitem; `- [ ]` checklist → bulk, flattened).
   onAddSubitem: (parentId: string, text: string) => void;
@@ -75,12 +75,12 @@ interface Props {
   onComposerArrowUp?: () => void;
   /** Focus entered the comment composer — App leaves the comments region (ring clears). */
   onComposerFocus?: () => void;
-  /** Height (px) of the bottom comment pane, set by the draggable boundary. */
-  bottomHeight: number;
-  /** Begins a bottom-pane drag (from `useDragResize`). */
-  onResizeBottom: (e: ReactPointerEvent) => void;
+  /** Height (px) of the Comments pane, set by the draggable boundary. */
+  subPaneHeight: number;
+  /** Begins a Sub pane drag (from `useDragResize`). */
+  onResizeSubPane: (e: ReactPointerEvent) => void;
   /** Bottom-pane collapse — the shared App flag (comments + activity together). */
-  bottomCollapsed: boolean;
+  subPaneCollapsed: boolean;
   onToggleBottom: () => void;
   /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
   meetingsVisible: boolean;
@@ -116,9 +116,9 @@ export function DetailPage({
   commentCursorId = null,
   onComposerArrowUp,
   onComposerFocus,
-  bottomHeight,
-  onResizeBottom,
-  bottomCollapsed,
+  subPaneHeight,
+  onResizeSubPane,
+  subPaneCollapsed,
   onToggleBottom,
   meetingsVisible,
   onToggleMeetings,
@@ -410,7 +410,7 @@ export function DetailPage({
       {/* Scrolling body: the Subitems list, a divider, then the Notes as a
           borderless, document-style long-form body with no heading (mirrors the
           MeetingPage notes body). Only this region scrolls, between the fixed
-          title band and the comment pane. */}
+          title band and the Comments pane. */}
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
         <section>
           <button
@@ -520,17 +520,17 @@ export function DetailPage({
         </div>
       </div>
 
-      {/* Bottom comment pane: a fixed-height (~30vh), collapsible
+      {/* Bottom Comments pane: a fixed-height (~30vh), collapsible
           activity-log-style region that scrolls independently of the detail
           above it, with the composer pinned at its bottom. Comments are
           bottom-aligned (newest near the composer) and auto-scrolled, mirroring
           the activity log. */}
-      <CommentPane
+      <CommentsPane
         count={item.comments.length}
         resetKey={item.id}
-        bottomHeight={bottomHeight}
-        onResizeBottom={onResizeBottom}
-        collapsed={bottomCollapsed}
+        subPaneHeight={subPaneHeight}
+        onResizeSubPane={onResizeSubPane}
+        collapsed={subPaneCollapsed}
         onToggleCollapsed={onToggleBottom}
         composer={
           // Pinned composer. Reuses the activity-log Composer so comment entry
@@ -573,7 +573,7 @@ export function DetailPage({
             ))}
           </ul>
         )}
-      </CommentPane>
+      </CommentsPane>
     </div>
   );
 }
@@ -615,7 +615,7 @@ function SubitemAdder({
 }
 
 interface CommentLineProps {
-  comment: Comment;
+  comment: CommentEntry;
   /** Hide the timestamp when this comment shares its minute with the one above. */
   showTime: boolean;
   readOnly: boolean;

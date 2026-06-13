@@ -1,15 +1,15 @@
 import { describe, expect, test } from "vitest";
 import { buildTimeline } from "./timeline";
-import type { LogEntry, SystemLogEntry, UserLogEntry } from "./types";
+import type { ActivityLogEntry, LogEntry, SystemLogEntry } from "./types";
 
 // Build `at` strings from local-time Date parts so they remain deterministic
 // regardless of the test runner's timezone.
 const at = (h: number, m: number, dayOfMonth = 6): string =>
   new Date(2026, 5, dayOfMonth, h, m).toISOString();
 
-function userLog(over: Partial<UserLogEntry> = {}): UserLogEntry {
+function userLog(over: Partial<ActivityLogEntry> = {}): ActivityLogEntry {
   return {
-    kind: "user",
+    kind: "activity",
     id: "l1",
     body: "a note",
     createdAt: at(11, 0),
@@ -40,7 +40,7 @@ describe("buildTimeline", () => {
       userLog({ id: "l1", createdAt: at(9, 0) }),
     ];
     const tl = buildTimeline(logs);
-    expect(tl.map((e) => e.kind)).toEqual(["user", "system"]);
+    expect(tl.map((e) => e.kind)).toEqual(["activity", "system"]);
     expect(tl[0].createdAt < tl[1].createdAt).toBe(true);
   });
 

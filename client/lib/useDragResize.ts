@@ -30,7 +30,7 @@ interface Resizable {
   /**
    * Programmatically set the size (clamped to [min, max] and persisted), for
    * code that wants to force a pane to a sensible size — e.g. End of day opening
-   * the activity pane to a usable height.
+   * the Timeline pane to a usable height.
    */
   setSize: (next: number) => void;
 }
@@ -38,7 +38,7 @@ interface Resizable {
 // A pointer-driven resize handle backing one persisted pane size. Reads the
 // initial size from localStorage (falling back to `fallback`), tracks a drag on
 // `window` (so the pointer can leave the thin handle), clamps to [min, max], and
-// persists the final size only on pointer-up. Used for the Meetings pane width
+// persists the final size only on pointer-up. Used for the Meeting pane width
 // and the TODO board height (pane boundaries; the Rail width and Composer height
 // stay fixed per the layout constraints).
 export function useDragResize({

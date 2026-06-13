@@ -9,7 +9,7 @@
 import { readdir, readFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { parseItem, serializeItem } from "../../../client/domain/itemMarkdown";
-import type { Item } from "../../../client/domain/types";
+import type { TaskItem } from "../../../client/domain/types";
 import { atomicWrite } from "./atomicWrite";
 import type { Vault } from "./vault";
 
@@ -45,7 +45,10 @@ async function listMarkdown(dir: string): Promise<string[]> {
 // On a title change the slug — and thus the filename — changes, so first drop
 // any existing file for this id in the same month folder (best effort; a failed
 // unlink leaves a stale-named duplicate that still resolves by id on read).
-export async function writeItemFile(vault: Vault, item: Item): Promise<void> {
+export async function writeItemFile(
+  vault: Vault,
+  item: TaskItem,
+): Promise<void> {
   const target = vault.itemPath(item);
   const monthDir = vault.itemMonthDir(item);
   for (const candidate of await listMarkdown(monthDir)) {
@@ -66,7 +69,7 @@ export async function writeItemFile(vault: Vault, item: Item): Promise<void> {
 export async function readItemFileByPath(
   vault: Vault,
   relPath: string,
-): Promise<Item | null> {
+): Promise<TaskItem | null> {
   try {
     const raw = await readFile(vault.resolve(relPath), "utf8");
     return parseItem(raw);

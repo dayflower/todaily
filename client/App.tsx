@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./index.css";
-import { ActivityLog } from "./components/ActivityLog";
 import { ArchivedView } from "./components/ArchivedView";
 import { BoardPane } from "./components/BoardPane";
 import type { ComposerHandle } from "./components/Composer";
@@ -12,13 +11,14 @@ import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
 import { ListView } from "./components/ListView";
 import { MeetingPage } from "./components/MeetingPage";
-import { MeetingsPane } from "./components/MeetingsPane";
+import { MeetingPane } from "./components/MeetingPane";
 import { Rail } from "./components/Rail";
 import { ResizeHandle } from "./components/ResizeHandle";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { ShortcutHelp } from "./components/ShortcutHelp";
 import { TagSearchPage } from "./components/TagSearchPage";
 import { TagsIndexPage } from "./components/TagsIndexPage";
+import { TimelinePane } from "./components/TimelinePane";
 import { TitleBar } from "./components/TitleBar";
 import { WikiListPage } from "./components/WikiListPage";
 import { WikiPage } from "./components/WikiPage";
@@ -43,17 +43,17 @@ import {
 } from "./domain/selectors";
 import { subitemDrafts } from "./domain/subitems";
 import {
-  type Comment,
+  type CommentEntry,
   HORIZON_LABEL,
   type Horizon,
-  type Item,
   type LogEntry,
   type MainMode,
-  type Meeting,
-  type NewItem,
+  type MeetingItem,
+  type NewTaskItem,
   type Size,
   STATUS_ORDER,
   type Status,
+  type TaskItem,
   type View,
   type WikiPage as WikiPageModel,
 } from "./domain/types";
@@ -76,14 +76,14 @@ import type {
 // the active region's cursor; `Tab` / `Shift+Tab` cycle the visible ones.
 // `composer` has no synthetic cursor — it means "focus is in the activity-log
 // composer"; it joins the Tab cycle and couples with the timeline via ↑/↓.
-type Region = "board" | "timeline" | "meetings" | "composer" | "comments";
+type Region = "board" | "timeline" | "meeting" | "composer" | "comments";
 
-// Defaults for the store-owned `NewItem` shape; callers fill title / status and
+// Defaults for the store-owned `NewTaskItem` shape; callers fill title / status and
 // override the rest. `horizon` defaults to `today` (the Composer's landing
 // horizon); the subitem path overrides it to inherit the parent's.
 function draftOf(
-  over: Partial<NewItem> & { title: string; status: Status },
-): NewItem {
+  over: Partial<NewTaskItem> & { title: string; status: Status },
+): NewTaskItem {
   return {
     description: "",
     notes: "",
@@ -115,7 +115,7 @@ function navigate(hash: string) {
 }
 
 export function App() {
-  const [items, setItems] = useState<Item[]>([]);
+  const [items, setItems] = useState<TaskItem[]>([]);
   // The day-scoped activity-log timeline: one unified `LogEntry[]` (user notes
   // interleaved with system milestone lines, PLAN-UNIFIED-LOG §1). Loaded on
   // mount and refreshed after sends, item mutations that surface as system
@@ -123,26 +123,26 @@ export function App() {
   const [timeline, setTimeline] = useState<LogEntry[]>([]);
   // The day-scoped Meetings list shown in the right pane. Loaded on mount and
   // refreshed alongside `items` (end-of-day clears it via the store broadcast).
-  const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [meetings, setMeetings] = useState<MeetingItem[]>([]);
   // Collapse the TODO board so the activity log gets full height (SPEC §5.10).
   const [boardCollapsed, setBoardCollapsed] = useState(false);
-  // Collapse the bottom pane to just its header bar — ONE shared flag for both
+  // Collapse the Sub pane to just its header bar — ONE shared flag for both
   // the activity log (timeline + composer, Todo/Notes) and the document-page
-  // comment panes (Detail/Wiki/Meeting), so "hide the bottom pane" is a single
+  // Comments panes (Detail/Wiki/Meeting), so "hide the Sub pane" is a single
   // preference. Hands the freed space to whatever's above (board / notes / body);
   // the mirror of `boardCollapsed`. Persisted like the other pane prefs.
-  const [bottomCollapsed, setBottomCollapsed] = useState<boolean>(() => {
+  const [subPaneCollapsed, setSubPaneCollapsed] = useState<boolean>(() => {
     try {
-      return localStorage.getItem("todaily.bottomPaneCollapsed") === "true";
+      return localStorage.getItem("todaily.subPaneCollapsed") === "true";
     } catch {
       return false;
     }
   });
   const toggleBottom = useCallback(() => {
-    setBottomCollapsed((v) => {
+    setSubPaneCollapsed((v) => {
       const next = !v;
       try {
-        localStorage.setItem("todaily.bottomPaneCollapsed", String(next));
+        localStorage.setItem("todaily.subPaneCollapsed", String(next));
       } catch {
         // ignore persistence failures
       }
@@ -151,7 +151,7 @@ export function App() {
   }, []);
   // Drag-resizable pane boundaries (persisted to localStorage). The Rail width
   // and Composer height stay fixed by design, so only the Meetings-pane width
-  // and the bottom pane (comments / activity log) height are adjustable.
+  // and the Sub pane (comments / activity log) height are adjustable.
   const meetingsResize = useDragResize({
     storageKey: "todaily.meetingsWidth",
     fallback: 240,
@@ -160,20 +160,20 @@ export function App() {
     max: 560,
     sign: -1,
   });
-  // The bottom comment/activity pane shared by every surface: the board-mode
+  // The bottom Sub pane shared by every surface: the board-mode
   // activity log AND the document-style pages (Daily notes, Detail, Meeting,
   // Wiki). It's anchored to the window bottom (the board / document fills the
   // space above it), so dragging the boundary up grows it (sign -1); the pinned
   // Composer inside keeps its fixed height.
-  const bottomPaneResize = useDragResize({
-    storageKey: "todaily.bottomPaneHeight",
+  const subPaneResize = useDragResize({
+    storageKey: "todaily.subPaneHeight",
     fallback: 280,
     axis: "y",
     min: 120,
     max: () => Math.round(window.innerHeight * 0.7),
     sign: -1,
   });
-  // Show/hide the right-hand Meetings pane (toggled from the Rail), persisted
+  // Show/hide the right-hand Meeting pane (toggled from the Rail), persisted
   // like the pane sizes. Defaults to visible.
   const [meetingsVisible, setMeetingsVisible] = useState<boolean>(() => {
     try {
@@ -193,7 +193,7 @@ export function App() {
       return next;
     });
   }, []);
-  // The main column's mode (PLAN-DAILY-NOTES Phase 4): `todo` shows the activity
+  // The Main pane's mode (PLAN-DAILY-NOTES Phase 4): `todo` shows the activity
   // log with the floating TODO board, `notes` swaps the whole column for the
   // full-page daily-notes document (like the Meeting notes view). Renderer-only
   // state — not persisted; defaults to `todo` on launch.
@@ -233,17 +233,17 @@ export function App() {
   // Keyboard shortcuts (SPEC §6.x): `showHelp` drives the ⌘? cheat-sheet overlay;
   // `meetingRegisterSignal` is bumped by ⌘⇧M to pop the Meetings-pane register
   // popover (which owns its own open/close state); `pendingComposerFocus` defers
-  // the ⌘↩ "focus the composer" until the bottom pane has expanded and rendered.
+  // the ⌘↩ "focus the composer" until the Sub pane has expanded and rendered.
   const [showHelp, setShowHelp] = useState(false);
   const [meetingRegisterSignal, setMeetingRegisterSignal] = useState(0);
   const [pendingComposerFocus, setPendingComposerFocus] = useState(false);
   // A live mirror of `items` so mutators can read the current record without a
   // stale closure, and capture a precise snapshot for optimistic rollback.
-  const itemsRef = useRef<Item[]>(items);
+  const itemsRef = useRef<TaskItem[]>(items);
   itemsRef.current = items;
   // A live mirror of `meetings` so the optimistic meeting mutators read the
   // current record (and snapshot for rollback) without a stale closure.
-  const meetingsRef = useRef<Meeting[]>(meetings);
+  const meetingsRef = useRef<MeetingItem[]>(meetings);
   meetingsRef.current = meetings;
 
   // Transient notification (write-failure rollback, end-of-day result). Auto-clears.
@@ -313,15 +313,15 @@ export function App() {
   const focusCapture = useCallback(() => {
     navigate("#/");
     setArchived(false);
-    // The composer (the single capture surface) is hosted by the Todo (ActivityLog)
+    // The composer (the single capture surface) is hosted by the Todo (TimelinePane)
     // and Notes (DailyNotesPage) views but NOT the Wiki / Tags index, so fall back
     // to Todo when capturing from those; the other two are left as-is. Then reveal
     // the board and flag the composer to focus.
     setMode((m) => (m === "wiki" || m === "tags" ? "todo" : m));
     setBoardCollapsed(false);
-    // Expand the bottom pane so the composer (the capture surface) is mounted
+    // Expand the Sub pane so the composer (the capture surface) is mounted
     // and focusable; a collapsed pane hides it.
-    setBottomCollapsed(false);
+    setSubPaneCollapsed(false);
     setPendingCapture(true);
   }, []);
 
@@ -381,7 +381,7 @@ export function App() {
   // STORAGE Phase 6): the Archived view lists these index rows, and an archived
   // item's DetailPage is fetched on demand into `archivedDetail`.
   const [archivedRefs, setArchivedRefs] = useState<ArchivedRef[]>([]);
-  const [archivedDetail, setArchivedDetail] = useState<Item | null>(null);
+  const [archivedDetail, setArchivedDetail] = useState<TaskItem | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   // The keyboard cursor (PLAN-KEYBOARD Layer 2): the id of the cursored board
   // row (not an index — so it survives list changes; a re-resolve effect below
@@ -402,7 +402,7 @@ export function App() {
   // appear only once the keyboard is actually driving the list.
   const [commentCursorId, setCommentCursorId] = useState<string | null>(null);
   // The timeline entry the `e` key opened for inline edit (user entries only),
-  // mirroring the board's `editingItemId`. ActivityLog enters edit mode when an
+  // mirroring the board's `editingItemId`. TimelinePane enters edit mode when an
   // entry id matches and clears this on commit / cancel.
   const [editingLogId, setEditingLogId] = useState<string | null>(null);
   // Keyboard menu open signal (PLAN-KEYBOARD Phase B): `s` / `v` on the cursor
@@ -542,7 +542,7 @@ export function App() {
   // whether ANY full-page overlay route is up. All assigned below once the route
   // (`detailItem` / `meetingItem` / `wikiPage`) is derived; declared here so the
   // dispatcher / visibility helpers can read them via a stable ref.
-  const commentsRef = useRef<Comment[]>([]);
+  const commentsRef = useRef<CommentEntry[]>([]);
   const removeActiveCommentRef = useRef<(id: string) => void>(() => {});
   const commentsReadOnlyRef = useRef(false);
   // Whether the active route is a comment-bearing surface (item detail / meeting /
@@ -552,8 +552,8 @@ export function App() {
   const prevCommentOrderRef = useRef<string[]>([]);
   const timelineRef = useRef<LogEntry[]>(timeline);
   timelineRef.current = timeline;
-  const bottomCollapsedRef = useRef(bottomCollapsed);
-  bottomCollapsedRef.current = bottomCollapsed;
+  const subPaneCollapsedRef = useRef(subPaneCollapsed);
+  subPaneCollapsedRef.current = subPaneCollapsed;
   const meetingsVisibleRef = useRef(meetingsVisible);
   meetingsVisibleRef.current = meetingsVisible;
   const settingsOpenRef = useRef(settingsOpen);
@@ -896,26 +896,26 @@ export function App() {
     setPendingCapture(false);
   }, [pendingCapture, loading, detailId]);
 
-  // The ⌘↩ "focus the composer" shortcut: once the bottom pane is expanded (a
+  // The ⌘↩ "focus the composer" shortcut: once the Sub pane is expanded (a
   // collapsed pane keeps its composer inert/hidden), land the cursor in whichever
   // composer the current view mounts — the activity log's or a page's comment
   // composer (both carry `data-shortcut-composer`).
   useEffect(() => {
-    if (!pendingComposerFocus || bottomCollapsed) return;
+    if (!pendingComposerFocus || subPaneCollapsed) return;
     document
       .querySelector<HTMLElement>(
         '[data-shortcut-composer] [contenteditable="true"]',
       )
       ?.focus();
     setPendingComposerFocus(false);
-  }, [pendingComposerFocus, bottomCollapsed]);
+  }, [pendingComposerFocus, subPaneCollapsed]);
 
   // Mutators -----------------------------------------------------------------
   // Optimistic write (SPEC §4.4): apply to local state immediately, send the
-  // change to the store, then reconcile with the authoritative Item it returns
+  // change to the store, then reconcile with the authoritative TaskItem it returns
   // (the store owns timestamps). Roll the one record back if the write fails.
   const patch = useCallback(
-    (id: string, change: Partial<Item>) => {
+    (id: string, change: Partial<TaskItem>) => {
       const prevItem = itemsRef.current.find((x) => x.id === id);
       if (!prevItem) return;
       setItems((prev) =>
@@ -1002,19 +1002,19 @@ export function App() {
   // modes where the streams are cleared but nothing is written (summary null).
   const endOfDay = useCallback(() => {
     // Land the user in a clean wrap-up state: jump to the Daily notes view, drop
-    // out of focus mode (reveal the bottom pane), and force the activity pane to
+    // out of focus mode (reveal the Sub pane), and force the Timeline pane to
     // a usable height — so the post-EOD greeting / undo and a fresh day's log are
     // right there to act on. Done up front so the transition feels immediate.
     setSettingsOpen(false);
     navigate("#/");
     setMode("notes");
-    setBottomCollapsed(false);
+    setSubPaneCollapsed(false);
     try {
-      localStorage.setItem("todaily.bottomPaneCollapsed", "false");
+      localStorage.setItem("todaily.subPaneCollapsed", "false");
     } catch {
       // ignore persistence failures
     }
-    bottomPaneResize.setSize(Math.round(window.innerHeight * 0.4));
+    subPaneResize.setSize(Math.round(window.innerHeight * 0.4));
 
     store
       .endOfDay()
@@ -1035,7 +1035,7 @@ export function App() {
         console.error("Todaily: end-of-day failed", err);
         notify("End of day failed.", "error");
       });
-  }, [refresh, refreshArchived, notify, bottomPaneResize.setSize]);
+  }, [refresh, refreshArchived, notify, subPaneResize.setSize]);
 
   // Undo the most recent end-of-day (SPEC §5.10): main restores the day's
   // streams (logs / meetings / notes) from its session-only snapshot and
@@ -1216,10 +1216,10 @@ export function App() {
   );
 
   // Optimistic meeting field write (mirrors `patch` for items): apply locally,
-  // send to the store, reconcile with the authoritative Meeting, roll back on
+  // send to the store, reconcile with the authoritative MeetingItem, roll back on
   // failure.
   const patchMeeting = useCallback(
-    (id: string, change: Partial<Meeting>) => {
+    (id: string, change: Partial<MeetingItem>) => {
       const prev = meetingsRef.current.find((m) => m.id === id);
       if (!prev) return;
       setMeetings((ms) =>
@@ -1581,7 +1581,7 @@ export function App() {
   const repositionItem = useCallback(
     (
       id: string,
-      change: Partial<Item>,
+      change: Partial<TaskItem>,
       beforeId: string | null,
       afterId: string | null,
     ) => {
@@ -1745,8 +1745,8 @@ export function App() {
   // existing handlers. Board actions first land on the Todo board (`selectMode`
   // leaves any overlay and closes Settings) so the key has a visible result.
   const focusComposer = useCallback(() => {
-    // Mirror the hotkey path: reveal the bottom pane, then focus once it renders.
-    setBottomCollapsed(false);
+    // Mirror the hotkey path: reveal the Sub pane, then focus once it renders.
+    setSubPaneCollapsed(false);
     setPendingComposerFocus(true);
   }, []);
 
@@ -1910,7 +1910,7 @@ export function App() {
       setTimelineCursorId(null);
       return true;
     }
-    if (region === "meetings" && meetingCursorId !== null) {
+    if (region === "meeting" && meetingCursorId !== null) {
       setMeetingCursorId(null);
       return true;
     }
@@ -1947,7 +1947,7 @@ export function App() {
   // reports "the cursor is here" AND makes the board the active region, so a
   // follow-up single-key command lands where the user is looking (Superhuman-
   // style). Passed down as `onCursorTo`. (Hover no longer moves the cursor, and
-  // the timeline/meetings panes have no pointer-driven cursor move.)
+  // the Timeline/Meeting panes have no pointer-driven cursor move.)
   const cursorToBoard = useCallback((id: string) => {
     setCursorId(id);
     setRegion("board");
@@ -1970,7 +1970,7 @@ export function App() {
     // A full-page overlay route (detail / wiki / meeting / tag) replaces the
     // board + activity log in `<main>`, so neither is navigable there.
     if (overlayRouteRef.current) return false;
-    if (bottomCollapsedRef.current) return false;
+    if (subPaneCollapsedRef.current) return false;
     const rm = railModeRef.current;
     if (rm === "notes") return true;
     if (rm === "todo") {
@@ -1986,19 +1986,19 @@ export function App() {
     [],
   );
   // The activity-log composer is present in Todo / Notes modes whenever the
-  // bottom pane is expanded (it stays exposed even in a maximized Kanban lens,
+  // Sub pane is expanded (it stays exposed even in a maximized Kanban lens,
   // unlike the timeline). It joins the Tab cycle as a focus target.
   const composerVisible = useCallback(
     () =>
       !overlayRouteRef.current &&
-      !bottomCollapsedRef.current &&
+      !subPaneCollapsedRef.current &&
       (railModeRef.current === "todo" || railModeRef.current === "notes"),
     [],
   );
   // Comments region: visible on a comment-bearing overlay route (item detail /
-  // meeting / wiki) whenever the bottom comment pane is expanded.
+  // meeting / wiki) whenever the Comments pane is expanded.
   const commentsVisible = useCallback(
-    () => commentSurfaceRef.current && !bottomCollapsedRef.current,
+    () => commentSurfaceRef.current && !subPaneCollapsedRef.current,
     [],
   );
   const regionVisible = useCallback(
@@ -2053,7 +2053,7 @@ export function App() {
         "timeline",
         "comments",
         "composer",
-        "meetings",
+        "meeting",
       ];
       const visible = order.filter(regionVisible);
       if (visible.length < 2) return false;
@@ -2079,7 +2079,7 @@ export function App() {
       } else if (next === "timeline" && !timelineCursorIdRef.current) {
         const first = timelineRef.current[0]?.id;
         if (first) setTimelineCursorId(first);
-      } else if (next === "meetings" && !meetingCursorIdRef.current) {
+      } else if (next === "meeting" && !meetingCursorIdRef.current) {
         const first = meetingsRef.current[0]?.id;
         if (first) setMeetingCursorId(first);
       } else if (next === "comments" && !commentCursorIdRef.current) {
@@ -2114,7 +2114,7 @@ export function App() {
   }, [timelineVisible, boardVisible]);
 
   // The comment composer's "↑ at the first line" exit (mirrors `composerArrowUp`
-  // for the overlay-route comment panes): land the cursor on the newest comment
+  // for the overlay-route Comments panes): land the cursor on the newest comment
   // (bottom of the list, nearest the composer) so the composer reads as the
   // list's foot. No-op on an empty list (stay in the composer).
   const commentComposerArrowUp = useCallback(() => {
@@ -2194,11 +2194,14 @@ export function App() {
         // (read / link follow) but `e` and delete no-op on them (still consumed).
         switch (key) {
           case "e":
-            if (entry.kind === "user") setEditingLogId(cur);
+            if (entry.kind === "activity") setEditingLogId(cur);
             return true;
           case "#":
           case "Delete":
-            if (entry.kind === "user" && window.confirm("Delete this note?"))
+            if (
+              entry.kind === "activity" &&
+              window.confirm("Delete this note?")
+            )
               removeNote(cur);
             return true;
           default:
@@ -2207,7 +2210,7 @@ export function App() {
       }
 
       // --- Meetings region ----------------------------------------------------
-      if (regionRef.current === "meetings") {
+      if (regionRef.current === "meeting") {
         if (!meetingsRegionVisible()) return false;
         const ms = meetingsRef.current;
         const cur = meetingCursorIdRef.current;
@@ -2240,7 +2243,7 @@ export function App() {
         }
       }
 
-      // --- Comments region (item detail / meeting / wiki comment pane) ---------
+      // --- Comments region (item detail / meeting / wiki Comments pane) ---------
       if (regionRef.current === "comments") {
         if (!commentsVisible()) return false;
         const cs = commentsRef.current;
@@ -2559,7 +2562,7 @@ export function App() {
   // live on another horizon, so it isn't in the column's own item set).
   const parentById = useMemo(() => {
     const byId = new Map(items.map((it) => [it.id, it]));
-    const m = new Map<string, Item>();
+    const m = new Map<string, TaskItem>();
     for (const it of items) {
       if (!it.parentId) continue;
       const parent = byId.get(it.parentId);
@@ -2606,7 +2609,7 @@ export function App() {
   // dispatcher reads. Reusing the existing per-surface remove paths keeps App the
   // only mutation owner. An archived item's detail is read-only, so its comments
   // can't be deleted (mirrors CommentLine hiding the button there).
-  const activeComments: Comment[] =
+  const activeComments: CommentEntry[] =
     detailId && detailItem
       ? detailItem.comments
       : meetingId && meetingItem
@@ -2645,7 +2648,7 @@ export function App() {
 
   // Make the comments pane the active region when a comment-bearing overlay route
   // (item detail / meeting / wiki) opens, and restore the board when leaving one
-  // (Tab can still move on to the Meetings pane). The cursor starts unset on each
+  // (Tab can still move on to the Meeting pane). The cursor starts unset on each
   // route change, so the ring + always-on delete appear only once an arrow lands.
   useEffect(() => {
     if (detailId || meetingId || wikiName) setRegion("comments");
@@ -2689,7 +2692,7 @@ export function App() {
       />
     ) : undefined;
 
-  // A fixed transient notification shown in the main column regardless of which
+  // A fixed transient notification shown in the Main pane regardless of which
   // state it's in, so a rollback or end-of-day message surfaces wherever the
   // user is.
   const toastEl = toast ? (
@@ -2809,16 +2812,16 @@ export function App() {
   // The context hint bar (PLAN-KEYBOARD §5.2): on by default, toggled in
   // Settings (persisted). Its keys track the focused, on-screen cursor region —
   // `null` (globals only) when no cursor pane is up: Settings, a full-page route
-  // (board/timeline gone, but the Meetings pane persists), the all-horizons
+  // (board/timeline gone, but the Meeting pane persists), the all-horizons
   // board (not cursor-navigable), or a collapsed pane.
   const hintBarVisible = settings?.hintBar ?? true;
   const hintRegion: HintRegion | null = settingsOpen
     ? null
-    : region === "meetings" && meetingsVisible
-      ? "meetings"
+    : region === "meeting" && meetingsVisible
+      ? "meeting"
       : region === "comments" &&
           (detailId || meetingId || wikiName) &&
-          !bottomCollapsed
+          !subPaneCollapsed
         ? "comments"
         : detailId || wikiName || meetingId || tagName
           ? null
@@ -2828,15 +2831,15 @@ export function App() {
               : view === "list"
                 ? "board-list"
                 : null
-            : region === "timeline" && !bottomCollapsed
+            : region === "timeline" && !subPaneCollapsed
               ? "timeline"
               : null;
 
   // Persistent two-column shell (SPEC §5.10): the icon rail is always present
-  // (loading, detail, and board states alike); only the main column swaps. The
+  // (loading, detail, and board states alike); only the Main pane swaps. The
   // board+log composite stacks the TODO board pane over the activity log
   // in-flow (a maximized lens takes the whole column and hides the log); the
-  // composer, hosted by ActivityLog, stays exposed in every state (the global
+  // composer, hosted by TimelinePane, stays exposed in every state (the global
   // hotkey focuses it via `composerRef`).
   return (
     <div className="flex h-screen flex-col bg-white text-slate-800">
@@ -2861,12 +2864,12 @@ export function App() {
           onMode={onRailMode}
           notesIndicator={dailyNotes.trim().length > 0}
           onNewWiki={newWikiPage}
-          focusMode={bottomCollapsed}
+          focusMode={subPaneCollapsed}
           onToggleFocus={toggleBottom}
         />
         {settingsOpen ? (
           // Full-screen settings (Phase 5.1): spans everything right of the rail
-          // — the main column AND the Meetings pane — reading as an overlay that
+          // — the Main pane AND the Meeting pane — reading as an overlay that
           // opened. Dismissed by its own X button (in its content) or Escape, not
           // a titlebar back link. The gear always wins over the other routes.
           <div className="flex min-h-0 flex-1 flex-col">
@@ -2917,9 +2920,9 @@ export function App() {
                     onComposerFocus={composerFocused}
                     onRestore={restoreItem}
                     readOnly={detailItem.horizon === "archived"}
-                    bottomHeight={bottomPaneResize.size}
-                    onResizeBottom={bottomPaneResize.onPointerDown}
-                    bottomCollapsed={bottomCollapsed}
+                    subPaneHeight={subPaneResize.size}
+                    onResizeSubPane={subPaneResize.onPointerDown}
+                    subPaneCollapsed={subPaneCollapsed}
                     onToggleBottom={toggleBottom}
                     meetingsVisible={meetingsVisible}
                     onToggleMeetings={toggleMeetings}
@@ -2985,9 +2988,9 @@ export function App() {
                         }
                         onComposerArrowUp={commentComposerArrowUp}
                         onComposerFocus={composerFocused}
-                        bottomHeight={bottomPaneResize.size}
-                        onResizeBottom={bottomPaneResize.onPointerDown}
-                        bottomCollapsed={bottomCollapsed}
+                        subPaneHeight={subPaneResize.size}
+                        onResizeSubPane={subPaneResize.onPointerDown}
+                        subPaneCollapsed={subPaneCollapsed}
                         onToggleBottom={toggleBottom}
                         meetingsVisible={meetingsVisible}
                         onToggleMeetings={toggleMeetings}
@@ -3010,9 +3013,9 @@ export function App() {
                     }
                     onComposerArrowUp={commentComposerArrowUp}
                     onComposerFocus={composerFocused}
-                    bottomHeight={bottomPaneResize.size}
-                    onResizeBottom={bottomPaneResize.onPointerDown}
-                    bottomCollapsed={bottomCollapsed}
+                    subPaneHeight={subPaneResize.size}
+                    onResizeSubPane={subPaneResize.onPointerDown}
+                    subPaneCollapsed={subPaneCollapsed}
                     onToggleBottom={toggleBottom}
                     meetingsVisible={meetingsVisible}
                     onToggleMeetings={toggleMeetings}
@@ -3067,7 +3070,7 @@ export function App() {
                 // Notes mode (PLAN-DAILY-NOTES Phase 4): the daily-notes document takes
                 // over the whole column as a full-page view (like Meeting notes),
                 // rather than floating over the log. The activity log + composer are
-                // pinned at the bottom (like MeetingPage's comment pane); switch back
+                // pinned at the bottom (like MeetingPage's Comments pane); switch back
                 // via the Rail's Todo toggle.
                 <div className="flex min-h-0 flex-1 flex-col">
                   <DailyNotesPage
@@ -3086,9 +3089,9 @@ export function App() {
                     onRemoveReply={removeNoteReply}
                     emptyState={dayGreeting}
                     enterToSend={enterToSend}
-                    bottomHeight={bottomPaneResize.size}
-                    onResizeBottom={bottomPaneResize.onPointerDown}
-                    activityCollapsed={bottomCollapsed}
+                    subPaneHeight={subPaneResize.size}
+                    onResizeSubPane={subPaneResize.onPointerDown}
+                    subPaneCollapsed={subPaneCollapsed}
                     onToggleActivity={toggleBottom}
                     meetingsVisible={meetingsVisible}
                     onToggleMeetings={toggleMeetings}
@@ -3102,7 +3105,7 @@ export function App() {
                   />
                 </div>
               ) : (
-                <ActivityLog
+                <TimelinePane
                   ref={composerRef}
                   // Switching to the Todo view lands the cursor in the composer
                   // (the capture surface) ready to type.
@@ -3120,18 +3123,18 @@ export function App() {
                   onRemoveReply={removeNoteReply}
                   emptyState={dayGreeting}
                   enterToSend={enterToSend}
-                  collapsed={bottomCollapsed}
+                  collapsed={subPaneCollapsed}
                   onToggleCollapsed={toggleBottom}
                   boardMaximized={
                     (view !== "list" || archived) && !boardCollapsed
                   }
-                  // The log is the fixed-height bottom pane below the flex-1
-                  // board; its boundary + height are the shared bottom-pane ones
-                  // (unified with the doc/notes comment panes). When the board is
+                  // The log is the fixed-height Sub pane below the flex-1
+                  // board; its boundary + height are the shared Sub pane ones
+                  // (unified with the doc/notes Comments panes). When the board is
                   // collapsed to its handle there's no filler above, so the log
                   // fills the column instead (`fill`).
-                  bottomHeight={bottomPaneResize.size}
-                  onResizeBottom={bottomPaneResize.onPointerDown}
+                  subPaneHeight={subPaneResize.size}
+                  onResizeSubPane={subPaneResize.onPointerDown}
                   fill={boardCollapsed}
                   cursorId={region === "timeline" ? timelineCursorId : null}
                   editingLogId={editingLogId}
@@ -3169,7 +3172,7 @@ export function App() {
             </main>
             {/* Right pane: the day-scoped Meetings list, toggled from the Rail.
                 The ResizeHandle is absolutely positioned, centered on the
-                MeetingsPane's left border so it doesn't add extra whitespace.
+                MeetingPane's left border so it doesn't add extra whitespace.
                 Double-clicking the handle collapses the pane; when collapsed a
                 thin strip stays pinned to the window's right edge so a second
                 double-click reopens it. */}
@@ -3181,7 +3184,7 @@ export function App() {
                   onDoubleClick={toggleMeetings}
                   className="absolute inset-y-0 -left-0.5 z-30"
                 />
-                <MeetingsPane
+                <MeetingPane
                   meetings={meetings}
                   onOpen={openMeeting}
                   onAddMeetings={addMeetingsList}
@@ -3190,7 +3193,7 @@ export function App() {
                   onDelete={deleteMeeting}
                   width={meetingsResize.size}
                   openRegisterSignal={meetingRegisterSignal}
-                  cursorId={region === "meetings" ? meetingCursorId : null}
+                  cursorId={region === "meeting" ? meetingCursorId : null}
                 />
               </div>
             ) : (

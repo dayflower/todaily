@@ -1,7 +1,7 @@
 // Serialize an activity-log timeline (the unified `logs[]`) to plain Markdown —
 // one time-prefixed bullet per entry. Shared by the end-of-day daily-log export
 // (the `## Activity` section, electron/main/export/dailyLog.ts) and the renderer's
-// "copy to clipboard" action on the activity-log header (ActivityLog.tsx). Pure TS,
+// "copy to clipboard" action on the activity-log header (TimelinePane.tsx). Pure TS,
 // so both the Electron main process and the React renderer import it.
 
 import type { LogEntry } from "./types";

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import type { Item, NewItem } from "../domain/types";
+import type { NewTaskItem, TaskItem } from "../domain/types";
 import { MemoryStore } from "./memoryStore";
 
-function makeSeed(): Item[] {
-  const base = (over: Partial<Item>): Item => ({
+function makeSeed(): TaskItem[] {
+  const base = (over: Partial<TaskItem>): TaskItem => ({
     id: "x",
     title: "T",
     description: "",
@@ -29,7 +29,7 @@ function makeSeed(): Item[] {
   ];
 }
 
-const newItem = (over: Partial<NewItem> = {}): NewItem => ({
+const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
   title: "New",
   description: "",
   notes: "",
@@ -124,15 +124,15 @@ describe("MemoryStore", () => {
     const store = new MemoryStore([]);
     const entry = await store.appendLog("hello");
     expect(entry.id).toBeTruthy();
-    expect(entry.kind === "user" && entry.editedAt).toBeNull();
+    expect(entry.kind === "activity" && entry.editedAt).toBeNull();
 
     const edited = await store.editLog(entry.id, "hello again");
-    expect(edited.kind === "user" && edited.body).toBe("hello again");
-    expect(edited.kind === "user" && edited.editedAt).not.toBeNull();
+    expect(edited.kind === "activity" && edited.body).toBe("hello again");
+    expect(edited.kind === "activity" && edited.editedAt).not.toBeNull();
 
     await store.removeLog(entry.id);
     const tl = await store.timeline();
-    expect(tl.some((e) => e.kind === "user")).toBe(false);
+    expect(tl.some((e) => e.kind === "activity")).toBe(false);
   });
 
   test("editLog rejects an unknown id", async () => {
@@ -145,21 +145,23 @@ describe("MemoryStore", () => {
     const note = await store.appendLog("parent note");
 
     const withReply = await store.appendLogReply(note.id, "a reply");
-    expect(withReply.kind === "user" && withReply.replies).toHaveLength(1);
+    expect(withReply.kind === "activity" && withReply.replies).toHaveLength(1);
     const reply =
-      withReply.kind === "user" ? withReply.replies[0] : { id: "", body: "" };
+      withReply.kind === "activity"
+        ? withReply.replies[0]
+        : { id: "", body: "" };
     expect(reply.body).toBe("a reply");
     expect(reply.id).toBeTruthy();
 
     const edited = await store.editLogReply(note.id, reply.id, "edited reply");
-    expect(edited.kind === "user" && edited.replies[0].body).toBe(
+    expect(edited.kind === "activity" && edited.replies[0].body).toBe(
       "edited reply",
     );
 
     await store.removeLogReply(note.id, reply.id);
     const tl = await store.timeline();
     const parent = tl.find((e) => e.id === note.id);
-    expect(parent?.kind === "user" && parent.replies).toHaveLength(0);
+    expect(parent?.kind === "activity" && parent.replies).toHaveLength(0);
   });
 
   test("appendLogReply rejects a system / unknown parent", async () => {
@@ -176,7 +178,7 @@ describe("MemoryStore", () => {
     const tl = await store.timeline();
     const kinds = tl.map((e) => e.kind);
     expect(kinds).toContain("system");
-    expect(kinds).toContain("user");
+    expect(kinds).toContain("activity");
     // Ascending by time: the created system entry came first.
     const ats = tl.map((e) => e.createdAt);
     expect([...ats].sort()).toEqual(ats);

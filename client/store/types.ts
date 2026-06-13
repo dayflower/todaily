@@ -3,38 +3,38 @@
 // this — never to fetch / localStorage / ipcRenderer directly (SPEC §4.4).
 
 import type {
-  Item,
+  ActivityLogEntry,
   LogEntry,
-  Meeting,
-  NewItem,
-  NewMeeting,
+  MeetingItem,
+  NewMeetingItem,
+  NewTaskItem,
   SystemLogEntry,
-  UserLogEntry,
+  TaskItem,
   WikiPage,
 } from "../domain/types";
 
 export type {
-  Item,
+  ActivityLogEntry,
   LogEntry,
-  Meeting,
-  NewItem,
-  NewMeeting,
+  MeetingItem,
+  NewMeetingItem,
+  NewTaskItem,
   SystemLogEntry,
-  UserLogEntry,
+  TaskItem,
   WikiPage,
 };
 
 export interface TodoStore {
   // Reads — the app loads everything and filters/sorts client-side (fine for a
   // single-user dataset).
-  list(): Promise<Item[]>;
-  get(id: string): Promise<Item | null>;
+  list(): Promise<TaskItem[]>;
+  get(id: string): Promise<TaskItem | null>;
 
   // Writes — each write also appends the appropriate curated `SystemLogEntry`(s)
   // to `logs[]` via the shared domain `curatedSystemEntries`, so behavior matches
   // across every mode.
-  create(input: NewItem): Promise<Item>;
-  update(id: string, patch: Partial<Item>): Promise<Item>;
+  create(input: NewTaskItem): Promise<TaskItem>;
+  update(id: string, patch: Partial<TaskItem>): Promise<TaskItem>;
   remove(id: string): Promise<void>;
 
   // Reorder top-level siblings; pass the full top-level id order (SPEC §5.3 —
@@ -42,7 +42,7 @@ export interface TodoStore {
   reorder(orderedIds: string[]): Promise<void>;
 
   // Activity log (SPEC §3.7 / §5.10). One unified `logs[]` stream holds both
-  // user notes (`UserLogEntry`) and curated system lines (`SystemLogEntry`,
+  // user notes (`ActivityLogEntry`) and curated system lines (`SystemLogEntry`,
   // appended by the writes above); `appendLog`/`editLog`/`removeLog` only touch
   // user entries (system lines are immutable).
   //
@@ -73,10 +73,10 @@ export interface TodoStore {
   // untouched); `updateMeeting` edits a meeting's `title` / `done` / `notes`
   // / `tags` / `comments`; `removeMeeting` deletes one. Returns the full list
   // from `addMeetings` so the renderer can reconcile its state.
-  listMeetings(): Promise<Meeting[]>;
-  getMeeting(id: string): Promise<Meeting | null>;
-  addMeetings(titles: string[]): Promise<Meeting[]>;
-  updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting>;
+  listMeetings(): Promise<MeetingItem[]>;
+  getMeeting(id: string): Promise<MeetingItem | null>;
+  addMeetings(titles: string[]): Promise<MeetingItem[]>;
+  updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem>;
   removeMeeting(id: string): Promise<void>;
 
   // Daily notes (PLAN-DAILY-NOTES) — one day-scoped, free-form Markdown document
@@ -116,15 +116,15 @@ export interface TagCount {
 // hits are the lightweight `WikiRef` (name + mtime); the rest carry the full
 // record the list rows need.
 export interface TagSearchResult {
-  items: Item[]; // active items whose `tags[]` includes the tag
+  items: TaskItem[]; // active items whose `tags[]` includes the tag
   wiki: WikiRef[]; // wiki pages whose `tags:` frontmatter includes the tag
-  meetings: Meeting[]; // day-scoped meetings whose `tags[]` includes the tag
-  notes: UserLogEntry[]; // day-scoped log notes whose body mentions `#tag`
+  meetings: MeetingItem[]; // day-scoped meetings whose `tags[]` includes the tag
+  notes: ActivityLogEntry[]; // day-scoped log notes whose body mentions `#tag`
 }
 
 // A lightweight reference to an archived item, read from `todo/archived.md`
 // (PLAN-FILE-STORAGE §3.3). Archived items leave the working-set JSON, so the
-// Archived view (§5.9) lists these index rows instead of full `Item`s; the full
+// Archived view (§5.9) lists these index rows instead of full `TaskItem`s; the full
 // content is fetched on demand from the per-item file (`getArchived`). Frozen
 // `status` / `size` / `tags` are intentionally NOT carried here (memo §3
 // decision 1) — they are retired meta, openable in the file but not listed.
@@ -217,8 +217,8 @@ export interface TodoClient extends TodoStore {
   // `restore` removes its index row, reads it back, and pushes it into the active
   // board. In modes without a vault: `[]`, `null`, and a reject respectively.
   archivedRefs(): Promise<ArchivedRef[]>;
-  getArchived(id: string): Promise<Item | null>;
-  restore(id: string): Promise<Item>;
+  getArchived(id: string): Promise<TaskItem | null>;
+  restore(id: string): Promise<TaskItem>;
 
   // Settings (PLAN-FILE-STORAGE Phase 5.1). `getSettings` reads the persisted
   // settings; `setVaultRoot` pops a folder picker (main) and persists the chosen

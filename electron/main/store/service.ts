@@ -20,11 +20,11 @@ import { meetingHasContent } from "../../../client/domain/meetingMarkdown";
 import { bodyHasTag, bodyTags } from "../../../client/domain/parseMessage";
 import { buildTimeline } from "../../../client/domain/timeline";
 import type {
-  Item,
+  ActivityLogEntry,
   LogEntry,
-  Meeting,
-  NewItem,
-  UserLogEntry,
+  MeetingItem,
+  NewTaskItem,
+  TaskItem,
   WikiPage,
 } from "../../../client/domain/types";
 import { newString } from "../../../client/lib/hqid7";
@@ -59,7 +59,7 @@ import {
 
 // The minimal index row for an archived item (PLAN-FILE-STORAGE §3.3). Falls
 // back to `updatedAt` when an archived item has no `archivedAt` stamped.
-function toArchivedRef(vault: Vault, item: Item): ArchivedRef {
+function toArchivedRef(vault: Vault, item: TaskItem): ArchivedRef {
   return {
     id: item.id,
     title: item.title,
@@ -86,14 +86,14 @@ function localDayKey(d: Date): string {
 }
 
 export class TodoService implements TodoStore {
-  private items: Item[];
+  private items: TaskItem[];
   // The unified, day-scoped activity log (schema 5, PLAN-UNIFIED-LOG): one
   // append-ordered array holding both `user` notes and `system` milestone lines.
   // Mirrored to the daily file and cleared at end-of-day.
   private logs: LogEntry[];
   // The day-scoped Meetings list (schema 4). Mirrored to `meeting/YYYYMM/` files
   // and cleared at end-of-day, like `logs`.
-  private meetings: Meeting[];
+  private meetings: MeetingItem[];
   // The day's free-form Markdown document (PLAN-DAILY-NOTES). Exported as lede
   // prose into the daily file and cleared at end-of-day, like `logs`.
   private notes: string;
@@ -115,7 +115,7 @@ export class TodoService implements TodoStore {
   // un-archives — by design).
   private undoSnapshot: {
     logs: LogEntry[];
-    meetings: Meeting[];
+    meetings: MeetingItem[];
     notes: string;
   } | null = null;
 
@@ -183,19 +183,19 @@ export class TodoService implements TodoStore {
     }
   }
 
-  async list(): Promise<Item[]> {
+  async list(): Promise<TaskItem[]> {
     return clone(this.items);
   }
 
-  async get(id: string): Promise<Item | null> {
+  async get(id: string): Promise<TaskItem | null> {
     const it = this.items.find((x) => x.id === id);
     return it ? clone(it) : null;
   }
 
-  async create(input: NewItem): Promise<Item> {
+  async create(input: NewTaskItem): Promise<TaskItem> {
     const at = now();
     this.ensureSession(at);
-    const item: Item = {
+    const item: TaskItem = {
       ...clone(input),
       id: newString(),
       createdAt: at,
@@ -210,14 +210,14 @@ export class TodoService implements TodoStore {
     return clone(item);
   }
 
-  async update(id: string, patch: Partial<Item>): Promise<Item> {
+  async update(id: string, patch: Partial<TaskItem>): Promise<TaskItem> {
     const idx = this.items.findIndex((x) => x.id === id);
     if (idx < 0) throw new Error(`TodoService.update: unknown item ${id}`);
     const prev = this.items[idx];
     const at = now();
     this.ensureSession(at);
     // id/createdAt are store-owned and never patched; updatedAt is stamped here.
-    const next: Item = {
+    const next: TaskItem = {
       ...prev,
       ...clone(patch),
       id: prev.id,
@@ -265,7 +265,7 @@ export class TodoService implements TodoStore {
   // their relative order at the end.
   async reorder(orderedIds: string[]): Promise<void> {
     const rank = new Map(orderedIds.map((id, i) => [id, i]));
-    const children = new Map<string, Item[]>();
+    const children = new Map<string, TaskItem[]>();
     for (const it of this.items) {
       if (!it.parentId) continue;
       const arr = children.get(it.parentId) ?? [];
@@ -279,7 +279,7 @@ export class TodoService implements TodoStore {
           (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
           (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
       );
-    const out: Item[] = [];
+    const out: TaskItem[] = [];
     for (const parent of top) {
       out.push(parent);
       for (const c of children.get(parent.id) ?? []) out.push(c);
@@ -295,7 +295,7 @@ export class TodoService implements TodoStore {
   // removed here; `system` milestone lines are appended by the mutation methods
   // (`create` / `update` / `remove` / `updateMeeting`) and are immutable — they
   // are never edited or removed by `editLog` / `removeLog` (those guard
-  // `kind === "user"`).
+  // `kind === "activity"`).
 
   // The day-scoped, time-ordered view (default day = today). Both kinds already
   // live in one array, so `buildTimeline` only day-scopes + sorts (the shared
@@ -308,7 +308,7 @@ export class TodoService implements TodoStore {
     const at = now();
     this.ensureSession(at);
     const entry: LogEntry = {
-      kind: "user",
+      kind: "activity",
       id: newString(),
       body,
       createdAt: at,
@@ -325,7 +325,7 @@ export class TodoService implements TodoStore {
   // non-`user` entry (or no entry) is rejected.
   async editLog(id: string, body: string): Promise<LogEntry> {
     const entry = this.logs.find((l) => l.id === id);
-    if (entry?.kind !== "user")
+    if (entry?.kind !== "activity")
       throw new Error(`TodoService.editLog: unknown user log ${id}`);
     entry.body = body;
     entry.editedAt = now();
@@ -338,16 +338,18 @@ export class TodoService implements TodoStore {
   // `deletedAt` stays reserved on the type for a later logical-delete switch.
   async removeLog(id: string): Promise<void> {
     const before = this.logs.length;
-    this.logs = this.logs.filter((l) => !(l.id === id && l.kind === "user"));
+    this.logs = this.logs.filter(
+      (l) => !(l.id === id && l.kind === "activity"),
+    );
     if (this.logs.length !== before) this.persist();
   }
 
   // Resolve a user note by id for reply mutations, defaulting its `replies` for
   // entries written before the field existed. Rejects a system / missing id —
   // replies hang only off user notes (SPEC §3.7).
-  private userNote(id: string): UserLogEntry {
+  private userNote(id: string): ActivityLogEntry {
     const entry = this.logs.find((l) => l.id === id);
-    if (entry?.kind !== "user")
+    if (entry?.kind !== "activity")
       throw new Error(`TodoService: unknown user log ${id}`);
     if (!entry.replies) entry.replies = [];
     return entry;
@@ -391,11 +393,11 @@ export class TodoService implements TodoStore {
   // file and clears the list. A first completion appends one immutable
   // `meeting.done` system entry to the unified `logs[]` (append-once, §5.2).
 
-  async listMeetings(): Promise<Meeting[]> {
+  async listMeetings(): Promise<MeetingItem[]> {
     return clone(this.meetings);
   }
 
-  async getMeeting(id: string): Promise<Meeting | null> {
+  async getMeeting(id: string): Promise<MeetingItem | null> {
     const m = this.meetings.find((x) => x.id === id);
     return m ? clone(m) : null;
   }
@@ -403,7 +405,7 @@ export class TodoService implements TodoStore {
   // Append new meetings from the popover's titles (existing rows untouched —
   // title edits / deletion / done are per-row actions). New meetings start
   // not-done with empty notes. Returns the full list.
-  async addMeetings(titles: string[]): Promise<Meeting[]> {
+  async addMeetings(titles: string[]): Promise<MeetingItem[]> {
     const at = now();
     if (titles.length > 0) this.ensureSession(at);
     for (const title of titles) {
@@ -426,14 +428,17 @@ export class TodoService implements TodoStore {
   // Patch a meeting's editable fields (`title` / `done` / `notes` / `tags` /
   // `comments`).
   // `id` / `createdAt` are owned and never patched; `updatedAt` is stamped here.
-  async updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting> {
+  async updateMeeting(
+    id: string,
+    patch: Partial<MeetingItem>,
+  ): Promise<MeetingItem> {
     const idx = this.meetings.findIndex((x) => x.id === id);
     if (idx < 0)
       throw new Error(`TodoService.updateMeeting: unknown meeting ${id}`);
     const prev = this.meetings[idx];
     const at = now();
     this.ensureSession(at);
-    const next: Meeting = {
+    const next: MeetingItem = {
       ...prev,
       ...clone(patch),
       id: prev.id,
@@ -615,7 +620,7 @@ export class TodoService implements TodoStore {
     // Step 3 — archive done items (file + index row, then drop from JSON).
     const at = now();
     for (const it of doneToArchive) {
-      const archived: Item = {
+      const archived: TaskItem = {
         ...it,
         horizon: "archived",
         archivedAt: it.archivedAt ?? at,
@@ -739,7 +744,7 @@ export class TodoService implements TodoStore {
   }
 
   // Read one full archived item from its per-item file (read-only DetailPage).
-  async getArchived(id: string): Promise<Item | null> {
+  async getArchived(id: string): Promise<TaskItem | null> {
     if (!this.vault) return null;
     const ref = (await readArchivedIndex(this.vault)).find((r) => r.id === id);
     if (!ref) return null;
@@ -750,7 +755,7 @@ export class TodoService implements TodoStore {
   // row, refresh its file, and push it into `items`. The pre-archive horizon is
   // not preserved (archive is index-only now), so it lands on `someday` — a
   // neutral active horizon to re-triage (Phase 6.2) — with `archivedAt` cleared.
-  async restore(id: string): Promise<Item> {
+  async restore(id: string): Promise<TaskItem> {
     if (!this.vault) throw new Error("TodoService.restore: no vault");
     const ref = (await readArchivedIndex(this.vault)).find((r) => r.id === id);
     if (!ref)
@@ -761,7 +766,7 @@ export class TodoService implements TodoStore {
     // Restore pushes an `item.restored` entry into the day-scoped `logs[]`, so it
     // must belong to a started session (PLAN-WORKDAY §4.1).
     this.ensureSession(at);
-    const restored: Item = {
+    const restored: TaskItem = {
       ...item,
       horizon: "someday",
       archivedAt: null,
@@ -850,7 +855,8 @@ export class TodoService implements TodoStore {
     const meetings = this.meetings.filter((m) => hasTag(m.tags)).map(clone);
     const notes = this.logs
       .filter(
-        (l): l is UserLogEntry => l.kind === "user" && bodyHasTag(l.body, tag),
+        (l): l is ActivityLogEntry =>
+          l.kind === "activity" && bodyHasTag(l.body, tag),
       )
       .map(clone);
     const wiki = this.vault ? await searchWikiFilesByTag(this.vault, tag) : [];
@@ -875,7 +881,7 @@ export class TodoService implements TodoStore {
     };
     for (const it of this.items) add(it.tags);
     for (const m of this.meetings) add(m.tags);
-    for (const l of this.logs) if (l.kind === "user") add(bodyTags(l.body));
+    for (const l of this.logs) if (l.kind === "activity") add(bodyTags(l.body));
     if (this.vault)
       for (const tags of await collectWikiTags(this.vault)) add(tags);
     return [...counts.values()].sort((a, b) => a.tag.localeCompare(b.tag));

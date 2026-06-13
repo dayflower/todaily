@@ -1,9 +1,9 @@
 import { ArrowLeft, Trash2, X } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
-import type { Comment, WikiPage as WikiPageModel } from "../domain/types";
+import type { CommentEntry, WikiPage as WikiPageModel } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
-import { CommentPane } from "./CommentPane";
+import { CommentsPane } from "./CommentsPane";
 import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
 import { CopyTextButton } from "./CopyTextButton";
@@ -34,12 +34,12 @@ interface Props {
   onComposerArrowUp?: () => void;
   /** Focus entered the comment composer — App leaves the comments region (ring clears). */
   onComposerFocus?: () => void;
-  /** Height (px) of the bottom comment pane, set by the draggable boundary. */
-  bottomHeight: number;
-  /** Begins a bottom-pane drag (from `useDragResize`). */
-  onResizeBottom: (e: ReactPointerEvent) => void;
+  /** Height (px) of the Comments pane, set by the draggable boundary. */
+  subPaneHeight: number;
+  /** Begins a Sub pane drag (from `useDragResize`). */
+  onResizeSubPane: (e: ReactPointerEvent) => void;
   /** Bottom-pane collapse — the shared App flag (comments + activity together). */
-  bottomCollapsed: boolean;
+  subPaneCollapsed: boolean;
   onToggleBottom: () => void;
   /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
   meetingsVisible: boolean;
@@ -102,9 +102,9 @@ export function WikiPage({
   commentCursorId = null,
   onComposerArrowUp,
   onComposerFocus,
-  bottomHeight,
-  onResizeBottom,
-  bottomCollapsed,
+  subPaneHeight,
+  onResizeSubPane,
+  subPaneCollapsed,
   onToggleBottom,
   meetingsVisible,
   onToggleMeetings,
@@ -220,7 +220,7 @@ export function WikiPage({
       </div>
 
       {/* Body: the only scrolling pane, between the fixed title above and the
-          fixed comment pane below. */}
+          fixed Comments pane below. */}
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
         {loading ? (
           <div className="text-sm text-slate-400">Loading…</div>
@@ -247,15 +247,15 @@ export function WikiPage({
         )}
       </div>
 
-      {/* Bottom comment pane: a fixed-height, collapsible activity-log-style
+      {/* Bottom Comments pane: a fixed-height, collapsible activity-log-style
           region with the composer pinned at its bottom (mirrors MeetingPage /
           the item DetailPage). */}
-      <CommentPane
+      <CommentsPane
         count={comments.length}
         resetKey={name}
-        bottomHeight={bottomHeight}
-        onResizeBottom={onResizeBottom}
-        collapsed={bottomCollapsed}
+        subPaneHeight={subPaneHeight}
+        onResizeSubPane={onResizeSubPane}
+        collapsed={subPaneCollapsed}
         onToggleCollapsed={onToggleBottom}
         composer={
           <Composer
@@ -288,13 +288,13 @@ export function WikiPage({
             ))}
           </ul>
         )}
-      </CommentPane>
+      </CommentsPane>
     </div>
   );
 }
 
 interface CommentLineProps {
-  comment: Comment;
+  comment: CommentEntry;
   /** Hide the timestamp when this comment shares its minute with the one above. */
   showTime: boolean;
   /** The keyboard cursor is on this comment (ring + always-on delete). */

@@ -14,31 +14,31 @@ interface Props {
   /** Identity of the current page; re-scrolls to the newest comment on switch. */
   resetKey: string;
   /** Height (px) of the expanded pane, set by the draggable boundary. */
-  bottomHeight: number;
-  /** Begins a bottom-pane drag (from `useDragResize`). */
-  onResizeBottom: (e: ReactPointerEvent) => void;
+  subPaneHeight: number;
+  /** Begins a Sub pane drag (from `useDragResize`). */
+  onResizeSubPane: (e: ReactPointerEvent) => void;
   /** The comment list (or its empty state) — the only scrolling content. */
   children: ReactNode;
   /** The pinned composer; omitted on read-only surfaces. */
   composer?: ReactNode;
   /**
    * Collapsed state — owned by App and shared with the activity log, so the
-   * single "hide the bottom pane" preference toggles comments and activity alike
+   * single "hide the Sub pane" preference toggles comments and activity alike
    * (and persists across pages/sessions via App's localStorage flag).
    */
   collapsed: boolean;
   onToggleCollapsed: () => void;
 }
 
-// The Slack-style bottom comment pane shared by the item / meeting / wiki views:
+// The Slack-style Comments pane shared by the item / meeting / wiki views:
 // a fixed-height region (composer pinned at its foot) that the user can collapse
 // to a single header row to hand all the vertical space to the body above. The
 // collapsed/expanded choice is the same flag the activity log uses (App-owned).
-export function CommentPane({
+export function CommentsPane({
   count,
   resetKey,
-  bottomHeight,
-  onResizeBottom,
+  subPaneHeight,
+  onResizeSubPane,
   children,
   composer,
   collapsed,
@@ -60,7 +60,7 @@ export function CommentPane({
     <section className="flex shrink-0 flex-col border-t border-slate-200 bg-slate-50">
       {/* Draggable body ↔ comments boundary — only while expanded (a collapsed
           pane has no height to resize; the pinned composer keeps its own). */}
-      {!collapsed && <ResizeHandle axis="y" onPointerDown={onResizeBottom} />}
+      {!collapsed && <ResizeHandle axis="y" onPointerDown={onResizeSubPane} />}
 
       {/* Clickable header: chevron + label + count badge. Toggles the pane. */}
       <Tooltip label={collapsed ? "Show comments" : "Hide comments"}>
@@ -92,7 +92,7 @@ export function CommentPane({
       {/* Collapsible body. The content stays mounted and a grid row animates
           between 0fr (closed) and 1fr (open) — clipped by the overflow-hidden
           child — so the pane slides open/shut instead of snapping. The expanded
-          height is the draggable `bottomHeight`, carried on the inner flex box. */}
+          height is the draggable `subPaneHeight`, carried on the inner flex box. */}
       <div
         className={`grid transition-[grid-template-rows] duration-200 ease-out ${
           collapsed ? "grid-rows-[0fr]" : "grid-rows-[1fr]"
@@ -108,7 +108,7 @@ export function CommentPane({
           }`}
         >
           <div
-            style={{ height: bottomHeight }}
+            style={{ height: subPaneHeight }}
             className="flex min-h-0 flex-col"
           >
             <div

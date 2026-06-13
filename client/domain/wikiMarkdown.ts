@@ -29,7 +29,7 @@
 // existing frontmatter block (frontmatter key order is otherwise preserved).
 
 import { newString } from "../lib/hqid7";
-import type { Comment, WikiPage } from "./types";
+import type { CommentEntry, WikiPage } from "./types";
 
 // --- Tag-array encoding (mirrors itemMarkdown.ts) --------------------------
 
@@ -78,15 +78,15 @@ function parseTags(raw: string): string[] {
 
 // --- Comments round-trip (mirrors itemMarkdown.ts) --------------------------
 
-function commentToMarkdown(c: Comment): string {
+function commentToMarkdown(c: CommentEntry): string {
   const [first = "", ...rest] = c.body.split("\n");
   const head = `- ${c.createdAt} ${first}`;
   if (rest.length === 0) return head;
   return [head, ...rest.map((l) => `  ${l}`)].join("\n");
 }
 
-function parseComments(section: string): Comment[] {
-  const out: Comment[] = [];
+function parseComments(section: string): CommentEntry[] {
+  const out: CommentEntry[] = [];
   let current: { createdAt: string; lines: string[] } | null = null;
   const flush = () => {
     if (!current) return;
@@ -173,7 +173,7 @@ export function parseWiki(name: string, raw: string): WikiPage {
   // Split off a trailing `## Comments` section (the last such heading at column
   // 0). Everything before it is the body-plus-frontmatter.
   let body = raw;
-  let comments: Comment[] = [];
+  let comments: CommentEntry[] = [];
   const lines = raw.split("\n");
   const headerIdx = lines.lastIndexOf("## Comments");
   if (headerIdx >= 0) {

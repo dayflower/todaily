@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { boardTree, horizonOccupancy } from "./selectors";
-import type { Horizon, Item } from "./types";
+import type { Horizon, TaskItem } from "./types";
 
-function item(over: Partial<Item> & { id: string }): Item {
+function item(over: Partial<TaskItem> & { id: string }): TaskItem {
   return {
     title: over.id,
     description: "",
@@ -22,7 +22,7 @@ function item(over: Partial<Item> & { id: string }): Item {
   };
 }
 
-const ids = (h: Horizon, items: Item[]) =>
+const ids = (h: Horizon, items: TaskItem[]) =>
   boardTree(items, h).map((n) => ({
     id: n.item.id,
     children: n.children.map((c) => c.id),

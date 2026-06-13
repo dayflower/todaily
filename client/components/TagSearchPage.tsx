@@ -212,7 +212,7 @@ function Section({
   );
 }
 
-// One clickable result row (mirrors the WikiListPage / MeetingsPane rows): the
+// One clickable result row (mirrors the WikiListPage / MeetingPane rows): the
 // title links to its page, with an optional right-aligned meta hint.
 function Row({
   title,

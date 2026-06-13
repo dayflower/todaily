@@ -24,9 +24,9 @@ import {
   HORIZON_LABEL,
   HORIZON_ORDER,
   type Horizon,
-  type Item,
   type Size,
   type Status,
+  type TaskItem,
 } from "../domain/types";
 import { HORIZON_STYLE } from "../lib/visuals";
 import { HorizonRow } from "./HorizonRow";
@@ -42,12 +42,12 @@ interface Handlers {
 }
 
 interface Props extends Handlers {
-  items: Item[];
+  items: TaskItem[];
   // childId → parent item, for a subtask row's breadcrumb (only relevant when
   // the board includes subtasks; the parent may sit in another column).
-  parentById: Map<string, Item>;
+  parentById: Map<string, TaskItem>;
   subStats: Map<string, SubStat>;
-  subItems: Map<string, Item[]>;
+  subItems: Map<string, TaskItem[]>;
   // Move a row to `toHorizon`, positioned before `beforeId` (or after `afterId`
   // when it's last in the column). One minimal move.
   onMoveHorizon: (
@@ -58,7 +58,7 @@ interface Props extends Handlers {
   ) => void;
 }
 
-function buildCols(items: Item[]): Cols {
+function buildCols(items: TaskItem[]): Cols {
   const cols = {} as Cols;
   for (const h of HORIZON_ORDER) cols[h] = [];
   // Archived items never appear on the board; skip defensively.
@@ -74,9 +74,9 @@ function SortableRow({
   parentCrumb,
   handlers,
 }: {
-  item: Item;
+  item: TaskItem;
   subStats?: SubStat;
-  subItems?: Item[];
+  subItems?: TaskItem[];
   parentCrumb?: { id: string; title: string } | null;
   handlers: Handlers;
 }) {
@@ -117,10 +117,10 @@ function Column({
 }: {
   horizon: ActiveHorizon;
   ids: string[];
-  byId: Map<string, Item>;
-  parentById: Map<string, Item>;
+  byId: Map<string, TaskItem>;
+  parentById: Map<string, TaskItem>;
   subStats: Map<string, SubStat>;
-  subItems: Map<string, Item[]>;
+  subItems: Map<string, TaskItem[]>;
   handlers: Handlers;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: horizon });

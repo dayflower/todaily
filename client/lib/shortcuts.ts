@@ -44,7 +44,7 @@ export type HintRegion =
   | "board-list"
   | "board-kanban"
   | "timeline"
-  | "meetings"
+  | "meeting"
   | "comments";
 
 /** A grouped, labelled shortcut binding. */
@@ -71,7 +71,7 @@ export interface ShortcutDef {
   /**
    * Which layer this binding belongs to (PLAN-KEYBOARD): `1` = modifier-based
    * global commands (the default), `2` = cursor single-key commands. Drives the
-   * help-sheet split into "Global (⌘)" and "Item / cursor (single key)".
+   * help-sheet split into "Global (⌘)" and "Task item / cursor (single key)".
    */
   layer?: 1 | 2;
   /**
@@ -203,7 +203,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   },
   {
     id: ShortcutId.MeetingsToggle,
-    label: "Show / hide the Meetings pane",
+    label: "Show / hide the Meeting pane",
     group: "Panes",
     combo: { key: "k", mod: true, shift: true },
   },
@@ -449,7 +449,7 @@ export const SHORTCUTS: ShortcutDef[] = [
     combos: [{ key: "ArrowUp" }, { key: "ArrowDown" }],
     manual: true,
     layer: 2,
-    region: "meetings",
+    region: "meeting",
   },
   {
     id: ShortcutId.MeetingOpen,
@@ -459,7 +459,7 @@ export const SHORTCUTS: ShortcutDef[] = [
     combos: [{ key: "o" }, { key: "Enter" }],
     manual: true,
     layer: 2,
-    region: "meetings",
+    region: "meeting",
     hint: true,
   },
   {
@@ -469,7 +469,7 @@ export const SHORTCUTS: ShortcutDef[] = [
     combo: { key: "x" },
     manual: true,
     layer: 2,
-    region: "meetings",
+    region: "meeting",
     hint: true,
   },
   {
@@ -480,9 +480,9 @@ export const SHORTCUTS: ShortcutDef[] = [
     combos: [{ key: "#" }, { key: "Delete" }],
     manual: true,
     layer: 2,
-    region: "meetings",
+    region: "meeting",
   },
-  // Comments cursor (item detail / meeting / wiki comment pane).
+  // Comments cursor (item detail / meeting / wiki Comments pane).
   {
     id: ShortcutId.CommentMove,
     label: "Move cursor",

@@ -13,16 +13,16 @@
 import { newString } from "../lib/hqid7";
 import {
   HORIZON_LABEL,
-  type Item,
-  type Meeting,
+  type MeetingItem,
   STATUS_LABEL,
   type SystemLogEntry,
+  type TaskItem,
 } from "./types";
 
 // The `item.created` milestone for `item`, stamped `at`. Factored out because
 // it is minted either at creation (titled up front, e.g. from the Composer) or
 // deferred to the empty→titled rename of an inline-edited quick-add.
-function createdEntry(item: Item, at: string): SystemLogEntry {
+function createdEntry(item: TaskItem, at: string): SystemLogEntry {
   return {
     kind: "system",
     id: newString(),
@@ -61,8 +61,8 @@ function createdEntry(item: Item, at: string): SystemLogEntry {
 //   to top level` (the DetailPage / row "promote" action clears `parentId`; only
 //   the detach direction is logged — re-parenting is out of scope).
 export function curatedSystemEntries(
-  prev: Item | null,
-  next: Item | null,
+  prev: TaskItem | null,
+  next: TaskItem | null,
   at: string,
 ): SystemLogEntry[] {
   if (!prev && next) {
@@ -206,8 +206,11 @@ export function wikiDeletedEntry(name: string, at: string): SystemLogEntry {
 
 // The system entry for a meeting completion (the row's checkbox). Appended once,
 // the first time the meeting is checked (see PLAN-UNIFIED-LOG §5.2 — the store
-// guards on `Meeting.completedAt`).
-export function meetingDoneEntry(meeting: Meeting, at: string): SystemLogEntry {
+// guards on `MeetingItem.completedAt`).
+export function meetingDoneEntry(
+  meeting: MeetingItem,
+  at: string,
+): SystemLogEntry {
   return {
     kind: "system",
     id: newString(),

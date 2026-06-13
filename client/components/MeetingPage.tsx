@@ -1,9 +1,9 @@
 import { ArrowLeft, Trash2, X } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
-import type { Comment, Meeting } from "../domain/types";
+import type { CommentEntry, MeetingItem } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
-import { CommentPane } from "./CommentPane";
+import { CommentsPane } from "./CommentsPane";
 import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -13,7 +13,7 @@ import { Tooltip } from "./Tooltip";
 interface Props {
   /** The meeting being viewed, or null while loading / once it no longer exists
    *  (meetings are day-scoped — at end-of-day they leave the list for the vault). */
-  meeting: Meeting | null;
+  meeting: MeetingItem | null;
   onBack: () => void;
   /** Persist the edited notes body (App debounces the write through the store). */
   onChangeNotes: (id: string, md: string) => void;
@@ -27,12 +27,12 @@ interface Props {
   onComposerArrowUp?: () => void;
   /** Focus entered the comment composer — App leaves the comments region (ring clears). */
   onComposerFocus?: () => void;
-  /** Height (px) of the bottom comment pane, set by the draggable boundary. */
-  bottomHeight: number;
-  /** Begins a bottom-pane drag (from `useDragResize`). */
-  onResizeBottom: (e: ReactPointerEvent) => void;
+  /** Height (px) of the Comments pane, set by the draggable boundary. */
+  subPaneHeight: number;
+  /** Begins a Sub pane drag (from `useDragResize`). */
+  onResizeSubPane: (e: ReactPointerEvent) => void;
   /** Bottom-pane collapse — the shared App flag (comments + activity together). */
-  bottomCollapsed: boolean;
+  subPaneCollapsed: boolean;
   onToggleBottom: () => void;
   /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
   meetingsVisible: boolean;
@@ -77,7 +77,7 @@ function Header({
 
 // Full-page meeting notes view (Notion-style): a fixed "Meeting notes" header, a
 // borderless long-form Markdown body (the `notes` field), and a Slack-style
-// comment pane pinned at the bottom — three vertical panes, only the body
+// Comments pane pinned at the bottom — three vertical panes, only the body
 // scrolls. Opened from a Meetings-list link (`#/meeting/:id`).
 export function MeetingPage({
   meeting,
@@ -90,9 +90,9 @@ export function MeetingPage({
   commentCursorId = null,
   onComposerArrowUp,
   onComposerFocus,
-  bottomHeight,
-  onResizeBottom,
-  bottomCollapsed,
+  subPaneHeight,
+  onResizeSubPane,
+  subPaneCollapsed,
   onToggleBottom,
   meetingsVisible,
   onToggleMeetings,
@@ -173,7 +173,7 @@ export function MeetingPage({
       </div>
 
       {/* Body: the notes editor — the only scrolling pane, between the fixed
-          title above and the fixed comment pane below. */}
+          title above and the fixed Comments pane below. */}
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
         {/* Notes as the page body — a borderless, document-style editor
             (Notion-like) rather than a labelled textarea box. */}
@@ -195,15 +195,15 @@ export function MeetingPage({
         />
       </div>
 
-      {/* Bottom comment pane: a fixed-height, collapsible activity-log-style
+      {/* Bottom Comments pane: a fixed-height, collapsible activity-log-style
           region with the composer pinned at its bottom (mirrors the item
           DetailPage). */}
-      <CommentPane
+      <CommentsPane
         count={meeting.comments.length}
         resetKey={meeting.id}
-        bottomHeight={bottomHeight}
-        onResizeBottom={onResizeBottom}
-        collapsed={bottomCollapsed}
+        subPaneHeight={subPaneHeight}
+        onResizeSubPane={onResizeSubPane}
+        collapsed={subPaneCollapsed}
         onToggleCollapsed={onToggleBottom}
         composer={
           <Composer
@@ -236,13 +236,13 @@ export function MeetingPage({
             ))}
           </ul>
         )}
-      </CommentPane>
+      </CommentsPane>
     </div>
   );
 }
 
 interface CommentLineProps {
-  comment: Comment;
+  comment: CommentEntry;
   /** Hide the timestamp when this comment shares its minute with the one above. */
   showTime: boolean;
   /** The keyboard cursor is on this comment (ring + always-on delete). */

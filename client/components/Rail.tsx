@@ -48,8 +48,8 @@ interface Props {
    */
   onNewWiki: () => void;
   /**
-   * Focus mode — the shared "bottom pane collapsed" flag. When on, the comment /
-   * activity pane is hidden everywhere to maximize the main content; the toggle
+   * Focus mode — the shared "Sub pane collapsed" flag. When on, the comment /
+   * Timeline pane is hidden everywhere to maximize the main content; the toggle
    * stays in sync with the in-pane chevron headers.
    */
   focusMode: boolean;
@@ -197,8 +197,8 @@ export function Rail({
         </div>
       </div>
       <div className="flex flex-col items-center gap-1">
-        {/* Focus toggle: collapse the comment / activity pane everywhere to
-            maximize the main content (the shared `bottomCollapsed` flag). Tinted
+        {/* Focus toggle: collapse the comment / Timeline pane everywhere to
+            maximize the main content (the shared `subPaneCollapsed` flag). Tinted
             "pressed" while focus mode is on, like the view toggles above. */}
         <Tooltip
           label={withKey(

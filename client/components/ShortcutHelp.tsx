@@ -32,7 +32,7 @@ function groupBy(
 
 // The keyboard-shortcut cheat sheet (⌘? / Ctrl+? / bare ?). A centered modal
 // listing every binding from the shared registry, split into "Global (⌘)" and
-// "Item / cursor (single key)" by layer (PLAN-KEYBOARD §5.7) and grouped by
+// "Task item / cursor (single key)" by layer (PLAN-KEYBOARD §5.7) and grouped by
 // section within each, so it can never drift from the keys the app binds.
 // Dismissed by Escape (App's global back), a backdrop click, or the close
 // button. Tab is trapped within (§5.4); focus returns to the opener on close.
@@ -121,7 +121,7 @@ export function ShortcutHelp({ onClose }: Props) {
           </div>
           <div className="border-t border-slate-100 pt-5">
             <h3 className="mb-1 text-sm font-semibold text-slate-700">
-              Item / cursor{" "}
+              Task item / cursor{" "}
               <span className="font-normal text-slate-400">(single key)</span>
             </h3>
             <p className="mb-3 text-xs text-slate-400">

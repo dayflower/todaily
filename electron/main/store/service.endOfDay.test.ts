@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import type { NewItem } from "../../../client/domain/types";
+import type { NewTaskItem } from "../../../client/domain/types";
 import { readArchivedIndex } from "./archivedIndex";
 import { FileStore } from "./fileStore";
 import { TodoService } from "./service";
@@ -18,7 +18,7 @@ async function openService(): Promise<{ service: TodoService; vault: Vault }> {
   return { service, vault };
 }
 
-const newItem = (over: Partial<NewItem> = {}): NewItem => ({
+const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
   title: "New",
   description: "",
   notes: "",
@@ -187,7 +187,7 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     // The day's streams are back…
     expect(
       (await service.timeline()).some(
-        (e) => e.kind === "user" && e.body === "a note for today",
+        (e) => e.kind === "activity" && e.body === "a note for today",
       ),
     ).toBe(true);
     expect((await service.listMeetings()).map((m) => m.title)).toEqual([
@@ -214,7 +214,7 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
 
     expect(await service.undoEndOfDay()).toBe(true);
     const bodies = (await service.timeline()).flatMap((e) =>
-      e.kind === "user" ? [e.body] : [],
+      e.kind === "activity" ? [e.body] : [],
     );
     // Both the restored and the post-EOD note survive (merge-back).
     expect(bodies).toContain("before EOD");

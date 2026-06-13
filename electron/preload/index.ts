@@ -9,9 +9,9 @@
 
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
 import type {
-  Item,
-  Meeting,
-  NewItem,
+  MeetingItem,
+  NewTaskItem,
+  TaskItem,
   WikiPage,
 } from "../../client/domain/types";
 import type { TodaiilyBridge } from "../../client/store/ipcBridge";
@@ -29,8 +29,8 @@ function subscribe(channel: string, cb: () => void): () => void {
 const bridge: TodaiilyBridge = {
   list: () => ipcRenderer.invoke("todaily:list"),
   get: (id: string) => ipcRenderer.invoke("todaily:get", id),
-  create: (input: NewItem) => ipcRenderer.invoke("todaily:create", input),
-  update: (id: string, patch: Partial<Item>) =>
+  create: (input: NewTaskItem) => ipcRenderer.invoke("todaily:create", input),
+  update: (id: string, patch: Partial<TaskItem>) =>
     ipcRenderer.invoke("todaily:update", id, patch),
   remove: (id: string) => ipcRenderer.invoke("todaily:remove", id),
   reorder: (orderedIds: string[]) =>
@@ -54,7 +54,7 @@ const bridge: TodaiilyBridge = {
   getMeeting: (id: string) => ipcRenderer.invoke("todaily:meeting-get", id),
   addMeetings: (titles: string[]) =>
     ipcRenderer.invoke("todaily:meetings-add", titles),
-  updateMeeting: (id: string, patch: Partial<Meeting>) =>
+  updateMeeting: (id: string, patch: Partial<MeetingItem>) =>
     ipcRenderer.invoke("todaily:meeting-update", id, patch),
   removeMeeting: (id: string) =>
     ipcRenderer.invoke("todaily:meeting-remove", id),

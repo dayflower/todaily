@@ -72,7 +72,7 @@ interface Props {
   quickAdding?: boolean;
 }
 
-// The TODO board pane (SPEC §5.10): the upper, flex-1 region of the main column
+// The TODO board pane (SPEC §5.10): the upper, flex-1 region of the Main pane
 // — it fills the space above the activity log, which sits below it as a
 // fixed-height pane (in-flow, not floating — so its scroll container can't crop
 // the board's menus). The board-specific controls (horizon nav + horizon board,

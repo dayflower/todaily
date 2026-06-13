@@ -5,7 +5,7 @@ import type {
 import { AlignLeft, CornerDownRight, ListChecks } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { SubStat } from "../domain/selectors";
-import type { Item, Size, Status } from "../domain/types";
+import type { Size, Status, TaskItem } from "../domain/types";
 import { ageLabel, daysSince, formatDate } from "../lib/visuals";
 import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
 import { SizePill } from "./SizePill";
@@ -22,13 +22,13 @@ export interface CardDragProps {
 }
 
 interface Props {
-  item: Item;
+  item: TaskItem;
   onOpen: (id: string) => void;
   onChangeStatus: (id: string, s: Status) => void;
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
   subStats?: SubStat;
-  subItems?: Item[];
+  subItems?: TaskItem[];
   drag?: CardDragProps;
   // Parent context for a subtask card — a breadcrumb back to its project, since
   // the Kanban is flat and the parent may live on another horizon (SPEC §3.4).

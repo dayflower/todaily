@@ -15,7 +15,7 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Comment, LogEntry, UserLogEntry } from "../domain/types";
+import type { ActivityLogEntry, CommentEntry, LogEntry } from "../domain/types";
 import { formatTime } from "../lib/visuals";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -51,7 +51,7 @@ interface Props {
   /**
    * The TODO board pane (SPEC §5.10), stacked in-flow above the log. The pinned
    * composer below stays exposed in every state. The board owns its own
-   * height/scroll; ActivityLog just stacks it over the log scroll region.
+   * height/scroll; TimelinePane just stacks it over the log scroll region.
    */
   board?: ReactNode;
   /**
@@ -61,16 +61,16 @@ interface Props {
    */
   boardMaximized?: boolean;
   /**
-   * Expanded height (px) of the log region — the fixed-height bottom pane the
+   * Expanded height (px) of the log region — the fixed-height Sub pane the
    * board (or the notes document) sits above. Set by the draggable boundary.
    * Ignored when `fill` is true (the log fills the column instead).
    */
-  bottomHeight?: number;
+  subPaneHeight?: number;
   /** Begins a drag of the board↔log (or notes↔log) boundary (from `useDragResize`). */
-  onResizeBottom?: (e: ReactPointerEvent) => void;
+  onResizeSubPane?: (e: ReactPointerEvent) => void;
   /**
    * Let the log fill the remaining column height (flex-1) instead of taking the
-   * fixed `bottomHeight`. Used when the board above is collapsed to its handle —
+   * fixed `subPaneHeight`. Used when the board above is collapsed to its handle —
    * there's no board body to hand the space to, so the log takes it all.
    */
   fill?: boolean;
@@ -87,7 +87,7 @@ interface Props {
    * header bar, handing the freed space to whatever is above (the board in Todo
    * mode, the notes document in Notes mode). When `onToggleCollapsed` is given
    * the header becomes a chevron toggle; without it the header is plain (the
-   * pane never collapses). Mirrors the CommentPane collapse on the doc pages.
+   * pane never collapses). Mirrors the CommentsPane collapse on the doc pages.
    */
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
@@ -114,15 +114,15 @@ interface Props {
   onComposerFocus?: () => void;
 }
 
-// The activity-log pane (SPEC §3.7 / §5.10): a flat, chronological timeline
+// The Timeline pane (SPEC §3.7 / §5.10): a flat, chronological timeline
 // (newest at the bottom, auto-scrolled) over one unified `LogEntry[]`
 // (PLAN-UNIFIED-LOG §1) — user notes interleaved with system "milestone" lines,
 // with the composer pinned at the bottom. User entries are editable/deletable
 // bubbles; system entries are read-only and link (per `entry.link.kind`) to
 // their item / meeting. The composer's `focus()` is forwarded (App wires the
 // global quick-capture hotkey to it, SPEC §6.3).
-export const ActivityLog = forwardRef<ComposerHandle, Props>(
-  function ActivityLog(
+export const TimelinePane = forwardRef<ComposerHandle, Props>(
+  function TimelinePane(
     {
       timeline,
       onOpenItem,
@@ -137,8 +137,8 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
       onRemoveReply,
       board,
       boardMaximized,
-      bottomHeight,
-      onResizeBottom,
+      subPaneHeight,
+      onResizeSubPane,
       fill = false,
       emptyState,
       enterToSend,
@@ -185,9 +185,9 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
       <section
         className={[
           "flex min-h-0 flex-col bg-slate-50",
-          // Board mode: this section IS the main column (fills it), with the
+          // Board mode: this section IS the Main pane (fills it), with the
           // board as its flex-1 child. Notes mode (no board): a content-sized
-          // bottom pane below the notes document, with its own top border.
+          // Sub pane below the notes document, with its own top border.
           board ? "flex-1" : "shrink-0 border-t border-slate-200",
         ].join(" ")}
       >
@@ -198,16 +198,16 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
 
         {/* Draggable board↔log (or notes↔log) boundary — only when the log is a
             fixed-height pane (a filling log has no boundary to drag, a collapsed
-            one no height). Sits above the header, mirroring the CommentPane. */}
-        {fixedHeight && !collapsed && onResizeBottom && (
-          <ResizeHandle axis="y" onPointerDown={onResizeBottom} />
+            one no height). Sits above the header, mirroring the CommentsPane. */}
+        {fixedHeight && !collapsed && onResizeSubPane && (
+          <ResizeHandle axis="y" onPointerDown={onResizeSubPane} />
         )}
 
         {showHeader && (
           // Section header — shown above the log region in every mode that
           // exposes the log (Todo board + Notes), so the two stay consistent.
           // When collapsible (Todo / Notes), it's a chevron toggle that hides
-          // the timeline + composer below it (mirrors the CommentPane). Collapsed,
+          // the timeline + composer below it (mirrors the CommentsPane). Collapsed,
           // it's the only thing the log region renders — the bar to re-open it.
           <header
             className={`shrink-0 bg-slate-50 px-4 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 ${
@@ -242,7 +242,7 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
         {/* Collapsible body (timeline + composer). The content stays mounted and
             a grid row animates between 0fr (closed) and 1fr (open) — clipped by
             the overflow-hidden child — so the pane slides shut instead of
-            snapping (mirrors the CommentPane). Expanded, it's `bottomHeight` tall
+            snapping (mirrors the CommentsPane). Expanded, it's `subPaneHeight` tall
             (or fills the column when `fill`); the board above absorbs the change. */}
         <div
           className={[
@@ -266,7 +266,7 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
               // no timeline, so the composer just sizes itself (auto).
               style={
                 fixedHeight
-                  ? { height: bottomHeight }
+                  ? { height: subPaneHeight }
                   : fill
                     ? { height: "100%" }
                     : undefined
@@ -296,7 +296,7 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                             i === 0 ||
                             formatTime(entry.createdAt) !==
                               formatTime(timeline[i - 1].createdAt);
-                          if (entry.kind === "user") {
+                          if (entry.kind === "activity") {
                             return (
                               <LogBubble
                                 key={`user-${entry.id}`}
@@ -418,7 +418,7 @@ function TimeGutter({
 }
 
 interface LogBubbleProps {
-  entry: UserLogEntry;
+  entry: ActivityLogEntry;
   showTime: boolean;
   onEdit: (id: string, body: string) => void;
   onRemove: (id: string) => void;
@@ -651,7 +651,7 @@ function LogBubble({
 }
 
 interface ReplyLineProps {
-  reply: Comment;
+  reply: CommentEntry;
   /** Hide the timestamp when this reply shares its minute with the one above. */
   showTime: boolean;
   onEdit: (body: string) => void;

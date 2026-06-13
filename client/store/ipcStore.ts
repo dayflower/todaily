@@ -7,10 +7,10 @@
 // renderer-facing change (SPEC §4.4).
 
 import type {
-  Item,
   LogEntry,
-  Meeting,
-  NewItem,
+  MeetingItem,
+  NewTaskItem,
+  TaskItem,
   WikiPage,
 } from "../domain/types";
 import type { TodaiilyBridge } from "./ipcBridge";
@@ -49,16 +49,16 @@ function bridge(): TodaiilyBridge {
 }
 
 export class IpcStore implements TodoClient {
-  list(): Promise<Item[]> {
+  list(): Promise<TaskItem[]> {
     return bridge().list();
   }
-  get(id: string): Promise<Item | null> {
+  get(id: string): Promise<TaskItem | null> {
     return bridge().get(id);
   }
-  create(input: NewItem): Promise<Item> {
+  create(input: NewTaskItem): Promise<TaskItem> {
     return bridge().create(input);
   }
-  update(id: string, patch: Partial<Item>): Promise<Item> {
+  update(id: string, patch: Partial<TaskItem>): Promise<TaskItem> {
     return bridge().update(id, patch);
   }
   remove(id: string): Promise<void> {
@@ -101,16 +101,16 @@ export class IpcStore implements TodoClient {
     return bridge().undoEndOfDay();
   }
   // Meetings (right-pane Meetings list) — pass-throughs over the bridge.
-  listMeetings(): Promise<Meeting[]> {
+  listMeetings(): Promise<MeetingItem[]> {
     return bridge().listMeetings();
   }
-  getMeeting(id: string): Promise<Meeting | null> {
+  getMeeting(id: string): Promise<MeetingItem | null> {
     return bridge().getMeeting(id);
   }
-  addMeetings(titles: string[]): Promise<Meeting[]> {
+  addMeetings(titles: string[]): Promise<MeetingItem[]> {
     return bridge().addMeetings(titles);
   }
-  updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting> {
+  updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem> {
     return bridge().updateMeeting(id, patch);
   }
   removeMeeting(id: string): Promise<void> {
@@ -127,10 +127,10 @@ export class IpcStore implements TodoClient {
   archivedRefs(): Promise<ArchivedRef[]> {
     return bridge().archivedRefs();
   }
-  getArchived(id: string): Promise<Item | null> {
+  getArchived(id: string): Promise<TaskItem | null> {
     return bridge().getArchived(id);
   }
-  restore(id: string): Promise<Item> {
+  restore(id: string): Promise<TaskItem> {
     return bridge().restore(id);
   }
   // Settings (PLAN-FILE-STORAGE Phase 5.1).

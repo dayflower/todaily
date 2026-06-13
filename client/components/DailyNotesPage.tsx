@@ -5,18 +5,18 @@ import {
 } from "react";
 import type { LogEntry } from "../domain/types";
 import { isMac } from "../lib/platform";
-import { ActivityLog } from "./ActivityLog";
 import type { ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
+import { TimelinePane } from "./TimelinePane";
 
 interface Props {
   /** The day's free-form Markdown document (PLAN-DAILY-NOTES §1.1). */
   value: string;
   /** Debounced autosave of the edited body (App round-trips to the store). */
   onChange: (body: string) => void;
-  // The activity-log pane shown at the bottom (mirrors the Meeting notes page's
-  // comment pane) — same props/handlers as the Todo-mode ActivityLog.
+  // The Timeline pane shown at the bottom (mirrors the Meeting notes page's
+  // Comments pane) — same props/handlers as the Todo-mode TimelinePane.
   timeline: LogEntry[];
   onOpenItem: (id: string) => void;
   onOpenMeeting: (id: string) => void;
@@ -27,22 +27,22 @@ interface Props {
   onAddReply: (parentId: string, body: string) => void;
   onEditReply: (parentId: string, replyId: string, body: string) => void;
   onRemoveReply: (parentId: string, replyId: string) => void;
-  /** Forwarded to the embedded ActivityLog's empty state (PLAN-WORKDAY §6). */
+  /** Forwarded to the embedded TimelinePane's empty state (PLAN-WORKDAY §6). */
   emptyState?: ReactNode;
   /** Composer send/newline key assignment (settings, SPEC §5.10). */
   enterToSend?: boolean;
-  /** Height (px) of the bottom activity pane, set by the draggable boundary. */
-  bottomHeight: number;
-  /** Begins a bottom-pane drag (from `useDragResize`). */
-  onResizeBottom: (e: ReactPointerEvent) => void;
-  /** Collapse the bottom activity pane to its header bar (maximizes the notes). */
-  activityCollapsed: boolean;
+  /** Height (px) of the Timeline pane, set by the draggable boundary. */
+  subPaneHeight: number;
+  /** Begins a Sub pane drag (from `useDragResize`). */
+  onResizeSubPane: (e: ReactPointerEvent) => void;
+  /** Collapse the Timeline pane to its header bar (maximizes the notes). */
+  subPaneCollapsed: boolean;
   onToggleActivity: () => void;
   /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
   meetingsVisible: boolean;
   onToggleMeetings: () => void;
   // Keyboard timeline cursor (PLAN-KEYBOARD Phase C) — forwarded to the embedded
-  // ActivityLog so the Notes-mode log is cursor-navigable too.
+  // TimelinePane so the Notes-mode log is cursor-navigable too.
   logCursorId?: string | null;
   editingLogId?: string | null;
   onEditingLogDone?: () => void;
@@ -62,7 +62,7 @@ function todayLabel(): string {
 
 // Full-page daily-notes view (Notion-style), modeled on MeetingPage: a fixed
 // "Daily notes" header, today's date as the page title, a borderless long-form
-// Markdown body, and — like MeetingPage's comment pane — the activity log +
+// Markdown body, and — like MeetingPage's Comments pane — the activity log +
 // composer pinned at the bottom. Shown in place of the bare activity log while
 // Notes mode is selected on the Rail (the Rail toggle is the switcher, so no
 // Back button). The composer ref is forwarded so the global quick-capture hotkey
@@ -84,9 +84,9 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       onRemoveReply,
       emptyState,
       enterToSend,
-      bottomHeight,
-      onResizeBottom,
-      activityCollapsed,
+      subPaneHeight,
+      onResizeSubPane,
+      subPaneCollapsed,
       onToggleActivity,
       meetingsVisible,
       onToggleMeetings,
@@ -122,7 +122,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
         </h1>
 
         {/* Body: the notes editor — the scrolling pane between the fixed title
-            above and the fixed activity-log pane below. A borderless,
+            above and the fixed Timeline pane below. A borderless,
             document-style editor (Notion-like) rather than a labelled box. */}
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
           <MarkdownEditor
@@ -141,13 +141,13 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
           />
         </div>
 
-        {/* Bottom activity-log pane: a fixed-height region reusing the Todo-mode
-            ActivityLog (timeline + pinned composer, which renders its own
+        {/* Bottom Timeline pane: a fixed-height region reusing the Todo-mode
+            TimelinePane (timeline + pinned composer, which renders its own
             "Activity" header, top border, draggable boundary, and collapse
-            animation), mirroring MeetingPage's comment pane. The composer ref is
+            animation), mirroring MeetingPage's Comments pane. The composer ref is
             forwarded to it. Collapsing it (via the "Activity" header chevron)
             slides the pane shut, maximizing the notes above. */}
-        <ActivityLog
+        <TimelinePane
           ref={composerRef}
           timeline={timeline}
           onOpenItem={onOpenItem}
@@ -161,10 +161,10 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
           onRemoveReply={onRemoveReply}
           emptyState={emptyState}
           enterToSend={enterToSend}
-          collapsed={activityCollapsed}
+          collapsed={subPaneCollapsed}
           onToggleCollapsed={onToggleActivity}
-          bottomHeight={bottomHeight}
-          onResizeBottom={onResizeBottom}
+          subPaneHeight={subPaneHeight}
+          onResizeSubPane={onResizeSubPane}
           cursorId={logCursorId}
           editingLogId={editingLogId}
           onEditingLogDone={onEditingLogDone}

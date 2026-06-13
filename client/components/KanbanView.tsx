@@ -20,11 +20,11 @@ import { CSS } from "@dnd-kit/utilities";
 import { useEffect, useState } from "react";
 import type { SubStat } from "../domain/selectors";
 import {
-  type Item,
   type Size,
   STATUS_LABEL,
   STATUS_ORDER,
   type Status,
+  type TaskItem,
 } from "../domain/types";
 import { STATUS_STYLE } from "../lib/visuals";
 import { ItemCard } from "./ItemCard";
@@ -39,12 +39,12 @@ interface Handlers {
 }
 
 interface Props extends Handlers {
-  items: Item[];
+  items: TaskItem[];
   // childId → parent item, for a subtask card's breadcrumb (the parent may live
   // on another horizon, so it isn't in this board's item set).
-  parentById: Map<string, Item>;
+  parentById: Map<string, TaskItem>;
   subStats: Map<string, SubStat>;
-  subItems: Map<string, Item[]>;
+  subItems: Map<string, TaskItem[]>;
   // Move a card to `toStatus`, positioned before `beforeId` (or after
   // `afterId` when it's last in the column). One minimal move.
   onMoveCard: (
@@ -59,7 +59,7 @@ interface Props extends Handlers {
   onCursorTo?: (id: string) => void;
 }
 
-function buildCols(items: Item[]): Cols {
+function buildCols(items: TaskItem[]): Cols {
   const cols = {} as Cols;
   for (const s of STATUS_ORDER) cols[s] = [];
   for (const it of items) cols[it.status].push(it.id);
@@ -75,9 +75,9 @@ function SortableCard({
   isCursor,
   onCursorTo,
 }: {
-  item: Item;
+  item: TaskItem;
   subStats?: SubStat;
-  subItems?: Item[];
+  subItems?: TaskItem[];
   parentCrumb?: { id: string; title: string } | null;
   handlers: Handlers;
   isCursor?: boolean;
@@ -124,10 +124,10 @@ function Column({
 }: {
   status: Status;
   ids: string[];
-  byId: Map<string, Item>;
-  parentById: Map<string, Item>;
+  byId: Map<string, TaskItem>;
+  parentById: Map<string, TaskItem>;
   subStats: Map<string, SubStat>;
-  subItems: Map<string, Item[]>;
+  subItems: Map<string, TaskItem[]>;
   handlers: Handlers;
   cursorId?: string | null;
   onCursorTo?: (id: string) => void;

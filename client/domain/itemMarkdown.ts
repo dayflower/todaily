@@ -1,4 +1,4 @@
-// Item ↔ Markdown (PLAN-FILE-STORAGE Phase 2).
+// TaskItem ↔ Markdown (PLAN-FILE-STORAGE Phase 2).
 //
 // A pure-TS serializer/parser for the per-item Markdown files that back the
 // file-tree store (todo/YYYY/MM/<created> <title>.md). No Node / DOM imports, so
@@ -14,7 +14,7 @@
 // / `archivedAt` are kept as their stored ISO strings verbatim (no reformatting).
 
 import { newString } from "../lib/hqid7";
-import type { Comment, Horizon, Item, Size, Status } from "./types";
+import type { CommentEntry, Horizon, Size, Status, TaskItem } from "./types";
 
 // --- Frontmatter scalar encoding -------------------------------------------
 
@@ -100,19 +100,19 @@ function parseTags(raw: string): string[] {
 // --- Comments round-trip ----------------------------------------------------
 //
 // `- <ISO createdAt> <body>` with multi-line bodies indented two spaces under
-// the bullet (same continuation rule as export/dailyLog.ts). Comment `id` is
+// the bullet (same continuation rule as export/dailyLog.ts). CommentEntry `id` is
 // intentionally not serialized — `parseItem` mints fresh ids (documented
 // lossiness). A new comment is a line starting with `- ` at column 0; any other
 // (indented or blank) line is a continuation of the current comment's body.
-function commentToMarkdown(c: Comment): string {
+function commentToMarkdown(c: CommentEntry): string {
   const [first = "", ...rest] = c.body.split("\n");
   const head = `- ${c.createdAt} ${first}`;
   if (rest.length === 0) return head;
   return [head, ...rest.map((l) => `  ${l}`)].join("\n");
 }
 
-function parseComments(section: string): Comment[] {
-  const out: Comment[] = [];
+function parseComments(section: string): CommentEntry[] {
+  const out: CommentEntry[] = [];
   let current: { createdAt: string; lines: string[] } | null = null;
   const flush = () => {
     if (!current) return;
@@ -148,7 +148,7 @@ function trimSection(text: string): string {
 
 // --- Public API -------------------------------------------------------------
 
-export function serializeItem(item: Item): string {
+export function serializeItem(item: TaskItem): string {
   const frontmatter = [
     "---",
     `id: ${item.id}`,
@@ -186,7 +186,7 @@ export function serializeItem(item: Item): string {
   ].join("\n");
 }
 
-export function parseItem(md: string): Item {
+export function parseItem(md: string): TaskItem {
   // Split off the frontmatter block (between the first two `---` fences).
   const fmMatch = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(md);
   if (!fmMatch) throw new Error("parseItem: missing frontmatter");

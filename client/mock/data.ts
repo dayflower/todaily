@@ -1,14 +1,14 @@
-import type { Item } from "../domain/types";
+import type { TaskItem } from "../domain/types";
 
 // Seed rows may omit notes/comments/archivedAt/waitingSince/createdAt; defaults
 // filled below.
 type Seed = Omit<
-  Item,
+  TaskItem,
   "notes" | "comments" | "archivedAt" | "waitingSince" | "createdAt"
 > &
   Partial<
     Pick<
-      Item,
+      TaskItem,
       "notes" | "comments" | "archivedAt" | "waitingSince" | "createdAt"
     >
   >;
@@ -204,7 +204,7 @@ const raw: Seed[] = [
   },
 ];
 
-export const seedItems: Item[] = raw.map((r) => ({
+export const seedItems: TaskItem[] = raw.map((r) => ({
   notes: "",
   comments: [],
   archivedAt: null,

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import type { Item } from "../../../client/domain/types";
+import type { TaskItem } from "../../../client/domain/types";
 import { FileStore, type PersistedBlob } from "./fileStore";
 
 async function tmpFile(): Promise<string> {
@@ -10,7 +10,7 @@ async function tmpFile(): Promise<string> {
   return join(dir, "data.json");
 }
 
-const item = (over: Partial<Item> = {}): Item => ({
+const item = (over: Partial<TaskItem> = {}): TaskItem => ({
   id: "a",
   title: "T",
   description: "",
@@ -29,7 +29,7 @@ const item = (over: Partial<Item> = {}): Item => ({
   ...over,
 });
 
-const blob = (items: Item[]): PersistedBlob => ({
+const blob = (items: TaskItem[]): PersistedBlob => ({
   items,
   logs: [],
   meetings: [],
@@ -122,7 +122,7 @@ describe("FileStore", () => {
       items: [],
       logs: [
         {
-          kind: "user",
+          kind: "activity",
           id: "l1",
           body: "a note",
           createdAt: "2026-06-06T12:00:00Z",
@@ -148,7 +148,7 @@ describe("FileStore", () => {
     const reloaded = await new FileStore(path).load();
     expect(reloaded.logs).toHaveLength(2);
     const [user, system] = reloaded.logs;
-    expect(user.kind === "user" && user.body).toBe("a note");
+    expect(user.kind === "activity" && user.body).toBe("a note");
     expect(system.kind === "system" && system.message).toBe("Created 'X'");
   });
 

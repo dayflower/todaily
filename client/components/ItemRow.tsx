@@ -23,9 +23,9 @@ import {
   HORIZON_LABEL,
   HORIZON_ORDER,
   type Horizon,
-  type Item,
   type Size,
   type Status,
+  type TaskItem,
 } from "../domain/types";
 import { ageLabel, daysSince, formatDate } from "../lib/visuals";
 import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
@@ -46,7 +46,7 @@ export interface DragProps {
 }
 
 interface Props {
-  item: Item;
+  item: TaskItem;
   isChild: boolean;
   expandable: boolean;
   expanded: boolean;
@@ -67,7 +67,7 @@ interface Props {
   // overflow menu only for an item that has a parent (SPEC §3.4).
   onPromote?: (id: string) => void;
   subStats?: SubStat;
-  subItems?: Item[];
+  subItems?: TaskItem[];
   drag?: DragProps;
   // Show the item's own horizon as an inline pill — set on a nested child whose
   // horizon differs from its parent's, so a Today subtask stands out under a

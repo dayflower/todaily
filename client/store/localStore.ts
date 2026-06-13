@@ -10,13 +10,13 @@ import type {
   AppSettings,
   ArchivedRef,
   ExportSummary,
-  Item,
   LogEntry,
-  Meeting,
-  NewItem,
+  MeetingItem,
+  NewTaskItem,
   SessionState,
   TagCount,
   TagSearchResult,
+  TaskItem,
   TodoClient,
   WikiPage,
   WikiRef,
@@ -26,16 +26,16 @@ const SPEC_OUT =
   "LocalStore is spec'd out (SPEC §6.4) — the localStorage demo is not built yet.";
 
 export class LocalStore implements TodoClient {
-  list(): Promise<Item[]> {
+  list(): Promise<TaskItem[]> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  get(_id: string): Promise<Item | null> {
+  get(_id: string): Promise<TaskItem | null> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  create(_input: NewItem): Promise<Item> {
+  create(_input: NewTaskItem): Promise<TaskItem> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  update(_id: string, _patch: Partial<Item>): Promise<Item> {
+  update(_id: string, _patch: Partial<TaskItem>): Promise<TaskItem> {
     return Promise.reject(new Error(SPEC_OUT));
   }
   remove(_id: string): Promise<void> {
@@ -48,10 +48,10 @@ export class LocalStore implements TodoClient {
   archivedRefs(): Promise<ArchivedRef[]> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  getArchived(_id: string): Promise<Item | null> {
+  getArchived(_id: string): Promise<TaskItem | null> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  restore(_id: string): Promise<Item> {
+  restore(_id: string): Promise<TaskItem> {
     return Promise.reject(new Error(SPEC_OUT));
   }
   getSettings(): Promise<AppSettings> {
@@ -112,16 +112,19 @@ export class LocalStore implements TodoClient {
     return Promise.reject(new Error(SPEC_OUT));
   }
   // Meetings (right-pane Meetings list) — spec'd out with the rest of the demo.
-  listMeetings(): Promise<Meeting[]> {
+  listMeetings(): Promise<MeetingItem[]> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  getMeeting(_id: string): Promise<Meeting | null> {
+  getMeeting(_id: string): Promise<MeetingItem | null> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  addMeetings(_titles: string[]): Promise<Meeting[]> {
+  addMeetings(_titles: string[]): Promise<MeetingItem[]> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  updateMeeting(_id: string, _patch: Partial<Meeting>): Promise<Meeting> {
+  updateMeeting(
+    _id: string,
+    _patch: Partial<MeetingItem>,
+  ): Promise<MeetingItem> {
     return Promise.reject(new Error(SPEC_OUT));
   }
   removeMeeting(_id: string): Promise<void> {

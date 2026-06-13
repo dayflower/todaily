@@ -1,4 +1,4 @@
-// Meeting → Markdown (right-pane Meetings list, end-of-day mirror).
+// MeetingItem → Markdown (right-pane Meetings list, end-of-day mirror).
 //
 // A pure-TS serializer for the per-meeting Markdown files the end-of-day pipeline
 // writes under `meeting/YYYYMM/<created> <title>.md`. Mirrors itemMarkdown.ts in
@@ -7,7 +7,7 @@
 // day-scoped list (cleared at EOD), so there is no `parseMeeting`. `id` is the
 // canonical identity; the filename is a human convenience (vault.ts).
 
-import type { Comment, Meeting } from "./types";
+import type { CommentEntry, MeetingItem } from "./types";
 
 // True when a meeting carries durable content worth recording — a non-blank
 // `notes` body or at least one comment (`tags` / `done` alone don't count). The
@@ -15,7 +15,7 @@ import type { Comment, Meeting } from "./types";
 // title isn't worth a file), and the Meetings list uses it to flag rows that
 // have notes/comments.
 export function meetingHasContent(
-  meeting: Pick<Meeting, "notes" | "comments">,
+  meeting: Pick<MeetingItem, "notes" | "comments">,
 ): boolean {
   return meeting.notes.trim() !== "" || meeting.comments.length > 0;
 }
@@ -48,14 +48,14 @@ function emitTags(tags: string[]): string {
 
 // `- <ISO createdAt> <body>`, multi-line bodies indented two spaces under the
 // bullet (same continuation rule as itemMarkdown.ts / dailyLog.ts).
-function commentToMarkdown(c: Comment): string {
+function commentToMarkdown(c: CommentEntry): string {
   const [first = "", ...rest] = c.body.split("\n");
   const head = `- ${c.createdAt} ${first}`;
   if (rest.length === 0) return head;
   return [head, ...rest.map((l) => `  ${l}`)].join("\n");
 }
 
-export function serializeMeeting(meeting: Meeting): string {
+export function serializeMeeting(meeting: MeetingItem): string {
   const frontmatter = [
     "---",
     `id: ${meeting.id}`,

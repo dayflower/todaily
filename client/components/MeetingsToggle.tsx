@@ -2,18 +2,18 @@ import { PanelRight } from "lucide-react";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
-  /** Whether the Meetings pane is currently shown. */
+  /** Whether the Meeting pane is currently shown. */
   visible: boolean;
   onToggle: () => void;
   className?: string;
 }
 
-// Show/hide toggle for the right-hand Meetings pane, sized to sit at the right
+// Show/hide toggle for the right-hand Meeting pane, sized to sit at the right
 // end of a light in-pane header (the off-mac placement — on macOS the same
 // control lives in the unified titlebar). Tinted when the pane is visible.
 export function MeetingsToggle({ visible, onToggle, className = "" }: Props) {
   return (
-    <Tooltip label={visible ? "Hide Meetings pane" : "Show Meetings pane"}>
+    <Tooltip label={visible ? "Hide Meeting pane" : "Show Meeting pane"}>
       <button
         type="button"
         onClick={onToggle}

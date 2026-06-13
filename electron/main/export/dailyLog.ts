@@ -32,10 +32,10 @@
 import { buildTimeline } from "../../../client/domain/timeline";
 import { entryToMarkdown } from "../../../client/domain/timelineMarkdown";
 import type {
-  Item,
   LogEntry,
   LogType,
-  Meeting,
+  MeetingItem,
+  TaskItem,
 } from "../../../client/domain/types";
 import { atomicWrite } from "../store/atomicWrite";
 
@@ -63,8 +63,8 @@ function aliasText(title: string): string {
 function itemRows(
   logs: LogEntry[],
   type: LogType,
-  items: Item[],
-  linkTarget: (item: Item) => string,
+  items: TaskItem[],
+  linkTarget: (item: TaskItem) => string,
 ): string[] {
   const byId = new Map(items.map((it) => [it.id, it] as const));
   return logs
@@ -100,12 +100,12 @@ function pushSection(body: string[], heading: string, rows: string[]): void {
 // `YYYY-MM-DD` day key.
 export async function exportDailyLog(
   logs: LogEntry[],
-  items: Item[],
-  meetings: Meeting[],
+  items: TaskItem[],
+  meetings: MeetingItem[],
   notes: string,
   filePath: string,
-  linkTarget: (item: Item) => string,
-  meetingLinkTarget: (meeting: Meeting) => string,
+  linkTarget: (item: TaskItem) => string,
+  meetingLinkTarget: (meeting: MeetingItem) => string,
   day: Date = new Date(),
 ): Promise<number> {
   const dayKey = localDayKey(day);

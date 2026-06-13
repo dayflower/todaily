@@ -12,7 +12,7 @@
 // the ISO timestamps stored *inside* the file keep their original offset.
 
 import { join, relative, sep } from "node:path";
-import type { Item, Meeting } from "../../../client/domain/types";
+import type { MeetingItem, TaskItem } from "../../../client/domain/types";
 
 function pad(n: number): string {
   return `${n}`.padStart(2, "0");
@@ -58,7 +58,7 @@ export class Vault {
   constructor(readonly root: string) {}
 
   // The month folder a per-item file lives in (creation month, local time).
-  itemMonthDir(item: Item): string {
+  itemMonthDir(item: TaskItem): string {
     const { year, month } = localParts(item.createdAt);
     return join(this.root, "todo", `${year}${month}`);
   }
@@ -67,13 +67,13 @@ export class Vault {
   // (no directory, no `.md` extension). Obsidian resolves `[[stem]]` by filename
   // across the whole vault, so the daily log can link an item without computing
   // a relative path back to its (creation-month-pinned) folder.
-  itemLinkTarget(item: Item): string {
+  itemLinkTarget(item: TaskItem): string {
     const { stamp } = localParts(item.createdAt);
     return `${stamp} ${slug(item.title)}`;
   }
 
   // <root>/todo/YYYYMM/<YYYYMMDD> <slug>.md (creation local day).
-  itemPath(item: Item): string {
+  itemPath(item: TaskItem): string {
     return join(this.itemMonthDir(item), `${this.itemLinkTarget(item)}.md`);
   }
 
@@ -83,20 +83,20 @@ export class Vault {
 
   // The month folder a per-meeting file lives in (creation month, local time) —
   // mirrors `itemMonthDir`, under `meeting/` instead of `todo/`.
-  meetingMonthDir(meeting: Meeting): string {
+  meetingMonthDir(meeting: MeetingItem): string {
     const { year, month } = localParts(meeting.createdAt);
     return join(this.root, "meeting", `${year}${month}`);
   }
 
   // The Obsidian wikilink target (filename stem, no dir / `.md`) for a meeting's
   // file — lets the daily log link a meeting without a relative path.
-  meetingLinkTarget(meeting: Meeting): string {
+  meetingLinkTarget(meeting: MeetingItem): string {
     const { stamp } = localParts(meeting.createdAt);
     return `${stamp} ${slug(meeting.title)}`;
   }
 
   // <root>/meeting/YYYYMM/<YYYYMMDD> <slug>.md (creation local day).
-  meetingPath(meeting: Meeting): string {
+  meetingPath(meeting: MeetingItem): string {
     return join(
       this.meetingMonthDir(meeting),
       `${this.meetingLinkTarget(meeting)}.md`,

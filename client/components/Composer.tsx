@@ -98,7 +98,7 @@ function caretAtFirstLine(root: HTMLElement): boolean {
   return caretTop - root.getBoundingClientRect().top < lineHeight * 0.75;
 }
 
-// The Slack-style composer pinned at the bottom of the activity-log pane (SPEC
+// The Slack-style composer pinned at the bottom of the Timeline pane (SPEC
 // §5.10). The base send/newline assignment comes from settings (`enterToSend`):
 // Enter sends + Shift+Enter newline by default, or the inverse. When Enter sends,
 // an ephemeral per-draft toggle flips to "Enter inserts a newline" (Shift+Enter

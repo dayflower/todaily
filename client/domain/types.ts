@@ -16,25 +16,25 @@ export type ActiveHorizon = Exclude<Horizon, "archived">;
 export type Size = "XS" | "S" | "M" | "L" | "XL" | "XXL" | null;
 export type View = "list" | "kanban" | "horizon";
 
-// The main column view, picked by the Rail's toggle group (PLAN-DAILY-NOTES
+// The Main pane view, picked by the Rail's toggle group (PLAN-DAILY-NOTES
 // Phase 4 + the Wiki index): `todo` shows the TODO board over the activity log,
 // `notes` the day-scoped daily-notes document, `wiki` the standalone Wiki index
 // (SPEC §6.7), `tags` the cross-cutting tag index (SPEC §6.8). Renderer-only
 // state — not persisted.
 export type MainMode = "todo" | "notes" | "wiki" | "tags";
 
-export interface Comment {
+export interface CommentEntry {
   id: string;
   body: string; // Markdown
   createdAt: string; // ISO
 }
 
-export interface Item {
+export interface TaskItem {
   id: string;
   title: string;
   description: string; // Markdown (Lexical-edited) — supplementary info shown under the title
   notes: string; // Markdown (Lexical-edited) — the item's long-form body
-  comments: Comment[];
+  comments: CommentEntry[];
   status: Status;
   horizon: Horizon;
   archivedAt: string | null; // ISO, set when horizon === "archived"
@@ -67,21 +67,21 @@ export interface WikiPage {
   name: string; // the page name (wikilink target); == the file's slug on disk
   body: string; // the file's Markdown content (Lexical-edited)
   tags: string[]; // free-form labels, same shape as an item/meeting's `tags` (§3.6)
-  comments: Comment[]; // threaded comments, same shape as item/meeting comments
+  comments: CommentEntry[]; // threaded comments, same shape as item/meeting comments
 }
 
 // A new item before the store assigns the server-owned fields. The store mints
 // `id` (via hqid7's newString) and stamps `createdAt`/`updatedAt` (SPEC §4.1).
-export type NewItem = Omit<Item, "id" | "createdAt" | "updatedAt">;
+export type NewTaskItem = Omit<TaskItem, "id" | "createdAt" | "updatedAt">;
 
 // A meeting in the day-scoped right-pane list. Each line of the registration
-// popover (markers like `- ` / `- [ ] ` stripped) becomes one Meeting; the title
+// popover (markers like `- ` / `- [ ] ` stripped) becomes one MeetingItem; the title
 // links to its notes page (long-form `notes` Markdown + threaded `comments`,
 // mirroring an item's note surface). Day-scoped — the end-of-day pipeline mirrors
 // each meeting to a `meeting/YYYYMM/<created> <title>.md` vault file and then
 // clears the day's list (like `logs`). `comments` reuses the item
-// Comment shape; the store mints `id` and stamps `createdAt` / `updatedAt`.
-export interface Meeting {
+// CommentEntry shape; the store mints `id` and stamps `createdAt` / `updatedAt`.
+export interface MeetingItem {
   id: string;
   title: string;
   // Manual completion flag toggled by the row's leading checkbox — a human marks
@@ -94,19 +94,22 @@ export interface Meeting {
   completedAt: string | null;
   notes: string; // Markdown notes body (Lexical-edited)
   tags: string[]; // free-form labels, same shape as an item's `tags` (§3.6)
-  comments: Comment[];
+  comments: CommentEntry[];
   createdAt: string; // ISO
   updatedAt: string; // ISO
 }
 
-// A new meeting before the store assigns the owned fields (mirrors `NewItem`).
-export type NewMeeting = Omit<Meeting, "id" | "createdAt" | "updatedAt">;
+// A new meeting before the store assigns the owned fields (mirrors `NewTaskItem`).
+export type NewMeetingItem = Omit<
+  MeetingItem,
+  "id" | "createdAt" | "updatedAt"
+>;
 
-// The unified activity log (PLAN-UNIFIED-LOG §1). One append-only array `logs[]`
-// holds both **user** lines (typed, editable) and **system** lines (generated,
-// immutable). They live and sort the same way; only presentation and editability
-// differ. Day-scoped — the end-of-day export removes the day's entries from the
-// blob (SPEC §5.10).
+// The unified Timeline pane log (PLAN-UNIFIED-LOG §1). One append-only array
+// `logs[]` holds both **Activity log** entries (typed, editable) and **System
+// log** entries (generated, immutable). They live and sort the same way; only
+// presentation and editability differ. Day-scoped — the end-of-day export
+// removes the day's entries from the blob (SPEC §5.10).
 
 // A click target for a system line — feature-agnostic (resolved by `kind`).
 export interface LogLink {
@@ -132,10 +135,11 @@ export type LogType =
   | "wiki.created"
   | "wiki.deleted";
 
-// A user-authored note (SPEC §3.7) — a free, global, editable line. Distinct
-// from a per-item `Comment` (scoped to one item).
-export interface UserLogEntry {
-  kind: "user";
+// An Activity log entry (SPEC §3.7) — a human-authored, free, global, editable
+// line in the Timeline pane. Distinct from a per-item `CommentEntry` (scoped to
+// one item).
+export interface ActivityLogEntry {
+  kind: "activity";
   id: string; // hqid7 newString()
   createdAt: string; // ISO 8601
   body: string; // Markdown (Lexical-edited)
@@ -143,11 +147,11 @@ export interface UserLogEntry {
   // Reserved for a later logical-delete switch (SPEC §8). The first cut deletes
   // physically (drop from logs[]), so this stays null in practice for now.
   deletedAt: string | null;
-  // One-level thread of sub-comments hung off this note (Slack-style replies).
-  // Only user notes carry replies; system lines never do. Reuses the shared
-  // `Comment` shape (id + body + createdAt). A blob written before this field
+  // One-level thread of sub-comments hung off this entry (Slack-style replies).
+  // Only Activity log entries carry replies; System log entries never do. Reuses the shared
+  // `CommentEntry` shape (id + body + createdAt). A blob written before this field
   // reads back without it — readers default a missing value to `[]`.
-  replies: Comment[];
+  replies: CommentEntry[];
 }
 
 // A generated, immutable milestone line (item create/done/archive/delete, meeting
@@ -164,7 +168,7 @@ export interface SystemLogEntry {
   subjectTitle: string | null; // subject's title at event time (deleted-subject fallback)
 }
 
-export type LogEntry = UserLogEntry | SystemLogEntry;
+export type LogEntry = ActivityLogEntry | SystemLogEntry;
 
 export const STATUS_ORDER: Status[] = [
   "inbox",

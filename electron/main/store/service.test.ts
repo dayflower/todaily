@@ -2,7 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import type { NewItem } from "../../../client/domain/types";
+import type { NewTaskItem } from "../../../client/domain/types";
 import { FileStore } from "./fileStore";
 import { TodoService } from "./service";
 
@@ -13,7 +13,7 @@ async function openService(): Promise<{ service: TodoService; path: string }> {
   return { service, path };
 }
 
-const newItem = (over: Partial<NewItem> = {}): NewItem => ({
+const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
   title: "New",
   description: "",
   notes: "",
@@ -142,26 +142,27 @@ describe("TodoService", () => {
   test("appendLog / editLog / removeLog CRUD a note and persists it", async () => {
     const { service, path } = await openService();
     const entry = await service.appendLog("hello");
-    expect(entry.kind === "user" && entry.editedAt).toBeNull();
+    expect(entry.kind === "activity" && entry.editedAt).toBeNull();
     await service.editLog(entry.id, "hello again");
     await service.flush();
 
     // The note survives a restart.
     const reopened = await TodoService.open(new FileStore(path, 1));
     let tl = await reopened.timeline();
-    const note = tl.find((e) => e.kind === "user");
-    expect(note?.kind === "user" && note.body).toBe("hello again");
+    const note = tl.find((e) => e.kind === "activity");
+    expect(note?.kind === "activity" && note.body).toBe("hello again");
 
     await reopened.removeLog(entry.id);
     tl = await reopened.timeline();
-    expect(tl.some((e) => e.kind === "user")).toBe(false);
+    expect(tl.some((e) => e.kind === "activity")).toBe(false);
   });
 
   test("note replies CRUD and persist across a restart", async () => {
     const { service, path } = await openService();
     const note = await service.appendLog("parent");
     const withReply = await service.appendLogReply(note.id, "a reply");
-    const replyId = withReply.kind === "user" ? withReply.replies[0].id : "";
+    const replyId =
+      withReply.kind === "activity" ? withReply.replies[0].id : "";
     expect(replyId).toBeTruthy();
     await service.editLogReply(note.id, replyId, "edited reply");
     await service.flush();
@@ -169,13 +170,13 @@ describe("TodoService", () => {
     // The reply survives a restart.
     const reopened = await TodoService.open(new FileStore(path, 1));
     let parent = (await reopened.timeline()).find((e) => e.id === note.id);
-    expect(parent?.kind === "user" && parent.replies[0].body).toBe(
+    expect(parent?.kind === "activity" && parent.replies[0].body).toBe(
       "edited reply",
     );
 
     await reopened.removeLogReply(note.id, replyId);
     parent = (await reopened.timeline()).find((e) => e.id === note.id);
-    expect(parent?.kind === "user" && parent.replies).toHaveLength(0);
+    expect(parent?.kind === "activity" && parent.replies).toHaveLength(0);
   });
 
   test("reply mutations reject a system / unknown parent", async () => {
@@ -208,7 +209,7 @@ describe("TodoService", () => {
 
     const tl = await service.timeline();
     expect(tl.map((e) => e.kind)).toContain("system");
-    expect(tl.map((e) => e.kind)).toContain("user");
+    expect(tl.map((e) => e.kind)).toContain("activity");
     const ats = tl.map((e) => e.createdAt);
     expect([...ats].sort()).toEqual(ats);
   });

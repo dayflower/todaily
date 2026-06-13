@@ -12,7 +12,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { BoardNode, SubStat } from "../domain/selectors";
-import type { Horizon, Item, Size, Status } from "../domain/types";
+import type { Horizon, Size, Status, TaskItem } from "../domain/types";
 import { detailFirstLine } from "../lib/visuals";
 import { ItemRow } from "./ItemRow";
 
@@ -34,7 +34,7 @@ interface Props extends RowHandlers {
   nodes: BoardNode[];
   expanded: Set<string>;
   subStats: Map<string, SubStat>;
-  subItems: Map<string, Item[]>;
+  subItems: Map<string, TaskItem[]>;
   onToggleExpand: (id: string) => void;
   onReorder: (dragId: string, targetId: string) => void;
   // ID of a freshly created item that should start in editing mode.
@@ -64,12 +64,12 @@ function SortableRow({
   onCursorTo,
   menuSignal,
 }: {
-  item: Item;
+  item: TaskItem;
   expandable: boolean;
   expanded: boolean;
   onToggleExpand: () => void;
   subStats?: SubStat;
-  subItems?: Item[];
+  subItems?: TaskItem[];
   handlers: RowHandlers;
   initialEditing?: boolean;
   onInitialEditDone?: () => void;

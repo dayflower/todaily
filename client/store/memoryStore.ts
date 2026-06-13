@@ -15,10 +15,10 @@ import {
 import { bodyHasTag, bodyTags } from "../domain/parseMessage";
 import { buildTimeline } from "../domain/timeline";
 import type {
-  Item,
+  ActivityLogEntry,
   LogEntry,
-  Meeting,
-  UserLogEntry,
+  MeetingItem,
+  TaskItem,
   WikiPage,
 } from "../domain/types";
 import { newString } from "../lib/hqid7";
@@ -27,7 +27,7 @@ import type {
   AppSettings,
   ArchivedRef,
   ExportSummary,
-  NewItem,
+  NewTaskItem,
   SessionState,
   TagCount,
   TagSearchResult,
@@ -55,12 +55,12 @@ function localDayKey(d: Date): string {
 }
 
 export class MemoryStore implements TodoClient {
-  private items: Item[];
+  private items: TaskItem[];
   // The unified, day-scoped activity log: one append-ordered array of `user`
   // notes + `system` milestone lines, mirroring TodoService.
   private logs: LogEntry[] = [];
   // The day-scoped Meetings list (right-pane), mirroring TodoService.
-  private meetings: Meeting[] = [];
+  private meetings: MeetingItem[] = [];
   // The day's free-form Markdown document, mirroring TodoService.
   private notes = "";
   // Working-day session (PLAN-WORKDAY), mirroring TodoService: when the current
@@ -70,7 +70,7 @@ export class MemoryStore implements TodoClient {
   // Undo-end-of-day snapshot (session-only), mirroring TodoService.
   private undoSnapshot: {
     logs: LogEntry[];
-    meetings: Meeting[];
+    meetings: MeetingItem[];
     notes: string;
   } | null = null;
   // Standalone Wiki pages, keyed by name (SPEC §6.7). In-memory only — no vault,
@@ -80,7 +80,7 @@ export class MemoryStore implements TodoClient {
   // is none, so track it here to back `listWiki`'s `updatedAt`).
   private wikiUpdatedAt = new Map<string, string>();
 
-  constructor(seed: Item[] = seedItems) {
+  constructor(seed: TaskItem[] = seedItems) {
     this.items = clone(seed);
   }
 
@@ -90,19 +90,19 @@ export class MemoryStore implements TodoClient {
     if (this.sessionStartedAt === null) this.sessionStartedAt = at;
   }
 
-  async list(): Promise<Item[]> {
+  async list(): Promise<TaskItem[]> {
     return clone(this.items);
   }
 
-  async get(id: string): Promise<Item | null> {
+  async get(id: string): Promise<TaskItem | null> {
     const it = this.items.find((x) => x.id === id);
     return it ? clone(it) : null;
   }
 
-  async create(input: NewItem): Promise<Item> {
+  async create(input: NewTaskItem): Promise<TaskItem> {
     const at = now();
     this.ensureSession(at);
-    const item: Item = {
+    const item: TaskItem = {
       ...clone(input),
       id: newString(),
       createdAt: at,
@@ -115,14 +115,14 @@ export class MemoryStore implements TodoClient {
     return clone(item);
   }
 
-  async update(id: string, patch: Partial<Item>): Promise<Item> {
+  async update(id: string, patch: Partial<TaskItem>): Promise<TaskItem> {
     const idx = this.items.findIndex((x) => x.id === id);
     if (idx < 0) throw new Error(`MemoryStore.update: unknown item ${id}`);
     const prev = this.items[idx];
     const at = now();
     this.ensureSession(at);
     // id/createdAt are store-owned and never patched; updatedAt is stamped here.
-    const next: Item = {
+    const next: TaskItem = {
       ...prev,
       ...clone(patch),
       id: prev.id,
@@ -168,7 +168,7 @@ export class MemoryStore implements TodoClient {
   // at the end (Array.sort is stable).
   async reorder(orderedIds: string[]): Promise<void> {
     const rank = new Map(orderedIds.map((id, i) => [id, i]));
-    const children = new Map<string, Item[]>();
+    const children = new Map<string, TaskItem[]>();
     for (const it of this.items) {
       if (!it.parentId) continue;
       const arr = children.get(it.parentId) ?? [];
@@ -182,7 +182,7 @@ export class MemoryStore implements TodoClient {
           (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
           (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
       );
-    const out: Item[] = [];
+    const out: TaskItem[] = [];
     for (const parent of top) {
       out.push(parent);
       for (const c of children.get(parent.id) ?? []) out.push(c);
@@ -204,7 +204,7 @@ export class MemoryStore implements TodoClient {
     const at = now();
     this.ensureSession(at);
     const entry: LogEntry = {
-      kind: "user",
+      kind: "activity",
       id: newString(),
       body,
       createdAt: at,
@@ -219,7 +219,7 @@ export class MemoryStore implements TodoClient {
   // Edit a user note; system entries are immutable (rejected).
   async editLog(id: string, body: string): Promise<LogEntry> {
     const entry = this.logs.find((l) => l.id === id);
-    if (entry?.kind !== "user")
+    if (entry?.kind !== "activity")
       throw new Error(`MemoryStore.editLog: unknown user log ${id}`);
     entry.body = body;
     entry.editedAt = now();
@@ -228,15 +228,17 @@ export class MemoryStore implements TodoClient {
 
   // Physical delete for the first cut (SPEC §8); only `user` entries removable.
   async removeLog(id: string): Promise<void> {
-    this.logs = this.logs.filter((l) => !(l.id === id && l.kind === "user"));
+    this.logs = this.logs.filter(
+      (l) => !(l.id === id && l.kind === "activity"),
+    );
   }
 
   // One-level note replies (parity with TodoService). Replies hang only off
   // user notes; a system / missing id is rejected. `replies` is defaulted for
   // entries that predate the field.
-  private userNote(id: string): UserLogEntry {
+  private userNote(id: string): ActivityLogEntry {
     const entry = this.logs.find((l) => l.id === id);
-    if (entry?.kind !== "user")
+    if (entry?.kind !== "activity")
       throw new Error(`MemoryStore: unknown user log ${id}`);
     if (!entry.replies) entry.replies = [];
     return entry;
@@ -268,17 +270,17 @@ export class MemoryStore implements TodoClient {
 
   // --- Meetings (right-pane Meetings list) — parity with TodoService -------
 
-  async listMeetings(): Promise<Meeting[]> {
+  async listMeetings(): Promise<MeetingItem[]> {
     return clone(this.meetings);
   }
 
-  async getMeeting(id: string): Promise<Meeting | null> {
+  async getMeeting(id: string): Promise<MeetingItem | null> {
     const m = this.meetings.find((x) => x.id === id);
     return m ? clone(m) : null;
   }
 
   // Append new meetings from the popover's titles (see TodoService.addMeetings).
-  async addMeetings(titles: string[]): Promise<Meeting[]> {
+  async addMeetings(titles: string[]): Promise<MeetingItem[]> {
     const at = now();
     if (titles.length > 0) this.ensureSession(at);
     for (const title of titles) {
@@ -297,13 +299,16 @@ export class MemoryStore implements TodoClient {
     return clone(this.meetings);
   }
 
-  async updateMeeting(id: string, patch: Partial<Meeting>): Promise<Meeting> {
+  async updateMeeting(
+    id: string,
+    patch: Partial<MeetingItem>,
+  ): Promise<MeetingItem> {
     const idx = this.meetings.findIndex((x) => x.id === id);
     if (idx < 0) throw new Error(`MemoryStore.updateMeeting: unknown ${id}`);
     const prev = this.meetings[idx];
     const at = now();
     this.ensureSession(at);
-    const next: Meeting = {
+    const next: MeetingItem = {
       ...prev,
       ...clone(patch),
       id: prev.id,
@@ -331,10 +336,10 @@ export class MemoryStore implements TodoClient {
   async archivedRefs(): Promise<ArchivedRef[]> {
     return [];
   }
-  async getArchived(_id: string): Promise<Item | null> {
+  async getArchived(_id: string): Promise<TaskItem | null> {
     return null;
   }
-  async restore(_id: string): Promise<Item> {
+  async restore(_id: string): Promise<TaskItem> {
     throw new Error("MemoryStore.restore: no vault in memory mode");
   }
 
@@ -389,8 +394,8 @@ export class MemoryStore implements TodoClient {
       meetings: this.meetings.filter((m) => hasTag(m.tags)).map(clone),
       notes: this.logs
         .filter(
-          (l): l is UserLogEntry =>
-            l.kind === "user" && bodyHasTag(l.body, tag),
+          (l): l is ActivityLogEntry =>
+            l.kind === "activity" && bodyHasTag(l.body, tag),
         )
         .map(clone),
       wiki: [...this.wikis.entries()]
@@ -419,7 +424,7 @@ export class MemoryStore implements TodoClient {
     };
     for (const it of this.items) add(it.tags);
     for (const m of this.meetings) add(m.tags);
-    for (const l of this.logs) if (l.kind === "user") add(bodyTags(l.body));
+    for (const l of this.logs) if (l.kind === "activity") add(bodyTags(l.body));
     for (const page of this.wikis.values()) add(page.tags);
     return [...counts.values()].sort((a, b) => a.tag.localeCompare(b.tag));
   }

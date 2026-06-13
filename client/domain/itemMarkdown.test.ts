@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { parseItem, serializeItem } from "./itemMarkdown";
-import type { Item } from "./types";
+import type { TaskItem } from "./types";
 
-function makeItem(over: Partial<Item> = {}): Item {
+function makeItem(over: Partial<TaskItem> = {}): TaskItem {
   return {
     id: "abc123",
     title: "Do the hard work",
@@ -25,14 +25,14 @@ function makeItem(over: Partial<Item> = {}): Item {
 
 // Round-trip is identity modulo comment ids (not serialized — minted fresh on
 // parse). Compare with comment ids stripped so the contract is precise.
-function stripCommentIds(item: Item): Item {
+function stripCommentIds(item: TaskItem): TaskItem {
   return {
     ...item,
     comments: item.comments.map((c) => ({ ...c, id: "" })),
   };
 }
 
-function roundTrips(item: Item): void {
+function roundTrips(item: TaskItem): void {
   const parsed = parseItem(serializeItem(item));
   expect(stripCommentIds(parsed)).toEqual(stripCommentIds(item));
 }

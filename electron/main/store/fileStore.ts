@@ -15,7 +15,11 @@
 // Pure Node (fs only); shares the blob shape with the future `local` demo (§6.4).
 
 import { readFile } from "node:fs/promises";
-import type { Item, LogEntry, Meeting } from "../../../client/domain/types";
+import type {
+  LogEntry,
+  MeetingItem,
+  TaskItem,
+} from "../../../client/domain/types";
 import { atomicWrite } from "./atomicWrite";
 
 // The on-disk shape (SPEC §6.2). `logs` is the unified activity-log union (user
@@ -23,9 +27,9 @@ import { atomicWrite } from "./atomicWrite";
 // day-scoped, mirrored to the file tree and cleared by the EOD pipeline.
 // Archived items live in the file tree, not in `items` (which is active only).
 export interface PersistedBlob {
-  items: Item[];
+  items: TaskItem[];
   logs: LogEntry[];
-  meetings: Meeting[];
+  meetings: MeetingItem[];
   // The day's free-form Markdown document (PLAN-DAILY-NOTES, SPEC §3.7).
   // Day-scoped like `logs` / `meetings`: exported to the daily file and cleared
   // to "" at end-of-day.

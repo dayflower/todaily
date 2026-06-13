@@ -2,12 +2,12 @@ import { Check, FileText, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { meetingHasContent } from "../domain/meetingMarkdown";
 import { parseMeetingLines } from "../domain/parseMeetings";
-import type { Meeting } from "../domain/types";
+import type { MeetingItem } from "../domain/types";
 import { useHoverPopover } from "./HoverCard";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
-  meetings: Meeting[];
+  meetings: MeetingItem[];
   /** Open a meeting's notes page (`#/meeting/:id`). */
   onOpen: (id: string) => void;
   /** Append new meetings from the popover draft (parsed → titles). */
@@ -35,7 +35,7 @@ interface Props {
 // markers like `- ` / `- [ ] ` stripped — that *appends* new meetings), over a
 // list of rows. Each row has a leading checkbox (manual completion), a title that
 // opens its notes page, and hover-revealed rename / delete.
-export function MeetingsPane({
+export function MeetingPane({
   meetings,
   onOpen,
   onAddMeetings,
@@ -114,7 +114,7 @@ export function MeetingsPane({
 }
 
 interface MeetingRowProps {
-  meeting: Meeting;
+  meeting: MeetingItem;
   onOpen: (id: string) => void;
   onToggleDone: (id: string) => void;
   onRename: (id: string, title: string) => void;
