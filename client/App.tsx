@@ -1903,21 +1903,14 @@ export function App() {
     setMenuSignal((prev) => ({ id, kind, n: (prev?.n ?? 0) + 1 }));
   }, []);
 
-  // Pointer-driven cursor moves (PLAN-KEYBOARD Phase C): hovering / clicking a
-  // pane reports "the cursor is here" AND makes that pane the active region, so
-  // a follow-up single-key command lands where the user is looking (Superhuman-
-  // style). One wrapper per pane, passed down as `onCursorTo`.
+  // Pointer-driven cursor moves (PLAN-KEYBOARD Phase C): clicking a board item
+  // reports "the cursor is here" AND makes the board the active region, so a
+  // follow-up single-key command lands where the user is looking (Superhuman-
+  // style). Passed down as `onCursorTo`. (Hover no longer moves the cursor, and
+  // the timeline/meetings panes have no pointer-driven cursor move.)
   const cursorToBoard = useCallback((id: string) => {
     setCursorId(id);
     setRegion("board");
-  }, []);
-  const cursorToTimeline = useCallback((id: string) => {
-    setTimelineCursorId(id);
-    setRegion("timeline");
-  }, []);
-  const cursorToMeeting = useCallback((id: string) => {
-    setMeetingCursorId(id);
-    setRegion("meetings");
   }, []);
 
   // Which panes are currently on screen + cursor-navigable (read live via refs).
@@ -2874,7 +2867,6 @@ export function App() {
                     logCursorId={
                       region === "timeline" ? timelineCursorId : null
                     }
-                    onLogCursorTo={cursorToTimeline}
                     editingLogId={editingLogId}
                     onEditingLogDone={() => setEditingLogId(null)}
                     onComposerArrowUp={composerArrowUp}
@@ -2913,7 +2905,6 @@ export function App() {
                   onResizeBottom={bottomPaneResize.onPointerDown}
                   fill={boardCollapsed}
                   cursorId={region === "timeline" ? timelineCursorId : null}
-                  onCursorTo={cursorToTimeline}
                   editingLogId={editingLogId}
                   onEditingLogDone={() => setEditingLogId(null)}
                   onComposerArrowUp={composerArrowUp}
@@ -2970,7 +2961,6 @@ export function App() {
                   width={meetingsResize.size}
                   openRegisterSignal={meetingRegisterSignal}
                   cursorId={region === "meetings" ? meetingCursorId : null}
-                  onCursorTo={cursorToMeeting}
                 />
               </div>
             ) : (

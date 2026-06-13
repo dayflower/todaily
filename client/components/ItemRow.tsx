@@ -84,7 +84,7 @@ interface Props {
   initialEditing?: boolean;
   onInitialEditDone?: () => void;
   // Keyboard cursor (PLAN-KEYBOARD Layer 2): `isCursor` draws the focus ring;
-  // `onCursorTo` reports a pointer landing on this row so the cursor follows.
+  // `onCursorTo` reports a click on this row so the cursor moves there.
   isCursor?: boolean;
   onCursorTo?: (id: string) => void;
   // Keyboard menu open signal (PLAN-KEYBOARD Phase B): when it targets this row,
@@ -184,11 +184,10 @@ export function ItemRow({
     <div
       ref={drag?.setNodeRef}
       style={drag?.style}
-      // The keyboard cursor (PLAN-KEYBOARD Layer 2) follows the pointer: hovering
-      // or clicking the row reports it upward via `onCursorTo`. The id attribute
-      // lets App scroll the cursored row into view after an arrow move.
+      // The keyboard cursor (PLAN-KEYBOARD Layer 2) follows a click on the row,
+      // which reports it upward via `onCursorTo`. The id attribute lets App
+      // scroll the cursored row into view after an arrow move.
       data-cursor-id={item.id}
-      onMouseEnter={() => onCursorTo?.(item.id)}
       // Clicking the row's empty space opens the detail page (mirrors the
       // Kanban card). Clicks on interactive controls (buttons/inputs, the drag
       // handle) are let through untouched, so the title still renames in place.

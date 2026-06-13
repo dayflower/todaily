@@ -34,7 +34,7 @@ interface Props {
   // the Kanban is flat and the parent may live on another horizon (SPEC §3.4).
   parentCrumb?: { id: string; title: string } | null;
   // Keyboard cursor (PLAN-KEYBOARD Phase C): `isCursor` draws the focus ring;
-  // `onCursorTo` reports a pointer landing on this card so the cursor follows.
+  // `onCursorTo` reports a click on this card so the cursor moves there.
   isCursor?: boolean;
   onCursorTo?: (id: string) => void;
 }
@@ -71,7 +71,6 @@ export function ItemCard({
       {...drag?.attributes}
       {...drag?.listeners}
       data-card-cursor-id={item.id}
-      onMouseEnter={() => onCursorTo?.(item.id)}
       onClick={() => {
         onCursorTo?.(item.id);
         onOpen(item.id);

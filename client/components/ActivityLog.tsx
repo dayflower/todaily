@@ -98,10 +98,9 @@ interface Props {
    */
   autoFocusComposer?: boolean;
   // Keyboard cursor (PLAN-KEYBOARD Phase C): the cursored timeline entry id (user
-  // OR system — both can hold the cursor) and a callback to move it when a
-  // pointer lands on an entry. Both user and system lines draw the focus ring.
+  // OR system — both can hold the cursor). Both user and system lines draw the
+  // focus ring.
   cursorId?: string | null;
-  onCursorTo?: (id: string) => void;
   // Keyboard inline-edit trigger (Phase C): when this targets a *user* entry, it
   // enters edit mode (mirrors ItemRow's `initialEditing`). `e` on the timeline
   // cursor sets it; the bubble clears it via `onEditingDone` on commit/cancel.
@@ -144,7 +143,6 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
       onToggleCollapsed,
       autoFocusComposer = false,
       cursorId,
-      onCursorTo,
       editingLogId,
       onEditingLogDone,
       onComposerArrowUp,
@@ -306,7 +304,6 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                                 onEditReply={onEditReply}
                                 onRemoveReply={onRemoveReply}
                                 isCursor={entry.id === cursorId}
-                                onCursorTo={onCursorTo}
                                 forceEditing={editingLogId === entry.id}
                                 onForceEditDone={onEditingLogDone}
                               />
@@ -336,7 +333,6 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                             <li
                               key={`system-${entry.id}`}
                               data-log-cursor-id={entry.id}
-                              onMouseEnter={() => onCursorTo?.(entry.id)}
                               className={`flex items-baseline gap-2 px-2 py-1.25 text-sm ${
                                 entry.id === cursorId
                                   ? "bg-primary-50/60 ring-1 ring-primary-300"
@@ -424,10 +420,9 @@ interface LogBubbleProps {
   onAddReply: (parentId: string, body: string) => void;
   onEditReply: (parentId: string, replyId: string, body: string) => void;
   onRemoveReply: (parentId: string, replyId: string) => void;
-  // Keyboard cursor (PLAN-KEYBOARD Phase C): draw the ring / report a pointer
-  // landing, and enter edit mode when `forceEditing` flips true (the `e` key).
+  // Keyboard cursor (PLAN-KEYBOARD Phase C): draw the ring, and enter edit mode
+  // when `forceEditing` flips true (the `e` key).
   isCursor?: boolean;
-  onCursorTo?: (id: string) => void;
   forceEditing?: boolean;
   onForceEditDone?: () => void;
 }
@@ -447,7 +442,6 @@ function LogBubble({
   onEditReply,
   onRemoveReply,
   isCursor,
-  onCursorTo,
   forceEditing,
   onForceEditDone,
 }: LogBubbleProps) {
@@ -607,7 +601,6 @@ function LogBubble({
   return (
     <li
       data-log-cursor-id={entry.id}
-      onMouseEnter={() => onCursorTo?.(entry.id)}
       className={
         isCursor ? "rounded ring-1 ring-primary-300 bg-primary-50/40" : ""
       }
