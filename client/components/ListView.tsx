@@ -44,6 +44,9 @@ interface Props extends RowHandlers {
   // move the cursor when a pointer lands on a row.
   cursorId?: string | null;
   onCursorTo?: (id: string) => void;
+  // Keyboard menu open signal (PLAN-KEYBOARD Phase B): routed to the targeted
+  // row's status / horizon control so `s` / `v` open them.
+  menuSignal?: { id: string; kind: "status" | "horizon"; n: number } | null;
 }
 
 // A single top-level row wired into dnd-kit sortable.
@@ -59,6 +62,7 @@ function SortableRow({
   onInitialEditDone,
   isCursor,
   onCursorTo,
+  menuSignal,
 }: {
   item: Item;
   expandable: boolean;
@@ -71,6 +75,7 @@ function SortableRow({
   onInitialEditDone?: () => void;
   isCursor?: boolean;
   onCursorTo?: (id: string) => void;
+  menuSignal?: { id: string; kind: "status" | "horizon"; n: number } | null;
 }) {
   const {
     setNodeRef,
@@ -103,6 +108,7 @@ function SortableRow({
       onInitialEditDone={onInitialEditDone}
       isCursor={isCursor}
       onCursorTo={onCursorTo}
+      menuSignal={menuSignal}
       {...handlers}
     />
   );
@@ -119,6 +125,7 @@ export function ListView({
   onEditingItemDone,
   cursorId,
   onCursorTo,
+  menuSignal,
   ...handlers
 }: Props) {
   // Only top-level rows reorder; detached cross-horizon child rows are static.
@@ -172,6 +179,7 @@ export function ListView({
                     }}
                     isCursor={node.item.id === cursorId}
                     onCursorTo={onCursorTo}
+                    menuSignal={menuSignal}
                     {...handlers}
                   />
                 );
@@ -198,6 +206,7 @@ export function ListView({
                     }
                     isCursor={node.item.id === cursorId}
                     onCursorTo={onCursorTo}
+                    menuSignal={menuSignal}
                   />
 
                   {isExpanded && (
@@ -236,6 +245,7 @@ export function ListView({
                           }
                           isCursor={c.id === cursorId}
                           onCursorTo={onCursorTo}
+                          menuSignal={menuSignal}
                           {...handlers}
                         />
                       ))}

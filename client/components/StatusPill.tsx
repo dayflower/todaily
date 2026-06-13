@@ -7,10 +7,18 @@ interface Props {
   onChange: (s: Status) => void;
   /** Show only a colored dot instead of the labeled pill (compact rows). */
   dotOnly?: boolean;
+  /** Keyboard open trigger (PLAN-KEYBOARD Phase B): forwarded to the MenuPill so
+   * `s` on the cursor row opens the status menu for roving. */
+  openSignal?: number;
 }
 
 // Logseq-style inline status marker with a uniform width so titles line up.
-export function StatusPill({ status, onChange, dotOnly = false }: Props) {
+export function StatusPill({
+  status,
+  onChange,
+  dotOnly = false,
+  openSignal,
+}: Props) {
   return (
     <MenuPill
       current={status}
@@ -24,6 +32,7 @@ export function StatusPill({ status, onChange, dotOnly = false }: Props) {
       widthClass="w-20"
       dotOnly={dotOnly}
       title={`Status: ${STATUS_LABEL[status]} — click to change`}
+      openSignal={openSignal}
     />
   );
 }

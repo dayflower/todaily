@@ -375,6 +375,15 @@ export function App() {
   // row (not an index — so it survives list changes; a re-resolve effect below
   // keeps it valid). `null` until the first arrow press or hover lands it.
   const [cursorId, setCursorId] = useState<string | null>(null);
+  // Keyboard menu open signal (PLAN-KEYBOARD Phase B): `s` / `v` on the cursor
+  // row open its status menu / horizon submenu without a click. A monotonic `n`
+  // (bumped per press) lets the targeted control edge-detect and re-open even on
+  // a repeat press; `id`/`kind` route it to the right row + control.
+  const [menuSignal, setMenuSignal] = useState<{
+    id: string;
+    kind: "status" | "horizon";
+    n: number;
+  } | null>(null);
   // The standalone Wiki page for the active `#/wiki/:name` route (SPEC §6.7),
   // loaded on demand; `null` means not-yet-created (the editor opens empty).
   const [wikiPage, setWikiPage] = useState<WikiPageModel | null>(null);
@@ -1834,6 +1843,15 @@ export function App() {
   // without ⌘/Ctrl/Alt; it reads live board state through refs and routes to the
   // same handlers Layer 1 uses (App stays the only mutation owner). Returns true
   // when it consumed the key so the hook can `preventDefault`.
+  // Open the cursor row's status menu (`s`) or horizon submenu (`v`) from the
+  // keyboard (PLAN-KEYBOARD Phase B): bump the signal counter so the targeted
+  // control edge-detects it and opens in roving mode. Reads the live cursor id.
+  const openCursorMenu = useCallback((kind: "status" | "horizon") => {
+    const id = cursorIdRef.current;
+    if (!id) return;
+    setMenuSignal((prev) => ({ id, kind, n: (prev?.n ?? 0) + 1 }));
+  }, []);
+
   const handleItemKey = useCallback(
     (e: KeyboardEvent): boolean => {
       // Cursor commands only apply when the List board is the visible surface:
@@ -1869,6 +1887,14 @@ export function App() {
         case "x":
           toggleDone(cur);
           return true;
+        case "s":
+          // Open the status menu on the cursor row (roving ↑↓ / Enter / Esc).
+          openCursorMenu("status");
+          return true;
+        case "v":
+          // Open the horizon submenu (in the kebab) on the cursor row.
+          openCursorMenu("horizon");
+          return true;
         case "*":
           toggleStar(cur);
           return true;
@@ -1893,7 +1919,14 @@ export function App() {
           return false;
       }
     },
-    [toggleExpand, toggleDone, toggleStar, openDetail, deleteItem],
+    [
+      toggleExpand,
+      toggleDone,
+      toggleStar,
+      openDetail,
+      deleteItem,
+      openCursorMenu,
+    ],
   );
 
   useKeybindings({
@@ -2082,6 +2115,7 @@ export function App() {
         onEditingItemDone={() => setEditingItemId(null)}
         cursorId={cursorId}
         onCursorTo={setCursorId}
+        menuSignal={menuSignal}
       />
     ) : view === "kanban" ? (
       <KanbanView

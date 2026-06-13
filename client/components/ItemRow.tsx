@@ -87,6 +87,10 @@ interface Props {
   // `onCursorTo` reports a pointer landing on this row so the cursor follows.
   isCursor?: boolean;
   onCursorTo?: (id: string) => void;
+  // Keyboard menu open signal (PLAN-KEYBOARD Phase B): when it targets this row,
+  // the bumped counter opens the status menu (`s`) or the kebab's horizon
+  // submenu (`v`) in roving mode. Routed to the matching control below.
+  menuSignal?: { id: string; kind: "status" | "horizon"; n: number } | null;
 }
 
 export function ItemRow({
@@ -115,8 +119,19 @@ export function ItemRow({
   onInitialEditDone,
   isCursor,
   onCursorTo,
+  menuSignal,
 }: Props) {
   const done = item.status === "done";
+  // Per-control keyboard open signals: only the targeted menu on this row sees a
+  // bumped counter (PLAN-KEYBOARD Phase B); the rest stay at 0 (never open).
+  const statusMenuSignal =
+    menuSignal && menuSignal.id === item.id && menuSignal.kind === "status"
+      ? menuSignal.n
+      : 0;
+  const horizonMenuSignal =
+    menuSignal && menuSignal.id === item.id && menuSignal.kind === "horizon"
+      ? menuSignal.n
+      : 0;
   const waitingDays =
     item.status === "waiting"
       ? daysSince(item.waitingSince ?? item.updatedAt)
@@ -249,6 +264,7 @@ export function ItemRow({
       <StatusPill
         status={item.status}
         onChange={(s) => onChangeStatus(item.id, s)}
+        openSignal={statusMenuSignal}
       />
 
       {/* parent breadcrumb — a cross-horizon child keeps its project context */}
@@ -350,6 +366,7 @@ export function ItemRow({
 
       {/* overflow menu: horizon + open detail */}
       <KebabMenu
+        openSubmenuSignal={horizonMenuSignal}
         items={[
           {
             kind: "submenu",
