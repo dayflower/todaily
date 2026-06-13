@@ -243,6 +243,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     // whichever composer (activity / comment) the current view mounts.
     <div
       data-shortcut-composer
+      data-pane="composer"
       // Report focus entering the composer subtree (editor or its controls), by
       // mouse or keyboard, so App can leave the active cursor pane (the ring clears).
       onFocusCapture={onFocus}

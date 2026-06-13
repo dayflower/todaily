@@ -63,7 +63,10 @@ export function CommentsPane({
   }, [resetKey, count, collapsed]);
 
   return (
-    <section className="flex shrink-0 flex-col border-t border-slate-200 bg-slate-50">
+    <section
+      data-pane="sub"
+      className="flex shrink-0 flex-col border-t border-slate-200 bg-slate-50"
+    >
       {/* Draggable body ↔ comments boundary — only while expanded (a collapsed
           pane has no height to resize; the pinned composer keeps its own). */}
       {!collapsed && <ResizeHandle axis="y" onPointerDown={onResizeSubPane} />}

@@ -227,6 +227,7 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
           // the timeline + composer below it (mirrors the CommentsPane). Collapsed,
           // it's the only thing the log region renders — the bar to re-open it.
           <header
+            data-pane="sub"
             className={`shrink-0 border-b-2 bg-slate-50 px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors ${
               // Collapsed, this bar is all the log region renders — match the
               // bottom breathing room to the top; expanded, the timeline follows.
@@ -297,6 +298,10 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
             snapping (mirrors the CommentsPane). Expanded, it's `subPaneHeight` tall
             (or fills the column when `fill`); the board above absorbs the change. */}
         <div
+          // The log region (timeline list) is the Sub pane; the nested Composer
+          // carries its own `data-pane="composer"`, so a click there still maps
+          // to the composer, not the sub pane.
+          data-pane="sub"
           className={[
             "grid transition-[grid-template-rows] duration-200 ease-out",
             fill && !collapsed ? "min-h-0 flex-1" : "shrink-0",

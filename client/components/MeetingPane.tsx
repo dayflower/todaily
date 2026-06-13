@@ -64,6 +64,7 @@ export function MeetingPane({
 
   return (
     <aside
+      data-pane="meeting"
       style={{ width }}
       className="relative z-20 flex shrink-0 flex-col border-l border-slate-200 bg-slate-50"
     >
