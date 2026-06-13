@@ -161,6 +161,7 @@ if (!gotLock) {
     const settings = new SettingsStore(join(userData, "settings.json"), {
       vaultRoot: join(userData, "vault"),
       enterToSend: true,
+      hintBar: true,
     });
     const { vaultRoot } = await settings.load();
     const vault = new Vault(vaultRoot ?? join(userData, "vault"));

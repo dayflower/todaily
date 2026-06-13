@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { type Combo, formatCombo, matchesCombo, SHORTCUTS } from "./shortcuts";
+import {
+  type Combo,
+  formatCombo,
+  hintBarShortcuts,
+  matchesCombo,
+  SHORTCUTS,
+  shortcutCombos,
+} from "./shortcuts";
 
 // A minimal KeyboardEvent-shaped object for the matcher.
 function ev(
@@ -174,6 +181,79 @@ describe("SHORTCUTS registry", () => {
       ].join("|");
       expect(seen.has(sig)).toBe(false);
       seen.set(sig, def.id);
+    }
+  });
+
+  test("every Layer-2 binding is display-only (manual)", () => {
+    // Layer-2 single keys carry no modifier, so the registry loop must never
+    // bind them (typing `x` in an editor would otherwise fire them) — App's
+    // cursor dispatcher owns the real bindings.
+    for (const def of SHORTCUTS) {
+      if (def.layer === 2) expect(def.manual).toBe(true);
+    }
+  });
+});
+
+describe("shortcutCombos", () => {
+  test("returns the alternates when present, else the single combo", () => {
+    expect(
+      shortcutCombos({ id: "x", label: "", group: "", combo: { key: "x" } }),
+    ).toEqual([{ key: "x" }]);
+    expect(
+      shortcutCombos({
+        id: "x",
+        label: "",
+        group: "",
+        combo: { key: "Enter" },
+        combos: [{ key: "Enter" }, { key: "e" }],
+      }),
+    ).toEqual([{ key: "Enter" }, { key: "e" }]);
+  });
+});
+
+describe("hintBarShortcuts", () => {
+  test("includes shared `board` keys on both board views", () => {
+    const list = hintBarShortcuts("board-list").map((d) => d.id);
+    const kanban = hintBarShortcuts("board-kanban").map((d) => d.id);
+    // `x` (done, region `board`) shows on both.
+    expect(list).toContain("cursor.done");
+    expect(kanban).toContain("cursor.done");
+  });
+
+  test("view-specific keys only show on their own board view", () => {
+    const list = hintBarShortcuts("board-list").map((d) => d.id);
+    const kanban = hintBarShortcuts("board-kanban").map((d) => d.id);
+    // `s` (status menu) is List-only; `Shift+←/→` (move card) is Kanban-only.
+    expect(list).toContain("cursor.status");
+    expect(kanban).not.toContain("cursor.status");
+    expect(kanban).toContain("kanban.moveCard");
+    expect(list).not.toContain("kanban.moveCard");
+  });
+
+  test("global single keys (Tab / ?) show in every region, even none", () => {
+    for (const region of [
+      "board-list",
+      "board-kanban",
+      "timeline",
+      "meetings",
+      null,
+    ] as const) {
+      const ids = hintBarShortcuts(region).map((d) => d.id);
+      expect(ids).toContain("pane.cycle");
+      expect(ids).toContain("help.key");
+    }
+  });
+
+  test("a null region (full-page / composer) leaves only the globals", () => {
+    expect(hintBarShortcuts(null).every((d) => d.region === undefined)).toBe(
+      true,
+    );
+  });
+
+  test("only `hint`-flagged Layer-2 entries appear", () => {
+    for (const def of hintBarShortcuts("timeline")) {
+      expect(def.layer).toBe(2);
+      expect(def.hint).toBe(true);
     }
   });
 });

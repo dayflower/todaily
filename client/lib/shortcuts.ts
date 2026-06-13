@@ -33,6 +33,19 @@ export interface Combo {
   ignoreShift?: boolean;
 }
 
+/**
+ * The keyboard-cursor region a Layer-2 binding belongs to (PLAN-KEYBOARD Phase D).
+ * `board-list` / `board-kanban` are the view-specific board variants; `board`
+ * marks keys shared by both. `undefined` on a Layer-2 def means "global single
+ * key" (fires in any region — e.g. `Tab` pane cycling, bare `?` help).
+ */
+export type HintRegion =
+  | "board"
+  | "board-list"
+  | "board-kanban"
+  | "timeline"
+  | "meetings";
+
 /** A grouped, labelled shortcut binding. */
 export interface ShortcutDef {
   /** Stable action id — App.tsx maps this to a handler. */
@@ -43,10 +56,34 @@ export interface ShortcutDef {
   group: string;
   combo: Combo;
   /**
+   * Alternate combos that trigger the same action (e.g. `Enter` / `e` rename,
+   * `#` / `Delete`). Display-only: the help sheet and hint bar render each one;
+   * `combo` stays the canonical/primary. When unset the single `combo` is shown.
+   */
+  combos?: Combo[];
+  /**
    * Display-only: the hook does NOT bind this combo (it is handled with bespoke
-   * logic). Used for `Escape`.
+   * logic). Used for `Escape` and every Layer-2 single-key binding (those are
+   * dispatched by App's cursor handler, not the registry loop).
    */
   manual?: boolean;
+  /**
+   * Which layer this binding belongs to (PLAN-KEYBOARD): `1` = modifier-based
+   * global commands (the default), `2` = cursor single-key commands. Drives the
+   * help-sheet split into "Global (⌘)" and "Item / cursor (single key)".
+   */
+  layer?: 1 | 2;
+  /**
+   * Layer-2 only: the cursor region this key acts in (used to filter the context
+   * hint bar). `undefined` = a global single key shown in every region.
+   */
+  region?: HintRegion;
+  /**
+   * Layer-2 only: show this binding in the always-on context hint bar (§5.2).
+   * The help sheet lists every binding; the hint bar shows just this curated
+   * subset for the focused region, so it stays a single readable line.
+   */
+  hint?: boolean;
 }
 
 // Action ids — referenced by both the registry and App.tsx's dispatcher.
@@ -72,6 +109,30 @@ export const ShortcutId = {
   EndOfDay: "eod",
   HelpToggle: "help.toggle",
   Back: "back",
+  // Layer 2 — cursor single-key commands (PLAN-KEYBOARD). All `manual` /
+  // display-only: App's cursor dispatcher (`handleItemKey`) owns the real
+  // bindings; these entries exist so the help sheet + hint bar never drift.
+  CursorMove: "cursor.move",
+  CursorExpand: "cursor.expand",
+  CursorOpen: "cursor.open",
+  CursorDone: "cursor.done",
+  CursorStatus: "cursor.status",
+  CursorHorizon: "cursor.horizon",
+  CursorStar: "cursor.star",
+  CursorRename: "cursor.rename",
+  CursorDelete: "cursor.delete",
+  KanbanMove: "kanban.move",
+  KanbanMoveCard: "kanban.moveCard",
+  KanbanReorder: "kanban.reorder",
+  TimelineMove: "timeline.move",
+  TimelineEdit: "timeline.edit",
+  TimelineDelete: "timeline.delete",
+  MeetingMove: "meeting.move",
+  MeetingOpen: "meeting.open",
+  MeetingDone: "meeting.done",
+  MeetingDelete: "meeting.delete",
+  PaneCycle: "pane.cycle",
+  HelpKey: "help.key",
 } as const;
 
 export const SHORTCUTS: ShortcutDef[] = [
@@ -207,7 +268,274 @@ export const SHORTCUTS: ShortcutDef[] = [
     combo: { key: "Escape" },
     manual: true,
   },
+
+  // --- Layer 2: cursor single-key commands (display-only) -------------------
+  // Board (List + Kanban share these; the row-only ones carry `board-list`, the
+  // grid-only ones `board-kanban`). All `manual` so the registry loop skips them.
+  {
+    id: ShortcutId.CursorMove,
+    label: "Move cursor",
+    group: "Board cursor",
+    combo: { key: "ArrowDown" },
+    combos: [{ key: "ArrowUp" }, { key: "ArrowDown" }],
+    manual: true,
+    layer: 2,
+    region: "board-list",
+  },
+  {
+    id: ShortcutId.CursorExpand,
+    label: "Expand / collapse subtree",
+    group: "Board cursor",
+    combo: { key: "ArrowRight" },
+    combos: [{ key: "ArrowRight" }, { key: "ArrowLeft" }],
+    manual: true,
+    layer: 2,
+    region: "board-list",
+  },
+  {
+    id: ShortcutId.CursorDone,
+    label: "Toggle done",
+    group: "Board cursor",
+    combo: { key: "x" },
+    manual: true,
+    layer: 2,
+    region: "board",
+    hint: true,
+  },
+  {
+    id: ShortcutId.CursorStatus,
+    label: "Open status menu",
+    group: "Board cursor",
+    combo: { key: "s" },
+    manual: true,
+    layer: 2,
+    region: "board-list",
+    hint: true,
+  },
+  {
+    id: ShortcutId.CursorHorizon,
+    label: "Open horizon menu",
+    group: "Board cursor",
+    combo: { key: "v" },
+    manual: true,
+    layer: 2,
+    region: "board-list",
+    hint: true,
+  },
+  {
+    id: ShortcutId.CursorStar,
+    label: "Toggle star",
+    group: "Board cursor",
+    combo: { key: "*" },
+    manual: true,
+    layer: 2,
+    region: "board",
+  },
+  {
+    id: ShortcutId.CursorRename,
+    label: "Rename in place",
+    group: "Board cursor",
+    combo: { key: "Enter" },
+    combos: [{ key: "Enter" }, { key: "e" }],
+    manual: true,
+    layer: 2,
+    region: "board-list",
+    hint: true,
+  },
+  {
+    id: ShortcutId.CursorOpen,
+    label: "Open detail page",
+    group: "Board cursor",
+    combo: { key: "o" },
+    combos: [{ key: "o" }, { key: "Enter", shift: true }],
+    manual: true,
+    layer: 2,
+    region: "board",
+    hint: true,
+  },
+  {
+    id: ShortcutId.CursorDelete,
+    label: "Delete (confirmed)",
+    group: "Board cursor",
+    combo: { key: "#" },
+    combos: [{ key: "#" }, { key: "Delete" }],
+    manual: true,
+    layer: 2,
+    region: "board",
+  },
+  {
+    id: ShortcutId.KanbanMove,
+    label: "Move cursor (grid)",
+    group: "Board cursor",
+    combo: { key: "ArrowDown" },
+    combos: [
+      { key: "ArrowUp" },
+      { key: "ArrowDown" },
+      { key: "ArrowLeft" },
+      { key: "ArrowRight" },
+    ],
+    manual: true,
+    layer: 2,
+    region: "board-kanban",
+  },
+  {
+    id: ShortcutId.KanbanMoveCard,
+    label: "Move card to prev / next column",
+    group: "Board cursor",
+    combo: { key: "ArrowLeft", shift: true },
+    combos: [
+      { key: "ArrowLeft", shift: true },
+      { key: "ArrowRight", shift: true },
+    ],
+    manual: true,
+    layer: 2,
+    region: "board-kanban",
+    hint: true,
+  },
+  {
+    id: ShortcutId.KanbanReorder,
+    label: "Reorder card in column",
+    group: "Board cursor",
+    combo: { key: "ArrowUp", shift: true },
+    combos: [
+      { key: "ArrowUp", shift: true },
+      { key: "ArrowDown", shift: true },
+    ],
+    manual: true,
+    layer: 2,
+    region: "board-kanban",
+  },
+  // Timeline (activity log) cursor.
+  {
+    id: ShortcutId.TimelineMove,
+    label: "Move cursor",
+    group: "Timeline cursor",
+    combo: { key: "ArrowDown" },
+    combos: [{ key: "ArrowUp" }, { key: "ArrowDown" }],
+    manual: true,
+    layer: 2,
+    region: "timeline",
+  },
+  {
+    id: ShortcutId.TimelineEdit,
+    label: "Edit note (user entries)",
+    group: "Timeline cursor",
+    combo: { key: "e" },
+    manual: true,
+    layer: 2,
+    region: "timeline",
+    hint: true,
+  },
+  {
+    id: ShortcutId.TimelineDelete,
+    label: "Delete note (user entries)",
+    group: "Timeline cursor",
+    combo: { key: "#" },
+    combos: [{ key: "#" }, { key: "Delete" }],
+    manual: true,
+    layer: 2,
+    region: "timeline",
+    hint: true,
+  },
+  // Meetings cursor.
+  {
+    id: ShortcutId.MeetingMove,
+    label: "Move cursor",
+    group: "Meetings cursor",
+    combo: { key: "ArrowDown" },
+    combos: [{ key: "ArrowUp" }, { key: "ArrowDown" }],
+    manual: true,
+    layer: 2,
+    region: "meetings",
+  },
+  {
+    id: ShortcutId.MeetingOpen,
+    label: "Open meeting",
+    group: "Meetings cursor",
+    combo: { key: "o" },
+    combos: [{ key: "o" }, { key: "Enter" }],
+    manual: true,
+    layer: 2,
+    region: "meetings",
+    hint: true,
+  },
+  {
+    id: ShortcutId.MeetingDone,
+    label: "Toggle done",
+    group: "Meetings cursor",
+    combo: { key: "x" },
+    manual: true,
+    layer: 2,
+    region: "meetings",
+    hint: true,
+  },
+  {
+    id: ShortcutId.MeetingDelete,
+    label: "Delete (confirmed)",
+    group: "Meetings cursor",
+    combo: { key: "#" },
+    combos: [{ key: "#" }, { key: "Delete" }],
+    manual: true,
+    layer: 2,
+    region: "meetings",
+  },
+  // Global single keys (every region).
+  {
+    id: ShortcutId.PaneCycle,
+    label: "Cycle panes",
+    group: "Cursor",
+    combo: { key: "Tab" },
+    combos: [{ key: "Tab" }, { key: "Tab", shift: true }],
+    manual: true,
+    layer: 2,
+    hint: true,
+  },
+  {
+    id: ShortcutId.HelpKey,
+    label: "Show keyboard shortcuts",
+    group: "Cursor",
+    combo: { key: "?", ignoreShift: true },
+    manual: true,
+    layer: 2,
+    hint: true,
+  },
 ];
+
+/** The combos to display for a binding (its alternates, or its single combo). */
+export function shortcutCombos(def: ShortcutDef): Combo[] {
+  return def.combos ?? [def.combo];
+}
+
+// Does a Layer-2 binding's region apply when the cursor is in `active`? A
+// `board` binding shows on both board views; the view-specific ones only on
+// their own; `undefined` (global single keys) shows everywhere.
+function regionApplies(
+  defRegion: HintRegion | undefined,
+  active: HintRegion,
+): boolean {
+  if (defRegion === undefined) return true;
+  if (defRegion === "board") {
+    return active === "board-list" || active === "board-kanban";
+  }
+  return defRegion === active;
+}
+
+/**
+ * The curated set of Layer-2 bindings shown in the context hint bar for the
+ * focused region (PLAN-KEYBOARD §5.2) — the `hint`-flagged entries whose region
+ * applies, plus the global single keys. `region` is `null` when no cursor pane
+ * is focused (a full-page route / the composer), leaving just the globals.
+ */
+export function hintBarShortcuts(region: HintRegion | null): ShortcutDef[] {
+  return SHORTCUTS.filter(
+    (def) =>
+      def.layer === 2 &&
+      def.hint &&
+      (region === null
+        ? def.region === undefined
+        : regionApplies(def.region, region)),
+  );
+}
 
 /** True on macOS (drives ⌘-vs-Ctrl matching and display). */
 export function isMacPlatform(): boolean {

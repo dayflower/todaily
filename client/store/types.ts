@@ -157,6 +157,10 @@ export interface WikiRef {
 export interface AppSettings {
   vaultRoot: string | null;
   enterToSend: boolean;
+  // Show the context hint bar (PLAN-KEYBOARD §5.2): a one-line footer of the
+  // focused pane's pressable keys. Optional so older settings files / the
+  // filesystem-less stores fall back to the on-by-default behavior (`?? true`).
+  hintBar?: boolean;
 }
 
 // Summary returned by the end-of-day daily-log export (SPEC §3.7 / §5.10).

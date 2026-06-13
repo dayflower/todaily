@@ -7,6 +7,7 @@ import type { ComposerHandle } from "./components/Composer";
 import { DailyNotesPage } from "./components/DailyNotesPage";
 import { DayGreeting } from "./components/DayGreeting";
 import { DetailPage } from "./components/DetailPage";
+import { HintBar } from "./components/HintBar";
 import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
 import { ListView } from "./components/ListView";
@@ -57,7 +58,7 @@ import {
 } from "./domain/types";
 import { newString } from "./lib/hqid7";
 import { isMac } from "./lib/platform";
-import { ShortcutId } from "./lib/shortcuts";
+import { type HintRegion, ShortcutId } from "./lib/shortcuts";
 import { useDragResize } from "./lib/useDragResize";
 import { useKeybindings } from "./lib/useKeybindings";
 import { store } from "./store";
@@ -536,6 +537,10 @@ export function App() {
   meetingsVisibleRef.current = meetingsVisible;
   const settingsOpenRef = useRef(settingsOpen);
   settingsOpenRef.current = settingsOpen;
+  // The help overlay traps Tab itself (PLAN-KEYBOARD §5.4), so pane cycling must
+  // stand down while it's open — read live by `cyclePane` in the capture phase.
+  const showHelpRef = useRef(showHelp);
+  showHelpRef.current = showHelp;
   const boardCursorOrderRef = useRef<string[]>([]);
   const prevTimelineOrderRef = useRef<string[]>([]);
   const prevMeetingOrderRef = useRef<string[]>([]);
@@ -1986,6 +1991,10 @@ export function App() {
   // Entering the composer focuses it; entering a cursor pane seeds its cursor.
   const cyclePane = useCallback(
     (dir: 1 | -1): boolean => {
+      // A modal overlay owns Tab while it's up (it traps focus, §5.4) — let Tab
+      // cycle within it, not across the panes behind it. (Settings already
+      // hides every cursor pane, so only the help sheet needs guarding here.)
+      if (showHelpRef.current || settingsOpenRef.current) return false;
       if (caretInListItem()) return false;
       const order: Region[] = ["board", "timeline", "composer", "meetings"];
       const visible = order.filter(regionVisible);
@@ -2051,6 +2060,21 @@ export function App() {
     (e: KeyboardEvent): boolean => {
       // Normalize like the registry: single chars lower-cased, named keys kept.
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+
+      // Settings fully owns the keyboard while open (it hides the cursor panes
+      // and traps Tab) — return false so its own buttons keep normal Enter/Space
+      // activation and no cursor command leaks to the panes behind it.
+      if (settingsOpenRef.current) return false;
+      // Bare `?` toggles the cheat sheet from anywhere outside a text field
+      // (PLAN-KEYBOARD §5.3) — the single-key companion to ⌘?; it also closes the
+      // sheet from within. Region-agnostic, handled before the per-region branches.
+      if (key === "?") {
+        setShowHelp((s) => !s);
+        return true;
+      }
+      // With the help sheet open (focus trapped inside it), don't let any other
+      // single key reach the cursored pane behind it.
+      if (showHelpRef.current) return false;
 
       // --- Composer region (focus is in the activity-log composer) ------------
       // Focus is in an editable element here, so the hook's gate keeps the
@@ -2580,6 +2604,28 @@ export function App() {
                         : "Wiki",
               };
 
+  // The context hint bar (PLAN-KEYBOARD §5.2): on by default, toggled in
+  // Settings (persisted). Its keys track the focused, on-screen cursor region —
+  // `null` (globals only) when no cursor pane is up: Settings, a full-page route
+  // (board/timeline gone, but the Meetings pane persists), the all-horizons
+  // board (not cursor-navigable), or a collapsed pane.
+  const hintBarVisible = settings?.hintBar ?? true;
+  const hintRegion: HintRegion | null = settingsOpen
+    ? null
+    : region === "meetings" && meetingsVisible
+      ? "meetings"
+      : detailId || wikiName || meetingId || tagName
+        ? null
+        : region === "board" && !boardCollapsed && !archived
+          ? view === "kanban"
+            ? "board-kanban"
+            : view === "list"
+              ? "board-list"
+              : null
+          : region === "timeline" && !bottomCollapsed
+            ? "timeline"
+            : null;
+
   // Persistent two-column shell (SPEC §5.10): the icon rail is always present
   // (loading, detail, and board states alike); only the main column swaps. The
   // board+log composite stacks the TODO board pane over the activity log
@@ -2933,6 +2979,9 @@ export function App() {
           </>
         )}
       </div>
+      {/* Context hint bar (§5.2): a thin footer of the focused pane's pressable
+          keys, spanning the full width below the rail + main + meetings. */}
+      {hintBarVisible && <HintBar region={hintRegion} />}
       {/* Keyboard-shortcut cheat sheet (⌘?), a `fixed` overlay above everything. */}
       {showHelp && <ShortcutHelp onClose={() => setShowHelp(false)} />}
       {/* Transient toast — `fixed`, so it renders at the root regardless of the

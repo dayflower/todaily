@@ -1,5 +1,6 @@
 import { FolderOpen, X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useFocusTrap } from "../lib/useFocusTrap";
 import type { AppSettings } from "../store/types";
 import { Tooltip } from "./Tooltip";
 
@@ -29,6 +30,12 @@ export function SettingsScreen({
 }: Props) {
   const vaultRoot = settings?.vaultRoot ?? null;
   const enterToSend = settings?.enterToSend ?? true;
+  const hintBar = settings?.hintBar ?? true;
+
+  // Trap Tab within the screen and restore focus to the opener on close
+  // (PLAN-KEYBOARD §5.4); it reads as a modal that took over the column.
+  const rootRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(rootRef);
 
   // Close on Escape — the screen behaves like a modal that took over.
   useEffect(() => {
@@ -40,7 +47,11 @@ export function SettingsScreen({
   }, [onClose]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white">
+    <div
+      ref={rootRef}
+      tabIndex={-1}
+      className="flex h-full min-h-0 flex-col bg-white focus:outline-none"
+    >
       <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
         <h1 className="text-xl font-semibold text-slate-800">Settings</h1>
         <Tooltip label="Close (Esc)">
@@ -142,6 +153,36 @@ export function SettingsScreen({
                   With “Enter sends”, the composer shows a per-message toggle to
                   temporarily insert newlines with Enter.
                 </p>
+              </section>
+
+              <section className="space-y-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-700">
+                    Keyboard hint bar
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    A one-line footer showing the keys you can press in the
+                    focused pane. Full list is always under{" "}
+                    <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
+                      ?
+                    </kbd>
+                    .
+                  </p>
+                </div>
+
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-primary-400 has-[:checked]:bg-primary-50">
+                  <input
+                    type="checkbox"
+                    checked={hintBar}
+                    onChange={(e) =>
+                      onUpdateSettings({ hintBar: e.target.checked })
+                    }
+                    className="size-4 cursor-pointer accent-primary-600"
+                  />
+                  <span className="text-slate-700">
+                    Show the keyboard hint bar at the bottom
+                  </span>
+                </label>
               </section>
             </div>
           )}
