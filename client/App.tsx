@@ -2127,6 +2127,27 @@ export function App() {
     return false;
   }, []);
 
+  // The overlay-route Main pane's own focusable controls, in DOM order (Task
+  // detail / Wiki / Meeting page body). Used for intra-pane Tab traversal: walk
+  // these with Tab / Shift+Tab, stepping out to the adjacent pane only at the
+  // ends. The Comments / Composer panes are DOM descendants of `<main>` but are
+  // their own Tab stops, so anything under a NESTED `[data-pane]` is excluded.
+  const mainPaneTabbables = useCallback((): HTMLElement[] => {
+    const root = document.querySelector<HTMLElement>('[data-pane="main"]');
+    if (!root) return [];
+    const sel =
+      "a[href], button:not([disabled]), input:not([disabled]), " +
+      "select:not([disabled]), textarea:not([disabled]), " +
+      '[contenteditable="true"], [tabindex]';
+    return Array.from(root.querySelectorAll<HTMLElement>(sel)).filter((el) => {
+      // Skip controls living in a nested pane (Comments / Composer).
+      if (el.closest("[data-pane]") !== root) return false;
+      if (el.getAttribute("tabindex") === "-1") return false; // opted out
+      if (el.getClientRects().length === 0) return false; // not rendered
+      return true;
+    });
+  }, []);
+
   // Seed a region's cursor to its first (top) or last (bottom) stop. Used when
   // *crossing* into a pane by arrow, where we always land at the edge nearest
   // where we came from; the `main` / `composer` panes carry no synthetic cursor.
@@ -2161,6 +2182,31 @@ export function App() {
       // hides every cursor pane, so only the help sheet needs guarding here.)
       if (showHelpRef.current || settingsOpenRef.current) return false;
       if (caretInListItem()) return false;
+      // Intra-pane Tab on an overlay route: walk the Main pane's own focusables
+      // in DOM order; only step OUT to the adjacent pane at the ends (falling
+      // through to the cycle below). Runs in the capture phase, so Lexical's
+      // TabIndentationPlugin never sees the Tab even in a non-list paragraph.
+      if (overlayRouteRef.current && regionRef.current === "main") {
+        const tabbables = mainPaneTabbables();
+        if (tabbables.length > 0) {
+          const active = document.activeElement as HTMLElement | null;
+          const idx = active ? tabbables.indexOf(active) : -1;
+          if (idx < 0) {
+            // Focus isn't on a Main-pane control yet (e.g. arrow-crossed in,
+            // leaving the body focused) — land on the first (Tab) / last
+            // (Shift+Tab) control.
+            tabbables[dir === 1 ? 0 : tabbables.length - 1].focus();
+            return true;
+          }
+          const nextIdx = idx + dir;
+          if (nextIdx >= 0 && nextIdx < tabbables.length) {
+            tabbables[nextIdx].focus();
+            return true;
+          }
+          // Stepped off the first / last control — fall through to the pane
+          // cycle, which crosses into the adjacent pane.
+        }
+      }
       // Tab cycles the four logical panes (Main / Sub / Composer / Meeting) in
       // order; Main is `board` on the Todo route, `main` on an overlay route, and
       // Sub is `timeline` vs `comments` the same way.
@@ -2201,12 +2247,24 @@ export function App() {
         const cs = commentsRef.current;
         const last = cs[cs.length - 1]?.id;
         if (last) setCommentCursorId(last);
+      } else if (next === "main") {
+        // `main` has no synthetic cursor — Tab into it lands directly on its
+        // first (Tab) / last (Shift+Tab) own control so intra-pane traversal
+        // flows from there. No control → just the underline (the editor was
+        // blurred above, so an ↑/↓ crossing still takes effect).
+        const tabbables = mainPaneTabbables();
+        const target = tabbables[dir === 1 ? 0 : tabbables.length - 1];
+        if (target) target.focus();
       }
-      // `main` has no synthetic cursor — entering it just lights the underline;
-      // the editor was blurred above, so single keys (↑/↓ crossing) take effect.
       return true;
     },
-    [regionVisible, caretInListItem, enterPane, focusComposer],
+    [
+      regionVisible,
+      caretInListItem,
+      mainPaneTabbables,
+      enterPane,
+      focusComposer,
+    ],
   );
 
   // Move keyboard focus to the pane above / below the current one in the vertical
