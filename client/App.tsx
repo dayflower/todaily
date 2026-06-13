@@ -63,6 +63,7 @@ import { isMac } from "./lib/platform";
 import { type HintRegion, ShortcutId } from "./lib/shortcuts";
 import { useDragResize } from "./lib/useDragResize";
 import { useKeybindings } from "./lib/useKeybindings";
+import { usePersistentToggle } from "./lib/usePersistentToggle";
 import { store } from "./store";
 import type {
   AppSettings,
@@ -142,48 +143,18 @@ export function App() {
   // Comments panes (Detail/Wiki/Meeting), so "hide the Sub pane" is a single
   // preference. Hands the freed space to whatever's above (board / notes / body);
   // the mirror of `boardCollapsed`. Persisted like the other pane prefs.
-  const [subPaneCollapsed, setSubPaneCollapsed] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem("todaily.subPaneCollapsed") === "true";
-    } catch {
-      return false;
-    }
-  });
-  const toggleBottom = useCallback(() => {
-    setSubPaneCollapsed((v) => {
-      const next = !v;
-      try {
-        localStorage.setItem("todaily.subPaneCollapsed", String(next));
-      } catch {
-        // ignore persistence failures
-      }
-      return next;
-    });
-  }, []);
+  const [subPaneCollapsed, toggleBottom, setSubPaneCollapsed] =
+    usePersistentToggle("todaily.subPaneCollapsed");
   // Whether the timeline shows system "milestone" lines (item / meeting / wiki
   // events) alongside the user's notes. A view preference (default on),
   // persisted like the other pane prefs; the toggle lives in the Activity
   // header (TimelinePane). When off, system entries are filtered out of the
   // rendered timeline AND the keyboard-cursor order, so the cursor can't land
   // on a hidden line.
-  const [showSystemMessages, setShowSystemMessages] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem("todaily.showSystemMessages") !== "false";
-    } catch {
-      return true;
-    }
-  });
-  const toggleSystemMessages = useCallback(() => {
-    setShowSystemMessages((v) => {
-      const next = !v;
-      try {
-        localStorage.setItem("todaily.showSystemMessages", String(next));
-      } catch {
-        // ignore persistence failures
-      }
-      return next;
-    });
-  }, []);
+  const [showSystemMessages, toggleSystemMessages] = usePersistentToggle(
+    "todaily.showSystemMessages",
+    { defaultValue: true, storedTruthy: "not-false" },
+  );
   // Drag-resizable pane boundaries (persisted to localStorage). The Rail width
   // and Composer height stay fixed by design, so only the Meetings-pane width
   // and the Sub pane (comments / activity log) height are adjustable.
@@ -210,24 +181,11 @@ export function App() {
   });
   // Show/hide the right-hand Meeting pane (toggled from the Rail), persisted
   // like the pane sizes. Defaults to visible.
-  const [meetingsVisible, setMeetingsVisible] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem("todaily.meetingsVisible") !== "false";
-    } catch {
-      return true;
-    }
-  });
-  const toggleMeetings = useCallback(() => {
-    setMeetingsVisible((v) => {
-      const next = !v;
-      try {
-        localStorage.setItem("todaily.meetingsVisible", String(next));
-      } catch {
-        // ignore persistence failures
-      }
-      return next;
+  const [meetingsVisible, toggleMeetings, setMeetingsVisible] =
+    usePersistentToggle("todaily.meetingsVisible", {
+      defaultValue: true,
+      storedTruthy: "not-false",
     });
-  }, []);
   // The Main pane's mode (PLAN-DAILY-NOTES Phase 4): `todo` shows the activity
   // log with the floating TODO board, `notes` swaps the whole column for the
   // full-page daily-notes document (like the Meeting notes view). Renderer-only
@@ -358,7 +316,7 @@ export function App() {
     // and focusable; a collapsed pane hides it.
     setSubPaneCollapsed(false);
     setPendingCapture(true);
-  }, []);
+  }, [setSubPaneCollapsed]);
 
   // Load everything from the store on mount (SPEC §4.4), and subscribe to
   // main-initiated changes (end-of-day, restore, future import) so the board
@@ -1075,12 +1033,7 @@ export function App() {
     setSettingsOpen(false);
     navigate("#/");
     setMode("notes");
-    setSubPaneCollapsed(false);
-    try {
-      localStorage.setItem("todaily.subPaneCollapsed", "false");
-    } catch {
-      // ignore persistence failures
-    }
+    setSubPaneCollapsed(false); // persists through the hook
     subPaneResize.setSize(Math.round(window.innerHeight * 0.4));
 
     store
@@ -1102,7 +1055,13 @@ export function App() {
         console.error("Todaily: end-of-day failed", err);
         notify("End of day failed.", "error");
       });
-  }, [refresh, refreshArchived, notify, subPaneResize.setSize]);
+  }, [
+    refresh,
+    refreshArchived,
+    notify,
+    subPaneResize.setSize,
+    setSubPaneCollapsed,
+  ]);
 
   // Undo the most recent end-of-day (SPEC §5.10): main restores the day's
   // streams (logs / meetings / notes) from its session-only snapshot and
@@ -1815,17 +1774,12 @@ export function App() {
     // Mirror the hotkey path: reveal the Sub pane, then focus once it renders.
     setSubPaneCollapsed(false);
     setPendingComposerFocus(true);
-  }, []);
+  }, [setSubPaneCollapsed]);
 
   const newMeeting = useCallback(() => {
-    setMeetingsVisible(true);
-    try {
-      localStorage.setItem("todaily.meetingsVisible", "true");
-    } catch {
-      // ignore persistence failures
-    }
+    setMeetingsVisible(true); // persists through the hook
     setMeetingRegisterSignal((s) => s + 1);
-  }, []);
+  }, [setMeetingsVisible]);
 
   // ⌘[ / ⌘] step through the board's four planning views in order: the three
   // horizons plus the all-horizons board as the last position (⌘0 jumps there
