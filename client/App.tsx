@@ -1864,7 +1864,9 @@ export function App() {
   );
 
   // Escape → close the topmost overlay (help → settings → a detail/wiki/meeting/
-  // tag route). Returns true when it consumed the key so the hook can preventDefault.
+  // tag route), then blur the active region's keyboard cursor (PLAN-KEYBOARD: so
+  // a stray cursor highlight clears once nothing is open). Returns true when it
+  // consumed the key so the hook can preventDefault.
   const handleBack = useCallback((): boolean => {
     if (showHelp) {
       setShowHelp(false);
@@ -1878,6 +1880,19 @@ export function App() {
       backToBoard();
       return true;
     }
+    // Nothing open: drop the cursor focus of the active region, if any.
+    if (region === "board" && cursorId !== null) {
+      setCursorId(null);
+      return true;
+    }
+    if (region === "timeline" && timelineCursorId !== null) {
+      setTimelineCursorId(null);
+      return true;
+    }
+    if (region === "meetings" && meetingCursorId !== null) {
+      setMeetingCursorId(null);
+      return true;
+    }
     return false;
   }, [
     showHelp,
@@ -1887,6 +1902,10 @@ export function App() {
     meetingId,
     tagName,
     backToBoard,
+    region,
+    cursorId,
+    timelineCursorId,
+    meetingCursorId,
   ]);
 
   // Layer-2 dispatcher (PLAN-KEYBOARD Phase A): unmodified single-key commands

@@ -263,7 +263,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   },
   {
     id: ShortcutId.Back,
-    label: "Close / go back",
+    label: "Close / go back / blur cursor",
     group: "App",
     combo: { key: "Escape" },
     manual: true,
