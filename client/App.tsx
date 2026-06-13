@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./index.css";
 import { ArchivedView } from "./components/ArchivedView";
 import { BoardPane } from "./components/BoardPane";
@@ -24,28 +24,16 @@ import { WikiListPage } from "./components/WikiListPage";
 import { WikiPage } from "./components/WikiPage";
 import {
   findKanbanPos,
-  flattenListOrder,
   flattenTimelineOrder,
   kanbanMove,
   nextCursor,
   resolveCursor,
 } from "./domain/navigation";
 import { parseMessage } from "./domain/parseMessage";
-import {
-  applyFilters,
-  boardTree,
-  byHorizon,
-  childMap,
-  childStats,
-  type Filters,
-  horizonOccupancy,
-  kanbanColumns,
-  moveTopLevel,
-} from "./domain/selectors";
+import { type Filters, moveTopLevel } from "./domain/selectors";
 import { subitemDrafts } from "./domain/subitems";
 import {
   type CommentEntry,
-  HORIZON_LABEL,
   type Horizon,
   type LogEntry,
   type MainMode,
@@ -58,6 +46,7 @@ import {
   type View,
   type WikiPage as WikiPageModel,
 } from "./domain/types";
+import { useBoardDerivations } from "./hooks/useBoardDerivations";
 import { useLazyRouteData } from "./hooks/useLazyRouteData";
 import { navigate, useRoute } from "./hooks/useRoute";
 import { useToast } from "./hooks/useToast";
@@ -442,6 +431,48 @@ export function App() {
   // settings load on mount).
   const enterToSend = settings?.enterToSend ?? true;
 
+  // Pure render-derived projections over the data + UI state (board item set /
+  // row orders / Kanban grid, cursor-validity orders, sub-todo maps, occupancy,
+  // summary, and the active route's item / meeting / comment list). The keyboard
+  // ref mirrors + cursor effects below consume these.
+  const {
+    boardItems,
+    boardNodes,
+    boardOrder,
+    kanbanGridIds,
+    boardCursorOrder,
+    visibleTimeline,
+    timelineOrder,
+    meetingOrder,
+    commentOrder,
+    subStats,
+    subItems,
+    horizonStatus,
+    parentById,
+    boardSummary,
+    detailItem,
+    meetingItem,
+    activeComments,
+    detailParent,
+  } = useBoardDerivations({
+    items,
+    filters,
+    horizon,
+    view,
+    showHorizonSubtasks,
+    expanded,
+    timeline,
+    showSystemMessages,
+    meetings,
+    archived,
+    archivedRefCount: archivedRefs.length,
+    detailId,
+    meetingId,
+    wikiName,
+    archivedDetail,
+    wikiPage,
+  });
+
   // Live mirrors of the board state so the keyboard dispatcher reads the current
   // mode / view / horizon without a stale closure (it binds once via a ref).
   const railModeRef = useRef(railMode);
@@ -499,16 +530,8 @@ export function App() {
   const commentSurfaceRef = useRef(false);
   const overlayRouteRef = useRef(false);
   const prevCommentOrderRef = useRef<string[]>([]);
-  // The timeline as rendered / navigated: user notes only when system messages
-  // are toggled off (the Activity-header toggle). Drives the panes AND the
+  // `visibleTimeline` (derived in useBoardDerivations) drives the panes AND the
   // keyboard-cursor refs/order below, so hidden lines are unreachable.
-  const visibleTimeline = useMemo(
-    () =>
-      showSystemMessages
-        ? timeline
-        : timeline.filter((en) => en.kind !== "system"),
-    [timeline, showSystemMessages],
-  );
   const timelineRef = useRef<LogEntry[]>(visibleTimeline);
   timelineRef.current = visibleTimeline;
   const subPaneCollapsedRef = useRef(subPaneCollapsed);
@@ -2455,61 +2478,10 @@ export function App() {
   }, [paneToRegion, enterPane]);
 
   // Board data ---------------------------------------------------------------
-  // The horizon board spans all horizons (that's the point — it's where you
-  // move items between them) and shows only top-level rows. List / Kanban stay
-  // scoped to the horizon picked in the toolbar.
-  const boardItems = useMemo(
-    () =>
-      view === "horizon"
-        ? applyFilters(
-            // The all-horizons board spans active horizons only — archived
-            // items live in their own view, never on a board. Subtasks are
-            // top-level-equivalent rows here only when the user opts in.
-            items.filter(
-              (it) =>
-                it.horizon !== "archived" &&
-                (showHorizonSubtasks || !it.parentId),
-            ),
-            filters,
-          )
-        : applyFilters(byHorizon(items, horizon), filters),
-    [items, horizon, filters, view, showHorizonSubtasks],
-  );
-
-  // List view rows (SPEC §3.4): top-level items carrying ALL children, plus
-  // detached rows for cross-horizon subtasks (a Today subtask of a Someday
-  // project shows on the Today tab with a breadcrumb). `byHorizon` alone would
-  // float those as bare orphans.
-  const boardNodes = useMemo(
-    () => boardTree(applyFilters(items, filters), horizon),
-    [items, filters, horizon],
-  );
-
-  // The List board's visual row order (PLAN-KEYBOARD Phase A) — the sequence the
-  // keyboard cursor walks, matching exactly how `ListView` paints rows (incl.
-  // expanded children). Mirrored into a ref for the keydown dispatcher.
-  const boardOrder = useMemo(
-    () => flattenListOrder(boardNodes, expanded),
-    [boardNodes, expanded],
-  );
+  // Mirror the derived board orders into the refs the keydown dispatcher reads
+  // (assigned in render so a keystroke between render and effect sees fresh data).
   boardOrderRef.current = boardOrder;
-
-  // The Kanban 2-D grid (PLAN-KEYBOARD Phase C): one id list per status column,
-  // in `STATUS_ORDER`, over the current board's items — the structure the grid
-  // cursor walks. Mirrored into a ref for the dispatcher.
-  const kanbanGridIds = useMemo(
-    () => kanbanColumns(boardItems).map((c) => c.items.map((it) => it.id)),
-    [boardItems],
-  );
   kanbanGridIdsRef.current = kanbanGridIds;
-
-  // The board cursor's validity order: the List flatten, or the Kanban grid
-  // flattened (column-major) — used to re-resolve the cursor when the board
-  // changes and to seed it on Tab. Mirrored for the dispatcher.
-  const boardCursorOrder = useMemo(
-    () => (view === "kanban" ? kanbanGridIds.flat() : boardOrder),
-    [view, kanbanGridIds, boardOrder],
-  );
   boardCursorOrderRef.current = boardCursorOrder;
 
   // Keep the board cursor valid as the visible board changes (toggle done,
@@ -2524,17 +2496,12 @@ export function App() {
 
   // Keep the Timeline / Meetings cursors valid as their lists change (sends,
   // edits, end-of-day clears) — same neighbor-fallback as the board cursor.
-  const timelineOrder = useMemo(
-    () => flattenTimelineOrder(visibleTimeline),
-    [visibleTimeline],
-  );
   useEffect(() => {
     setTimelineCursorId((cur) =>
       resolveCursor(timelineOrder, prevTimelineOrderRef.current, cur),
     );
     prevTimelineOrderRef.current = timelineOrder;
   }, [timelineOrder]);
-  const meetingOrder = useMemo(() => meetings.map((m) => m.id), [meetings]);
   useEffect(() => {
     setMeetingCursorId((cur) =>
       resolveCursor(meetingOrder, prevMeetingOrderRef.current, cur),
@@ -2566,74 +2533,11 @@ export function App() {
       ?.scrollIntoView({ block: "nearest" });
   }, [meetingCursorId]);
 
-  // Sub-todo counts (badge) and the children themselves (hover popover), both
-  // from the full item set so filters don't skew them.
-  const subStats = useMemo(() => childStats(items), [items]);
-  const subItems = useMemo(() => childMap(items), [items]);
-
-  // Per-horizon occupancy for the selector-button dot (empty / all-done / has
-  // open), so the user can see at a glance which horizons hold work.
-  const horizonStatus = useMemo(() => horizonOccupancy(items), [items]);
-
-  // childId → parent item, for the Kanban child-card breadcrumb (the parent may
-  // live on another horizon, so it isn't in the column's own item set).
-  const parentById = useMemo(() => {
-    const byId = new Map(items.map((it) => [it.id, it]));
-    const m = new Map<string, TaskItem>();
-    for (const it of items) {
-      if (!it.parentId) continue;
-      const parent = byId.get(it.parentId);
-      if (parent) m.set(it.id, parent);
-    }
-    return m;
-  }, [items]);
-
-  // One-line board summary shown on the collapse handle (SPEC §5.10), scoped to
-  // the currently selected lens: `{Horizon} ({done}/{all})` for a horizon board,
-  // a bare `Horizon` label (no count) for the all-horizons Horizon view, and
-  // `Archived (N)` (no done count) when the Archived lens is active.
-  const boardSummary = useMemo(() => {
-    if (archived) {
-      return {
-        label: HORIZON_LABEL.archived,
-        done: null,
-        all: archivedRefs.length,
-      };
-    }
-    if (view === "horizon") {
-      return { label: "Horizon", done: null, all: null };
-    }
-    const scoped = byHorizon(items, horizon);
-    return {
-      label: HORIZON_LABEL[horizon],
-      done: scoped.filter((it) => it.status === "done").length,
-      all: scoped.length,
-    };
-  }, [items, horizon, view, archived, archivedRefs]);
-
-  // The detail item is an active item (from `items`) or, for an archived route,
-  // the on-demand `archivedDetail` fetched from the file tree (read-only).
-  const detailItem =
-    items.find((x) => x.id === detailId) ??
-    (archivedDetail?.id === detailId ? archivedDetail : null);
-
-  // The meeting for the active `#/meeting/:id` route, from the day-scoped list.
-  // `null` once it has left the list (end-of-day) — MeetingPage shows a notice.
-  const meetingItem = meetings.find((m) => m.id === meetingId) ?? null;
-
   // Comments keyboard region (PLAN-COMMENT-CURSOR): the active overlay route's
   // comment list + a route-aware remove handler, mirrored into refs the
   // dispatcher reads. Reusing the existing per-surface remove paths keeps App the
   // only mutation owner. An archived item's detail is read-only, so its comments
   // can't be deleted (mirrors CommentLine hiding the button there).
-  const activeComments: CommentEntry[] =
-    detailId && detailItem
-      ? detailItem.comments
-      : meetingId && meetingItem
-        ? meetingItem.comments
-        : wikiName && wikiPage
-          ? wikiPage.comments
-          : [];
   commentsRef.current = activeComments;
   commentSurfaceRef.current = !!(
     (detailId && detailItem) ||
@@ -2679,10 +2583,6 @@ export function App() {
 
   // Keep the comment cursor valid as the active list changes (add / remove) —
   // same neighbor-fallback as the board / timeline / meeting cursors.
-  const commentOrder = useMemo(
-    () => activeComments.map((c) => c.id),
-    [activeComments],
-  );
   useEffect(() => {
     setCommentCursorId((cur) =>
       resolveCursor(commentOrder, prevCommentOrderRef.current, cur),
@@ -2798,11 +2698,6 @@ export function App() {
         onMoveHorizon={moveHorizon}
       />
     );
-
-  const detailParent =
-    detailItem?.parentId != null
-      ? (items.find((x) => x.id === detailItem.parentId) ?? null)
-      : null;
 
   // The macOS titlebar's content tracks the active route (mirroring the main
   // column's precedence below): the back-navigable sub-pages (detail / wiki /
