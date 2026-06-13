@@ -40,6 +40,10 @@ interface Props extends RowHandlers {
   // ID of a freshly created item that should start in editing mode.
   editingItemId?: string | null;
   onEditingItemDone?: () => void;
+  // Keyboard cursor (PLAN-KEYBOARD Layer 2): the cursored row id + a callback to
+  // move the cursor when a pointer lands on a row.
+  cursorId?: string | null;
+  onCursorTo?: (id: string) => void;
 }
 
 // A single top-level row wired into dnd-kit sortable.
@@ -53,6 +57,8 @@ function SortableRow({
   handlers,
   initialEditing,
   onInitialEditDone,
+  isCursor,
+  onCursorTo,
 }: {
   item: Item;
   expandable: boolean;
@@ -63,6 +69,8 @@ function SortableRow({
   handlers: RowHandlers;
   initialEditing?: boolean;
   onInitialEditDone?: () => void;
+  isCursor?: boolean;
+  onCursorTo?: (id: string) => void;
 }) {
   const {
     setNodeRef,
@@ -93,6 +101,8 @@ function SortableRow({
       }}
       initialEditing={initialEditing}
       onInitialEditDone={onInitialEditDone}
+      isCursor={isCursor}
+      onCursorTo={onCursorTo}
       {...handlers}
     />
   );
@@ -107,6 +117,8 @@ export function ListView({
   onReorder,
   editingItemId,
   onEditingItemDone,
+  cursorId,
+  onCursorTo,
   ...handlers
 }: Props) {
   // Only top-level rows reorder; detached cross-horizon child rows are static.
@@ -158,6 +170,8 @@ export function ListView({
                       id: node.parent.id,
                       title: node.parent.title,
                     }}
+                    isCursor={node.item.id === cursorId}
+                    onCursorTo={onCursorTo}
                     {...handlers}
                   />
                 );
@@ -182,6 +196,8 @@ export function ListView({
                         ? onEditingItemDone
                         : undefined
                     }
+                    isCursor={node.item.id === cursorId}
+                    onCursorTo={onCursorTo}
                   />
 
                   {isExpanded && (
@@ -218,6 +234,8 @@ export function ListView({
                               ? onEditingItemDone
                               : undefined
                           }
+                          isCursor={c.id === cursorId}
+                          onCursorTo={onCursorTo}
                           {...handlers}
                         />
                       ))}

@@ -11,6 +11,14 @@ interface Options {
    * with its own component.
    */
   onBack: () => boolean;
+  /**
+   * Layer-2 (PLAN-KEYBOARD) single-key cursor commands. Invoked only after the
+   * Layer-1 (modifier) combos fail to match, the event carries no ⌘/Ctrl/Alt,
+   * and focus is NOT in a text field. Return `true` if it consumed the key so
+   * the hook can `preventDefault` (arrows must not scroll, bare letters must not
+   * type). Optional — absent until a surface opts into a cursor.
+   */
+  onItemKey?: (e: KeyboardEvent) => boolean;
 }
 
 // Is the event target a text-entry surface? Single-key Escape-to-back must not
@@ -40,9 +48,9 @@ interface KeyboardLayoutNavigator {
   };
 }
 
-export function useKeybindings({ onAction, onBack }: Options): void {
-  const ref = useRef({ onAction, onBack });
-  ref.current = { onAction, onBack };
+export function useKeybindings({ onAction, onBack, onItemKey }: Options): void {
+  const ref = useRef({ onAction, onBack, onItemKey });
+  ref.current = { onAction, onBack, onItemKey };
 
   // The current layout's `code` → produced-character map. Lets punctuation
   // combos (⌘[ / ⌘]) match by the physical key that *produces* `[` in this
@@ -99,6 +107,14 @@ export function useKeybindings({ onAction, onBack }: Options): void {
           return;
         }
       }
+
+      // Layer 2 (PLAN-KEYBOARD): unmodified single-key cursor commands. They
+      // fire only outside text fields (so the inline editors / composer keep
+      // their keys) and never carry the platform modifiers (those are Layer 1),
+      // letting Shift-bearing combos like `*` / `#` / Shift+Enter still through.
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isEditableTarget(e.target)) return;
+      if (ref.current.onItemKey?.(e)) e.preventDefault();
     };
 
     window.addEventListener("keydown", onKeyDown);

@@ -17,7 +17,7 @@ import {
   ListTree,
   Trash2,
 } from "lucide-react";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import type { SubStat } from "../domain/selectors";
 import {
   HORIZON_LABEL,
@@ -76,11 +76,17 @@ interface Props {
   // Parent context for a cross-horizon child shown on its own horizon tab (or a
   // Kanban child card): a breadcrumb back to the project. `null`/absent = none.
   parentCrumb?: { id: string; title: string } | null;
-  // Start the row in editing mode immediately (used for freshly created items).
-  // When editing ends, `onInitialEditDone` is called so the parent can update
-  // its "something is being created" state.
+  // Start the row in editing mode immediately (used for freshly created items
+  // and the `Enter`/`e` keyboard rename, PLAN-KEYBOARD Phase A). The row enters
+  // edit mode both on mount and when this flips false→true on an already-mounted
+  // row. When editing ends, `onInitialEditDone` is called so the parent can clear
+  // its "this row is being edited" state.
   initialEditing?: boolean;
   onInitialEditDone?: () => void;
+  // Keyboard cursor (PLAN-KEYBOARD Layer 2): `isCursor` draws the focus ring;
+  // `onCursorTo` reports a pointer landing on this row so the cursor follows.
+  isCursor?: boolean;
+  onCursorTo?: (id: string) => void;
 }
 
 export function ItemRow({
@@ -107,6 +113,8 @@ export function ItemRow({
   parentCrumb,
   initialEditing,
   onInitialEditDone,
+  isCursor,
+  onCursorTo,
 }: Props) {
   const done = item.status === "done";
   const waitingDays =
@@ -117,6 +125,19 @@ export function ItemRow({
 
   const [editing, setEditing] = useState(initialEditing ?? false);
   const [draft, setDraft] = useState(item.title);
+
+  // Enter edit mode when `initialEditing` flips false→true on an already-mounted
+  // row — the `Enter`/`e` keyboard rename path (PLAN-KEYBOARD Phase A). The mount
+  // case is covered by `useState` above; the ref guards against re-entering when
+  // an unrelated prop (e.g. a reconciled `item.title`) re-runs this effect.
+  const wasInitialEditing = useRef(initialEditing ?? false);
+  useEffect(() => {
+    if (initialEditing && !wasInitialEditing.current) {
+      setDraft(item.title);
+      setEditing(true);
+    }
+    wasInitialEditing.current = initialEditing ?? false;
+  }, [initialEditing, item.title]);
 
   const titleHover = useHoverPopover(item.title, { whenTruncated: true });
   const detailHover = useHoverPopover(
@@ -148,10 +169,16 @@ export function ItemRow({
     <div
       ref={drag?.setNodeRef}
       style={drag?.style}
+      // The keyboard cursor (PLAN-KEYBOARD Layer 2) follows the pointer: hovering
+      // or clicking the row reports it upward via `onCursorTo`. The id attribute
+      // lets App scroll the cursored row into view after an arrow move.
+      data-cursor-id={item.id}
+      onMouseEnter={() => onCursorTo?.(item.id)}
       // Clicking the row's empty space opens the detail page (mirrors the
       // Kanban card). Clicks on interactive controls (buttons/inputs, the drag
       // handle) are let through untouched, so the title still renames in place.
       onClick={(e) => {
+        onCursorTo?.(item.id);
         if (
           (e.target as HTMLElement).closest("button,input,[data-drag-handle]")
         )
@@ -159,7 +186,10 @@ export function ItemRow({
         onOpen(item.id);
       }}
       className={[
-        "group flex cursor-cell items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50",
+        "group flex cursor-cell items-center gap-2 rounded-lg px-2 py-1.5",
+        isCursor
+          ? "bg-primary-50/40 ring-1 ring-primary-300"
+          : "hover:bg-slate-50",
         isChild ? "ml-7" : "",
         drag?.isDragging ? "opacity-50" : "",
       ].join(" ")}

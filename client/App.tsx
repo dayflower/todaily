@@ -21,6 +21,11 @@ import { TagsIndexPage } from "./components/TagsIndexPage";
 import { TitleBar } from "./components/TitleBar";
 import { WikiListPage } from "./components/WikiListPage";
 import { WikiPage } from "./components/WikiPage";
+import {
+  flattenListOrder,
+  nextCursor,
+  resolveCursor,
+} from "./domain/navigation";
 import { parseMessage } from "./domain/parseMessage";
 import {
   applyFilters,
@@ -366,6 +371,10 @@ export function App() {
   const [archivedRefs, setArchivedRefs] = useState<ArchivedRef[]>([]);
   const [archivedDetail, setArchivedDetail] = useState<Item | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  // The keyboard cursor (PLAN-KEYBOARD Layer 2): the id of the cursored board
+  // row (not an index — so it survives list changes; a re-resolve effect below
+  // keeps it valid). `null` until the first arrow press or hover lands it.
+  const [cursorId, setCursorId] = useState<string | null>(null);
   // The standalone Wiki page for the active `#/wiki/:name` route (SPEC §6.7),
   // loaded on demand; `null` means not-yet-created (the editor opens empty).
   const [wikiPage, setWikiPage] = useState<WikiPageModel | null>(null);
@@ -465,6 +474,18 @@ export function App() {
   viewRef.current = view;
   const horizonRef = useRef(horizon);
   horizonRef.current = horizon;
+  // Mirrors for the keyboard cursor dispatcher (PLAN-KEYBOARD Layer 2): it binds
+  // once via a ref and reads the live cursor / board-visibility / row order
+  // without a stale closure. `boardOrderRef` / `prevBoardOrderRef` are assigned
+  // below, once `boardOrder` is derived.
+  const cursorIdRef = useRef(cursorId);
+  cursorIdRef.current = cursorId;
+  const archivedRef = useRef(archived);
+  archivedRef.current = archived;
+  const boardCollapsedRef = useRef(boardCollapsed);
+  boardCollapsedRef.current = boardCollapsed;
+  const boardOrderRef = useRef<string[]>([]);
+  const prevBoardOrderRef = useRef<string[]>([]);
 
   // Load the archived index when the Archived view opens (Phase 6). Re-runs on
   // toggling into the view; restore/EOD update the rows alongside their refresh.
@@ -1315,16 +1336,21 @@ export function App() {
     [view, horizon, refresh, notify],
   );
 
-  // Quick-add a single item from the FAB in the list view: create immediately
-  // with an empty title, then let ItemRow's initialEditing mode handle naming.
-  const [editingNewItemId, setEditingNewItemId] = useState<string | null>(null);
+  // The id of the row in inline-edit mode (PLAN-KEYBOARD Phase A): set for a
+  // freshly created item (quick-add) AND by the `Enter`/`e` keyboard rename, so
+  // create-then-edit and key-then-edit share one App-owned path. ItemRow enters
+  // edit mode when its id matches; on commit/cancel it calls back to clear this.
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const quickAdd = useCallback(async () => {
     try {
       const item = await store.create(
         draftOf({ title: "", status: "inbox", horizon }),
       );
       await refresh();
-      setEditingNewItemId(item.id);
+      // Create → inline edit → the cursor follows the new row, so a follow-up
+      // single-key command (x / s / …) lands on it (PLAN-KEYBOARD §5.6).
+      setEditingItemId(item.id);
+      setCursorId(item.id);
     } catch (err) {
       console.error("Todaily: quick add failed", err);
       notify("Could not add item.", "error");
@@ -1366,7 +1392,8 @@ export function App() {
         );
         await refresh();
         setExpanded((prev) => new Set(prev).add(parentId));
-        setEditingNewItemId(item.id);
+        setEditingItemId(item.id);
+        setCursorId(item.id);
       } catch (err) {
         console.error("Todaily: add subitem failed", err);
         notify("Could not add subitem.", "error");
@@ -1802,7 +1829,78 @@ export function App() {
     backToBoard,
   ]);
 
-  useKeybindings({ onAction: runShortcut, onBack: handleBack });
+  // Layer-2 dispatcher (PLAN-KEYBOARD Phase A): unmodified single-key commands
+  // acting on the board cursor. The hook calls this only outside text fields and
+  // without ⌘/Ctrl/Alt; it reads live board state through refs and routes to the
+  // same handlers Layer 1 uses (App stays the only mutation owner). Returns true
+  // when it consumed the key so the hook can `preventDefault`.
+  const handleItemKey = useCallback(
+    (e: KeyboardEvent): boolean => {
+      // Cursor commands only apply when the List board is the visible surface:
+      // Todo mode (no overlay route), List view, not Archived, not collapsed.
+      if (
+        railModeRef.current !== "todo" ||
+        viewRef.current !== "list" ||
+        archivedRef.current ||
+        boardCollapsedRef.current
+      )
+        return false;
+
+      const order = boardOrderRef.current;
+      const cur = cursorIdRef.current;
+      // Normalize like the registry: single chars lower-cased, named keys kept.
+      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+
+      // Movement works even with no cursor yet (lands on an end).
+      if (key === "ArrowDown" || key === "ArrowUp") {
+        const next = nextCursor(order, cur, key === "ArrowDown" ? 1 : -1);
+        if (next) setCursorId(next);
+        return true;
+      }
+
+      // Every other command needs a cursored item.
+      if (!cur) return false;
+      switch (key) {
+        case "ArrowRight":
+        case "ArrowLeft":
+          // List: expand / collapse the subtree (Kanban column moves: Phase C).
+          toggleExpand(cur);
+          return true;
+        case "x":
+          toggleDone(cur);
+          return true;
+        case "*":
+          toggleStar(cur);
+          return true;
+        case "o":
+          openDetail(cur);
+          return true;
+        case "Enter":
+          // Shift+Enter opens the detail page; bare Enter renames in place.
+          if (e.shiftKey) openDetail(cur);
+          else setEditingItemId(cur);
+          return true;
+        case "e":
+          setEditingItemId(cur);
+          return true;
+        case "#":
+        case "Delete": {
+          const it = itemsRef.current.find((x) => x.id === cur);
+          if (it && window.confirm(`Delete "${it.title}"?`)) deleteItem(cur);
+          return true;
+        }
+        default:
+          return false;
+      }
+    },
+    [toggleExpand, toggleDone, toggleStar, openDetail, deleteItem],
+  );
+
+  useKeybindings({
+    onAction: runShortcut,
+    onBack: handleBack,
+    onItemKey: handleItemKey,
+  });
 
   // Board data ---------------------------------------------------------------
   // The horizon board spans all horizons (that's the point — it's where you
@@ -1834,6 +1932,34 @@ export function App() {
     () => boardTree(applyFilters(items, filters), horizon),
     [items, filters, horizon],
   );
+
+  // The List board's visual row order (PLAN-KEYBOARD Phase A) — the sequence the
+  // keyboard cursor walks, matching exactly how `ListView` paints rows (incl.
+  // expanded children). Mirrored into a ref for the keydown dispatcher.
+  const boardOrder = useMemo(
+    () => flattenListOrder(boardNodes, expanded),
+    [boardNodes, expanded],
+  );
+  boardOrderRef.current = boardOrder;
+
+  // Keep the cursor valid as the visible list changes (toggle done, filter,
+  // delete): keep it if it still exists, else fall back to the row now in its
+  // old slot — so it never points at a vanished row.
+  useEffect(() => {
+    setCursorId((cur) =>
+      resolveCursor(boardOrder, prevBoardOrderRef.current, cur),
+    );
+    prevBoardOrderRef.current = boardOrder;
+  }, [boardOrder]);
+
+  // Scroll the cursored row into view after an arrow move (no-op when it's
+  // already visible, e.g. when the cursor followed the pointer on hover).
+  useEffect(() => {
+    if (cursorId == null) return;
+    document
+      .querySelector(`[data-cursor-id="${cursorId}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [cursorId]);
 
   // Sub-todo counts (badge) and the children themselves (hover popover), both
   // from the full item set so filters don't skew them.
@@ -1952,8 +2078,10 @@ export function App() {
         onDelete={deleteItem}
         onAddSubitem={quickAddSubitem}
         onReorder={reorder}
-        editingItemId={editingNewItemId}
-        onEditingItemDone={() => setEditingNewItemId(null)}
+        editingItemId={editingItemId}
+        onEditingItemDone={() => setEditingItemId(null)}
+        cursorId={cursorId}
+        onCursorTo={setCursorId}
       />
     ) : view === "kanban" ? (
       <KanbanView
@@ -2313,7 +2441,7 @@ export function App() {
                       meetingsVisible={meetingsVisible}
                       onToggleMeetings={toggleMeetings}
                       onQuickAdd={quickAdd}
-                      quickAdding={editingNewItemId !== null}
+                      quickAdding={editingItemId !== null}
                     >
                       {boardBody}
                     </BoardPane>
