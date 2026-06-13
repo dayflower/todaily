@@ -28,6 +28,11 @@ interface Props {
    */
   collapsed: boolean;
   onToggleCollapsed: () => void;
+  /**
+   * Whether the comments region is the active keyboard region — underlines the
+   * header to mark the focused pane (mirrors the timeline / meetings panes).
+   */
+  active?: boolean;
 }
 
 // The Slack-style Comments pane shared by the item / meeting / wiki views:
@@ -43,6 +48,7 @@ export function CommentsPane({
   composer,
   collapsed,
   onToggleCollapsed,
+  active = false,
 }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -68,10 +74,14 @@ export function CommentsPane({
           type="button"
           onClick={onToggleCollapsed}
           aria-expanded={!collapsed}
-          className={`flex w-full shrink-0 cursor-pointer items-center gap-1.5 px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors hover:text-slate-600 ${
+          className={`flex w-full shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors hover:text-slate-600 ${
             // Collapsed, this bar is the whole pane — give its bottom edge the same
             // breathing room as the top; expanded, the scroll list sits right below.
             collapsed ? "pb-2.5" : "pb-1.5"
+          } ${
+            // Underline the header while this is the active keyboard region — the
+            // focused-pane cue (transparent otherwise so the height never shifts).
+            active ? "border-primary-400" : "border-transparent"
           }`}
         >
           {/* One chevron that rotates between down (open) and right (closed),

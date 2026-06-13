@@ -30,6 +30,8 @@ interface Props {
   onRemoveComment: (commentId: string) => void;
   /** The keyboard-cursored comment id, or null (App owns the comments region). */
   commentCursorId?: string | null;
+  /** Whether the comments region is active — underlines the Comments header. */
+  commentsActive?: boolean;
   /** ↑ at the comment composer's first line — jump the cursor to the newest comment. */
   onComposerArrowUp?: () => void;
   /** Focus entered the comment composer — App leaves the comments region (ring clears). */
@@ -100,6 +102,7 @@ export function WikiPage({
   onAddComment,
   onRemoveComment,
   commentCursorId = null,
+  commentsActive = false,
   onComposerArrowUp,
   onComposerFocus,
   subPaneHeight,
@@ -257,6 +260,7 @@ export function WikiPage({
         onResizeSubPane={onResizeSubPane}
         collapsed={subPaneCollapsed}
         onToggleCollapsed={onToggleBottom}
+        active={commentsActive}
         composer={
           <Composer
             key={`wiki-comment-composer-${name}`}

@@ -44,6 +44,8 @@ interface Props {
   // Keyboard timeline cursor (PLAN-KEYBOARD Phase C) — forwarded to the embedded
   // TimelinePane so the Notes-mode log is cursor-navigable too.
   logCursorId?: string | null;
+  // Whether the timeline region is active — underlines the embedded log's header.
+  logActive?: boolean;
   editingLogId?: string | null;
   onEditingLogDone?: () => void;
   onComposerArrowUp?: () => void;
@@ -91,6 +93,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       meetingsVisible,
       onToggleMeetings,
       logCursorId,
+      logActive = false,
       editingLogId,
       onEditingLogDone,
       onComposerArrowUp,
@@ -166,6 +169,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
           subPaneHeight={subPaneHeight}
           onResizeSubPane={onResizeSubPane}
           cursorId={logCursorId}
+          active={logActive}
           editingLogId={editingLogId}
           onEditingLogDone={onEditingLogDone}
           onComposerArrowUp={onComposerArrowUp}

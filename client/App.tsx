@@ -2883,7 +2883,14 @@ export function App() {
           </div>
         ) : (
           <>
-            <main className="relative flex min-w-0 flex-1 flex-col">
+            <main
+              // The Main pane has no header of its own, so the focused-pane cue
+              // is a line along its top edge — shown only while the board is the
+              // active region (transparent otherwise so the height never shifts).
+              className={`relative flex min-w-0 flex-1 flex-col border-t-2 transition-colors ${
+                region === "board" ? "border-primary-400" : "border-transparent"
+              }`}
+            >
               {loading ? (
                 // Initial load (SPEC §8) — the `ipc` store starts empty and
                 // round-trips to main, so show a spinner until list() resolves.
@@ -2916,6 +2923,7 @@ export function App() {
                     commentCursorId={
                       region === "comments" ? commentCursorId : null
                     }
+                    commentsActive={region === "comments"}
                     onComposerArrowUp={commentComposerArrowUp}
                     onComposerFocus={composerFocused}
                     onRestore={restoreItem}
@@ -2986,6 +2994,7 @@ export function App() {
                         commentCursorId={
                           region === "comments" ? commentCursorId : null
                         }
+                        commentsActive={region === "comments"}
                         onComposerArrowUp={commentComposerArrowUp}
                         onComposerFocus={composerFocused}
                         subPaneHeight={subPaneResize.size}
@@ -3011,6 +3020,7 @@ export function App() {
                     commentCursorId={
                       region === "comments" ? commentCursorId : null
                     }
+                    commentsActive={region === "comments"}
                     onComposerArrowUp={commentComposerArrowUp}
                     onComposerFocus={composerFocused}
                     subPaneHeight={subPaneResize.size}
@@ -3098,6 +3108,7 @@ export function App() {
                     logCursorId={
                       region === "timeline" ? timelineCursorId : null
                     }
+                    logActive={region === "timeline"}
                     editingLogId={editingLogId}
                     onEditingLogDone={() => setEditingLogId(null)}
                     onComposerArrowUp={composerArrowUp}
@@ -3137,6 +3148,7 @@ export function App() {
                   onResizeSubPane={subPaneResize.onPointerDown}
                   fill={boardCollapsed}
                   cursorId={region === "timeline" ? timelineCursorId : null}
+                  active={region === "timeline"}
                   editingLogId={editingLogId}
                   onEditingLogDone={() => setEditingLogId(null)}
                   onComposerArrowUp={composerArrowUp}
@@ -3194,6 +3206,7 @@ export function App() {
                   width={meetingsResize.size}
                   openRegisterSignal={meetingRegisterSignal}
                   cursorId={region === "meeting" ? meetingCursorId : null}
+                  active={region === "meeting"}
                 />
               </div>
             ) : (

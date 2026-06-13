@@ -28,6 +28,9 @@ interface Props {
   openRegisterSignal?: number;
   // Keyboard cursor (PLAN-KEYBOARD Phase C): the cursored meeting id.
   cursorId?: string | null;
+  // Whether the meetings region is the active keyboard region — underlines the
+  // header to mark the focused pane (mirrors the timeline / comments panes).
+  active?: boolean;
 }
 
 // The right-pane Meetings list (day-scoped). A header with an add button that
@@ -45,6 +48,7 @@ export function MeetingPane({
   width,
   openRegisterSignal,
   cursorId,
+  active = false,
 }: Props) {
   const [adding, setAdding] = useState(false);
 
@@ -63,7 +67,13 @@ export function MeetingPane({
       style={{ width }}
       className="relative z-20 flex shrink-0 flex-col border-l border-slate-200 bg-slate-50"
     >
-      <header className="flex h-11 shrink-0 items-center justify-between px-3">
+      <header
+        className={`flex h-11 shrink-0 items-center justify-between border-b-2 px-3 transition-colors ${
+          // Underline while this is the active keyboard region — the focused-pane
+          // cue (transparent otherwise so the header height never shifts).
+          active ? "border-primary-400" : "border-transparent"
+        }`}
+      >
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
           Meetings
         </h2>

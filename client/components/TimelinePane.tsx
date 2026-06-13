@@ -112,6 +112,9 @@ interface Props {
   // Composer focus (PLAN-KEYBOARD feedback): forwarded to the Composer so App can
   // leave the active cursor pane (its highlight clears) when focus lands here.
   onComposerFocus?: () => void;
+  // Whether the timeline region is the active keyboard region — underlines the
+  // "Activity" header to mark the focused pane (mirrors comments / meetings).
+  active?: boolean;
 }
 
 // The Timeline pane (SPEC §3.7 / §5.10): a flat, chronological timeline
@@ -150,6 +153,7 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
       onEditingLogDone,
       onComposerArrowUp,
       onComposerFocus,
+      active = false,
     },
     composerRef,
   ) {
@@ -210,10 +214,14 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
           // the timeline + composer below it (mirrors the CommentsPane). Collapsed,
           // it's the only thing the log region renders — the bar to re-open it.
           <header
-            className={`shrink-0 bg-slate-50 px-4 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 ${
+            className={`shrink-0 border-b-2 bg-slate-50 px-4 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors ${
               // Collapsed, this bar is all the log region renders — match the
               // bottom breathing room to the top; expanded, the timeline follows.
               collapsed ? "pb-2.5" : "pb-1.5"
+            } ${
+              // Underline while this is the active keyboard region — the focused-
+              // pane cue (transparent otherwise so the height never shifts).
+              active ? "border-primary-400" : "border-transparent"
             }`}
           >
             {onToggleCollapsed ? (
