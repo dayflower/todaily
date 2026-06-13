@@ -214,7 +214,7 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
           // the timeline + composer below it (mirrors the CommentsPane). Collapsed,
           // it's the only thing the log region renders — the bar to re-open it.
           <header
-            className={`shrink-0 border-b-2 bg-slate-50 px-4 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors ${
+            className={`shrink-0 border-b-2 bg-slate-50 px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors ${
               // Collapsed, this bar is all the log region renders — match the
               // bottom breathing room to the top; expanded, the timeline follows.
               collapsed ? "pb-2.5" : "pb-1.5"
@@ -230,7 +230,10 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                   type="button"
                   onClick={onToggleCollapsed}
                   aria-expanded={!collapsed}
-                  className="flex cursor-pointer items-center gap-1.5 hover:text-slate-600"
+                  // `uppercase`/`tracking-wide` live on the header, but a button
+                  // doesn't inherit text-transform/letter-spacing — repeat them so
+                  // the label renders "ACTIVITY" like the other panes' headers.
+                  className="flex cursor-pointer items-center gap-1.5 uppercase tracking-wide hover:text-slate-600"
                 >
                   {/* One chevron that rotates between down (open) and right
                       (closed) so the toggle animates rather than swapping. */}
