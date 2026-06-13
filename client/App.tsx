@@ -58,6 +58,7 @@ import {
   type View,
   type WikiPage as WikiPageModel,
 } from "./domain/types";
+import { navigate, useRoute } from "./hooks/useRoute";
 import { useToast } from "./hooks/useToast";
 import { newString } from "./lib/hqid7";
 import { isMac } from "./lib/platform";
@@ -110,21 +111,6 @@ function draftOf(
     parentId: null,
     ...over,
   };
-}
-
-// Tiny hash router so the detail view is a real, back-button-able page.
-function useHashRoute(): string {
-  const [hash, setHash] = useState(() => window.location.hash);
-  useEffect(() => {
-    const onChange = () => setHash(window.location.hash);
-    window.addEventListener("hashchange", onChange);
-    return () => window.removeEventListener("hashchange", onChange);
-  }, []);
-  return hash;
-}
-
-function navigate(hash: string) {
-  window.location.hash = hash;
 }
 
 export function App() {
@@ -449,53 +435,15 @@ export function App() {
     setArchived(false);
   }, []);
 
-  const hash = useHashRoute();
-  const detailId = hash.startsWith("#/item/")
-    ? hash.slice("#/item/".length)
-    : null;
-  // Standalone Wiki page route (SPEC §6.7): `#/wiki/<name>`, name URL-encoded so
-  // it survives spaces / punctuation in the hash. The Wiki *index* is not a route
-  // — it is the `wiki` main-column mode (the Rail toggle), shown below when no
-  // page/detail/meeting route is active.
-  const wikiName = hash.startsWith("#/wiki/")
-    ? decodeURIComponent(hash.slice("#/wiki/".length)) || null
-    : null;
-  // Meeting notes route (`#/meeting/<id>`); the id is plain (hqid7 Base58).
-  const meetingId = hash.startsWith("#/meeting/")
-    ? hash.slice("#/meeting/".length)
-    : null;
-  // Cross-cutting tag search route (SPEC §6.8): `#/tag/<name>`, name URL-encoded
-  // (clicking a `#foo` token in any editor routes here, MarkdownEditor default).
-  const tagName = hash.startsWith("#/tag/")
-    ? decodeURIComponent(hash.slice("#/tag/".length)) || null
-    : null;
-  // The Wiki index is showing when `wiki` mode is selected and no overlaying
-  // route (a wiki page, item detail, meeting, or settings) is active. Drives both
-  // the list load (re-runs when returning from a page, picking up new pages) and
-  // the render branch below.
-  const wikiListVisible =
-    mode === "wiki" &&
-    !wikiName &&
-    !detailId &&
-    !meetingId &&
-    !tagName &&
-    !settingsOpen;
-  // The Tags index is showing when `tags` mode is selected and no overlaying
-  // route (a tag search page, item / wiki / meeting detail, or settings) is up.
-  const tagsIndexVisible =
-    mode === "tags" &&
-    !tagName &&
-    !wikiName &&
-    !detailId &&
-    !meetingId &&
-    !settingsOpen;
-
-  // The Rail highlights a mode only when that mode's main view is actually on
-  // screen. Any overlaying page (item / wiki / meeting detail) or the Settings
-  // overlay is "no mode" — all three Rail toggles show unselected (the shadow
-  // state). Back returns to the preserved `mode`.
-  const railMode: MainMode | null =
-    detailId || wikiName || meetingId || tagName || settingsOpen ? null : mode;
+  const {
+    detailId,
+    wikiName,
+    meetingId,
+    tagName,
+    wikiListVisible,
+    tagsIndexVisible,
+    railMode,
+  } = useRoute(mode, settingsOpen);
 
   // Live mirrors of the board state so the keyboard dispatcher reads the current
   // mode / view / horizon without a stale closure (it binds once via a ref).
