@@ -433,6 +433,11 @@ export function App() {
   // per-pane cursor id below are RETAINED — so Esc dims the focus cue while
   // keeping where the keyboard is, and a follow-up Tab un-hides and moves on.
   const [paneFocusHidden, setPaneFocusHidden] = useState(false);
+  // Whether the active region's item cursor ring is shown. A pane gains focus by
+  // CLICK with the ring OFF (`false`) — the underline lights, but the cursor only
+  // turns on with the first ↑/↓ (or when Tab / an arrow-crossing seeds it). Esc
+  // hides both; the first arrow after Esc restores the pane AND the ring.
+  const [cursorVisible, setCursorVisible] = useState(false);
   const [timelineCursorId, setTimelineCursorId] = useState<string | null>(null);
   const [meetingCursorId, setMeetingCursorId] = useState<string | null>(null);
   // The cursor over the comment list of the active overlay route (item detail /
@@ -574,10 +579,16 @@ export function App() {
   regionRef.current = region;
   const paneFocusHiddenRef = useRef(paneFocusHidden);
   paneFocusHiddenRef.current = paneFocusHidden;
-  // The region to *render* focus cues for: `null` while blurred (Esc), so every
-  // underline / cursor-ring check below reads `activeRegion === X` and dims in
-  // one move without losing the retained `region`.
+  const cursorVisibleRef = useRef(cursorVisible);
+  cursorVisibleRef.current = cursorVisible;
+  // The region to *render* the pane underline for: `null` while blurred (Esc), so
+  // every underline check reads `activeRegion === X` and dims in one move without
+  // losing the retained `region`.
   const activeRegion: Region | null = paneFocusHidden ? null : region;
+  // The region to *render* the item cursor ring for: additionally `null` until the
+  // ring is armed (a click focuses the pane but leaves the ring off until ↑/↓).
+  const cursorRegion: Region | null =
+    paneFocusHidden || !cursorVisible ? null : region;
   const timelineCursorIdRef = useRef(timelineCursorId);
   timelineCursorIdRef.current = timelineCursorId;
   const meetingCursorIdRef = useRef(meetingCursorId);
@@ -1999,23 +2010,26 @@ export function App() {
   }, []);
 
   // The single entry point for "this pane is now focused": set the active region
-  // and clear the blurred state so the underline + cursor ring re-appear. Every
-  // focus-acquiring path (Tab cycle, pane click / focusin, arrow crossing, the
-  // composer focus) routes through here so un-hiding lives in one place.
+  // and clear the blurred state so the underline re-appears. It does NOT arm the
+  // cursor ring — keyboard paths (Tab / arrow) turn that on explicitly, pointer
+  // paths leave it off. Every focus-acquiring path routes through here so the
+  // un-hiding lives in one place.
   const enterPane = useCallback((r: Region) => {
     setRegion(r);
     setPaneFocusHidden(false);
   }, []);
 
   // Pointer-driven cursor moves (PLAN-KEYBOARD Phase C): clicking a board item
-  // reports "the cursor is here" AND makes the board the active region, so a
-  // follow-up single-key command lands where the user is looking (Superhuman-
-  // style). Passed down as `onCursorTo`. (Hover no longer moves the cursor, and
-  // the Timeline/Meeting panes have no pointer-driven cursor move.)
+  // records where the click landed (so the first ↑/↓ reveals the cursor there)
+  // AND makes the board the active region — but leaves the ring OFF, since a
+  // click focuses the pane, not the item cursor. Passed down as `onCursorTo`.
+  // (Hover no longer moves the cursor; Timeline/Meeting panes have no pointer
+  // cursor move.)
   const cursorToBoard = useCallback(
     (id: string) => {
       setCursorId(id);
       enterPane("board");
+      setCursorVisible(false);
     },
     [enterPane],
   );
@@ -2170,6 +2184,7 @@ export function App() {
         active.blur();
       // A bare Tab when blurred (post-Esc) un-hides AND advances one pane.
       enterPane(next);
+      setCursorVisible(true); // Tab into a pane shows (and seeds) its cursor ring
       if (next === "composer") {
         focusComposer();
       } else if (next === "board" && !cursorIdRef.current) {
@@ -2221,6 +2236,7 @@ export function App() {
       )
         active.blur();
       enterPane(next);
+      setCursorVisible(true); // arrow-crossing seeds + shows the entered ring
       if (next === "composer") focusComposer();
       else seedRegionCursor(next, dir === 1 ? "first" : "last");
       return true;
@@ -2270,6 +2286,33 @@ export function App() {
       // With the help sheet open (focus trapped inside it), don't let any other
       // single key reach the cursored pane behind it.
       if (showHelpRef.current) return false;
+
+      // First arrow after a mouse click (ring off) or after Esc (pane blurred):
+      // restore the pane highlight AND arm the ring, revealing the active region's
+      // retained cursor IN PLACE (no move). Only when there's a cursor to reveal;
+      // otherwise fall through so the region handler seeds it to an end.
+      if (
+        (key === "ArrowUp" ||
+          key === "ArrowDown" ||
+          key === "ArrowLeft" ||
+          key === "ArrowRight") &&
+        (paneFocusHiddenRef.current || !cursorVisibleRef.current)
+      ) {
+        setPaneFocusHidden(false);
+        setCursorVisible(true);
+        const r = regionRef.current;
+        const retained =
+          r === "board"
+            ? cursorIdRef.current
+            : r === "timeline"
+              ? timelineCursorIdRef.current
+              : r === "meeting"
+                ? meetingCursorIdRef.current
+                : r === "comments"
+                  ? commentCursorIdRef.current
+                  : null;
+        if (retained != null) return true; // reveal in place
+      }
 
       // --- Composer region (focus is in the activity-log composer) ------------
       // Focus is in an editable element here, so the hook's gate keeps the
@@ -2628,11 +2671,17 @@ export function App() {
     };
     const onFocusIn = (e: FocusEvent) => {
       const r = paneToRegion(toPane(e.target));
-      if (r) enterPane(r);
+      if (r) {
+        enterPane(r);
+        setCursorVisible(false); // focus the pane; arm the ring only on ↑/↓
+      }
     };
     const onMouseDown = (e: MouseEvent) => {
       const r = paneToRegion(toPane(e.target));
-      if (r) enterPane(r);
+      if (r) {
+        enterPane(r);
+        setCursorVisible(false);
+      }
     };
     window.addEventListener("focusin", onFocusIn);
     window.addEventListener("mousedown", onMouseDown, true);
@@ -2954,7 +3003,7 @@ export function App() {
         // Only the active region shows its cursor ring (PLAN-KEYBOARD feedback):
         // an inactive (or Esc-blurred) pane keeps its remembered cursor in App
         // state but draws no ring, so it's always clear which pane the keys act on.
-        cursorId={activeRegion === "board" ? cursorId : null}
+        cursorId={cursorRegion === "board" ? cursorId : null}
         onCursorTo={cursorToBoard}
         menuSignal={menuSignal}
       />
@@ -2969,7 +3018,7 @@ export function App() {
         onChangeSize={changeSize}
         onToggleStar={toggleStar}
         onMoveCard={moveCard}
-        cursorId={activeRegion === "board" ? cursorId : null}
+        cursorId={cursorRegion === "board" ? cursorId : null}
         onCursorTo={cursorToBoard}
       />
     ) : (
@@ -3134,7 +3183,7 @@ export function App() {
                     onAddComment={addComment}
                     onRemoveComment={removeComment}
                     commentCursorId={
-                      activeRegion === "comments" ? commentCursorId : null
+                      cursorRegion === "comments" ? commentCursorId : null
                     }
                     commentsActive={activeRegion === "comments"}
                     onComposerArrowUp={composerArrowUp}
@@ -3205,7 +3254,7 @@ export function App() {
                           })
                         }
                         commentCursorId={
-                          activeRegion === "comments" ? commentCursorId : null
+                          cursorRegion === "comments" ? commentCursorId : null
                         }
                         commentsActive={activeRegion === "comments"}
                         onComposerArrowUp={composerArrowUp}
@@ -3231,7 +3280,7 @@ export function App() {
                     onAddComment={addMeetingComment}
                     onRemoveComment={removeMeetingComment}
                     commentCursorId={
-                      activeRegion === "comments" ? commentCursorId : null
+                      cursorRegion === "comments" ? commentCursorId : null
                     }
                     commentsActive={activeRegion === "comments"}
                     onComposerArrowUp={composerArrowUp}
@@ -3321,7 +3370,7 @@ export function App() {
                     meetingsVisible={meetingsVisible}
                     onToggleMeetings={toggleMeetings}
                     logCursorId={
-                      activeRegion === "timeline" ? timelineCursorId : null
+                      cursorRegion === "timeline" ? timelineCursorId : null
                     }
                     logActive={activeRegion === "timeline"}
                     editingLogId={editingLogId}
@@ -3365,7 +3414,7 @@ export function App() {
                   onResizeSubPane={subPaneResize.onPointerDown}
                   fill={boardCollapsed}
                   cursorId={
-                    activeRegion === "timeline" ? timelineCursorId : null
+                    cursorRegion === "timeline" ? timelineCursorId : null
                   }
                   active={activeRegion === "timeline"}
                   editingLogId={editingLogId}
@@ -3424,7 +3473,7 @@ export function App() {
                   onDelete={deleteMeeting}
                   width={meetingsResize.size}
                   openRegisterSignal={meetingRegisterSignal}
-                  cursorId={activeRegion === "meeting" ? meetingCursorId : null}
+                  cursorId={cursorRegion === "meeting" ? meetingCursorId : null}
                   active={activeRegion === "meeting"}
                 />
               </div>
