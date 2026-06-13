@@ -58,6 +58,7 @@ import {
   type View,
   type WikiPage as WikiPageModel,
 } from "./domain/types";
+import { useLazyRouteData } from "./hooks/useLazyRouteData";
 import { navigate, useRoute } from "./hooks/useRoute";
 import { useToast } from "./hooks/useToast";
 import { newString } from "./lib/hqid7";
@@ -67,14 +68,7 @@ import { useDragResize } from "./lib/useDragResize";
 import { useKeybindings } from "./lib/useKeybindings";
 import { usePersistentToggle } from "./lib/usePersistentToggle";
 import { store } from "./store";
-import type {
-  AppSettings,
-  ArchivedRef,
-  SessionState,
-  TagCount,
-  TagSearchResult,
-  WikiRef,
-} from "./store/types";
+import type { AppSettings, SessionState } from "./store/types";
 
 // The keyboard-cursor pane (PLAN-KEYBOARD Phase C). Single-key commands act on
 // the active region's cursor; `Tab` / `Shift+Tab` cycle the visible ones.
@@ -264,17 +258,6 @@ export function App() {
     [],
   );
 
-  // Reload the archived index rows (PLAN-FILE-STORAGE Phase 6). Cheap; called on
-  // entering the Archived view and after end-of-day archives new items.
-  const refreshArchived = useCallback(
-    () =>
-      store
-        .archivedRefs()
-        .then(setArchivedRefs)
-        .catch((err) => console.error("Todaily: archived load failed", err)),
-    [],
-  );
-
   // Respond to the global quick-capture hotkey (SPEC §6.3): show the active
   // board (leaving the detail page / Archived view) and flag the composer — the
   // single capture surface (SPEC §5.10) — to be focused once it has rendered.
@@ -344,12 +327,10 @@ export function App() {
     starredOnly: false,
   });
   // The read-only Archived view is a separate lens, orthogonal to list/kanban.
-  const [archived, setArchived] = useState(false);
   // Archived items live in the Markdown file tree, not in `items` (PLAN-FILE-
-  // STORAGE Phase 6): the Archived view lists these index rows, and an archived
-  // item's DetailPage is fetched on demand into `archivedDetail`.
-  const [archivedRefs, setArchivedRefs] = useState<ArchivedRef[]>([]);
-  const [archivedDetail, setArchivedDetail] = useState<TaskItem | null>(null);
+  // STORAGE Phase 6); the index rows + an archived item's on-demand DetailPage
+  // are loaded by `useLazyRouteData` below.
+  const [archived, setArchived] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   // The keyboard cursor (PLAN-KEYBOARD Layer 2): the id of the cursored board
   // row (not an index — so it survives list changes; a re-resolve effect below
@@ -392,30 +373,9 @@ export function App() {
     kind: "status" | "horizon";
     n: number;
   } | null>(null);
-  // The standalone Wiki page for the active `#/wiki/:name` route (SPEC §6.7),
-  // loaded on demand; `null` means not-yet-created (the editor opens empty).
-  const [wikiPage, setWikiPage] = useState<WikiPageModel | null>(null);
-  const [wikiLoading, setWikiLoading] = useState(false);
-  // The standalone Wiki index (`#/wiki`, SPEC §6.7): every wiki page in the vault
-  // (names + mtime), loaded on entering the index and after a create/delete.
-  const [wikiList, setWikiList] = useState<WikiRef[]>([]);
-  const [wikiListLoading, setWikiListLoading] = useState(false);
-  // Cross-cutting tag search (`#/tag/:name`, SPEC §6.8): results for the active
-  // tag, loaded on demand; `null` means not-yet-loaded (the page shows a spinner).
-  const [tagResult, setTagResult] = useState<TagSearchResult | null>(null);
-  const [tagLoading, setTagLoading] = useState(false);
-  // The Tags index (`tags` mode, SPEC §6.8): every tag in the working set with
-  // its count, loaded when the index is on screen.
-  const [tagList, setTagList] = useState<TagCount[]>([]);
-  const [tagListLoading, setTagListLoading] = useState(false);
   // Settings modal (PLAN-FILE-STORAGE Phase 5.1): `settingsOpen` toggles the
-  // dialog; its contents are loaded on demand when it opens.
+  // dialog; its contents (`settings`) are loaded on demand by `useLazyRouteData`.
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settings, setSettings] = useState<AppSettings | null>(null);
-  const [settingsLoading, setSettingsLoading] = useState(false);
-  // The Composer send/newline key assignment (defaults to Enter-sends until the
-  // settings load on mount).
-  const enterToSend = settings?.enterToSend ?? true;
 
   // Remember the last list/kanban view so leaving the all-horizons board
   // returns to whichever board the user was last on.
@@ -444,6 +404,43 @@ export function App() {
     tagsIndexVisible,
     railMode,
   } = useRoute(mode, settingsOpen);
+
+  // On-demand store reads keyed off the active route / visible mode (archived
+  // index + detail, Wiki page, tag search, Tags / Wiki indexes, Settings). The
+  // optimistic write mutators stay in App and reconcile via the returned setters.
+  const {
+    archivedRefs,
+    setArchivedRefs,
+    refreshArchived,
+    archivedDetail,
+    wikiPage,
+    setWikiPage,
+    wikiLoading,
+    tagResult,
+    tagLoading,
+    tagList,
+    tagListLoading,
+    wikiList,
+    setWikiList,
+    wikiListLoading,
+    refreshWikiList,
+    settings,
+    setSettings,
+    settingsLoading,
+  } = useLazyRouteData({
+    detailId,
+    wikiName,
+    tagName,
+    tagsIndexVisible,
+    wikiListVisible,
+    settingsOpen,
+    archived,
+    items,
+    notify,
+  });
+  // The Composer send/newline key assignment (defaults to Enter-sends until the
+  // settings load on mount).
+  const enterToSend = settings?.enterToSend ?? true;
 
   // Live mirrors of the board state so the keyboard dispatcher reads the current
   // mode / view / horizon without a stale closure (it binds once via a ref).
@@ -530,189 +527,6 @@ export function App() {
   const kanbanGridIdsRef = useRef<string[][]>([]);
   const kanbanRowMemoRef = useRef(0);
 
-  // Load the archived index when the Archived view opens (Phase 6). Re-runs on
-  // toggling into the view; restore/EOD update the rows alongside their refresh.
-  useEffect(() => {
-    if (archived) void refreshArchived();
-  }, [archived, refreshArchived]);
-
-  // When the detail route points at an item not in `items`, it is an archived
-  // item — fetch its full content from the file tree (read-only DetailPage).
-  // Cleared otherwise so a stale archived detail never lingers.
-  useEffect(() => {
-    if (!detailId || items.some((x) => x.id === detailId)) {
-      setArchivedDetail(null);
-      return;
-    }
-    let alive = true;
-    store
-      .getArchived(detailId)
-      .then((it) => {
-        if (alive) setArchivedDetail(it);
-      })
-      .catch((err) =>
-        console.error("Todaily: archived detail load failed", err),
-      );
-    return () => {
-      alive = false;
-    };
-  }, [detailId, items]);
-
-  // Load the standalone Wiki page for the active `#/wiki/:name` route (SPEC
-  // §6.7). A page that doesn't exist yet resolves to `null` — the editor opens
-  // empty and `saveWiki` creates it on first edit (Obsidian-style).
-  useEffect(() => {
-    if (!wikiName) {
-      setWikiPage(null);
-      setWikiLoading(false);
-      return;
-    }
-    let alive = true;
-    setWikiLoading(true);
-    store
-      .getWiki(wikiName)
-      .then((page) => {
-        if (!alive) return;
-        setWikiPage(page);
-        setWikiLoading(false);
-      })
-      .catch((err) => {
-        if (!alive) return;
-        console.error("Todaily: wiki load failed", err);
-        setWikiLoading(false);
-        notify("Failed to load the wiki page.", "error");
-      });
-    return () => {
-      alive = false;
-    };
-  }, [wikiName, notify]);
-
-  // Load cross-cutting tag-search results for the active `#/tag/:name` route
-  // (SPEC §6.8). Re-runs whenever the tag changes; cleared when the route leaves
-  // so a stale result never flashes on the next open.
-  useEffect(() => {
-    if (!tagName) {
-      setTagResult(null);
-      setTagLoading(false);
-      return;
-    }
-    let alive = true;
-    setTagLoading(true);
-    store
-      .searchTag(tagName)
-      .then((res) => {
-        if (!alive) return;
-        setTagResult(res);
-        setTagLoading(false);
-      })
-      .catch((err) => {
-        if (!alive) return;
-        console.error("Todaily: tag search failed", err);
-        setTagLoading(false);
-        notify("Failed to search the tag.", "error");
-      });
-    return () => {
-      alive = false;
-    };
-  }, [tagName, notify]);
-
-  // Load the Tags index when its mode becomes visible (SPEC §6.8). Re-runs when
-  // returning from a tag search page, so newly-added tags show up.
-  useEffect(() => {
-    if (!tagsIndexVisible) return;
-    let alive = true;
-    setTagListLoading(true);
-    store
-      .listTags()
-      .then((rows) => {
-        if (!alive) return;
-        setTagList(rows);
-        setTagListLoading(false);
-      })
-      .catch((err) => {
-        if (!alive) return;
-        console.error("Todaily: tag list load failed", err);
-        setTagListLoading(false);
-        notify("Failed to load the tag list.", "error");
-      });
-    return () => {
-      alive = false;
-    };
-  }, [tagsIndexVisible, notify]);
-
-  // Re-pull the Wiki index (cheap names + mtime scan). Used by the index load
-  // effect and after a create/delete from the list.
-  const refreshWikiList = useCallback(
-    () =>
-      store
-        .listWiki()
-        .then(setWikiList)
-        .catch((err) => console.error("Todaily: wiki list load failed", err)),
-    [],
-  );
-
-  // Load the Wiki index when its mode becomes visible (SPEC §6.7). Re-runs when
-  // returning from a wiki page (so a just-created page shows up); create/delete
-  // also refresh the rows alongside their action.
-  useEffect(() => {
-    if (!wikiListVisible) return;
-    let alive = true;
-    setWikiListLoading(true);
-    store
-      .listWiki()
-      .then((rows) => {
-        if (!alive) return;
-        setWikiList(rows);
-        setWikiListLoading(false);
-      })
-      .catch((err) => {
-        if (!alive) return;
-        console.error("Todaily: wiki list load failed", err);
-        setWikiListLoading(false);
-        notify("Failed to load the wiki list.", "error");
-      });
-    return () => {
-      alive = false;
-    };
-  }, [wikiListVisible, notify]);
-
-  // Load settings once on mount so the Composer's send/newline assignment
-  // (`enterToSend`) is known before the Settings modal is ever opened. The
-  // modal-open effect below re-fetches to reflect external edits.
-  useEffect(() => {
-    let alive = true;
-    store.getSettings().then((s) => {
-      if (alive) setSettings(s);
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  // Load settings when the modal opens (Phase 5.1). Re-fetched on each open so
-  // the dialog reflects an externally edited `settings.json`.
-  useEffect(() => {
-    if (!settingsOpen) return;
-    let alive = true;
-    setSettingsLoading(true);
-    store
-      .getSettings()
-      .then((s) => {
-        if (!alive) return;
-        setSettings(s);
-        setSettingsLoading(false);
-      })
-      .catch((err) => {
-        if (!alive) return;
-        console.error("Todaily: settings load failed", err);
-        setSettingsLoading(false);
-        notify("Failed to load settings.", "error");
-      });
-    return () => {
-      alive = false;
-    };
-  }, [settingsOpen, notify]);
-
   // Persist a whole Wiki page (SPEC §6.7). Optimistic like `patch`: apply the
   // next page locally, write it through the store (which owns the file), then
   // reconcile with the authoritative page it returns. The Wiki view edits body /
@@ -735,7 +549,7 @@ export function App() {
           notify("Could not save the wiki page.", "error");
         });
     },
-    [notify, refreshTimeline],
+    [notify, refreshTimeline, setWikiPage],
   );
 
   // Rename the current Wiki page (SPEC §6.7). A never-saved page (no file yet)
@@ -831,7 +645,7 @@ export function App() {
           void refreshWikiList();
         });
     },
-    [notify, refreshWikiList, refreshTimeline],
+    [notify, refreshWikiList, refreshTimeline, setWikiList],
   );
 
   // Persist a daily-notes edit (PLAN-DAILY-NOTES Phase 4). Optimistic like
@@ -953,7 +767,7 @@ export function App() {
           void refreshArchived();
         });
     },
-    [detailId, refresh, notify, refreshArchived],
+    [detailId, refresh, notify, refreshArchived, setArchivedRefs],
   );
 
   // Manual end-of-day (SPEC §3.7 / §5.10 / §5.1, PLAN-FILE-STORAGE Phase 5): one
@@ -1066,7 +880,7 @@ export function App() {
         console.error("Todaily: set vault root failed", err);
         notify("Could not change the vault folder.", "error");
       });
-  }, [notify]);
+  }, [notify, setSettings]);
 
   // Persist a renderer-owned settings patch (e.g. the Enter key assignment).
   // Unlike the vault root this applies immediately, so we just store the merged
@@ -1081,7 +895,7 @@ export function App() {
           notify("Could not save the setting.", "error");
         });
     },
-    [notify],
+    [notify, setSettings],
   );
 
   const changeSize = useCallback(
