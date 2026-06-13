@@ -1,14 +1,19 @@
 # Todaily — Specification
 
 A keyboard-friendly (eventually), mouse-first personal productivity app that
-combines an **activity log** (a Slack-style running timeline) with **TODO
-management**. Tasks live on two orthogonal axes — **status** (workflow) and
-**horizon** (when) — presented as two interchangeable board views (list /
-kanban) plus a full-page detail view. The main window is a Slack-style shell —
-an icon rail plus an activity-log base with the TODO board floating over it as a
-collapsible overlay; see §5.10. A standalone Wiki — named pages linked by
-`[[Name]]` from any Markdown editor — is now built (§6.7); each item also keeps
-its own `notes` field for task-scoped long-form content (§3.1).
+combines a **Timeline pane** (a Slack-style running stream of **Activity log**
+and **System log** entries) with **TODO management**. Task items live on two
+orthogonal axes — **status** (workflow) and **horizon** (when) — presented as
+two interchangeable board views (list / kanban) plus a full-page detail view.
+The window is laid out **`Rail │ center column │ Meeting pane`**: a thin left
+**Rail** (§5.1), a **center column** whose **Main pane** (the board, or a Task
+item / Wiki page / Meeting item detail) sits over a **Sub pane** (the **Timeline
+pane**, with the **Composer** pinned below), and a right-hand **Meeting pane**
+(§5.11); see §5.10. The canonical word for each pane, entity, and entry is in
+[GLOSSARY.md](GLOSSARY.md) — this spec uses those terms. A standalone Wiki —
+named pages linked by `[[Name]]` from any Markdown editor — is now built (§6.7);
+each Task item also keeps its own `notes` field for task-scoped long-form
+content (§3.1).
 
 This document is the implementation spec. The current code under
 [client/mock/](../client/) is a **throwaway UX prototype** with in-memory dummy
@@ -27,9 +32,10 @@ prototype to a real, persisted app.
 
 **Goals**
 
-- Single-user, local-first personal task manager **plus an activity log** — a
-  Slack-style running timeline that interleaves the user's own notes with system
-  "milestone" messages derived from task changes (§3.7, §5.10).
+- Single-user, local-first personal task manager **plus a Timeline pane** — a
+  Slack-style running stream that interleaves the user's own **Activity log**
+  entries with **System log** "milestone" entries derived from task changes
+  (§3.7, §5.10).
 - Ships as an **Electron desktop app**; the renderer talks to the main process
   through a single storage abstraction.
   - **Primary: a JSON file** on disk, owned by the Electron main process
@@ -40,7 +46,7 @@ prototype to a real, persisted app.
 - Mouse-first interaction; full keyboard control added later.
 - Native desktop integration (global-hotkey quick-capture, tray, notifications).
 - Track **when** key milestones happen — a curated event log (created / done /
-  archived / deleted) surfaced in the activity log (§3.5).
+  archived / deleted) surfaced as System log entries in the Timeline pane (§3.5).
 
 **Non-goals (for now)**
 
@@ -77,20 +83,22 @@ The **List** and **Kanban** views are two lenses over the same data:
 The horizon is chosen by tabs; the view (list/kanban) is a toggle. Both are
 equal first-class views.
 
-Beyond the board, the app keeps a third surface — the **activity log** (§5.10):
-a day-scoped, Slack-style timeline that mixes the user's own notes with system
-"milestone" messages derived from task changes (§3.5, §3.7) — flanked by a
-day-scoped **Meetings** list with per-meeting notes (§3.8, §5.11). The same log
-surface can swap (via a Rail toggle, §5.1) to a day-scoped **daily note** (§3.9,
-§5.12): one free-form document for the day, edited over the still-visible log.
-The log, meetings, and daily note are all day-scoped and fold into the daily
-Markdown file at end-of-day (§8).
+Beyond the board, the app keeps a third surface — the **Timeline pane** (§5.10):
+a day-scoped, Slack-style stream that mixes the user's own **Activity log**
+entries with **System log** "milestone" entries derived from task changes (§3.5,
+§3.7) — flanked by a day-scoped **Meeting pane** listing the day's **Meeting
+items**, each with its own notes (§3.8, §5.11). The **Sub pane**'s Timeline pane
+can swap (via a Rail toggle, §5.1) to a day-scoped **daily note** (§3.9, §5.12):
+one free-form document for the day, edited in the Main pane over the
+still-visible Timeline pane. The Timeline pane's entries, the meetings, and the
+daily note are all day-scoped and fold into the daily Markdown file at
+end-of-day (§8).
 
 ---
 
 ## 3. Domain model
 
-### 3.1 `Item`
+### 3.1 `Item` (the **Task item** entity)
 
 | Field        | Type                                   | Notes                                                        |
 | ------------ | -------------------------------------- | ------------------------------------------------------------ |
@@ -113,7 +121,7 @@ Markdown file at end-of-day (§8).
 `notes` and `comments` are **separate** from `description`. All three are edited
 with the same Lexical Markdown editor (§5.5); persistence in §6.6.
 
-### 3.6 `Comment`
+### 3.6 `Comment` (a **Comment entry**)
 
 | Field       | Type            | Notes                          |
 | ----------- | --------------- | ------------------------------ |
@@ -135,8 +143,8 @@ waiting "Waiting"   blocked on someone/something else
 done    "Done"      completed
 ```
 
-- `now` ("まさにいまやってる") is a **status value**, not a max-1 focus flag.
-  Multiple items MAY be `now`. (This is a deliberate change from an earlier
+- `doing` is a **status value**, not a max-1 focus flag. Multiple Task items
+  MAY be `doing` at once. (This is a deliberate change from an earlier `now`
   flag-based idea; if a "single in-progress" constraint is wanted later it can
   be layered on top.)
 - The checkbox at the row head is a shortcut: checking it sets `done`,
@@ -189,11 +197,11 @@ move). In practice only `done` items are archived.
 - "Break a sub-list out" (promote a child to its own top-level item) =
   set `parentId = null`. (Not yet wired in the prototype.)
 
-### 3.5 `SystemLogEntry` — curated milestone log (system messages)
+### 3.5 `SystemLogEntry` — curated milestone log (**System log** entries)
 
-Key task milestones are recorded as **system log entries**: immutable, generated
-lines that share the one day-scoped `logs[]` array with user notes (§3.7) and
-render in the activity log (§5.10) as "system messages". This is a **curated**
+Key task milestones are recorded as **System log** entries: immutable, generated
+lines that share the one day-scoped `logs[]` array with **Activity log** entries
+(§3.7) and render in the **Timeline pane** (§5.10). This is a **curated**
 log, not a full-field audit — only a handful of milestones are emitted, and each
 carries its own **pre-rendered `message`** so nothing downstream has to re-derive
 wording. (PLAN-UNIFIED-LOG.md folded the earlier separate `events[]` / `ItemEvent`
@@ -202,7 +210,7 @@ curated-only.)
 
 | Field          | Type              | Notes                                                                 |
 | -------------- | ----------------- | --------------------------------------------------------------------- |
-| `kind`         | `"system"`        | Discriminates from user notes (§3.7) within the shared `logs[]`.      |
+| `kind`         | `"system"`        | Discriminates from Activity log entries (§3.7) within the shared `logs[]`. |
 | `id`           | string (hqid7)    | `newString()`.                                                        |
 | `createdAt`    | ISO 8601 string   | When the milestone happened (orders the timeline).                    |
 | `type`         | `LogType`         | Machine category — see below.                                         |
@@ -222,31 +230,32 @@ curated-only.)
   `starred` / `parentId` / tag events; no per-item audit read API (removed from
   `TodoStore` — §4.1). The factory is `curatedSystemEntries(prev, next, at)` (plus
   `meetingDoneEntry`) in `client/domain/events.ts`.
-- **Immutable.** System entries are never edited or deleted (`editLog` / `removeLog`
-  reject `kind === "system"`); only user notes are mutable (§3.7).
+- **Immutable.** System log entries are never edited or deleted (`editLog` / `removeLog`
+  reject `kind === "system"`); only Activity log entries are mutable (§3.7).
 - Recording MUST be atomic with the item write (one synchronous block, same as
   the blob write — §6.2).
-- **Day-scoped.** Like user notes (§3.7), system entries live in `logs[]` for the
-  current day only; the end-of-day export (§8) writes the day's timeline out and
-  clears it (§6.2).
+- **Day-scoped.** Like Activity log entries (§3.7), System log entries live in
+  `logs[]` for the current day only; the end-of-day export (§8) writes the day's
+  entries out and clears them (§6.2).
 
-### 3.7 `LogEntry` — activity-log entries (`UserLogEntry | SystemLogEntry`)
+### 3.7 `LogEntry` — Timeline pane entries (`UserLogEntry | SystemLogEntry`)
 
-The activity-log timeline (§5.10) is **one array** of `LogEntry`s, discriminated
-by `kind` (PLAN-UNIFIED-LOG.md):
+The **Timeline pane**'s stream (§5.10) is **one array** of `LogEntry`s,
+discriminated by `kind` (PLAN-UNIFIED-LOG.md):
 
 ```ts
 type LogEntry = UserLogEntry | SystemLogEntry; // client/domain/types.ts
 ```
 
-- **`SystemLogEntry`** (`kind: "system"`, §3.5) — generated milestones, immutable.
-- **`UserLogEntry`** (`kind: "user"`) — a free, global, **editable** note the user
-  types into the composer (§5.10), distinct from a per-item `Comment` (§3.6, scoped
-  to one item):
+- **`SystemLogEntry`** (`kind: "system"`, §3.5) — a **System log** entry: a
+  generated milestone, immutable.
+- **`UserLogEntry`** (`kind: "user"`) — an **Activity log** entry: a free, global,
+  **editable** note the user types into the **Composer** (§5.10), distinct from a
+  per-item **Comment entry** (`Comment`, §3.6, scoped to one item):
 
 | Field       | Type             | Notes                                        |
 | ----------- | ---------------- | -------------------------------------------- |
-| `kind`      | `"user"`         | Discriminates from system messages (§3.5).   |
+| `kind`      | `"user"`         | Discriminates from System log entries (§3.5). |
 | `id`        | string (hqid7)   | `newString()`.                               |
 | `body`      | string (Markdown)| Lexical-edited.                              |
 | `createdAt` | ISO 8601 string  |                                              |
@@ -254,27 +263,28 @@ type LogEntry = UserLogEntry | SystemLogEntry; // client/domain/types.ts
 | `deletedAt` | ISO 8601 \| null | Reserved (logical vs physical delete — §8).  |
 | `replies`   | `Comment[]`      | One-level thread of sub-comments (below).    |
 
-- **Replies (one-level threads).** A user note carries a `replies: Comment[]` —
-  a Slack-style, **single-level** thread (replies have no replies). Each reuses the
-  shared `Comment` shape (§3.6: `id` + `body` + `createdAt`) and is independently
-  editable/deletable. Replies hang **only** off user notes; **system entries (§3.5)
-  carry none.** They render indented under their note in the timeline (§5.10) and as
-  nested bullets under the note in the daily-log export (§8). The store mints each
-  reply's `id` / `createdAt` (`appendLogReply` / `editLogReply` / `removeLogReply`,
+- **Replies (one-level threads).** An Activity log entry carries a
+  `replies: Comment[]` — a Slack-style, **single-level** thread (replies have no
+  replies). Each reuses the shared `Comment` shape (the **Comment entry** of §3.6:
+  `id` + `body` + `createdAt`) and is independently editable/deletable. Replies hang
+  **only** off Activity log entries; **System log entries (§3.5) carry none.** They
+  render indented under their entry in the Timeline pane (§5.10) and as nested
+  bullets under it in the daily-log export (§8). The store mints each reply's
+  `id` / `createdAt` (`appendLogReply` / `editLogReply` / `removeLogReply`,
   §4.1); a missing `replies` on a pre-existing entry reads back as `[]`.
-- User entries MAY be edited and deleted; **system entries (§3.5) MAY NOT.**
-- Both kinds share the day-scoped `logs[]` array. The timeline is **day-scoped**
-  (§5.10): on the end-of-day export (§8) the day's entries are written to a
-  Markdown file and then **removed from the JSON blob** — the file becomes their
-  store. `items` / `meetings` files are written by the same pipeline.
+- Activity log entries MAY be edited and deleted; **System log entries (§3.5) MAY NOT.**
+- Both kinds share the day-scoped `logs[]` array. The Timeline pane is
+  **day-scoped** (§5.10): on the end-of-day export (§8) the day's entries are
+  written to a Markdown file and then **removed from the JSON blob** — the file
+  becomes their store. `items` / `meetings` files are written by the same pipeline.
 - `store.timeline()` returns the day-filtered, time-sorted `LogEntry[]` **directly**
   — there is no merge step: `buildTimeline` just filters `logs[]` by local day and
   sorts by `createdAt` (§4.1).
 
-### 3.8 `Meeting` — day-scoped meeting + notes
+### 3.8 `Meeting` — day-scoped **Meeting item** + notes
 
-A meeting attended that day, shown in the right-pane **Meetings** list (§5.11)
-with its own notes page (`#/meeting/:id`). Like `LogEntry` (§3.7) a meeting is
+A meeting attended that day, shown in the **Meeting pane** (§5.11) with its own
+notes page (`#/meeting/:id`). Like `LogEntry` (§3.7) a Meeting item is
 **day-scoped**: it lives in the working-set JSON only for the current day, and
 the end-of-day export (§8) mirrors it to a `meeting/YYYYMM/` Markdown file and
 clears it from JSON.
@@ -293,11 +303,11 @@ clears it from JSON.
 
 - **Completion is a milestone, recorded once.** The first time `done` goes
   `false → true` (guarded by `completedAt == null`), the store stamps
-  `completedAt` and appends **one immutable system log entry** of type
+  `completedAt` and appends **one immutable System log entry** of type
   `meeting.done` (`"Completed meeting '<title>'"`, linking the meeting) to the
-  day's timeline. Unchecking and re-checking touches neither `completedAt` nor
-  the log, so the milestone fires exactly once (PLAN-UNIFIED-LOG.md §5.2). System
-  log entries are unified `LogEntry` rows tagged `kind: "system"` (§3.5).
+  day's Timeline pane. Unchecking and re-checking touches neither `completedAt`
+  nor the log, so the milestone fires exactly once (PLAN-UNIFIED-LOG.md §5.2).
+  System log entries are unified `LogEntry` rows tagged `kind: "system"` (§3.5).
 - **Not a TODO item.** A meeting has no `status` / `horizon` / `starred` / `size`
   / `tags` / `parentId` / `sortOrder` — it is a separate day-scoped entity, never
   archived (the file *is* the durable record). It is created from a small
@@ -307,9 +317,10 @@ clears it from JSON.
 ### 3.9 Daily note — day-scoped free-form notes buffer
 
 A single free-form Markdown document scoped to the current day (PLAN-DAILY-NOTES.md),
-distinct from the activity-log stream (§3.7): the log is an append-only timeline
-of discrete entries, the daily note is **one editable document** for reflective,
-restructurable prose. Like `LogEntry` (§3.7) / `Meeting` (§3.8) it is
+distinct from the **Timeline pane**'s stream (§3.7): the Timeline pane is an
+append-only stream of discrete entries (Activity log + System log), the daily
+note is **one editable document** for reflective, restructurable prose. Like
+`LogEntry` (§3.7) / `Meeting` (§3.8) it is
 **day-scoped** — it lives in the working-set JSON as a single `notes: string`
 field (§6.2), and the end-of-day export (§8) writes it into the daily Markdown
 file (as lede prose, before the auto-generated sections) and then clears it back
@@ -321,9 +332,9 @@ to `""`.
   renderer-driven, autosaved (debounced) on edit like a Wiki page, with **no
   `store-changed` broadcast** (§6.3).
 - Surfaced as the **Daily notes view** (§5.12), a full-page document (like the
-  Meeting notes page, §5.11) that takes over the main column in Notes mode,
+  Meeting notes page, §5.11) that takes over the **Main pane** in Notes mode,
   toggled from the Rail (§5.1). It is distinct from `Meeting.notes` (§3.8,
-  per-meeting) and an item's `notes` / `description` (§3.1).
+  per-meeting) and a Task item's `notes` / `description` (§3.1).
 
 ---
 
@@ -352,13 +363,13 @@ export interface TodoStore {
   // Reorder top-level siblings (or children of one parent).
   reorder(orderedIds: string[]): Promise<void>;
 
-  // Activity log (§3.7, §5.10).
-  timeline(): Promise<LogEntry[]>; // day-filtered, time-ordered logs[] (user + system)
+  // Timeline pane (§3.7, §5.10): timeline read + Activity log CRUD.
+  timeline(): Promise<LogEntry[]>; // day-filtered, time-ordered logs[] (Activity log + System log)
   appendLog(body: string): Promise<LogEntry>;
   editLog(id: string, body: string): Promise<LogEntry>;
   removeLog(id: string): Promise<void>;
 
-  // Meetings (right-pane Meetings list, §3.8 / §5.11). Day-scoped like the log:
+  // Meetings (Meeting pane, §3.8 / §5.11). Day-scoped like the Timeline pane:
   // the end-of-day pipeline mirrors each to a `meeting/YYYYMM/` file and clears
   // the list. `addMeetings` appends from the popover's titles and returns the
   // full list so the renderer can reconcile; a first `done: false → true`
@@ -385,8 +396,9 @@ export interface TodoStore {
 - `NewItem` = `Item` minus server-assigned fields (`id`, `createdAt`,
   `updatedAt`, `sortOrder` may be assigned by the store).
 - `timeline()` returns the day-filtered, time-ordered `LogEntry[]` (§3.7): one
-  array already mixing user notes (`kind: "user"`) and system messages
-  (`kind: "system"`), so the UI renders them differently off `kind` with no merge.
+  array already mixing Activity log entries (`kind: "user"`) and System log
+  entries (`kind: "system"`), so the UI renders them differently off `kind` with
+  no merge.
   There is no separate per-item audit read API — the milestone log is curated at
   write time (§3.5).
 
@@ -450,17 +462,17 @@ reference. Summary of required behavior:
 
 ### 5.1 Board chrome (`Rail` + `BoardOverlay`)
 
-The old top `Toolbar` is gone. Its responsibilities now split between a thin
-left **icon rail** (`Rail`) and the **board overlay header** (`BoardOverlay`);
-the shell itself is described in §5.10.
+The old top `Toolbar` is gone. Its responsibilities now split between the thin
+left **Rail** (the `Rail` component) and the **board overlay header**
+(`BoardOverlay`); the shell itself is described in §5.10.
 
-- **Icon rail (`Rail`)** — a thin column (~56px), always present (loading,
+- **Rail** — a thin column (~56px), always present (loading,
   detail, and board states alike). App mark on top (`title="Todaily"`, click →
   `#/`, home); a **Settings** button (a full-screen panel: the vault-root folder
   picker, §6.2, plus the Composer **Enter/Shift+Enter** key assignment
   `enterToSend`, §5.10) and **End of day** on the bottom (§5.10 / §8) — End of day is the single
   `todaily:end-of-day` pipeline: mirror today's items to per-item files, export
-  the day's activity log to the daily Markdown file, mirror the day's meetings to
+  the day's Timeline pane to the daily Markdown file, mirror the day's meetings to
   `meeting/` files, archive `done` top-level items (cascading to their children,
   §3.3) into the file tree, and clear that day's `logs` + `meetings` in one step
   (`ipc`-only; a no-op notice in the `local` demo). An **Undo end of day** button
@@ -472,17 +484,17 @@ the shell itself is described in §5.10.
   recent EOD, is merged back so anything added after EOD survives, and is dropped
   on relaunch. Icon + tooltip only, no
   text labels; the icons are placeholders. A **Todo / Notes mode toggle** sits in
-  the middle of the rail (two icons, the selected one highlighted): it picks what
-  fills the main column — the activity log with the floating TODO `BoardOverlay`
-  (§5.10), or the full-page **Daily notes view** (§5.12). Mode is renderer state
-  (not persisted; defaults to `todo`).
+  the middle of the Rail (two icons, the selected one highlighted): it picks the
+  **Main pane** content — the board (`BoardOverlay`) floating over the **Timeline
+  pane** (Todo mode, §5.10), or the full-page **Daily notes view** (Notes mode,
+  §5.12). Mode is renderer state (not persisted; defaults to `todo`).
 - **Overlay header (`BoardOverlay`, expanded only)** — **horizon tabs** (Today /
   Week / Someday) + an all-horizons **Horizon** button; **List/Kanban** toggle;
   **★ starred-only** filter; and the **Archived toggle** (an archive-box icon, a
   selection peer of the horizon tabs, **not** a 4th tab — Archived is read-only,
   list-only, no kanban). The horizon tabs and List/Kanban toggle are
   dimmed/disabled on the all-horizons board and while Archived is active.
-- Task **capture** is not here: it lives in the activity-log composer (§5.10).
+- Task **capture** is not here: it lives in the **Composer** (§5.10).
 
 ### 5.2 List view
 
@@ -546,7 +558,7 @@ Row anatomy, left → right:
   a "Todo" label), then a fixed title band (star, title, the supplementary
   **description** as a borderless muted subtitle, **Status** pill, **Horizon**
   selector, **Size** pill, **Tags**), then a single scrolling body, then a
-  pinned comment pane. Only the body scrolls.
+  pinned **Comments pane** (the Sub pane, §1). Only the body scrolls.
 - **Body:** the **Subitems** list (each navigable, with its own status pill),
   a horizontal divider, then the **Notes** as a borderless, document-style
   long-form editor with no heading.
@@ -562,11 +574,11 @@ Row anatomy, left → right:
   the Tailwind `classNames` and Prism languages. The list/kanban rows themselves
   do **not** use Lexical (plain React/CSS); only these rich-text areas do.
 - The editor re-controls from `value` (its `ControlledValuePlugin`); callers
-  still pass a `key` (item id + field) so navigating between items remounts
-  cleanly. The comment composer remounts (bumped key) to clear after posting.
+  still pass a `key` (item id + field) so navigating between Task items remounts
+  cleanly. The Comments-pane **Composer** remounts (bumped key) to clear after posting.
 - The vendored editor was extended locally with an `editable` prop for
   read-only rendering (comments, the Archived view).
-- Comments: read-only `MarkdownEditor` per comment + a composer; add & delete.
+- Comment entries: read-only `MarkdownEditor` per entry + the **Composer**; add & delete.
 - `onChange` is debounced (the editor's `onChangeDebounceMs`, default 100ms), so
   edits no longer persist on every keystroke.
 
@@ -592,7 +604,7 @@ to keep the first cut mouse-only.)
 
 ### 5.9 Archived view
 
-Reached via the Archived toggle in the toolbar (§5.1), not the horizon tabs.
+Reached via the Archived toggle in the board overlay header (§5.1), not the horizon tabs.
 
 - **List only.** No kanban (status is frozen, so columns are meaningless). The
   horizon tabs and List/Kanban toggle are disabled while active.
@@ -614,37 +626,40 @@ Reached via the Archived toggle in the toolbar (§5.1), not the horizon tabs.
   `horizon = today`, `archivedAt = null` (§3.3). Once restored it is fully
   editable again.
 
-### 5.10 Activity log (Slack-style timeline)
+### 5.10 Timeline pane (Slack-style stream)
 
-The main window is a **Slack-style two-column shell**: a thin left **icon rail**
-(`Rail`, §5.1) and a **main column**. The activity log is the always-present
-base of the main column (full height); the TODO board (§5.1–§5.4) is a
-**collapsible overlay** (`BoardOverlay`) that floats down from the top *over* the
-log (z-index, not layout flow), so collapsing it reveals the log fully
-underneath and the log's scroll position is never disturbed by open/close. The
-detail page (§5.5) renders **in the main column** (the rail stays), on the
-existing `#/item/:id` route.
+The window is the **`Rail │ center column │ Meeting pane`** shell (§1): a thin
+left **Rail** (`Rail`, §5.1), a **center column**, and the right-hand **Meeting
+pane** (§5.11). In Todo mode the center column's **Sub pane** is the **Timeline
+pane** — the always-present base of the column (full height); the TODO board
+(§5.1–§5.4) is the **Main pane**, a **collapsible overlay** (`BoardOverlay`) that
+floats down from the top *over* the Timeline pane (z-index, not layout flow), so
+collapsing it reveals the Timeline pane fully underneath and its scroll position
+is never disturbed by open/close. The detail page (§5.5) renders **in the center
+column** (the Rail stays), on the existing `#/item/:id` route.
 
-The Rail's Todo/Notes toggle (§5.1) picks what fills the main column: in **Todo
-mode** the activity log with the floating TODO `BoardOverlay` (this section); in
-**Notes mode** the full-page **Daily notes view** (§5.12), which keeps the
-activity log + composer pinned at its bottom (like the Meeting notes page's
-comment pane, §5.11).
+The Rail's Todo/Notes toggle (§5.1) picks the **Main pane** content: in **Todo
+mode** the board floating over the Timeline pane (this section); in **Notes
+mode** the full-page **Daily notes view** (§5.12), which keeps the **Timeline
+pane + Composer** pinned at its bottom as the Sub pane (like the Meeting notes
+page's Comments pane, §5.11).
 
-- **Collapsible TODO overlay.** Collapsed, it shows only a one-line handle —
-  `▼ {Horizon} ({done}/{all})`, scoped to the currently selected horizon (or
-  `Archived (N)` for the Archived lens) — so the log gets full height.
+- **Collapsible TODO overlay.** Collapsed, the Main-pane board shows only a
+  one-line handle — `▼ {Horizon} ({done}/{all})`, scoped to the currently
+  selected horizon (or `Archived (N)` for the Archived lens) — so the Timeline
+  pane gets full height.
 - **Overlay height.** Expanded in **List** view, the overlay shrinks to
-  `min(content, 70vh)` and floats over the top of the log (content beyond 70vh
-  scrolls inside the overlay). **Kanban / Horizon / Archived** are full-screen
-  lenses: the overlay is **maximized**, filling the log scroll region (it covers
-  the log; collapsing restores it). The composer always stays exposed below — the
-  overlay only ever covers the log's scroll area, never the composer.
-- **Timeline (above the composer).** Newest at the bottom, auto-scrolled. It is
+  `min(content, 70vh)` and floats over the top of the Timeline pane (content
+  beyond 70vh scrolls inside the overlay). **Kanban / Horizon / Archived** are
+  full-screen lenses: the overlay is **maximized**, filling the Timeline pane's
+  scroll region (it covers it; collapsing restores it). The Composer always stays
+  exposed below — the overlay only ever covers the Timeline pane's scroll area,
+  never the Composer.
+- **Stream (above the Composer).** Newest at the bottom, auto-scrolled. It is
   one `LogEntry[]` (§3.7) interleaving two `kind`s, ordered by time:
-  - **User notes** (`UserLogEntry`, `kind: "user"`, §3.7): editable and deletable
-    in place.
-  - **System messages** (`SystemLogEntry`, `kind: "system"`, §3.5): item
+  - **Activity log entries** (`UserLogEntry`, `kind: "user"`, §3.7): editable and
+    deletable in place.
+  - **System log entries** (`SystemLogEntry`, `kind: "system"`, §3.5): Task item
     created / done / archived / deleted + meeting done, rendered from the entry's
     pre-rendered `message` as lines that link to the subject
     (e.g. "✓ Marked 'Buy milk' as Done"). **Read-only** — never edited or deleted.
@@ -652,27 +667,27 @@ comment pane, §5.11).
     threading, no per-section grouping. Each entry is prefixed with its **time of
     day** (`LogEntry.createdAt`, e.g. `14:32`). Deliberately simple for now;
     richer grouping can be added later.
-- **Day-scoped.** The timeline shows the current day. Past days are **not**
-  browsed in-app; the end-of-day export (§8) writes the day's notes to a Markdown
-  file (Obsidian daily-note style) and clears them from JSON (§3.7). The log's
-  calendar "day" is independent of the `today` **horizon** (§3.3) — different axes.
+- **Day-scoped.** The Timeline pane shows the current day. Past days are **not**
+  browsed in-app; the end-of-day export (§8) writes the day's entries to a Markdown
+  file (Obsidian daily-note style) and clears them from JSON (§3.7). The Timeline
+  pane's calendar "day" is independent of the `today` **horizon** (§3.3) — different axes.
 
 #### Composer (bottom input)
 
-- A `MarkdownEditor` (§5.5) pinned at the bottom of the log pane.
+- A `MarkdownEditor` (§5.5) pinned at the bottom of the **Sub pane** (the Timeline pane here).
 - **Send vs newline:** the base key assignment is a **setting** (`enterToSend`;
   Settings screen, §5.1) — either **Enter sends, Shift+Enter inserts a newline**
   (default) or the
-  inverse (**Shift+Enter sends, Enter newlines**). The composer's placeholder hint
+  inverse (**Shift+Enter sends, Enter newlines**). The Composer's placeholder hint
   names whichever key sends.
-- **Ephemeral newline toggle:** when the setting is *Enter sends*, the composer
+- **Ephemeral newline toggle:** when the setting is *Enter sends*, the Composer
   shows a per-draft **"Enter inserts a newline"** toggle (so a multi-line message
   needs no repeated Shift+Enter); flipping it on makes Shift+Enter send for that
   draft, and **sending resets it back to off.** The toggle is **hidden** under the
   inverse setting — there Enter already inserts newlines, so there is nothing to
   flip.
 - The **global quick-capture hotkey** (§6.3 `todaily:focus-capture`) focuses this
-  composer — it is now the single capture surface (replacing the toolbar
+  **Composer** — it is now the single capture surface (replacing the old toolbar
   quick-capture input).
 
 #### Capture: notes vs tasks (Markdown task syntax)
@@ -681,11 +696,11 @@ A sent message is parsed as a **Markdown outline** at send time — on the
 serialized Markdown, not raw keystrokes, because the Lexical editor turns
 `- [ ]` into a checklist node.
 
-- **Top-level checkbox lines → TODO items.** Each top-level checkbox becomes one
-  top-level item (a multi-line message creates **N items**), with `title` = the
-  line text and `horizon = today`. Such checkbox lines are **not** shown as a note
-  bubble — they are consumed; the resulting `created` system messages appear
-  instead.
+- **Top-level checkbox lines → Task items.** Each top-level checkbox becomes one
+  top-level Task item (a multi-line message creates **N items**), with `title` =
+  the line text and `horizon = today`. Such checkbox lines are **not** shown as a
+  note bubble — they are consumed; the resulting `item.created` **System log**
+  entries appear instead.
 - **Checkbox prefix → status** (case-insensitive; no other fuzzy matching —
   `[wait]` does NOT match `waiting` and stays a note):
 
@@ -699,7 +714,7 @@ serialized Markdown, not raw keystrokes, because the Lexical editor turns
   | `[x]` / `[done]`           | `done`    |
 
   Any other bracket content (e.g. `-[foo]`) is **not** a task — the line stays a
-  plain note.
+  plain Activity log entry.
 - **Nested content under a checkbox:**
   - a nested **checkbox** → a **sub-item** (`parentId`). The single-level rule
     (§3.4) caps depth: anything deeper than one level is **flattened into the
@@ -709,11 +724,12 @@ serialized Markdown, not raw keystrokes, because the Lexical editor turns
   (prose that is not a child of any checkbox), the prose is posted as **one
   separate `LogEntry`** — so a single message can yield N items *and* one note.
 - **No checkbox anywhere → the whole message is a single `LogEntry`** (a plain
-  note).
+  Activity log entry).
 
-### 5.11 Meetings pane (`MeetingsPane`) + notes page (`MeetingPage`)
+### 5.11 Meeting pane (`MeetingsPane`) + notes page (`MeetingPage`)
 
-A right-pane list of the day's meetings (§3.8), alongside the activity log.
+The **Meeting pane**: a right-hand list of the day's Meeting items (§3.8),
+alongside the Timeline pane.
 
 - **List (`MeetingsPane`).** A "Meetings" header with a `＋` button that opens a
   small **registration popover** (`MeetingComposer`): a textarea, **one meeting
@@ -722,43 +738,45 @@ A right-pane list of the day's meetings (§3.8), alongside the activity log.
   **completion checkbox** (toggles `done`; strikes the title through), the title
   (click → open the notes page), and hover-revealed **rename** (inline edit) and
   **delete** (with `window.confirm`) affordances.
-- **Notes page (`MeetingPage`, `#/meeting/:id`).** Renders in the main column,
-  Notion-style: a fixed top bar (back button + splitter + a small "Meeting notes"
-  label), then a fixed title + a fixed **tags** row (chips with hover-delete + an
-  "Add tag…" input, same edit model as an item's tags), then a scrolling body
-  holding a **borderless** long-form Markdown editor (`meeting.notes`, debounced
-  write). Bottom pane: a comments list (each with a time gutter + read-only
-  Markdown + hover-delete) over a pinned `Composer` (Enter sends), reusing the
-  activity-log composer. Header / title / tags / comment pane are fixed; only the
-  notes body scrolls.
+- **Notes page (`MeetingPage`, `#/meeting/:id`).** Renders in the **center
+  column** (as the Main pane), Notion-style: a fixed top bar (back button +
+  splitter + a small "Meeting notes" label), then a fixed title + a fixed **tags**
+  row (chips with hover-delete + an "Add tag…" input, same edit model as a Task
+  item's tags), then a scrolling body holding a **borderless** long-form Markdown
+  editor (`meeting.notes`, debounced write). The Sub pane is a **Comments pane**:
+  a Comment-entry list (each with a time gutter + read-only Markdown +
+  hover-delete) over a pinned **Composer** (Enter sends), reusing the Timeline
+  pane's Composer. Header / title / tags / Comments pane are fixed; only the notes
+  body scrolls.
 - **Day-scoped null state.** Because meetings leave the list at end-of-day (their
   notes go to the vault, §6.2), opening a `#/meeting/:id` that no longer exists
   shows a notice ("This meeting is no longer in today's list. Its notes were
   exported to the vault at end of day.") rather than an error.
 - **Optimistic + reconciled.** Renderer mutations (`addMeetings` / `updateMeeting`
   / `removeMeeting`) apply optimistically and roll back on store error (§6.3); a
-  first completion re-loads the timeline to surface the new `meeting.done` line.
+  first completion re-loads the Timeline pane to surface the new `meeting.done`
+  System log entry.
 
 ### 5.12 Daily notes view
 
-A **full-page document view** that takes over the main column in **Notes mode**
-(Rail toggle, §5.1) in place of the bare activity log, modeled on the Meeting
+A **full-page document view** that takes over the **Main pane** in **Notes mode**
+(Rail toggle, §5.1) — replacing the Todo-mode board — modeled on the Meeting
 notes page (§5.5). It edits the day's free-form daily note (§3.9).
 
 - **Full-page, like Meeting notes.** A fixed "Daily notes" header and today's
   date as the page title, over a borderless long-form `MarkdownEditor` (§5.5)
-  notes body, with the **activity log + composer pinned at the bottom** (a
-  fixed-height pane reusing the Todo-mode `ActivityLog`, §5.10 — exactly as
-  MeetingPage pins its comment pane). Switching back to **Todo** on the Rail
-  returns to the full log, so there is no Back button (the Rail toggle is the
-  switcher).
+  notes body, with the **Timeline pane + Composer pinned at the bottom** as the
+  Sub pane (a fixed-height pane reusing the Todo-mode `ActivityLog`, §5.10 —
+  exactly as MeetingPage pins its Comments pane). Switching back to **Todo** on
+  the Rail returns to the full Timeline pane, so there is no Back button (the Rail
+  toggle is the switcher).
 - **Notes body** bound to the day's `notes` (`store.getDailyNotes` /
   `saveDailyNotes`), debounced autosave like a Wiki page; `[[wikilink]]` (§6.7)
   works inside it.
-- The composer is present in both modes (Todo's `ActivityLog` and Notes'
+- The Composer is present in both modes (Todo's `ActivityLog` and Notes'
   `DailyNotesPage` both host it), so the global focus-capture hotkey (§6.3) keeps
-  focusing it without changing mode. The right-pane `MeetingsPane` (§5.11) stays
-  present in both modes.
+  focusing it without changing mode. The **Meeting pane** (`MeetingsPane`, §5.11)
+  stays present in both modes.
 - **Day-scoped.** The note covers the current day; the end-of-day export (§8)
   writes it into the daily Markdown file (lede prose) and clears it (§3.9).
 
@@ -791,8 +809,8 @@ serializer):
 // data.json
 {
   "items":    [ /* Item — ACTIVE only; archived items are evicted to files */ ],
-  "logs":     [ /* LogEntry — current day only (§3.7): user notes AND `kind:"system"`
-                   milestone entries, incl. `meeting.done` (PLAN-UNIFIED-LOG.md) */ ],
+  "logs":     [ /* LogEntry — current day only (§3.7): Activity log entries AND `kind:"system"`
+                   System log milestones, incl. `meeting.done` (PLAN-UNIFIED-LOG.md) */ ],
   "meetings": [ /* Meeting — current day only (§3.8); mirrored to files + cleared at EOD */ ],
   "notes":    ""   /* Daily note — current day only (§3.9): one free-form Markdown
                       document; exported to the daily file + cleared at EOD */
@@ -832,7 +850,7 @@ serializer):
   meeting/YYYYMM/<YYYYMMDD> <slug>.md  # one file per meeting (§3.8): frontmatter
                                        #   (id) + `## Notes` + `## Comments`.
                                        #   Write-only export, mirrored at end-of-day
-  daily/YYYYMM/YYYYMMDD.md             # the day's activity log (end-of-day, §8)
+  daily/YYYYMM/YYYYMMDD.md             # the day's Timeline pane (end-of-day, §8)
   wiki/<...dirs>/<slug>.md             # one standalone Wiki page (§6.7): plain
                                        #   Markdown when it has no tags/comments
                                        #   (filename is the identity); else a
@@ -906,7 +924,7 @@ The preload maps each `TodoStore` method to an `ipcRenderer.invoke` channel
 
 | Channel                   | When                                                          |
 | ------------------------- | ------------------------------------------------------------- |
-| `todaily:focus-capture`   | global hotkey pressed → bring window front, focus quick input |
+| `todaily:focus-capture`   | global hotkey pressed → bring window front, focus the Composer |
 | `todaily:store-changed`   | main mutated data itself (end-of-day, restore, future import) → re-sync |
 | `todaily:external-change` | only if two-way file sync is added later                      |
 
@@ -947,7 +965,7 @@ The static GitHub Pages demo keeps the **same blob** (§6.2) under a namespaced
 // key: "todaily/v1"
 {
   "items":    [ /* Item — ACTIVE only; tags[] and comments[] inline */ ],
-  "logs":     [ /* LogEntry — current day only (§3.7): user + `kind:"system"` rows */ ],
+  "logs":     [ /* LogEntry — current day only (§3.7): Activity log + System log rows */ ],
   "meetings": [ /* Meeting — current day only (§3.8) */ ]
 }
 ```
@@ -961,7 +979,7 @@ The static GitHub Pages demo keeps the **same blob** (§6.2) under a namespaced
   `ipc`, reviving the demo is purely additive — re-add `localStore.ts` + the
   static build; no change to the renderer or domain layer.
 - Main-only actions (anything touching `fs` — the file-tree mirror, archived
-  reads/restore, daily export) are no-ops in `local`; the activity-log CRUD
+  reads/restore, daily export) are no-ops in `local`; the Activity log CRUD
   (`appendLog` / `editLog` / `removeLog` / `timeline`) works (pure data
   mutation). `end-of-day`'s file writes are no-ops there, but the day's `logs` +
   `meetings` clear (pure mutation) still applies (`archivedRefs` → `[]`,
@@ -1007,7 +1025,7 @@ attached to any task. See PLAN-WIKILINK.ja.md for the decision record.
   autocomplete in the first cut.
 - **View:** structured like the Meeting notes view (§5.11) — a fixed "Wiki"
   header, a fixed page title + tags row, a borderless long-form body (the only
-  scrolling pane), and a Slack-style comment pane pinned at the bottom
+  scrolling pane), and a Slack-style Comments pane pinned at the bottom
   (`WikiPage.tsx`).
 - **Model:** `WikiPage { name, body, tags, comments }` (`client/domain/types.ts`).
   `tags` / `comments` reuse the item/meeting shapes. `name` is supplied by the
@@ -1118,11 +1136,11 @@ The current prototype is intentionally rough in spots. Known areas to revisit
 - Visual density / spacing of the list row; pill widths.
 - **Where / how to add a new item** (no "new" UI yet; `create()` will mint ids
   with `hqid7.newString()`).
-- Whether `now` should be limited to one item.
+- Whether `doing` should be limited to one item.
 - Sub-todo reorder & inline add (children aren't sortable yet).
 - Comment **editing** (currently append + delete only).
 - Empty/zero states, loading states, error handling for `IpcStore`. **Done:** the
-  board ("No tasks yet."), the timeline ("No activity yet."), the composer
+  board ("No tasks yet."), the Timeline pane ("No activity yet."), the Composer
   placeholder, an initial loading spinner, and a transient toast on every
   `IpcStore` write failure (with optimistic rollback) all ship (§5.10, §4.4).
 - GitHub Pages base path / asset `publicPath`.
@@ -1140,7 +1158,7 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   The old standalone `todaily:export` "Export items to folder" action +
   `obsidian.ts` were **dropped** in favor of this. Reading the tree back is a
   non-goal except the archived restore path (§1).
-- **Activity-log daily Markdown format (sectioned, refinable):**
+- **Timeline-pane daily Markdown format (sectioned, refinable):**
   `todaily:end-of-day` (§6.3) writes the day's record to
   `daily/YYYY/MM/DD/YYYYMMDD.md` (Obsidian daily-note style) and then clears that
   day's `logs`, `meetings` **and `notes`** from JSON. The file is **sectioned**: a
@@ -1152,7 +1170,7 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   **`[[stem|title]]`** wikilink to the item's per-item file (aliased so only the
   title shows; resolved by filename across the vault; bare title when the item
   was created-then-deleted same day and has no file), with `_None._` when empty — then **`## Activity`**, the full chronological
-  timeline (user notes + system messages, §5.10 / §3.7), one entry per
+  stream (Activity log + System log entries, §5.10 / §3.7), one entry per
   line/block prefixed with its time of day (e.g. `- 14:32 …`). A Created/Done
   milestone therefore appears both in its section and inline in Activity. A
   **`## Meetings`** section (between Completed and Activity) is **now built**
@@ -1176,8 +1194,8 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   task-scoped notes.
 - **Daily notes (built — see §3.9 / §5.12 / PLAN-DAILY-NOTES.md):** a
   day-scoped, free-form Markdown document (`notes`) edited in a Notes
-  mode (Rail toggle, §5.1) as a full-page view that replaces the activity log
-  (like the Meeting notes page); exported as lede prose into the daily Markdown
+  mode (Rail toggle, §5.1) as a full-page Main-pane view (the Timeline pane stays
+  pinned below, §5.12); exported as lede prose into the daily Markdown
   file and cleared at end-of-day. Open follow-ups: persisting the selected mode
   and multiple/templated notes per day.
 
