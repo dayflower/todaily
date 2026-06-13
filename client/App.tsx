@@ -149,6 +149,30 @@ export function App() {
       return next;
     });
   }, []);
+  // Whether the timeline shows system "milestone" lines (item / meeting / wiki
+  // events) alongside the user's notes. A view preference (default on),
+  // persisted like the other pane prefs; the toggle lives in the Activity
+  // header (TimelinePane). When off, system entries are filtered out of the
+  // rendered timeline AND the keyboard-cursor order, so the cursor can't land
+  // on a hidden line.
+  const [showSystemMessages, setShowSystemMessages] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("todaily.showSystemMessages") !== "false";
+    } catch {
+      return true;
+    }
+  });
+  const toggleSystemMessages = useCallback(() => {
+    setShowSystemMessages((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem("todaily.showSystemMessages", String(next));
+      } catch {
+        // ignore persistence failures
+      }
+      return next;
+    });
+  }, []);
   // Drag-resizable pane boundaries (persisted to localStorage). The Rail width
   // and Composer height stay fixed by design, so only the Meetings-pane width
   // and the Sub pane (comments / activity log) height are adjustable.
@@ -550,8 +574,18 @@ export function App() {
   const commentSurfaceRef = useRef(false);
   const overlayRouteRef = useRef(false);
   const prevCommentOrderRef = useRef<string[]>([]);
-  const timelineRef = useRef<LogEntry[]>(timeline);
-  timelineRef.current = timeline;
+  // The timeline as rendered / navigated: user notes only when system messages
+  // are toggled off (the Activity-header toggle). Drives the panes AND the
+  // keyboard-cursor refs/order below, so hidden lines are unreachable.
+  const visibleTimeline = useMemo(
+    () =>
+      showSystemMessages
+        ? timeline
+        : timeline.filter((en) => en.kind !== "system"),
+    [timeline, showSystemMessages],
+  );
+  const timelineRef = useRef<LogEntry[]>(visibleTimeline);
+  timelineRef.current = visibleTimeline;
   const subPaneCollapsedRef = useRef(subPaneCollapsed);
   subPaneCollapsedRef.current = subPaneCollapsed;
   const meetingsVisibleRef = useRef(meetingsVisible);
@@ -2510,7 +2544,10 @@ export function App() {
 
   // Keep the Timeline / Meetings cursors valid as their lists change (sends,
   // edits, end-of-day clears) — same neighbor-fallback as the board cursor.
-  const timelineOrder = useMemo(() => timeline.map((en) => en.id), [timeline]);
+  const timelineOrder = useMemo(
+    () => visibleTimeline.map((en) => en.id),
+    [visibleTimeline],
+  );
   useEffect(() => {
     setTimelineCursorId((cur) =>
       resolveCursor(timelineOrder, prevTimelineOrderRef.current, cur),
@@ -3087,7 +3124,9 @@ export function App() {
                     ref={composerRef}
                     value={dailyNotes}
                     onChange={saveDailyNotes}
-                    timeline={timeline}
+                    timeline={visibleTimeline}
+                    showSystemMessages={showSystemMessages}
+                    onToggleSystemMessages={toggleSystemMessages}
                     onOpenItem={openDetail}
                     onOpenMeeting={openMeeting}
                     onOpenWiki={openWiki}
@@ -3121,7 +3160,9 @@ export function App() {
                   // Switching to the Todo view lands the cursor in the composer
                   // (the capture surface) ready to type.
                   autoFocusComposer
-                  timeline={timeline}
+                  timeline={visibleTimeline}
+                  showSystemMessages={showSystemMessages}
+                  onToggleSystemMessages={toggleSystemMessages}
                   onOpenItem={openDetail}
                   onOpenMeeting={openMeeting}
                   onOpenWiki={openWiki}

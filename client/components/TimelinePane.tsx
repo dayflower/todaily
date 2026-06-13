@@ -1,4 +1,6 @@
 import {
+  Captions,
+  CaptionsOff,
   Check,
   ChevronDown,
   Copy,
@@ -92,6 +94,15 @@ interface Props {
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
   /**
+   * Whether system "milestone" lines (item / meeting / wiki events) are shown
+   * interleaved with the user's notes. A view preference owned by App; when
+   * `onToggleSystemMessages` is given the Activity header shows an eye toggle
+   * (App already filters them out of `timeline` when off — this just drives the
+   * control's icon/tooltip). Omitting the handler hides the control.
+   */
+  showSystemMessages?: boolean;
+  onToggleSystemMessages?: () => void;
+  /**
    * Focus the composer on mount. The Todo view sets this so switching to it
    * lands the cursor in the composer (the capture surface) ready to type; the
    * Notes view's embedded log leaves it off so the notes body keeps focus.
@@ -147,6 +158,8 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
       enterToSend,
       collapsed = false,
       onToggleCollapsed,
+      showSystemMessages = true,
+      onToggleSystemMessages,
       autoFocusComposer = false,
       cursorId,
       editingLogId,
@@ -224,29 +237,57 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
               active ? "border-primary-400" : "border-transparent"
             }`}
           >
-            {onToggleCollapsed ? (
-              <Tooltip label={collapsed ? "Show activity" : "Hide activity"}>
-                <button
-                  type="button"
-                  onClick={onToggleCollapsed}
-                  aria-expanded={!collapsed}
-                  // `uppercase`/`tracking-wide` live on the header, but a button
-                  // doesn't inherit text-transform/letter-spacing — repeat them so
-                  // the label renders "ACTIVITY" like the other panes' headers.
-                  className="flex cursor-pointer items-center gap-1.5 uppercase tracking-wide hover:text-slate-600"
+            <div className="flex items-center justify-between">
+              {onToggleCollapsed ? (
+                <Tooltip label={collapsed ? "Show activity" : "Hide activity"}>
+                  <button
+                    type="button"
+                    onClick={onToggleCollapsed}
+                    aria-expanded={!collapsed}
+                    // `uppercase`/`tracking-wide` live on the header, but a button
+                    // doesn't inherit text-transform/letter-spacing — repeat them so
+                    // the label renders "ACTIVITY" like the other panes' headers.
+                    className="flex cursor-pointer items-center gap-1.5 uppercase tracking-wide hover:text-slate-600"
+                  >
+                    {/* One chevron that rotates between down (open) and right
+                        (closed) so the toggle animates rather than swapping. */}
+                    <ChevronDown
+                      size={14}
+                      className={`shrink-0 transition-transform duration-200 ${collapsed ? "-rotate-90" : ""}`}
+                    />
+                    Activity
+                  </button>
+                </Tooltip>
+              ) : (
+                <span>Activity</span>
+              )}
+              {/* System-message visibility toggle — hides/shows the read-only
+                  milestone lines (item / meeting / wiki events) so the timeline
+                  can read as a pure notes log. Hidden while the pane is collapsed
+                  (nothing below to filter). */}
+              {onToggleSystemMessages && !collapsed && (
+                <Tooltip
+                  label={
+                    showSystemMessages
+                      ? "Hide system messages"
+                      : "Show system messages"
+                  }
                 >
-                  {/* One chevron that rotates between down (open) and right
-                      (closed) so the toggle animates rather than swapping. */}
-                  <ChevronDown
-                    size={14}
-                    className={`shrink-0 transition-transform duration-200 ${collapsed ? "-rotate-90" : ""}`}
-                  />
-                  Activity
-                </button>
-              </Tooltip>
-            ) : (
-              "Activity"
-            )}
+                  <button
+                    type="button"
+                    onClick={onToggleSystemMessages}
+                    aria-pressed={!showSystemMessages}
+                    className="-my-1 flex cursor-pointer items-center rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+                  >
+                    {showSystemMessages ? (
+                      <Captions size={14} />
+                    ) : (
+                      <CaptionsOff size={14} />
+                    )}
+                  </button>
+                </Tooltip>
+              )}
+            </div>
           </header>
         )}
 

@@ -18,6 +18,9 @@ interface Props {
   // The Timeline pane shown at the bottom (mirrors the Meeting notes page's
   // Comments pane) — same props/handlers as the Todo-mode TimelinePane.
   timeline: LogEntry[];
+  /** System-message visibility + toggle, forwarded to the embedded TimelinePane. */
+  showSystemMessages?: boolean;
+  onToggleSystemMessages?: () => void;
   onOpenItem: (id: string) => void;
   onOpenMeeting: (id: string) => void;
   onOpenWiki: (name: string) => void;
@@ -75,6 +78,8 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       value,
       onChange,
       timeline,
+      showSystemMessages,
+      onToggleSystemMessages,
       onOpenItem,
       onOpenMeeting,
       onOpenWiki,
@@ -153,6 +158,8 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
         <TimelinePane
           ref={composerRef}
           timeline={timeline}
+          showSystemMessages={showSystemMessages}
+          onToggleSystemMessages={onToggleSystemMessages}
           onOpenItem={onOpenItem}
           onOpenMeeting={onOpenMeeting}
           onOpenWiki={onOpenWiki}
