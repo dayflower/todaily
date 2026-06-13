@@ -53,6 +53,10 @@ interface Props extends Handlers {
     beforeId: string | null,
     afterId: string | null,
   ) => void;
+  // Keyboard cursor (PLAN-KEYBOARD Phase C): the cursored card id + a callback to
+  // move the cursor when a pointer lands on a card.
+  cursorId?: string | null;
+  onCursorTo?: (id: string) => void;
 }
 
 function buildCols(items: Item[]): Cols {
@@ -68,12 +72,16 @@ function SortableCard({
   subItems,
   parentCrumb,
   handlers,
+  isCursor,
+  onCursorTo,
 }: {
   item: Item;
   subStats?: SubStat;
   subItems?: Item[];
   parentCrumb?: { id: string; title: string } | null;
   handlers: Handlers;
+  isCursor?: boolean;
+  onCursorTo?: (id: string) => void;
 }) {
   const {
     setNodeRef,
@@ -89,6 +97,8 @@ function SortableCard({
       subStats={subStats}
       subItems={subItems}
       parentCrumb={parentCrumb}
+      isCursor={isCursor}
+      onCursorTo={onCursorTo}
       drag={{
         setNodeRef,
         attributes,
@@ -109,6 +119,8 @@ function Column({
   subStats,
   subItems,
   handlers,
+  cursorId,
+  onCursorTo,
 }: {
   status: Status;
   ids: string[];
@@ -117,6 +129,8 @@ function Column({
   subStats: Map<string, SubStat>;
   subItems: Map<string, Item[]>;
   handlers: Handlers;
+  cursorId?: string | null;
+  onCursorTo?: (id: string) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   return (
@@ -151,6 +165,8 @@ function Column({
                   parent ? { id: parent.id, title: parent.title } : null
                 }
                 handlers={handlers}
+                isCursor={id === cursorId}
+                onCursorTo={onCursorTo}
               />
             );
           })}
@@ -169,6 +185,8 @@ export function KanbanView({
   subStats,
   subItems,
   onMoveCard,
+  cursorId,
+  onCursorTo,
   ...handlers
 }: Props) {
   const byId = new Map(items.map((it) => [it.id, it]));
@@ -270,6 +288,8 @@ export function KanbanView({
               subStats={subStats}
               subItems={subItems}
               handlers={handlers}
+              cursorId={cursorId}
+              onCursorTo={onCursorTo}
             />
           ))}
         </div>

@@ -41,6 +41,13 @@ interface Props {
   /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
   meetingsVisible: boolean;
   onToggleMeetings: () => void;
+  // Keyboard timeline cursor (PLAN-KEYBOARD Phase C) — forwarded to the embedded
+  // ActivityLog so the Notes-mode log is cursor-navigable too.
+  logCursorId?: string | null;
+  onLogCursorTo?: (id: string) => void;
+  editingLogId?: string | null;
+  onEditingLogDone?: () => void;
+  onComposerArrowUp?: () => void;
 }
 
 // Local YYYY-MM-DD for the page title (display-only). The notes are day-scoped,
@@ -83,6 +90,11 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       onToggleActivity,
       meetingsVisible,
       onToggleMeetings,
+      logCursorId,
+      onLogCursorTo,
+      editingLogId,
+      onEditingLogDone,
+      onComposerArrowUp,
     },
     composerRef,
   ) {
@@ -153,6 +165,11 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
           onToggleCollapsed={onToggleActivity}
           bottomHeight={bottomHeight}
           onResizeBottom={onResizeBottom}
+          cursorId={logCursorId}
+          onCursorTo={onLogCursorTo}
+          editingLogId={editingLogId}
+          onEditingLogDone={onEditingLogDone}
+          onComposerArrowUp={onComposerArrowUp}
         />
       </div>
     );

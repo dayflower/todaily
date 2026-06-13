@@ -61,3 +61,67 @@ export function resolveCursor(
   if (prevIndex < 0) return nextOrder[0];
   return nextOrder[Math.min(prevIndex, nextOrder.length - 1)];
 }
+
+// --- Kanban 2-D grid navigation (PLAN-KEYBOARD Phase C / design §8) ----------
+// The Kanban cursor walks a grid: `grid[col]` is one status column's vertical
+// list of card ids (columns in `STATUS_ORDER`). Like the List cursor, App holds
+// the cursor id (not a position) plus a remembered vertical index so horizontal
+// moves clamp to a short column yet restore the row in a tall one (spreadsheet
+// behavior).
+
+export type KanbanDir = "up" | "down" | "left" | "right";
+
+// The (column, row) of `id` in the grid, or null when it isn't on the board.
+export function findKanbanPos(
+  grid: string[][],
+  id: string | null,
+): { col: number; row: number } | null {
+  if (id == null) return null;
+  for (let col = 0; col < grid.length; col++) {
+    const row = grid[col].indexOf(id);
+    if (row >= 0) return { col, row };
+  }
+  return null;
+}
+
+// The first card id in the grid (column-major), or null when every column is
+// empty — where a fresh cursor lands.
+function firstCard(grid: string[][]): string | null {
+  for (const col of grid) if (col.length > 0) return col[0];
+  return null;
+}
+
+// Move the Kanban cursor one step. `desiredRow` is the remembered vertical index
+// (updated by up/down, preserved across left/right so the cursor returns to it
+// in a taller column). Returns the new cursor id and the row to remember.
+// Up/down clamp within the current column; left/right step to the nearest
+// non-empty column in that direction (empty columns are skipped — there is no
+// header cursor yet), clamping `desiredRow` to the target column's length. With
+// no current cursor (or one no longer on the board), lands on the first card.
+export function kanbanMove(
+  grid: string[][],
+  current: string | null,
+  dir: KanbanDir,
+  desiredRow: number,
+): { id: string | null; row: number } {
+  const pos = findKanbanPos(grid, current);
+  if (!pos) {
+    const id = firstCard(grid);
+    return { id, row: id ? 0 : desiredRow };
+  }
+  const { col, row } = pos;
+  if (dir === "down" || dir === "up") {
+    const next = dir === "down" ? row + 1 : row - 1;
+    const clamped = Math.max(0, Math.min(next, grid[col].length - 1));
+    return { id: grid[col][clamped], row: clamped };
+  }
+  // left / right — step over empty columns, keeping the remembered row.
+  const step = dir === "right" ? 1 : -1;
+  for (let c = col + step; c >= 0 && c < grid.length; c += step) {
+    if (grid[c].length > 0) {
+      const r = Math.min(desiredRow, grid[c].length - 1);
+      return { id: grid[c][r], row: desiredRow };
+    }
+  }
+  return { id: current, row: desiredRow }; // no non-empty column that way
+}

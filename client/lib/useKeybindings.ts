@@ -19,6 +19,17 @@ interface Options {
    * type). Optional — absent until a surface opts into a cursor.
    */
   onItemKey?: (e: KeyboardEvent) => boolean;
+  /**
+   * Pane cycling (PLAN-KEYBOARD Phase C): `Tab` / `Shift+Tab` move the keyboard
+   * region across the visible panes. Unlike the other Layer-2 keys this fires
+   * even when focus is in an editor — handled in the capture phase so it beats
+   * the editor's own Tab handling — because the auto-focused composer would
+   * otherwise make pane switching impossible. `dir` is +1 (Tab) / -1 (Shift+Tab).
+   * Return `true` if it switched (so the hook can swallow the Tab); `false` to
+   * let Tab behave normally (e.g. nowhere to cycle, or inside a form). The
+   * handler is responsible for blurring the editor so the next single key lands.
+   */
+  onPaneSwitch?: (dir: 1 | -1) => boolean;
 }
 
 // Is the event target a text-entry surface? Single-key Escape-to-back must not
@@ -48,9 +59,14 @@ interface KeyboardLayoutNavigator {
   };
 }
 
-export function useKeybindings({ onAction, onBack, onItemKey }: Options): void {
-  const ref = useRef({ onAction, onBack, onItemKey });
-  ref.current = { onAction, onBack, onItemKey };
+export function useKeybindings({
+  onAction,
+  onBack,
+  onItemKey,
+  onPaneSwitch,
+}: Options): void {
+  const ref = useRef({ onAction, onBack, onItemKey, onPaneSwitch });
+  ref.current = { onAction, onBack, onItemKey, onPaneSwitch };
 
   // The current layout's `code` → produced-character map. Lets punctuation
   // combos (⌘[ / ⌘]) match by the physical key that *produces* `[` in this
@@ -117,7 +133,24 @@ export function useKeybindings({ onAction, onBack, onItemKey }: Options): void {
       if (ref.current.onItemKey?.(e)) e.preventDefault();
     };
 
+    // Pane cycling (Phase C) runs in the CAPTURE phase so `Tab` switches panes
+    // even while the auto-focused composer (or another editor) holds focus —
+    // beating both the editor's own Tab handling and the `defaultPrevented`
+    // guard above. Only Tab without the platform modifiers; the handler decides
+    // whether there's anywhere to cycle (else Tab stays normal, e.g. in forms).
+    const onTabCapture = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (ref.current.onPaneSwitch?.(e.shiftKey ? -1 : 1)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onTabCapture, true);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keydown", onTabCapture, true);
+    };
   }, []);
 }

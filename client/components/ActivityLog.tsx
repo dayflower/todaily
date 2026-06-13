@@ -97,6 +97,19 @@ interface Props {
    * Notes view's embedded log leaves it off so the notes body keeps focus.
    */
   autoFocusComposer?: boolean;
+  // Keyboard cursor (PLAN-KEYBOARD Phase C): the cursored timeline entry id (user
+  // OR system — both can hold the cursor) and a callback to move it when a
+  // pointer lands on an entry. Both user and system lines draw the focus ring.
+  cursorId?: string | null;
+  onCursorTo?: (id: string) => void;
+  // Keyboard inline-edit trigger (Phase C): when this targets a *user* entry, it
+  // enters edit mode (mirrors ItemRow's `initialEditing`). `e` on the timeline
+  // cursor sets it; the bubble clears it via `onEditingDone` on commit/cancel.
+  editingLogId?: string | null;
+  onEditingLogDone?: () => void;
+  // Composer ↑-at-first-line exit (PLAN-KEYBOARD feedback): forwarded to the
+  // Composer so App can move the cursor up to the timeline's last entry.
+  onComposerArrowUp?: () => void;
 }
 
 // The activity-log pane (SPEC §3.7 / §5.10): a flat, chronological timeline
@@ -130,6 +143,11 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
       collapsed = false,
       onToggleCollapsed,
       autoFocusComposer = false,
+      cursorId,
+      onCursorTo,
+      editingLogId,
+      onEditingLogDone,
+      onComposerArrowUp,
     },
     composerRef,
   ) {
@@ -287,6 +305,10 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                                 onAddReply={onAddReply}
                                 onEditReply={onEditReply}
                                 onRemoveReply={onRemoveReply}
+                                isCursor={entry.id === cursorId}
+                                onCursorTo={onCursorTo}
+                                forceEditing={editingLogId === entry.id}
+                                onForceEditDone={onEditingLogDone}
                               />
                             );
                           }
@@ -313,9 +335,13 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                           return (
                             <li
                               key={`system-${entry.id}`}
-                              className={`flex items-baseline gap-2 bg-slate-100/70 px-2 py-1.25 text-sm hover:bg-slate-200/70 ${
-                                nextIsSystem ? "mb-0" : ""
-                              }`}
+                              data-log-cursor-id={entry.id}
+                              onMouseEnter={() => onCursorTo?.(entry.id)}
+                              className={`flex items-baseline gap-2 px-2 py-1.25 text-sm ${
+                                entry.id === cursorId
+                                  ? "bg-primary-50/60 ring-1 ring-primary-300"
+                                  : "bg-slate-100/70 hover:bg-slate-200/70"
+                              } ${nextIsSystem ? "mb-0" : ""}`}
                             >
                               <TimeGutter
                                 at={entry.createdAt}
@@ -359,6 +385,7 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                 onAddTodo={onAddTodo}
                 enterToSend={enterToSend}
                 autoFocus={autoFocusComposer}
+                onArrowUpAtTop={onComposerArrowUp}
               />
             </div>
           </div>
@@ -397,6 +424,12 @@ interface LogBubbleProps {
   onAddReply: (parentId: string, body: string) => void;
   onEditReply: (parentId: string, replyId: string, body: string) => void;
   onRemoveReply: (parentId: string, replyId: string) => void;
+  // Keyboard cursor (PLAN-KEYBOARD Phase C): draw the ring / report a pointer
+  // landing, and enter edit mode when `forceEditing` flips true (the `e` key).
+  isCursor?: boolean;
+  onCursorTo?: (id: string) => void;
+  forceEditing?: boolean;
+  onForceEditDone?: () => void;
 }
 
 // A user note rendered as a dense, Slack-style line: a fixed time gutter, the
@@ -413,6 +446,10 @@ function LogBubble({
   onAddReply,
   onEditReply,
   onRemoveReply,
+  isCursor,
+  onCursorTo,
+  forceEditing,
+  onForceEditDone,
 }: LogBubbleProps) {
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -434,6 +471,24 @@ function LogBubble({
     draftRef.current = entry.body;
     setEditing(true);
   };
+  // Clearing edit mode also tells the parent to drop its keyboard-edit target,
+  // so a later `e` on the same entry re-triggers (mirrors ItemRow's finishEdit).
+  const finishEdit = () => {
+    setEditing(false);
+    onForceEditDone?.();
+  };
+
+  // Enter edit mode when `forceEditing` flips false→true on a mounted bubble —
+  // the `e` keyboard rename path (mirrors ItemRow). The ref guards re-runs from
+  // unrelated prop changes (e.g. a reconciled body).
+  const wasForceEditing = useRef(forceEditing ?? false);
+  useEffect(() => {
+    if (forceEditing && !wasForceEditing.current) {
+      draftRef.current = entry.body;
+      setEditing(true);
+    }
+    wasForceEditing.current = forceEditing ?? false;
+  }, [forceEditing, entry.body]);
 
   const copyBody = async () => {
     try {
@@ -451,7 +506,7 @@ function LogBubble({
     // Empty edit deletes the note (Slack-style); otherwise persist the change.
     if (body === "") onRemove(entry.id);
     else if (body !== entry.body) onEdit(entry.id, body);
-    setEditing(false);
+    finishEdit();
   };
 
   // The note row — the editor when editing, else the read-only line with its
@@ -467,6 +522,9 @@ function LogBubble({
             draftRef.current = md;
           }}
           onChangeDebounceMs={0}
+          // Keyboard rename (`e`) opens this editor without a pointer, so land
+          // the cursor inside it ready to type.
+          autoFocus
           placeholder="Edit note…"
           minHeight="2rem"
           textClassName="text-base text-slate-700"
@@ -481,7 +539,7 @@ function LogBubble({
           </button>
           <button
             type="button"
-            onClick={() => setEditing(false)}
+            onClick={finishEdit}
             className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-slate-500 hover:bg-slate-200"
           >
             <X size={13} /> Cancel
@@ -547,7 +605,13 @@ function LogBubble({
   );
 
   return (
-    <li>
+    <li
+      data-log-cursor-id={entry.id}
+      onMouseEnter={() => onCursorTo?.(entry.id)}
+      className={
+        isCursor ? "rounded ring-1 ring-primary-300 bg-primary-50/40" : ""
+      }
+    >
       {noteRow}
       {(replies.length > 0 || replying) && (
         // The thread: replies indented under the note (past the time gutter)

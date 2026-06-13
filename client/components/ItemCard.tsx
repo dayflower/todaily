@@ -33,6 +33,10 @@ interface Props {
   // Parent context for a subtask card — a breadcrumb back to its project, since
   // the Kanban is flat and the parent may live on another horizon (SPEC §3.4).
   parentCrumb?: { id: string; title: string } | null;
+  // Keyboard cursor (PLAN-KEYBOARD Phase C): `isCursor` draws the focus ring;
+  // `onCursorTo` reports a pointer landing on this card so the cursor follows.
+  isCursor?: boolean;
+  onCursorTo?: (id: string) => void;
 }
 
 export function ItemCard({
@@ -45,6 +49,8 @@ export function ItemCard({
   subItems,
   drag,
   parentCrumb,
+  isCursor,
+  onCursorTo,
 }: Props) {
   const done = item.status === "done";
   const waitingDays =
@@ -64,9 +70,17 @@ export function ItemCard({
       style={drag?.style}
       {...drag?.attributes}
       {...drag?.listeners}
-      onClick={() => onOpen(item.id)}
+      data-card-cursor-id={item.id}
+      onMouseEnter={() => onCursorTo?.(item.id)}
+      onClick={() => {
+        onCursorTo?.(item.id);
+        onOpen(item.id);
+      }}
       className={[
-        "rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-sm hover:border-slate-300",
+        "rounded-lg border bg-white px-3 py-2 shadow-sm",
+        isCursor
+          ? "border-primary-300 ring-1 ring-primary-300"
+          : "border-slate-200 hover:border-slate-300",
         drag ? "cursor-grab active:cursor-grabbing" : "",
         drag?.isDragging ? "opacity-50" : "",
       ].join(" ")}

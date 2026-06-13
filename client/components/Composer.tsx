@@ -45,6 +45,51 @@ interface Props {
    * the composer — the single capture surface — ready to type.
    */
   autoFocus?: boolean;
+  /**
+   * Keyboard exit (PLAN-KEYBOARD feedback): pressing ↑ while the caret is on the
+   * editor's first line blurs the composer and calls this, so App can move the
+   * cursor up to the activity log's last entry — making the composer feel like
+   * the bottom of the timeline. Only fires at the top line, so multi-line / list
+   * editing keeps ↑ for in-editor navigation.
+   */
+  onArrowUpAtTop?: () => void;
+}
+
+// Is the collapsed caret on the editor's first visual line? Used to decide
+// whether ↑ should exit the composer upward. A collapsed range often has no
+// client rects (an empty editor / empty paragraph), so fall back step by step:
+// range client rects → bounding rect → the anchor element's rect → finally
+// "assume the top" (a truly empty editor is one line). An active text selection
+// never exits (it's an in-editor extend).
+function caretAtFirstLine(root: HTMLElement): boolean {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) return true; // empty editor → at the top
+  const range = sel.getRangeAt(0);
+  if (!range.collapsed) return false; // an active selection → not a caret move
+
+  let caretTop: number | null = null;
+  let lineHeight = 20;
+  const rects = range.getClientRects();
+  if (rects.length > 0) {
+    caretTop = rects[0].top;
+    if (rects[0].height) lineHeight = rects[0].height;
+  } else {
+    const bound = range.getBoundingClientRect();
+    if (bound.height > 0) {
+      caretTop = bound.top;
+      lineHeight = bound.height;
+    } else {
+      // Collapsed caret in an empty block — measure the anchor element instead.
+      const node = sel.anchorNode;
+      const el =
+        node && node.nodeType === Node.ELEMENT_NODE
+          ? (node as HTMLElement)
+          : (node?.parentElement ?? null);
+      if (el) caretTop = el.getBoundingClientRect().top;
+    }
+  }
+  if (caretTop == null) return true; // unresolved → assume the first line
+  return caretTop - root.getBoundingClientRect().top < lineHeight * 0.75;
 }
 
 // The Slack-style composer pinned at the bottom of the activity-log pane (SPEC
@@ -67,10 +112,15 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     placeholder,
     enterToSend = true,
     autoFocus = false,
+    onArrowUpAtTop,
   },
   ref,
 ) {
   const wrapperRef = useRef<HTMLDivElement>(null);
+  // Latest `onArrowUpAtTop` read through a ref so the memoized `onArrowUp`
+  // command handler below stays stable as App re-renders.
+  const arrowUpRef = useRef(onArrowUpAtTop);
+  arrowUpRef.current = onArrowUpAtTop;
   // Latest serialized Markdown (kept in a ref so `onEnter` reads it without a
   // stale closure). The editor is otherwise uncontrolled between sends.
   const draftRef = useRef("");
@@ -115,6 +165,32 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   useEffect(() => {
     if (editorKey > 0) focusEditor();
   }, [editorKey, focusEditor]);
+
+  // ↑ at the first line exits the composer upward (PLAN-KEYBOARD feedback).
+  // Wired through the vendored editor's `onArrowUp` command hook (the same
+  // reliable path as `onEnter`), so it runs before Lexical's caret movement.
+  // Returning true consumes ArrowUp; the blur + jump is deferred to a microtask
+  // so it doesn't run mid-command, landing focus on the body for the timeline.
+  const onArrowUp = useCallback((event: KeyboardEvent | null): boolean => {
+    const exit = arrowUpRef.current;
+    if (!exit) return false;
+    // Leave modified ArrowUp (⌘↑ / ⌥↑ / Shift+↑) to Lexical / the OS.
+    if (
+      event &&
+      (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
+    )
+      return false;
+    const root = wrapperRef.current?.querySelector<HTMLElement>(
+      '[contenteditable="true"]',
+    );
+    if (!root || !caretAtFirstLine(root)) return false;
+    event?.preventDefault();
+    queueMicrotask(() => {
+      root.blur();
+      exit();
+    });
+    return true;
+  }, []);
 
   const handleChange = useCallback((markdown: string) => {
     draftRef.current = markdown;
@@ -170,6 +246,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             value=""
             onChange={handleChange}
             onEnter={onEnter}
+            onArrowUp={onArrowUp}
             onChangeDebounceMs={0}
             placeholder={resolvedPlaceholder}
             minHeight="1.5rem"

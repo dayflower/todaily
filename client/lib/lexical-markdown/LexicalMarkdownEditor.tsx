@@ -38,6 +38,7 @@ import {
   createMarkdownShortcutTransformers,
   createMarkdownTransformers,
 } from "./config/transformers";
+import ArrowUpKeyPlugin from "./plugins/ArrowUpKeyPlugin";
 import BlockquoteBehaviorPlugin from "./plugins/BlockquoteBehaviorPlugin";
 import CheckListShortcutPlugin from "./plugins/CheckListShortcutPlugin";
 import CodeHighlightingPlugin, {
@@ -122,6 +123,14 @@ export interface LexicalMarkdownEditorProps {
    */
   onEnter?: (event: KeyboardEvent | null) => boolean;
   /**
+   * Optional host hook to intercept ArrowUp before the default caret movement.
+   * Return `true` to consume the event (the caret stays put), `false` to let
+   * Lexical handle it. Todaily's activity-log composer uses this to exit upward
+   * to the timeline when the caret is on the first line. Memoize the callback so
+   * the underlying command registration is stable.
+   */
+  onArrowUp?: (event: KeyboardEvent | null) => boolean;
+  /**
    * Host-supplied Lexical nodes registered alongside the built-in Markdown
    * nodes. Generic extension seam (VENDOR.md local change #3) — must be a
    * stable reference so the composer config stays memoized.
@@ -177,6 +186,7 @@ export default function LexicalMarkdownEditor({
   blockquoteExitOnEmptyEnter = true,
   editable = true,
   onEnter,
+  onArrowUp,
   extraNodes,
   extraTransformers,
   extraPlugins,
@@ -250,6 +260,7 @@ export default function LexicalMarkdownEditor({
         />
         {editable && <HistoryPlugin />}
         {editable && onEnter && <EnterKeyPlugin onEnter={onEnter} />}
+        {editable && onArrowUp && <ArrowUpKeyPlugin onArrowUp={onArrowUp} />}
         {resolvedFeatures.list && <ListPlugin />}
         {resolvedFeatures.blockquote && resolvedFeatures.list && (
           <ListBehaviorPlugin />

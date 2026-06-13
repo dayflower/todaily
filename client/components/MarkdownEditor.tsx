@@ -129,6 +129,12 @@ interface Props {
    */
   onEnter?: (event: KeyboardEvent | null) => boolean;
   /**
+   * Intercept ArrowUp (return `true` to consume it). The activity-log composer
+   * uses this to exit upward to the timeline when the caret is on the first line
+   * (PLAN-KEYBOARD feedback).
+   */
+  onArrowUp?: (event: KeyboardEvent | null) => boolean;
+  /**
    * Debounce window in ms for `onChange`. The composer passes `0` so the latest
    * Markdown is available synchronously when Enter fires.
    */
@@ -193,6 +199,7 @@ export function MarkdownEditor({
   minHeight = "6rem",
   maxHeight,
   onEnter,
+  onArrowUp,
   onChangeDebounceMs,
   bordered = true,
   padding,
@@ -250,6 +257,7 @@ export function MarkdownEditor({
         className="outline-none lexical-md__content"
         contentEditableProps={contentEditableProps}
         onEnter={onEnter}
+        onArrowUp={onArrowUp}
         onChangeDebounceMs={onChangeDebounceMs}
         extraNodes={EXTRA_NODES}
         extraTransformers={EXTRA_TRANSFORMERS}

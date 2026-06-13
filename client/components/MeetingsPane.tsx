@@ -26,6 +26,10 @@ interface Props {
    * without owning the popover's own open/close state.
    */
   openRegisterSignal?: number;
+  // Keyboard cursor (PLAN-KEYBOARD Phase C): the cursored meeting id + a callback
+  // to move the cursor when a pointer lands on a row.
+  cursorId?: string | null;
+  onCursorTo?: (id: string) => void;
 }
 
 // The right-pane Meetings list (day-scoped). A header with an add button that
@@ -42,6 +46,8 @@ export function MeetingsPane({
   onDelete,
   width,
   openRegisterSignal,
+  cursorId,
+  onCursorTo,
 }: Props) {
   const [adding, setAdding] = useState(false);
 
@@ -90,6 +96,8 @@ export function MeetingsPane({
                 onToggleDone={onToggleDone}
                 onRename={onRename}
                 onDelete={onDelete}
+                isCursor={m.id === cursorId}
+                onCursorTo={onCursorTo}
               />
             ))}
           </ul>
@@ -115,6 +123,10 @@ interface MeetingRowProps {
   onToggleDone: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onDelete: (id: string) => void;
+  // Keyboard cursor (PLAN-KEYBOARD Phase C): draw the ring / report a pointer
+  // landing on this row.
+  isCursor?: boolean;
+  onCursorTo?: (id: string) => void;
 }
 
 // One meeting row: a leading completion checkbox, the title (click → notes
@@ -125,6 +137,8 @@ function MeetingRow({
   onToggleDone,
   onRename,
   onDelete,
+  isCursor,
+  onCursorTo,
 }: MeetingRowProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(meeting.title);
@@ -144,7 +158,16 @@ function MeetingRow({
   };
 
   return (
-    <li className="group flex items-center gap-1.5 rounded px-1.5 py-1 hover:bg-slate-200/60">
+    <li
+      data-meeting-cursor-id={meeting.id}
+      onMouseEnter={() => onCursorTo?.(meeting.id)}
+      className={[
+        "group flex items-center gap-1.5 rounded px-1.5 py-1",
+        isCursor
+          ? "bg-primary-50/60 ring-1 ring-primary-300"
+          : "hover:bg-slate-200/60",
+      ].join(" ")}
+    >
       <Tooltip label={meeting.done ? "Mark as not done" : "Mark as done"}>
         <button
           type="button"

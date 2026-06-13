@@ -33,6 +33,11 @@ This directory is a vendored copy of the `src/` of
      `$convertFromMarkdownString` / `$convertToMarkdownString` calls. Todaily
      passes `true` (see `MarkdownEditor.tsx`) so blank lines survive the
      Markdown round-trip instead of being dropped as empty paragraphs.
+  5. `LexicalMarkdownEditor` gained an optional `onArrowUp` prop wired to a new
+     `plugins/ArrowUpKeyPlugin.tsx` (mirrors `onEnter` / `EnterKeyPlugin`),
+     letting the host intercept ArrowUp before the default caret movement. The
+     activity-log composer uses it to exit upward to the timeline when the caret
+     is on the first line (PLAN-KEYBOARD keyboard-navigation feedback).
   Everything else is byte-for-byte upstream.
 - Todaily's `tsconfig.json` intentionally leaves `noUncheckedIndexedAccess` and
   `noImplicitOverride` off so this vendored code type-checks as-is (upstream
@@ -45,6 +50,6 @@ which supplies Todaily's Tailwind `classNames` and Prism languages, and plugs
 the wikilink node/transformer/plugin into the extension seams. Styling hooks
 (`md-link`, `md-code-block`, `hr`, `[data-wikilink]`) live in `client/index.css`.
 
-To re-sync with upstream, re-copy `src/` and re-apply the four local changes
-above (`editable`, `onEnter`, the generic extension seams, and
-`shouldPreserveNewLines`).
+To re-sync with upstream, re-copy `src/` and re-apply the five local changes
+above (`editable`, `onEnter`, the generic extension seams,
+`shouldPreserveNewLines`, and `onArrowUp`).
