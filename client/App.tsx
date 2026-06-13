@@ -58,6 +58,7 @@ import {
   type View,
   type WikiPage as WikiPageModel,
 } from "./domain/types";
+import { useToast } from "./hooks/useToast";
 import { newString } from "./lib/hqid7";
 import { isMac } from "./lib/platform";
 import { type HintRegion, ShortcutId } from "./lib/shortcuts";
@@ -213,10 +214,6 @@ export function App() {
   // The store is genuinely async in `ipc` mode (round-trips to main), so the
   // first load has a real loading state; failures surface as a transient toast.
   const [loading, setLoading] = useState(true);
-  const [toast, setToast] = useState<{
-    text: string;
-    tone: "info" | "error";
-  } | null>(null);
   // The composer is the single capture surface (SPEC §5.10); the global hotkey
   // focuses it (SPEC §6.3). `pendingCapture` defers the focus until the board
   // (and thus the composer) is rendered after the hotkey navigates back from a
@@ -240,15 +237,7 @@ export function App() {
   meetingsRef.current = meetings;
 
   // Transient notification (write-failure rollback, end-of-day result). Auto-clears.
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const notify = useCallback(
-    (text: string, tone: "info" | "error" = "info") => {
-      setToast({ text, tone });
-      if (toastTimer.current) clearTimeout(toastTimer.current);
-      toastTimer.current = setTimeout(() => setToast(null), 4000);
-    },
-    [],
-  );
+  const { toast, notify } = useToast();
 
   // Pull the full dataset (items + timeline) from the store into state — used
   // for the initial load and to re-sync after a main-initiated mutation (SPEC
