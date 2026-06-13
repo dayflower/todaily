@@ -47,6 +47,7 @@ interface Props {
   editingLogId?: string | null;
   onEditingLogDone?: () => void;
   onComposerArrowUp?: () => void;
+  onComposerFocus?: () => void;
 }
 
 // Local YYYY-MM-DD for the page title (display-only). The notes are day-scoped,
@@ -93,6 +94,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       editingLogId,
       onEditingLogDone,
       onComposerArrowUp,
+      onComposerFocus,
     },
     composerRef,
   ) {
@@ -167,6 +169,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
           editingLogId={editingLogId}
           onEditingLogDone={onEditingLogDone}
           onComposerArrowUp={onComposerArrowUp}
+          onComposerFocus={onComposerFocus}
         />
       </div>
     );

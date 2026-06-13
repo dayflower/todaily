@@ -44,7 +44,8 @@ export type HintRegion =
   | "board-list"
   | "board-kanban"
   | "timeline"
-  | "meetings";
+  | "meetings"
+  | "comments";
 
 /** A grouped, labelled shortcut binding. */
 export interface ShortcutDef {
@@ -131,6 +132,8 @@ export const ShortcutId = {
   MeetingOpen: "meeting.open",
   MeetingDone: "meeting.done",
   MeetingDelete: "meeting.delete",
+  CommentMove: "comment.move",
+  CommentDelete: "comment.delete",
   PaneCycle: "pane.cycle",
   HelpKey: "help.key",
 } as const;
@@ -478,6 +481,28 @@ export const SHORTCUTS: ShortcutDef[] = [
     manual: true,
     layer: 2,
     region: "meetings",
+  },
+  // Comments cursor (item detail / meeting / wiki comment pane).
+  {
+    id: ShortcutId.CommentMove,
+    label: "Move cursor",
+    group: "Comments cursor",
+    combo: { key: "ArrowDown" },
+    combos: [{ key: "ArrowUp" }, { key: "ArrowDown" }],
+    manual: true,
+    layer: 2,
+    region: "comments",
+  },
+  {
+    id: ShortcutId.CommentDelete,
+    label: "Delete comment (confirmed)",
+    group: "Comments cursor",
+    combo: { key: "#" },
+    combos: [{ key: "#" }, { key: "Delete" }],
+    manual: true,
+    layer: 2,
+    region: "comments",
+    hint: true,
   },
   // Global single keys (every region).
   {

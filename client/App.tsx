@@ -43,6 +43,7 @@ import {
 } from "./domain/selectors";
 import { subitemDrafts } from "./domain/subitems";
 import {
+  type Comment,
   HORIZON_LABEL,
   type Horizon,
   type Item,
@@ -75,7 +76,7 @@ import type {
 // the active region's cursor; `Tab` / `Shift+Tab` cycle the visible ones.
 // `composer` has no synthetic cursor — it means "focus is in the activity-log
 // composer"; it joins the Tab cycle and couples with the timeline via ↑/↓.
-type Region = "board" | "timeline" | "meetings" | "composer";
+type Region = "board" | "timeline" | "meetings" | "composer" | "comments";
 
 // Defaults for the store-owned `NewItem` shape; callers fill title / status and
 // override the rest. `horizon` defaults to `today` (the Composer's landing
@@ -394,6 +395,12 @@ export function App() {
   const [region, setRegion] = useState<Region>("board");
   const [timelineCursorId, setTimelineCursorId] = useState<string | null>(null);
   const [meetingCursorId, setMeetingCursorId] = useState<string | null>(null);
+  // The cursor over the comment list of the active overlay route (item detail /
+  // meeting / wiki). Like the others it holds an id, not an index, so it survives
+  // adds/removes (a re-resolve effect below keeps it valid). `null` until the
+  // first arrow press lands it — so the cursor ring + always-on delete button
+  // appear only once the keyboard is actually driving the list.
+  const [commentCursorId, setCommentCursorId] = useState<string | null>(null);
   // The timeline entry the `e` key opened for inline edit (user entries only),
   // mirroring the board's `editingItemId`. ActivityLog enters edit mode when an
   // entry id matches and clears this on commit / cancel.
@@ -529,6 +536,20 @@ export function App() {
   timelineCursorIdRef.current = timelineCursorId;
   const meetingCursorIdRef = useRef(meetingCursorId);
   meetingCursorIdRef.current = meetingCursorId;
+  const commentCursorIdRef = useRef(commentCursorId);
+  commentCursorIdRef.current = commentCursorId;
+  // The active overlay route's comment list + a route-aware remove handler, plus
+  // whether ANY full-page overlay route is up. All assigned below once the route
+  // (`detailItem` / `meetingItem` / `wikiPage`) is derived; declared here so the
+  // dispatcher / visibility helpers can read them via a stable ref.
+  const commentsRef = useRef<Comment[]>([]);
+  const removeActiveCommentRef = useRef<(id: string) => void>(() => {});
+  const commentsReadOnlyRef = useRef(false);
+  // Whether the active route is a comment-bearing surface (item detail / meeting /
+  // wiki) — drives `commentsVisible()` and the region auto-switch effect.
+  const commentSurfaceRef = useRef(false);
+  const overlayRouteRef = useRef(false);
+  const prevCommentOrderRef = useRef<string[]>([]);
   const timelineRef = useRef<LogEntry[]>(timeline);
   timelineRef.current = timeline;
   const bottomCollapsedRef = useRef(bottomCollapsed);
@@ -1938,6 +1959,7 @@ export function App() {
   // Meetings: the pane is visible (it survives overlay routes, unlike the others).
   const boardVisible = useCallback(
     () =>
+      !overlayRouteRef.current &&
       railModeRef.current === "todo" &&
       !boardCollapsedRef.current &&
       !archivedRef.current &&
@@ -1945,6 +1967,9 @@ export function App() {
     [],
   );
   const timelineVisible = useCallback(() => {
+    // A full-page overlay route (detail / wiki / meeting / tag) replaces the
+    // board + activity log in `<main>`, so neither is navigable there.
+    if (overlayRouteRef.current) return false;
     if (bottomCollapsedRef.current) return false;
     const rm = railModeRef.current;
     if (rm === "notes") return true;
@@ -1965,8 +1990,15 @@ export function App() {
   // unlike the timeline). It joins the Tab cycle as a focus target.
   const composerVisible = useCallback(
     () =>
+      !overlayRouteRef.current &&
       !bottomCollapsedRef.current &&
       (railModeRef.current === "todo" || railModeRef.current === "notes"),
+    [],
+  );
+  // Comments region: visible on a comment-bearing overlay route (item detail /
+  // meeting / wiki) whenever the bottom comment pane is expanded.
+  const commentsVisible = useCallback(
+    () => commentSurfaceRef.current && !bottomCollapsedRef.current,
     [],
   );
   const regionVisible = useCallback(
@@ -1977,8 +2009,16 @@ export function App() {
           ? timelineVisible()
           : r === "composer"
             ? composerVisible()
-            : meetingsRegionVisible(),
-    [boardVisible, timelineVisible, composerVisible, meetingsRegionVisible],
+            : r === "comments"
+              ? commentsVisible()
+              : meetingsRegionVisible(),
+    [
+      boardVisible,
+      timelineVisible,
+      composerVisible,
+      commentsVisible,
+      meetingsRegionVisible,
+    ],
   );
 
   // Is the caret inside a list item of the focused editor? Tab there means
@@ -2008,7 +2048,13 @@ export function App() {
       // hides every cursor pane, so only the help sheet needs guarding here.)
       if (showHelpRef.current || settingsOpenRef.current) return false;
       if (caretInListItem()) return false;
-      const order: Region[] = ["board", "timeline", "composer", "meetings"];
+      const order: Region[] = [
+        "board",
+        "timeline",
+        "comments",
+        "composer",
+        "meetings",
+      ];
       const visible = order.filter(regionVisible);
       if (visible.length < 2) return false;
       const idx = visible.indexOf(regionRef.current);
@@ -2036,6 +2082,11 @@ export function App() {
       } else if (next === "meetings" && !meetingCursorIdRef.current) {
         const first = meetingsRef.current[0]?.id;
         if (first) setMeetingCursorId(first);
+      } else if (next === "comments" && !commentCursorIdRef.current) {
+        // Seed the newest comment (bottom of the list, nearest the composer).
+        const cs = commentsRef.current;
+        const last = cs[cs.length - 1]?.id;
+        if (last) setCommentCursorId(last);
       }
       return true;
     },
@@ -2061,6 +2112,25 @@ export function App() {
       }
     }
   }, [timelineVisible, boardVisible]);
+
+  // The comment composer's "↑ at the first line" exit (mirrors `composerArrowUp`
+  // for the overlay-route comment panes): land the cursor on the newest comment
+  // (bottom of the list, nearest the composer) so the composer reads as the
+  // list's foot. No-op on an empty list (stay in the composer).
+  const commentComposerArrowUp = useCallback(() => {
+    const cs = commentsRef.current;
+    if (cs.length === 0) return;
+    setRegion("comments");
+    setCommentCursorId(cs[cs.length - 1].id);
+  }, []);
+
+  // Focus entering any composer (the activity-log one or a page's comment one),
+  // by mouse or keyboard, makes the composer the active region so the cursor pane
+  // it left (board / timeline / comments) drops its highlight — the ring tracks
+  // where the keyboard actually is.
+  const composerFocused = useCallback(() => {
+    setRegion("composer");
+  }, []);
 
   // Layer-2 dispatcher (PLAN-KEYBOARD Phases A–C): unmodified single-key commands
   // acting on the active region's cursor. The hook calls this only outside text
@@ -2165,6 +2235,51 @@ export function App() {
             if (m && window.confirm(`Delete "${m.title}"?`)) deleteMeeting(cur);
             return true;
           }
+          default:
+            return false;
+        }
+      }
+
+      // --- Comments region (item detail / meeting / wiki comment pane) ---------
+      if (regionRef.current === "comments") {
+        if (!commentsVisible()) return false;
+        const cs = commentsRef.current;
+        const ids = cs.map((c) => c.id);
+        const cur = commentCursorIdRef.current;
+        if (key === "ArrowDown" || key === "ArrowUp") {
+          // ↓ past the last comment drops into the comment composer (it's the
+          // foot of the list); the symmetric ↑ exit lives in the Composer. The
+          // composer carries `data-shortcut-composer` (absent on read-only
+          // routes, where the jump simply no-ops and the cursor clamps).
+          if (key === "ArrowDown" && cur && ids[ids.length - 1] === cur) {
+            const composer = document.querySelector<HTMLElement>(
+              '[data-shortcut-composer] [contenteditable="true"]',
+            );
+            if (composer) {
+              // Leave the comments region (mirrors the timeline → composer drop):
+              // focus is now in a text field, so the cursor ring clears until the
+              // composer's ↑-at-top exit re-enters the comments region.
+              setRegion("composer");
+              composer.focus();
+              return true;
+            }
+          }
+          const next = nextCursor(ids, cur, key === "ArrowDown" ? 1 : -1);
+          if (next) setCommentCursorId(next);
+          return true;
+        }
+        if (!cur) return false;
+        // Comments expose only a delete (no inline edit); read-only routes
+        // (archived item) consume the key but no-op.
+        switch (key) {
+          case "#":
+          case "Delete":
+            if (
+              !commentsReadOnlyRef.current &&
+              window.confirm("Delete this comment?")
+            )
+              removeActiveCommentRef.current(cur);
+            return true;
           default:
             return false;
         }
@@ -2311,6 +2426,7 @@ export function App() {
       timelineVisible,
       meetingsRegionVisible,
       composerVisible,
+      commentsVisible,
     ],
   );
 
@@ -2485,6 +2601,80 @@ export function App() {
   // `null` once it has left the list (end-of-day) — MeetingPage shows a notice.
   const meetingItem = meetings.find((m) => m.id === meetingId) ?? null;
 
+  // Comments keyboard region (PLAN-COMMENT-CURSOR): the active overlay route's
+  // comment list + a route-aware remove handler, mirrored into refs the
+  // dispatcher reads. Reusing the existing per-surface remove paths keeps App the
+  // only mutation owner. An archived item's detail is read-only, so its comments
+  // can't be deleted (mirrors CommentLine hiding the button there).
+  const activeComments: Comment[] =
+    detailId && detailItem
+      ? detailItem.comments
+      : meetingId && meetingItem
+        ? meetingItem.comments
+        : wikiName && wikiPage
+          ? wikiPage.comments
+          : [];
+  commentsRef.current = activeComments;
+  commentSurfaceRef.current = !!(
+    (detailId && detailItem) ||
+    (meetingId && meetingItem) ||
+    wikiName
+  );
+  commentsReadOnlyRef.current = !!(
+    detailId &&
+    detailItem &&
+    detailItem.horizon === "archived"
+  );
+  overlayRouteRef.current = !!(
+    detailId ||
+    wikiName ||
+    meetingId ||
+    tagName ||
+    settingsOpen
+  );
+  removeActiveCommentRef.current = (commentId: string) => {
+    if (detailId && detailItem) removeComment(detailItem.id, commentId);
+    else if (meetingId && meetingItem)
+      removeMeetingComment(meetingItem.id, commentId);
+    else if (wikiName && wikiPage)
+      persistWiki({
+        ...wikiPage,
+        comments: wikiPage.comments.filter((c) => c.id !== commentId),
+      });
+  };
+
+  // Make the comments pane the active region when a comment-bearing overlay route
+  // (item detail / meeting / wiki) opens, and restore the board when leaving one
+  // (Tab can still move on to the Meetings pane). The cursor starts unset on each
+  // route change, so the ring + always-on delete appear only once an arrow lands.
+  useEffect(() => {
+    if (detailId || meetingId || wikiName) setRegion("comments");
+    else if (!tagName) setRegion((r) => (r === "comments" ? "board" : r));
+    setCommentCursorId(null);
+  }, [detailId, meetingId, wikiName, tagName]);
+
+  // Keep the comment cursor valid as the active list changes (add / remove) —
+  // same neighbor-fallback as the board / timeline / meeting cursors.
+  const commentOrder = useMemo(
+    () => activeComments.map((c) => c.id),
+    [activeComments],
+  );
+  useEffect(() => {
+    setCommentCursorId((cur) =>
+      resolveCursor(commentOrder, prevCommentOrderRef.current, cur),
+    );
+    prevCommentOrderRef.current = commentOrder;
+  }, [commentOrder]);
+
+  // Scroll the cursored comment into view after an arrow move (mirrors the board
+  // / timeline / meeting scroll effects).
+  useEffect(() => {
+    if (commentCursorId == null) return;
+    document
+      .querySelector(`[data-comment-cursor-id="${commentCursorId}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [commentCursorId]);
+
   // The working-day greeting (PLAN-WORKDAY §6), shown in the empty activity log
   // only in the morning (no session yet) or just after EOD (undo still offered).
   // When a session is running with no activity yet, leave it undefined so the
@@ -2626,17 +2816,21 @@ export function App() {
     ? null
     : region === "meetings" && meetingsVisible
       ? "meetings"
-      : detailId || wikiName || meetingId || tagName
-        ? null
-        : region === "board" && !boardCollapsed && !archived
-          ? view === "kanban"
-            ? "board-kanban"
-            : view === "list"
-              ? "board-list"
-              : null
-          : region === "timeline" && !bottomCollapsed
-            ? "timeline"
-            : null;
+      : region === "comments" &&
+          (detailId || meetingId || wikiName) &&
+          !bottomCollapsed
+        ? "comments"
+        : detailId || wikiName || meetingId || tagName
+          ? null
+          : region === "board" && !boardCollapsed && !archived
+            ? view === "kanban"
+              ? "board-kanban"
+              : view === "list"
+                ? "board-list"
+                : null
+            : region === "timeline" && !bottomCollapsed
+              ? "timeline"
+              : null;
 
   // Persistent two-column shell (SPEC §5.10): the icon rail is always present
   // (loading, detail, and board states alike); only the main column swaps. The
@@ -2716,6 +2910,11 @@ export function App() {
                     onChangeNotes={changeNotes}
                     onAddComment={addComment}
                     onRemoveComment={removeComment}
+                    commentCursorId={
+                      region === "comments" ? commentCursorId : null
+                    }
+                    onComposerArrowUp={commentComposerArrowUp}
+                    onComposerFocus={composerFocused}
                     onRestore={restoreItem}
                     readOnly={detailItem.horizon === "archived"}
                     bottomHeight={bottomPaneResize.size}
@@ -2781,6 +2980,11 @@ export function App() {
                             ),
                           })
                         }
+                        commentCursorId={
+                          region === "comments" ? commentCursorId : null
+                        }
+                        onComposerArrowUp={commentComposerArrowUp}
+                        onComposerFocus={composerFocused}
                         bottomHeight={bottomPaneResize.size}
                         onResizeBottom={bottomPaneResize.onPointerDown}
                         bottomCollapsed={bottomCollapsed}
@@ -2801,6 +3005,11 @@ export function App() {
                     onRemoveTag={removeMeetingTag}
                     onAddComment={addMeetingComment}
                     onRemoveComment={removeMeetingComment}
+                    commentCursorId={
+                      region === "comments" ? commentCursorId : null
+                    }
+                    onComposerArrowUp={commentComposerArrowUp}
+                    onComposerFocus={composerFocused}
                     bottomHeight={bottomPaneResize.size}
                     onResizeBottom={bottomPaneResize.onPointerDown}
                     bottomCollapsed={bottomCollapsed}
@@ -2889,6 +3098,7 @@ export function App() {
                     editingLogId={editingLogId}
                     onEditingLogDone={() => setEditingLogId(null)}
                     onComposerArrowUp={composerArrowUp}
+                    onComposerFocus={composerFocused}
                   />
                 </div>
               ) : (
@@ -2927,6 +3137,7 @@ export function App() {
                   editingLogId={editingLogId}
                   onEditingLogDone={() => setEditingLogId(null)}
                   onComposerArrowUp={composerArrowUp}
+                  onComposerFocus={composerFocused}
                   board={
                     <BoardPane
                       horizon={horizon}

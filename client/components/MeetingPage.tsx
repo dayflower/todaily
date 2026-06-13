@@ -21,6 +21,12 @@ interface Props {
   onRemoveTag: (id: string, tag: string) => void;
   onAddComment: (id: string, body: string) => void;
   onRemoveComment: (id: string, commentId: string) => void;
+  /** The keyboard-cursored comment id, or null (App owns the comments region). */
+  commentCursorId?: string | null;
+  /** ↑ at the comment composer's first line — jump the cursor to the newest comment. */
+  onComposerArrowUp?: () => void;
+  /** Focus entered the comment composer — App leaves the comments region (ring clears). */
+  onComposerFocus?: () => void;
   /** Height (px) of the bottom comment pane, set by the draggable boundary. */
   bottomHeight: number;
   /** Begins a bottom-pane drag (from `useDragResize`). */
@@ -81,6 +87,9 @@ export function MeetingPage({
   onRemoveTag,
   onAddComment,
   onRemoveComment,
+  commentCursorId = null,
+  onComposerArrowUp,
+  onComposerFocus,
   bottomHeight,
   onResizeBottom,
   bottomCollapsed,
@@ -200,6 +209,8 @@ export function MeetingPage({
           <Composer
             key={`meeting-comment-composer-${meeting.id}`}
             onSend={(md) => onAddComment(meeting.id, md)}
+            onArrowUpAtTop={onComposerArrowUp}
+            onFocus={onComposerFocus}
             placeholder="Add a comment…  (Enter to send)"
           />
         }
@@ -219,6 +230,7 @@ export function MeetingPage({
                   formatTime(c.createdAt) !==
                     formatTime(meeting.comments[i - 1].createdAt)
                 }
+                isCursor={c.id === commentCursorId}
                 onRemove={() => onRemoveComment(meeting.id, c.id)}
               />
             ))}
@@ -233,14 +245,29 @@ interface CommentLineProps {
   comment: Comment;
   /** Hide the timestamp when this comment shares its minute with the one above. */
   showTime: boolean;
+  /** The keyboard cursor is on this comment (ring + always-on delete). */
+  isCursor: boolean;
   onRemove: () => void;
 }
 
 // One comment as a dense activity-log line: a fixed time gutter (full date on
-// hover), borderless read-only Markdown, and a hover-revealed delete.
-function CommentLine({ comment, showTime, onRemove }: CommentLineProps) {
+// hover), borderless read-only Markdown, and a delete revealed on hover or when
+// the keyboard cursor lands on the row.
+function CommentLine({
+  comment,
+  showTime,
+  isCursor,
+  onRemove,
+}: CommentLineProps) {
   return (
-    <li className="group flex items-baseline gap-2 rounded px-2 py-0.5 hover:bg-slate-100">
+    <li
+      data-comment-cursor-id={comment.id}
+      className={`group flex items-baseline gap-2 rounded px-2 py-0.5 ${
+        isCursor
+          ? "ring-1 ring-primary-300 bg-primary-50/40"
+          : "hover:bg-slate-100"
+      }`}
+    >
       <time
         className="w-10 shrink-0 text-right text-xs text-slate-400 tabular-nums"
         title={formatDate(comment.createdAt)}
@@ -261,7 +288,9 @@ function CommentLine({ comment, showTime, onRemove }: CommentLineProps) {
         <button
           type="button"
           onClick={onRemove}
-          className="shrink-0 cursor-pointer self-start rounded p-0.5 text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 hover:text-red-600 group-hover:opacity-100"
+          className={`shrink-0 cursor-pointer self-start rounded p-0.5 text-slate-400 transition-opacity hover:bg-slate-200 hover:text-red-600 ${
+            isCursor ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+          }`}
         >
           <Trash2 size={12} />
         </button>

@@ -53,6 +53,12 @@ interface Props {
    * editing keeps ↑ for in-editor navigation.
    */
   onArrowUpAtTop?: () => void;
+  /**
+   * Fired when focus enters the composer (editor or its controls), by mouse or
+   * keyboard. App uses this to make the composer the active keyboard region, so a
+   * cursor pane's highlight clears once focus lands here (PLAN-KEYBOARD feedback).
+   */
+  onFocus?: () => void;
 }
 
 // Is the collapsed caret on the editor's first visual line? Used to decide
@@ -113,6 +119,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     enterToSend = true,
     autoFocus = false,
     onArrowUpAtTop,
+    onFocus,
   },
   ref,
 ) {
@@ -236,6 +243,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     // whichever composer (activity / comment) the current view mounts.
     <div
       data-shortcut-composer
+      // Report focus entering the composer subtree (editor or its controls), by
+      // mouse or keyboard, so App can leave the active cursor pane (the ring clears).
+      onFocusCapture={onFocus}
       className="border-t border-slate-200 bg-white px-2 py-1.5"
     >
       {/* Slack-style input box: text area + bottom icon buttons in one border */}

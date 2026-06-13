@@ -109,6 +109,9 @@ interface Props {
   // Composer ↑-at-first-line exit (PLAN-KEYBOARD feedback): forwarded to the
   // Composer so App can move the cursor up to the timeline's last entry.
   onComposerArrowUp?: () => void;
+  // Composer focus (PLAN-KEYBOARD feedback): forwarded to the Composer so App can
+  // leave the active cursor pane (its highlight clears) when focus lands here.
+  onComposerFocus?: () => void;
 }
 
 // The activity-log pane (SPEC §3.7 / §5.10): a flat, chronological timeline
@@ -146,6 +149,7 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
       editingLogId,
       onEditingLogDone,
       onComposerArrowUp,
+      onComposerFocus,
     },
     composerRef,
   ) {
@@ -382,6 +386,7 @@ export const ActivityLog = forwardRef<ComposerHandle, Props>(
                 enterToSend={enterToSend}
                 autoFocus={autoFocusComposer}
                 onArrowUpAtTop={onComposerArrowUp}
+                onFocus={onComposerFocus}
               />
             </div>
           </div>
@@ -557,7 +562,11 @@ function LogBubble({
       {entry.editedAt && (
         <span className="shrink-0 text-xs text-slate-300 italic">edited</span>
       )}
-      <span className="mt-1 shrink-0 flex gap-0.5 self-start opacity-0 transition-opacity group-hover:opacity-100">
+      <span
+        className={`mt-1 shrink-0 flex gap-0.5 self-start transition-opacity ${
+          isCursor ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+        }`}
+      >
         <Tooltip label="Reply to note">
           <button
             type="button"
