@@ -16,7 +16,9 @@ storage abstraction (`ipc` mode). An optional `localStorage` static demo
 [notes/SPEC.md](notes/SPEC.md) (canonical); the migration rationale and the
 main/preload/renderer split are in
 [notes/PLAN-ELECTRON.ja.md](notes/PLAN-ELECTRON.ja.md). Read both before
-non-trivial changes.
+non-trivial changes. The shared vocabulary (the canonical word for each pane,
+entity, and entry) is in [notes/GLOSSARY.md](notes/GLOSSARY.md) — use those
+terms when writing code and docs.
 
 > Direction change: an earlier plan (a SQLite-backed bun server as primary, plus
 > a REST `api` mode) has been **dropped** in favor of Electron + JSON. See
