@@ -25,6 +25,7 @@ import { WikiPage } from "./components/WikiPage";
 import {
   findKanbanPos,
   flattenListOrder,
+  flattenTimelineOrder,
   kanbanMove,
   nextCursor,
   resolveCursor,
@@ -2135,7 +2136,10 @@ export function App() {
     const tl = timelineRef.current;
     if (tl.length > 0 && timelineVisible()) {
       setRegion("timeline");
-      setTimelineCursorId(tl[tl.length - 1].id);
+      // Land on the bottom-most focus stop, which may be the last note's last
+      // reply rather than the note itself.
+      const order = flattenTimelineOrder(tl);
+      setTimelineCursorId(order[order.length - 1]);
       return;
     }
     if (boardVisible()) {
@@ -2202,7 +2206,8 @@ export function App() {
       if (regionRef.current === "timeline") {
         if (!timelineVisible()) return false;
         const tl = timelineRef.current;
-        const ids = tl.map((en) => en.id);
+        // Notes + their replies, flattened so each reply is its own cursor stop.
+        const ids = flattenTimelineOrder(tl);
         const cur = timelineCursorIdRef.current;
         if (key === "ArrowDown" || key === "ArrowUp") {
           // ↓ past the last entry drops into the composer (it's the bottom of
@@ -2223,20 +2228,43 @@ export function App() {
         }
         if (!cur) return false;
         const entry = tl.find((en) => en.id === cur);
-        if (!entry) return false;
-        // Edit / delete apply to user entries only; system lines hold the cursor
-        // (read / link follow) but `e` and delete no-op on them (still consumed).
+        if (entry) {
+          // A note (or system line) is focused. Edit / delete apply to user
+          // entries only; system lines hold the cursor (read / link follow) but
+          // `e` and delete no-op on them (still consumed).
+          switch (key) {
+            case "e":
+              if (entry.kind === "activity") setEditingLogId(cur);
+              return true;
+            case "#":
+            case "Delete":
+              if (
+                entry.kind === "activity" &&
+                window.confirm("Delete this note?")
+              )
+                removeNote(cur);
+              return true;
+            default:
+              return false;
+          }
+        }
+        // Otherwise the cursor is on a reply — find the note that owns it and
+        // act on that reply (`e` edits inline, delete removes it). Reuses
+        // `editingLogId` as the timeline's single keyboard-edit target (ids are
+        // unique across notes and replies).
+        const parent = tl.find(
+          (en) =>
+            en.kind === "activity" && en.replies?.some((r) => r.id === cur),
+        );
+        if (!parent) return false;
         switch (key) {
           case "e":
-            if (entry.kind === "activity") setEditingLogId(cur);
+            setEditingLogId(cur);
             return true;
           case "#":
           case "Delete":
-            if (
-              entry.kind === "activity" &&
-              window.confirm("Delete this note?")
-            )
-              removeNote(cur);
+            if (window.confirm("Delete this reply?"))
+              removeNoteReply(parent.id, cur);
             return true;
           default:
             return false;
@@ -2456,6 +2484,7 @@ export function App() {
       changeStatus,
       moveCard,
       removeNote,
+      removeNoteReply,
       openMeeting,
       toggleMeetingDone,
       deleteMeeting,
@@ -2545,7 +2574,7 @@ export function App() {
   // Keep the Timeline / Meetings cursors valid as their lists change (sends,
   // edits, end-of-day clears) — same neighbor-fallback as the board cursor.
   const timelineOrder = useMemo(
-    () => visibleTimeline.map((en) => en.id),
+    () => flattenTimelineOrder(visibleTimeline),
     [visibleTimeline],
   );
   useEffect(() => {

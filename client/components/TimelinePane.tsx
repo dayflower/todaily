@@ -359,8 +359,8 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                                 onAddReply={onAddReply}
                                 onEditReply={onEditReply}
                                 onRemoveReply={onRemoveReply}
-                                isCursor={entry.id === cursorId}
-                                forceEditing={editingLogId === entry.id}
+                                cursorId={cursorId}
+                                editingId={editingLogId}
                                 onForceEditDone={onEditingLogDone}
                               />
                             );
@@ -477,10 +477,13 @@ interface LogBubbleProps {
   onAddReply: (parentId: string, body: string) => void;
   onEditReply: (parentId: string, replyId: string, body: string) => void;
   onRemoveReply: (parentId: string, replyId: string) => void;
-  // Keyboard cursor (PLAN-KEYBOARD Phase C): draw the ring, and enter edit mode
-  // when `forceEditing` flips true (the `e` key).
-  isCursor?: boolean;
-  forceEditing?: boolean;
+  // Keyboard cursor (PLAN-KEYBOARD Phase C): the timeline cursor / edit-target
+  // ids (raw, not booleans) so the bubble can ring the note OR one of its
+  // replies, and enter edit mode on whichever the `e` key targeted. Each reply
+  // is its own focus stop, so the ring sits on the note line or a single reply
+  // line — never the whole thread.
+  cursorId?: string | null;
+  editingId?: string | null;
   onForceEditDone?: () => void;
 }
 
@@ -498,10 +501,12 @@ function LogBubble({
   onAddReply,
   onEditReply,
   onRemoveReply,
-  isCursor,
-  forceEditing,
+  cursorId,
+  editingId,
   onForceEditDone,
 }: LogBubbleProps) {
+  const isCursor = entry.id === cursorId;
+  const forceEditing = editingId === entry.id;
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [replying, setReplying] = useState(false);
@@ -599,7 +604,13 @@ function LogBubble({
       </div>
     </div>
   ) : (
-    <div className="group flex items-baseline gap-2 rounded px-2 py-0.5 hover:bg-slate-100">
+    <div
+      className={`group flex items-baseline gap-2 rounded px-2 py-0.5 ${
+        isCursor
+          ? "bg-primary-50/40 ring-1 ring-primary-300"
+          : "hover:bg-slate-100"
+      }`}
+    >
       <TimeGutter at={entry.createdAt} show={showTime} />
       <div className="min-w-0 flex-1">
         <MarkdownEditor
@@ -660,12 +671,7 @@ function LogBubble({
   );
 
   return (
-    <li
-      data-log-cursor-id={entry.id}
-      className={
-        isCursor ? "rounded ring-1 ring-primary-300 bg-primary-50/40" : ""
-      }
-    >
+    <li data-log-cursor-id={entry.id}>
       {noteRow}
       {(replies.length > 0 || replying) && (
         // The thread: replies indented under the note (past the time gutter)
@@ -686,6 +692,9 @@ function LogBubble({
                   }
                   onEdit={(body) => onEditReply(entry.id, reply.id, body)}
                   onRemove={() => onRemoveReply(entry.id, reply.id)}
+                  isCursor={reply.id === cursorId}
+                  forceEditing={editingId === reply.id}
+                  onForceEditDone={onForceEditDone}
                 />
               ))}
             </ul>
@@ -708,12 +717,26 @@ interface ReplyLineProps {
   showTime: boolean;
   onEdit: (body: string) => void;
   onRemove: () => void;
+  // Keyboard cursor: each reply is its own focus stop, so draw the ring here
+  // and enter edit mode when `forceEditing` flips true (the `e` key), mirroring
+  // the note bubble.
+  isCursor?: boolean;
+  forceEditing?: boolean;
+  onForceEditDone?: () => void;
 }
 
 // One thread reply under a note: the same dense, borderless Slack line as a note
 // (smaller text), with hover-revealed copy/edit/delete. Editing swaps in an inline
 // editor; an empty save deletes the reply (mirrors the note bubble).
-function ReplyLine({ reply, showTime, onEdit, onRemove }: ReplyLineProps) {
+function ReplyLine({
+  reply,
+  showTime,
+  onEdit,
+  onRemove,
+  isCursor,
+  forceEditing,
+  onForceEditDone,
+}: ReplyLineProps) {
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
   const draftRef = useRef(reply.body);
@@ -729,6 +752,24 @@ function ReplyLine({ reply, showTime, onEdit, onRemove }: ReplyLineProps) {
     draftRef.current = reply.body;
     setEditing(true);
   };
+  // Clearing edit mode drops the parent's keyboard-edit target so a later `e`
+  // on the same reply re-triggers (mirrors LogBubble's finishEdit).
+  const finishEdit = () => {
+    setEditing(false);
+    onForceEditDone?.();
+  };
+
+  // Enter edit mode when `forceEditing` flips false→true on a mounted reply —
+  // the `e` keyboard edit path (mirrors LogBubble). The ref guards re-runs from
+  // unrelated prop changes.
+  const wasForceEditing = useRef(forceEditing ?? false);
+  useEffect(() => {
+    if (forceEditing && !wasForceEditing.current) {
+      draftRef.current = reply.body;
+      setEditing(true);
+    }
+    wasForceEditing.current = forceEditing ?? false;
+  }, [forceEditing, reply.body]);
 
   const copyBody = async () => {
     try {
@@ -745,12 +786,15 @@ function ReplyLine({ reply, showTime, onEdit, onRemove }: ReplyLineProps) {
     const body = draftRef.current.trim();
     if (body === "") onRemove();
     else if (body !== reply.body) onEdit(body);
-    setEditing(false);
+    finishEdit();
   };
 
   if (editing) {
     return (
-      <li className="flex items-start gap-2 px-2 py-1">
+      <li
+        data-log-cursor-id={reply.id}
+        className="flex items-start gap-2 px-2 py-1"
+      >
         <TimeGutter at={reply.createdAt} show={showTime} className="pt-1.5" />
         <div className="min-w-0 flex-1 space-y-1.5">
           <MarkdownEditor
@@ -760,6 +804,9 @@ function ReplyLine({ reply, showTime, onEdit, onRemove }: ReplyLineProps) {
               draftRef.current = md;
             }}
             onChangeDebounceMs={0}
+            // Keyboard edit (`e`) opens this editor without a pointer, so land
+            // the cursor inside it ready to type (mirrors the note bubble).
+            autoFocus
             placeholder="Edit reply…"
             minHeight="2rem"
             textClassName="text-base text-slate-700"
@@ -774,7 +821,7 @@ function ReplyLine({ reply, showTime, onEdit, onRemove }: ReplyLineProps) {
             </button>
             <button
               type="button"
-              onClick={() => setEditing(false)}
+              onClick={finishEdit}
               className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-slate-500 hover:bg-slate-200"
             >
               <X size={13} /> Cancel
@@ -786,7 +833,14 @@ function ReplyLine({ reply, showTime, onEdit, onRemove }: ReplyLineProps) {
   }
 
   return (
-    <li className="group/reply flex items-baseline gap-2 rounded px-2 py-0.5 hover:bg-slate-100">
+    <li
+      data-log-cursor-id={reply.id}
+      className={`group/reply flex items-baseline gap-2 rounded px-2 py-0.5 ${
+        isCursor
+          ? "bg-primary-50/40 ring-1 ring-primary-300"
+          : "hover:bg-slate-100"
+      }`}
+    >
       <TimeGutter at={reply.createdAt} show={showTime} />
       <div className="min-w-0 flex-1">
         <MarkdownEditor
@@ -798,7 +852,11 @@ function ReplyLine({ reply, showTime, onEdit, onRemove }: ReplyLineProps) {
           textClassName="text-base text-slate-700"
         />
       </div>
-      <span className="mt-1 shrink-0 flex gap-0.5 self-start opacity-0 transition-opacity group-hover/reply:opacity-100">
+      <span
+        className={`mt-1 shrink-0 flex gap-0.5 self-start transition-opacity ${
+          isCursor ? "opacity-100" : "opacity-0 group-hover/reply:opacity-100"
+        }`}
+      >
         <Tooltip label="Copy reply">
           <button
             type="button"

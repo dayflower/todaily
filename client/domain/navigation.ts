@@ -6,6 +6,7 @@
 // changes (toggle done, filter, delete).
 
 import type { BoardNode } from "./selectors";
+import type { LogEntry } from "./types";
 
 // The visual DOM order of List row ids (PLAN-KEYBOARD Phase A), matching exactly
 // how `ListView` renders: each node's own row, then — for an expanded top-level
@@ -23,6 +24,21 @@ export function flattenListOrder(
     // set and it renders flat. Children show only while the node is expanded.
     if (node.parent === null && expanded.has(node.item.id)) {
       for (const child of node.children) order.push(child.id);
+    }
+  }
+  return order;
+}
+
+// The keyboard cursor order for the activity-log timeline: each entry's own id,
+// followed by an activity note's reply ids — so every reply is its own focus
+// stop, matching the indented thread rendered under the note in TimelinePane.
+// System lines carry no replies.
+export function flattenTimelineOrder(entries: LogEntry[]): string[] {
+  const order: string[] = [];
+  for (const en of entries) {
+    order.push(en.id);
+    if (en.kind === "activity") {
+      for (const reply of en.replies ?? []) order.push(reply.id);
     }
   }
   return order;

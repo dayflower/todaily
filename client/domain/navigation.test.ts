@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   findKanbanPos,
   flattenListOrder,
+  flattenTimelineOrder,
   kanbanMove,
   nextCursor,
   resolveCursor,
 } from "./navigation";
 import type { BoardNode } from "./selectors";
-import type { TaskItem } from "./types";
+import type { CommentEntry, LogEntry, TaskItem } from "./types";
 
 // A minimal TaskItem stub — the navigation helpers only ever read `id`.
 function item(id: string): TaskItem {
@@ -65,6 +66,53 @@ describe("flattenListOrder", () => {
   it("ignores expansion of a node with no children (description-only)", () => {
     const nodes = [topNode("a")];
     expect(flattenListOrder(nodes, new Set(["a"]))).toEqual(["a"]);
+  });
+});
+
+function reply(id: string): CommentEntry {
+  return { id, body: id, createdAt: "" };
+}
+
+function note(id: string, replyIds: string[] = []): LogEntry {
+  return {
+    kind: "activity",
+    id,
+    createdAt: "",
+    body: id,
+    editedAt: null,
+    deletedAt: null,
+    replies: replyIds.map(reply),
+  };
+}
+
+function systemLine(id: string): LogEntry {
+  return {
+    kind: "system",
+    id,
+    createdAt: "",
+    type: "item.created",
+    message: id,
+    link: null,
+    subjectTitle: null,
+  };
+}
+
+describe("flattenTimelineOrder", () => {
+  it("follows each note with its reply ids so every reply is its own stop", () => {
+    const entries = [note("a", ["a1", "a2"]), note("b"), note("c", ["c1"])];
+    expect(flattenTimelineOrder(entries)).toEqual([
+      "a",
+      "a1",
+      "a2",
+      "b",
+      "c",
+      "c1",
+    ]);
+  });
+
+  it("includes system lines (which never carry replies) as their own stop", () => {
+    const entries = [note("a", ["a1"]), systemLine("s"), note("b")];
+    expect(flattenTimelineOrder(entries)).toEqual(["a", "a1", "s", "b"]);
   });
 });
 
