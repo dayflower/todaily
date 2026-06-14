@@ -22,7 +22,6 @@ import {
 import {
   flattenCommentOrder,
   flattenTimelineOrder,
-  resolveCursor,
 } from "../domain/navigation";
 import type { Filters } from "../domain/selectors";
 import type {
@@ -36,25 +35,11 @@ import type {
 } from "../domain/types";
 import { ShortcutId } from "../lib/shortcuts";
 import { useKeybindings } from "../lib/useKeybindings";
+import { useCursorResolve } from "./useCursorResolve";
 
 // `Region` is owned by the pure dispatcher (keyboardDispatch.ts); re-export it so
 // App imports the keyboard vocabulary from this hook.
 export type { Region };
-
-// Keep a cursor valid as its list changes (toggle done, filter, delete, add):
-// keep it if it still exists, else fall back to the entry now in its old slot —
-// so it never points at a vanished row. The board / timeline / meeting / comment
-// cursors all share this shape, differing only in their order + prev-ref + setter.
-function useCursorResolve(
-  order: string[],
-  prevRef: MutableRefObject<string[]>,
-  setCursor: Dispatch<SetStateAction<string | null>>,
-) {
-  useEffect(() => {
-    setCursor((cur) => resolveCursor(order, prevRef.current, cur));
-    prevRef.current = order;
-  }, [order, setCursor, prevRef]);
-}
 
 // The full keyboard-navigation state machine (PLAN-KEYBOARD), lifted out of App
 // so the renderer stays a thin orchestrator. It owns the region / cursor state,
