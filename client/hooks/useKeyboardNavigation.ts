@@ -10,6 +10,7 @@ import {
 import {
   crossColumn,
   cycleOrder,
+  decideBack,
   decideItemKeyAction,
   type KeySnapshot,
   pickCrossPane,
@@ -724,33 +725,39 @@ export function useKeyboardNavigation(
   // tag route), then "blur" the focused pane: hide its underline + cursor ring
   // while RETAINING which pane / cursor was focused. Returns true when consumed.
   const handleBack = useCallback((): boolean => {
-    if (showHelp) {
-      setShowHelp(false);
-      return true;
+    const action = decideBack({
+      showHelp,
+      settingsOpen,
+      hasOverlayRoute: !!(detailId || wikiName || meetingId || tagName),
+      paneFocusHidden,
+    });
+    switch (action.type) {
+      case "closeHelp":
+        setShowHelp(false);
+        return true;
+      case "closeSettings":
+        setSettingsOpen(false);
+        return true;
+      case "backToBoard":
+        backToBoard();
+        return true;
+      case "blurPane": {
+        // Nothing open: blur the focused pane (dim the cue, keep the position).
+        // Also release any focused native control so its ring / caret disappears.
+        setPaneFocusHidden(true);
+        const a = document.activeElement as HTMLElement | null;
+        if (
+          a &&
+          (a.isContentEditable ||
+            a.tagName === "INPUT" ||
+            a.tagName === "TEXTAREA")
+        )
+          a.blur();
+        return true;
+      }
+      case "passthrough":
+        return false; // already blurred → let Escape pass through
     }
-    if (settingsOpen) {
-      setSettingsOpen(false);
-      return true;
-    }
-    if (detailId || wikiName || meetingId || tagName) {
-      backToBoard();
-      return true;
-    }
-    // Nothing open: blur the focused pane (dim the cue, keep the position). Also
-    // release any focused native control so its ring / caret truly disappears.
-    if (!paneFocusHidden) {
-      setPaneFocusHidden(true);
-      const a = document.activeElement as HTMLElement | null;
-      if (
-        a &&
-        (a.isContentEditable ||
-          a.tagName === "INPUT" ||
-          a.tagName === "TEXTAREA")
-      )
-        a.blur();
-      return true;
-    }
-    return false; // already blurred → let Escape pass through
   }, [
     showHelp,
     settingsOpen,

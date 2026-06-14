@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  type BackSnapshot,
   crossColumn,
   cycleOrder,
+  decideBack,
   decideItemKeyAction,
   type KeyInput,
   type KeySnapshot,
@@ -679,5 +681,43 @@ describe("pickCrossPane", () => {
   it("skips a collapsed pane via the filtered visible set", () => {
     // Timeline collapsed out → board and composer are now adjacent.
     expect(pickCrossPane(["board", "composer"], "board", 1)).toBe("composer");
+  });
+});
+
+describe("decideBack", () => {
+  function back(over: Partial<BackSnapshot> = {}): BackSnapshot {
+    return {
+      showHelp: false,
+      settingsOpen: false,
+      hasOverlayRoute: false,
+      paneFocusHidden: false,
+      ...over,
+    };
+  }
+
+  it("closes help first, ahead of everything else", () => {
+    expect(
+      decideBack(
+        back({ showHelp: true, settingsOpen: true, hasOverlayRoute: true }),
+      ),
+    ).toEqual({ type: "closeHelp" });
+  });
+  it("closes settings before an overlay route", () => {
+    expect(
+      decideBack(back({ settingsOpen: true, hasOverlayRoute: true })),
+    ).toEqual({ type: "closeSettings" });
+  });
+  it("returns to the board from an overlay route", () => {
+    expect(decideBack(back({ hasOverlayRoute: true }))).toEqual({
+      type: "backToBoard",
+    });
+  });
+  it("blurs the focused pane when nothing is open", () => {
+    expect(decideBack(back())).toEqual({ type: "blurPane" });
+  });
+  it("passes through once already blurred", () => {
+    expect(decideBack(back({ paneFocusHidden: true }))).toEqual({
+      type: "passthrough",
+    });
   });
 });

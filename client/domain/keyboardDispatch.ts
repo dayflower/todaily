@@ -568,3 +568,30 @@ export function pickCrossPane(
   if (i < 0) return null;
   return visible[i + dir] ?? null;
 }
+
+// What Escape does, by precedence: close the topmost overlay (help → settings →
+// any detail/wiki/meeting/tag route), else "blur" the focused pane (dim the cue,
+// keep the position), else pass through (already blurred → let Escape propagate).
+// The executor performs the matching side effect — including the DOM blur of any
+// focused native control in the `blurPane` case.
+export type BackAction =
+  | { type: "closeHelp" }
+  | { type: "closeSettings" }
+  | { type: "backToBoard" }
+  | { type: "blurPane" }
+  | { type: "passthrough" };
+
+export interface BackSnapshot {
+  showHelp: boolean;
+  settingsOpen: boolean;
+  hasOverlayRoute: boolean; // detailId || wikiName || meetingId || tagName
+  paneFocusHidden: boolean;
+}
+
+export function decideBack(snap: BackSnapshot): BackAction {
+  if (snap.showHelp) return { type: "closeHelp" };
+  if (snap.settingsOpen) return { type: "closeSettings" };
+  if (snap.hasOverlayRoute) return { type: "backToBoard" };
+  if (!snap.paneFocusHidden) return { type: "blurPane" };
+  return { type: "passthrough" };
+}
