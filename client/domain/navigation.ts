@@ -29,31 +29,35 @@ export function flattenListOrder(
   return order;
 }
 
-// The keyboard cursor order for the activity-log timeline: each entry's own id,
-// followed by an activity note's reply ids — so every reply is its own focus
-// stop, matching the indented thread rendered under the note in TimelinePane.
-// System lines carry no replies.
-export function flattenTimelineOrder(entries: LogEntry[]): string[] {
+// The keyboard cursor order for a thread: each item's own id, followed by its
+// reply ids — so every reply is its own focus stop, matching the indented thread
+// rendered under each item. `getReplies` lets each caller decide which items
+// carry replies (e.g. only activity log entries do).
+export function flattenThreadOrder<T extends { id: string }>(
+  items: T[],
+  getReplies: (item: T) => { id: string }[],
+): string[] {
   const order: string[] = [];
-  for (const en of entries) {
-    order.push(en.id);
-    if (en.kind === "activity") {
-      for (const reply of en.replies ?? []) order.push(reply.id);
-    }
+  for (const item of items) {
+    order.push(item.id);
+    for (const reply of getReplies(item)) order.push(reply.id);
   }
   return order;
 }
 
-// The keyboard cursor order for a Comments pane: each comment's own id,
-// followed by its reply ids — so every reply is its own focus stop, matching the
-// indented thread rendered under the comment (mirrors flattenTimelineOrder).
+// The keyboard cursor order for the activity-log timeline: each entry's own id,
+// followed by an activity note's reply ids, matching the indented thread rendered
+// under the note in TimelinePane. System lines carry no replies.
+export function flattenTimelineOrder(entries: LogEntry[]): string[] {
+  return flattenThreadOrder(entries, (en) =>
+    en.kind === "activity" ? (en.replies ?? []) : [],
+  );
+}
+
+// The keyboard cursor order for a Comments pane: each comment's own id, followed
+// by its reply ids, matching the indented thread rendered under the comment.
 export function flattenCommentOrder(comments: CommentEntry[]): string[] {
-  const order: string[] = [];
-  for (const c of comments) {
-    order.push(c.id);
-    for (const reply of c.replies ?? []) order.push(reply.id);
-  }
-  return order;
+  return flattenThreadOrder(comments, (c) => c.replies ?? []);
 }
 
 // The id one step from `current` in `dir` (+1 down / -1 up), clamped at the

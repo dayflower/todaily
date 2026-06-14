@@ -3,6 +3,7 @@ import {
   findKanbanPos,
   flattenCommentOrder,
   flattenListOrder,
+  flattenThreadOrder,
   flattenTimelineOrder,
   kanbanMove,
   nextCursor,
@@ -141,6 +142,22 @@ describe("flattenCommentOrder", () => {
   it("treats a comment with no replies field as its own single stop", () => {
     const comments: CommentEntry[] = [{ id: "a", body: "a", createdAt: "" }];
     expect(flattenCommentOrder(comments)).toEqual(["a"]);
+  });
+});
+
+describe("flattenThreadOrder", () => {
+  it("follows each item with the replies its accessor returns", () => {
+    const items = [{ id: "a" }, { id: "b" }];
+    const replies: Record<string, { id: string }[]> = {
+      a: [{ id: "a1" }, { id: "a2" }],
+      b: [],
+    };
+    expect(flattenThreadOrder(items, (it) => replies[it.id])).toEqual([
+      "a",
+      "a1",
+      "a2",
+      "b",
+    ]);
   });
 });
 
