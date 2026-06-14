@@ -1,0 +1,460 @@
+// Layer-2 keyboard decision logic (PLAN-KEYBOARD), extracted as a pure function
+// so the most branch-heavy part of the dispatcher — region routing, arrow
+// cross/clamp, the Kanban 2-D grid, single-key → command mapping, and the
+// edit/delete gating (read-only / system lines) — is testable in the plain node
+// vitest env, with no DOM or React. `useKeyboardNavigation` builds a `KeySnapshot`
+// from its live refs, calls `decideItemKeyAction`, then runs the returned `KeyAction`
+// through the real handlers + the unavoidable DOM side effects (confirm dialogs,
+// focus/blur). DOM-dependent decisions (Tab cycling, caret-in-list, pane geometry)
+// deliberately stay in the hook — they can't be faithfully reproduced in node.
+
+import {
+  findKanbanPos,
+  flattenCommentOrder,
+  flattenTimelineOrder,
+  kanbanMove,
+  nextCursor,
+} from "./navigation";
+import {
+  type CommentEntry,
+  type LogEntry,
+  STATUS_ORDER,
+  type Status,
+  type View,
+} from "./types";
+
+// The keyboard-cursor pane (PLAN-KEYBOARD Phase C). Single-key commands act on
+// the active region's cursor; `Tab` / `Shift+Tab` cycle the visible ones.
+// `composer` has no synthetic cursor — it means "focus is in the activity-log
+// composer"; it joins the Tab cycle and couples with the timeline via ↑/↓.
+// `main` is the overlay-route Main pane (Task detail / Wiki / Meeting page body);
+// it has no synthetic cursor either — it joins the Tab cycle and is navigated by
+// native focus / clicks. The Todo board's Main pane stays `board` (it has a
+// roving cursor). So the logical "Main pane" maps to `board` OR `main`.
+export type Region =
+  | "board"
+  | "main"
+  | "timeline"
+  | "meeting"
+  | "composer"
+  | "comments";
+
+// The logical outcome of a single key press, decoupled from how it's carried
+// out. `none` means "not consumed" (the dispatcher returns false and the key
+// propagates); every other action is consumed (returns true). `consume` is a
+// consumed no-op (e.g. a clamped arrow, or an edit key on a read-only / system
+// line). The confirm-bearing actions (delete*) carry only the target — the
+// executor owns the `window.confirm` prompt and the title lookup.
+export type KeyAction =
+  | { type: "none" }
+  | { type: "consume" }
+  | { type: "toggleHelp" }
+  | { type: "crossPane"; dir: 1 | -1 }
+  | { type: "setBoardCursor"; id: string }
+  | { type: "moveKanbanCursor"; id: string | null; row: number }
+  | { type: "setTimelineCursor"; id: string }
+  | { type: "setMeetingCursor"; id: string }
+  | { type: "setCommentCursor"; id: string }
+  | { type: "editLog"; id: string }
+  | { type: "removeNote"; id: string }
+  | { type: "removeNoteReply"; parentId: string; id: string }
+  | { type: "openMeeting"; id: string }
+  | { type: "toggleMeetingDone"; id: string }
+  | { type: "deleteMeeting"; id: string }
+  | { type: "editComment"; id: string }
+  | { type: "removeComment"; id: string }
+  | { type: "removeCommentReply"; parentId: string; id: string }
+  | { type: "changeStatus"; id: string; status: Status }
+  | {
+      type: "moveCard";
+      id: string;
+      status: Status;
+      before: string | null;
+      after: string | null;
+    }
+  | { type: "toggleDone"; id: string }
+  | { type: "toggleStar"; id: string }
+  | { type: "openDetail"; id: string }
+  | { type: "deleteItem"; id: string }
+  | { type: "openMenu"; kind: "status" | "horizon" }
+  | { type: "editItem"; id: string }
+  | { type: "toggleExpand"; id: string };
+
+// `reveal` is the "first arrow after a click (ring off) or after Esc (pane
+// blurred)" side effect: un-blur the pane AND arm the cursor ring. It is applied
+// regardless of the action — when a cursor is retained the action is `consume`
+// (reveal in place); otherwise the region handler also seeds the cursor.
+export interface KeyDecision {
+  reveal: boolean;
+  action: KeyAction;
+}
+
+// A flat snapshot of everything the decision reads — the hook fills it from its
+// live refs (cursors / orders) and its ref-reading visibility helpers, so the
+// function itself touches neither DOM nor refs.
+export interface KeySnapshot {
+  region: Region;
+  settingsOpen: boolean;
+  showHelp: boolean;
+  paneFocusHidden: boolean;
+  cursorVisible: boolean;
+  // Region on-screen flags (the hook's `*Visible()` helpers, already evaluated).
+  boardVisible: boolean;
+  timelineVisible: boolean;
+  meetingVisible: boolean;
+  commentsVisible: boolean;
+  mainOverlayVisible: boolean;
+  // Per-region cursor ids.
+  boardCursorId: string | null;
+  timelineCursorId: string | null;
+  meetingCursorId: string | null;
+  commentCursorId: string | null;
+  // Board.
+  view: View;
+  boardOrder: string[];
+  kanbanGrid: string[][];
+  kanbanRowMemo: number;
+  // Sub-pane lists (full shapes — note vs reply / comment vs reply routing).
+  timeline: LogEntry[];
+  meetingIds: string[];
+  comments: CommentEntry[];
+  commentsReadOnly: boolean;
+}
+
+// The key + modifier the decision needs. The caller passes the raw `e.key`; the
+// function normalizes it like the registry (single chars lower-cased).
+export interface KeyInput {
+  key: string;
+  shiftKey: boolean;
+}
+
+const ARROWS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+
+// Decide what a single, unmodified key press does against the active region's
+// cursor. Pure: no DOM, no refs, no React. Mirrors the former `handleItemKey`
+// body exactly (the executor performs the effects + confirm dialogs).
+export function decideItemKeyAction(
+  snap: KeySnapshot,
+  input: KeyInput,
+): KeyDecision {
+  // Normalize like the registry: single chars lower-cased, named keys kept.
+  const key = input.key.length === 1 ? input.key.toLowerCase() : input.key;
+
+  // Settings fully owns the keyboard while open (it hides the cursor panes and
+  // traps Tab) — return `none` so its own buttons keep normal activation.
+  if (snap.settingsOpen) return { reveal: false, action: { type: "none" } };
+  // Bare `?` toggles the cheat sheet from anywhere outside a text field; it also
+  // closes it from within. Region-agnostic, handled before the per-region branches.
+  if (key === "?") return { reveal: false, action: { type: "toggleHelp" } };
+  // With the help sheet open, no other single key reaches the pane behind it.
+  if (snap.showHelp) return { reveal: false, action: { type: "none" } };
+
+  // First arrow after a mouse click (ring off) or after Esc (pane blurred):
+  // restore the pane highlight AND arm the ring, revealing the active region's
+  // retained cursor IN PLACE (no move). Only when there's a cursor to reveal;
+  // otherwise fall through so the region handler seeds it to an end.
+  let reveal = false;
+  if (ARROWS.has(key) && (snap.paneFocusHidden || !snap.cursorVisible)) {
+    reveal = true;
+    const retained =
+      snap.region === "board"
+        ? snap.boardCursorId
+        : snap.region === "timeline"
+          ? snap.timelineCursorId
+          : snap.region === "meeting"
+            ? snap.meetingCursorId
+            : snap.region === "comments"
+              ? snap.commentCursorId
+              : null;
+    if (retained != null) return { reveal, action: { type: "consume" } }; // reveal in place
+  }
+  // Attach the (possibly set) reveal flag to every action below.
+  const out = (action: KeyAction): KeyDecision => ({ reveal, action });
+
+  // --- Composer region (focus is in the activity-log composer) --------------
+  // Focus is in an editable element here, so the dispatcher's gate keeps single
+  // keys out — nothing to do (Tab / ↑-exit are handled in the hook).
+  if (snap.region === "composer") return out({ type: "none" });
+
+  // --- Main pane on an overlay route (Task detail / Wiki / Meeting page) -----
+  // No synthetic cursor — native focus / clicks drive it. The only command is
+  // the vertical crossing: ↓ drops into the Sub pane; ↑ clamps (Main is the top).
+  if (snap.region === "main") {
+    if (!snap.mainOverlayVisible) return out({ type: "none" });
+    if (key === "ArrowDown") return out({ type: "crossPane", dir: 1 });
+    if (key === "ArrowUp") return out({ type: "consume" }); // clamp
+    return out({ type: "none" });
+  }
+
+  // --- Timeline region (activity-log entries) -------------------------------
+  if (snap.region === "timeline") {
+    if (!snap.timelineVisible) return out({ type: "none" });
+    const tl = snap.timeline;
+    // Notes + their replies, flattened so each reply is its own cursor stop.
+    const ids = flattenTimelineOrder(tl);
+    const cur = snap.timelineCursorId;
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      const dir = key === "ArrowDown" ? 1 : -1;
+      // At the bottom stop, ↓ crosses down into the Composer; at the top stop, ↑
+      // crosses up into the Main pane. A no-op cross just clamps (key consumed).
+      if (cur && dir === 1 && ids[ids.length - 1] === cur)
+        return out({ type: "crossPane", dir: 1 });
+      if (cur && dir === -1 && ids[0] === cur)
+        return out({ type: "crossPane", dir: -1 });
+      const next = nextCursor(ids, cur, dir);
+      return out(
+        next ? { type: "setTimelineCursor", id: next } : { type: "consume" },
+      );
+    }
+    if (!cur) return out({ type: "none" });
+    const entry = tl.find((en) => en.id === cur);
+    if (entry) {
+      // A note (or system line) is focused. Edit / delete apply to user entries
+      // only; system lines hold the cursor but `e` / delete no-op (still consumed).
+      switch (key) {
+        case "e":
+          return out(
+            entry.kind === "activity"
+              ? { type: "editLog", id: cur }
+              : { type: "consume" },
+          );
+        case "#":
+        case "Delete":
+          return out(
+            entry.kind === "activity"
+              ? { type: "removeNote", id: cur }
+              : { type: "consume" },
+          );
+        default:
+          return out({ type: "none" });
+      }
+    }
+    // Otherwise the cursor is on a reply — find the note that owns it and act on
+    // that reply (`e` edits inline, delete removes it).
+    const parent = tl.find(
+      (en) => en.kind === "activity" && en.replies?.some((r) => r.id === cur),
+    );
+    if (!parent) return out({ type: "none" });
+    switch (key) {
+      case "e":
+        return out({ type: "editLog", id: cur });
+      case "#":
+      case "Delete":
+        return out({ type: "removeNoteReply", parentId: parent.id, id: cur });
+      default:
+        return out({ type: "none" });
+    }
+  }
+
+  // --- Meetings region ------------------------------------------------------
+  if (snap.region === "meeting") {
+    if (!snap.meetingVisible) return out({ type: "none" });
+    const ids = snap.meetingIds;
+    const cur = snap.meetingCursorId;
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      const next = nextCursor(ids, cur, key === "ArrowDown" ? 1 : -1);
+      return out(
+        next ? { type: "setMeetingCursor", id: next } : { type: "consume" },
+      );
+    }
+    if (!cur) return out({ type: "none" });
+    switch (key) {
+      case "Enter":
+      case "o":
+        return out({ type: "openMeeting", id: cur });
+      case "x":
+        return out({ type: "toggleMeetingDone", id: cur });
+      case "#":
+      case "Delete":
+        return out({ type: "deleteMeeting", id: cur });
+      default:
+        return out({ type: "none" });
+    }
+  }
+
+  // --- Comments region (item detail / meeting / wiki Comments pane) ----------
+  if (snap.region === "comments") {
+    if (!snap.commentsVisible) return out({ type: "none" });
+    const cs = snap.comments;
+    // Comments + their replies, flattened so each reply is its own cursor stop.
+    const ids = flattenCommentOrder(cs);
+    const cur = snap.commentCursorId;
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      const dir = key === "ArrowDown" ? 1 : -1;
+      // At the bottom stop, ↓ crosses down into the comment Composer; at the top
+      // stop, ↑ crosses up into the Main pane. A no-op cross just clamps.
+      if (cur && dir === 1 && ids[ids.length - 1] === cur)
+        return out({ type: "crossPane", dir: 1 });
+      if (cur && dir === -1 && ids[0] === cur)
+        return out({ type: "crossPane", dir: -1 });
+      const next = nextCursor(ids, cur, dir);
+      return out(
+        next ? { type: "setCommentCursor", id: next } : { type: "consume" },
+      );
+    }
+    if (!cur) return out({ type: "none" });
+    // Read-only routes (archived item) consume edit/delete but no-op.
+    if (snap.commentsReadOnly)
+      return out(
+        key === "e" || key === "#" || key === "Delete"
+          ? { type: "consume" }
+          : { type: "none" },
+      );
+    // A top-level comment is focused — `e` opens its inline editor, delete
+    // removes it (ids are unique across comments and replies).
+    if (cs.some((c) => c.id === cur)) {
+      switch (key) {
+        case "e":
+          return out({ type: "editComment", id: cur });
+        case "#":
+        case "Delete":
+          return out({ type: "removeComment", id: cur });
+        default:
+          return out({ type: "none" });
+      }
+    }
+    // Otherwise the cursor is on a reply — find the comment that owns it.
+    const parent = cs.find((c) => (c.replies ?? []).some((r) => r.id === cur));
+    if (!parent) return out({ type: "none" });
+    switch (key) {
+      case "e":
+        return out({ type: "editComment", id: cur });
+      case "#":
+      case "Delete":
+        return out({
+          type: "removeCommentReply",
+          parentId: parent.id,
+          id: cur,
+        });
+      default:
+        return out({ type: "none" });
+    }
+  }
+
+  // --- Board region ---------------------------------------------------------
+  if (!snap.boardVisible) return out({ type: "none" });
+  const cur = snap.boardCursorId;
+
+  // Kanban is a 2-D grid: arrows navigate (with remembered vertical index),
+  // Shift+arrows carry the card across status columns / reorder it in place.
+  if (snap.view === "kanban") {
+    const grid = snap.kanbanGrid;
+    if (
+      key === "ArrowDown" ||
+      key === "ArrowUp" ||
+      key === "ArrowLeft" ||
+      key === "ArrowRight"
+    ) {
+      if (input.shiftKey) {
+        if (!cur) return out({ type: "none" });
+        const pos = findKanbanPos(grid, cur);
+        if (!pos) return out({ type: "none" });
+        if (key === "ArrowLeft" || key === "ArrowRight") {
+          // Move the card to the previous / next status column (cursor follows).
+          const to = pos.col + (key === "ArrowRight" ? 1 : -1);
+          if (to >= 0 && to < STATUS_ORDER.length)
+            return out({
+              type: "changeStatus",
+              id: cur,
+              status: STATUS_ORDER[to],
+            });
+          return out({ type: "consume" });
+        }
+        // Reorder within the column: hop over the neighbor above / below.
+        const colIds = grid[pos.col];
+        const status = STATUS_ORDER[pos.col];
+        if (key === "ArrowUp" && pos.row > 0)
+          return out({
+            type: "moveCard",
+            id: cur,
+            status,
+            before: colIds[pos.row - 1],
+            after: null,
+          });
+        if (key === "ArrowDown" && pos.row < colIds.length - 1)
+          return out({
+            type: "moveCard",
+            id: cur,
+            status,
+            before: null,
+            after: colIds[pos.row + 1],
+          });
+        return out({ type: "consume" });
+      }
+      const dir =
+        key === "ArrowDown"
+          ? "down"
+          : key === "ArrowUp"
+            ? "up"
+            : key === "ArrowLeft"
+              ? "left"
+              : "right";
+      const moved = kanbanMove(grid, cur, dir, snap.kanbanRowMemo);
+      return out({ type: "moveKanbanCursor", id: moved.id, row: moved.row });
+    }
+    // Card actions (no inline rename on a card — `e`/Enter open the detail).
+    if (!cur) return out({ type: "none" });
+    switch (key) {
+      case "x":
+        return out({ type: "toggleDone", id: cur });
+      case "*":
+        return out({ type: "toggleStar", id: cur });
+      case "o":
+      case "e":
+      case "Enter":
+        return out({ type: "openDetail", id: cur });
+      case "#":
+      case "Delete":
+        return out({ type: "deleteItem", id: cur });
+      default:
+        return out({ type: "none" });
+    }
+  }
+
+  // List view: roving over the visual row order, with the Phase A/B keys.
+  const order = snap.boardOrder;
+  if (key === "ArrowDown" || key === "ArrowUp") {
+    const dir = key === "ArrowDown" ? 1 : -1;
+    // At the last row, ↓ crosses down into the Sub pane; ↑ at the first row
+    // clamps — the board is the top of the vertical stack.
+    if (cur && dir === 1 && order[order.length - 1] === cur)
+      return out({ type: "crossPane", dir: 1 });
+    const next = nextCursor(order, cur, dir);
+    return out(
+      next ? { type: "setBoardCursor", id: next } : { type: "consume" },
+    );
+  }
+  if (!cur) return out({ type: "none" });
+  switch (key) {
+    case "ArrowRight":
+    case "ArrowLeft":
+      // List: expand / collapse the subtree.
+      return out({ type: "toggleExpand", id: cur });
+    case "x":
+      return out({ type: "toggleDone", id: cur });
+    case "s":
+      // Open the status menu on the cursor row (roving ↑↓ / Enter / Esc).
+      return out({ type: "openMenu", kind: "status" });
+    case "v":
+      // Open the horizon submenu (in the kebab) on the cursor row.
+      return out({ type: "openMenu", kind: "horizon" });
+    case "*":
+      return out({ type: "toggleStar", id: cur });
+    case "o":
+      return out({ type: "openDetail", id: cur });
+    case "Enter":
+      // Shift+Enter opens the detail page; bare Enter renames in place.
+      return out(
+        input.shiftKey
+          ? { type: "openDetail", id: cur }
+          : { type: "editItem", id: cur },
+      );
+    case "e":
+      return out({ type: "editItem", id: cur });
+    case "#":
+    case "Delete":
+      return out({ type: "deleteItem", id: cur });
+    default:
+      return out({ type: "none" });
+  }
+}

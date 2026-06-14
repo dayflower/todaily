@@ -1,0 +1,476 @@
+import { describe, expect, it } from "vitest";
+import {
+  decideItemKeyAction,
+  type KeyInput,
+  type KeySnapshot,
+} from "./keyboardDispatch";
+import type { ActivityLogEntry, CommentEntry, LogEntry } from "./types";
+
+// A fully "live" board snapshot: a focused board region with its panes visible
+// and the cursor ring already armed. Individual tests override only the fields
+// they exercise. Visibility flags default on so a key reaches the region under
+// test; `cursorVisible` on + `paneFocusHidden` off means no `reveal` fires.
+function snap(over: Partial<KeySnapshot> = {}): KeySnapshot {
+  return {
+    region: "board",
+    settingsOpen: false,
+    showHelp: false,
+    paneFocusHidden: false,
+    cursorVisible: true,
+    boardVisible: true,
+    timelineVisible: true,
+    meetingVisible: true,
+    commentsVisible: true,
+    mainOverlayVisible: true,
+    boardCursorId: null,
+    timelineCursorId: null,
+    meetingCursorId: null,
+    commentCursorId: null,
+    view: "list",
+    boardOrder: [],
+    kanbanGrid: [],
+    kanbanRowMemo: 0,
+    timeline: [],
+    meetingIds: [],
+    comments: [],
+    commentsReadOnly: false,
+    ...over,
+  };
+}
+
+function press(key: string, shiftKey = false): KeyInput {
+  return { key, shiftKey };
+}
+
+function note(id: string, replies: CommentEntry[] = []): ActivityLogEntry {
+  return {
+    kind: "activity",
+    id,
+    createdAt: "",
+    body: id,
+    editedAt: null,
+    deletedAt: null,
+    replies,
+  };
+}
+
+function reply(id: string): CommentEntry {
+  return { id, body: id, createdAt: "" };
+}
+
+function systemLine(id: string): LogEntry {
+  return {
+    kind: "system",
+    id,
+    createdAt: "",
+    type: "item.created",
+    message: id,
+    link: null,
+    subjectTitle: null,
+  };
+}
+
+function comment(id: string, replies: CommentEntry[] = []): CommentEntry {
+  return { id, body: id, createdAt: "", replies };
+}
+
+describe("decideItemKeyAction — global gates", () => {
+  it("returns none while Settings is open", () => {
+    expect(
+      decideItemKeyAction(snap({ settingsOpen: true }), press("x")),
+    ).toEqual({ reveal: false, action: { type: "none" } });
+  });
+
+  it("toggles help on bare ? before any region branch", () => {
+    expect(
+      decideItemKeyAction(snap({ region: "timeline" }), press("?")),
+    ).toEqual({ reveal: false, action: { type: "toggleHelp" } });
+  });
+
+  it("returns none for any other key while the help sheet is open", () => {
+    expect(decideItemKeyAction(snap({ showHelp: true }), press("x"))).toEqual({
+      reveal: false,
+      action: { type: "none" },
+    });
+  });
+});
+
+describe("decideItemKeyAction — first-arrow reveal", () => {
+  it("reveals in place (consume) when a cursor is retained and the pane is blurred", () => {
+    const s = snap({
+      paneFocusHidden: true,
+      boardCursorId: "a",
+      boardOrder: ["a", "b"],
+    });
+    expect(decideItemKeyAction(s, press("ArrowDown"))).toEqual({
+      reveal: true,
+      action: { type: "consume" },
+    });
+  });
+
+  it("reveals in place when the ring is off (post-click) with a retained cursor", () => {
+    const s = snap({
+      cursorVisible: false,
+      region: "timeline",
+      timelineCursorId: "n1",
+      timeline: [note("n1"), note("n2")],
+    });
+    expect(decideItemKeyAction(s, press("ArrowUp"))).toEqual({
+      reveal: true,
+      action: { type: "consume" },
+    });
+  });
+
+  it("falls through (still revealing) and seeds when no cursor is retained", () => {
+    const s = snap({
+      cursorVisible: false,
+      boardCursorId: null,
+      boardOrder: ["a", "b"],
+    });
+    expect(decideItemKeyAction(s, press("ArrowDown"))).toEqual({
+      reveal: true,
+      action: { type: "setBoardCursor", id: "a" },
+    });
+  });
+
+  it("does not reveal for non-arrow keys", () => {
+    const s = snap({ cursorVisible: false, boardCursorId: "a" });
+    expect(decideItemKeyAction(s, press("x"))).toEqual({
+      reveal: false,
+      action: { type: "toggleDone", id: "a" },
+    });
+  });
+});
+
+describe("decideItemKeyAction — composer / main regions", () => {
+  it("ignores single keys in the composer region", () => {
+    expect(
+      decideItemKeyAction(snap({ region: "composer" }), press("x")),
+    ).toEqual({ reveal: false, action: { type: "none" } });
+  });
+
+  it("crosses down out of the main pane, clamps up", () => {
+    const s = snap({ region: "main" });
+    expect(decideItemKeyAction(s, press("ArrowDown")).action).toEqual({
+      type: "crossPane",
+      dir: 1,
+    });
+    expect(decideItemKeyAction(s, press("ArrowUp")).action).toEqual({
+      type: "consume",
+    });
+    expect(decideItemKeyAction(s, press("e")).action).toEqual({ type: "none" });
+  });
+
+  it("returns none in the main region when it is off screen", () => {
+    expect(
+      decideItemKeyAction(
+        snap({ region: "main", mainOverlayVisible: false }),
+        press("ArrowDown"),
+      ).action,
+    ).toEqual({ type: "none" });
+  });
+});
+
+describe("decideItemKeyAction — timeline region", () => {
+  const tl: LogEntry[] = [note("n1", [reply("r1")]), systemLine("s1")];
+
+  it("moves the cursor down within the flattened order", () => {
+    const s = snap({
+      region: "timeline",
+      timeline: tl,
+      timelineCursorId: "n1",
+    });
+    expect(decideItemKeyAction(s, press("ArrowDown")).action).toEqual({
+      type: "setTimelineCursor",
+      id: "r1",
+    });
+  });
+
+  it("crosses down into the composer at the bottom stop", () => {
+    const s = snap({
+      region: "timeline",
+      timeline: tl,
+      timelineCursorId: "s1",
+    });
+    expect(decideItemKeyAction(s, press("ArrowDown")).action).toEqual({
+      type: "crossPane",
+      dir: 1,
+    });
+  });
+
+  it("crosses up into the main pane at the top stop", () => {
+    const s = snap({
+      region: "timeline",
+      timeline: tl,
+      timelineCursorId: "n1",
+    });
+    expect(decideItemKeyAction(s, press("ArrowUp")).action).toEqual({
+      type: "crossPane",
+      dir: -1,
+    });
+  });
+
+  it("edits / deletes an activity note", () => {
+    const s = snap({
+      region: "timeline",
+      timeline: tl,
+      timelineCursorId: "n1",
+    });
+    expect(decideItemKeyAction(s, press("e")).action).toEqual({
+      type: "editLog",
+      id: "n1",
+    });
+    expect(decideItemKeyAction(s, press("Delete")).action).toEqual({
+      type: "removeNote",
+      id: "n1",
+    });
+  });
+
+  it("consumes but no-ops edit / delete on a system line", () => {
+    const s = snap({
+      region: "timeline",
+      timeline: tl,
+      timelineCursorId: "s1",
+    });
+    expect(decideItemKeyAction(s, press("e")).action).toEqual({
+      type: "consume",
+    });
+    expect(decideItemKeyAction(s, press("#")).action).toEqual({
+      type: "consume",
+    });
+  });
+
+  it("edits / deletes a reply via its owning note", () => {
+    const s = snap({
+      region: "timeline",
+      timeline: tl,
+      timelineCursorId: "r1",
+    });
+    expect(decideItemKeyAction(s, press("e")).action).toEqual({
+      type: "editLog",
+      id: "r1",
+    });
+    expect(decideItemKeyAction(s, press("Delete")).action).toEqual({
+      type: "removeNoteReply",
+      parentId: "n1",
+      id: "r1",
+    });
+  });
+});
+
+describe("decideItemKeyAction — meeting region", () => {
+  it("navigates and acts on the cursored meeting", () => {
+    const s = snap({
+      region: "meeting",
+      meetingIds: ["m1", "m2"],
+      meetingCursorId: "m1",
+    });
+    expect(decideItemKeyAction(s, press("ArrowDown")).action).toEqual({
+      type: "setMeetingCursor",
+      id: "m2",
+    });
+    expect(decideItemKeyAction(s, press("o")).action).toEqual({
+      type: "openMeeting",
+      id: "m1",
+    });
+    expect(decideItemKeyAction(s, press("x")).action).toEqual({
+      type: "toggleMeetingDone",
+      id: "m1",
+    });
+    expect(decideItemKeyAction(s, press("Delete")).action).toEqual({
+      type: "deleteMeeting",
+      id: "m1",
+    });
+  });
+});
+
+describe("decideItemKeyAction — comments region", () => {
+  const cs: CommentEntry[] = [comment("c1", [reply("cr1")]), comment("c2")];
+
+  it("moves / crosses across the flattened comment order", () => {
+    const s = snap({ region: "comments", comments: cs, commentCursorId: "c1" });
+    expect(decideItemKeyAction(s, press("ArrowDown")).action).toEqual({
+      type: "setCommentCursor",
+      id: "cr1",
+    });
+    const bottom = snap({
+      region: "comments",
+      comments: cs,
+      commentCursorId: "c2",
+    });
+    expect(decideItemKeyAction(bottom, press("ArrowDown")).action).toEqual({
+      type: "crossPane",
+      dir: 1,
+    });
+  });
+
+  it("edits / deletes a comment and a reply", () => {
+    const onComment = snap({
+      region: "comments",
+      comments: cs,
+      commentCursorId: "c1",
+    });
+    expect(decideItemKeyAction(onComment, press("e")).action).toEqual({
+      type: "editComment",
+      id: "c1",
+    });
+    expect(decideItemKeyAction(onComment, press("Delete")).action).toEqual({
+      type: "removeComment",
+      id: "c1",
+    });
+    const onReply = snap({
+      region: "comments",
+      comments: cs,
+      commentCursorId: "cr1",
+    });
+    expect(decideItemKeyAction(onReply, press("Delete")).action).toEqual({
+      type: "removeCommentReply",
+      parentId: "c1",
+      id: "cr1",
+    });
+  });
+
+  it("consumes edit/delete but no-ops on a read-only route", () => {
+    const s = snap({
+      region: "comments",
+      comments: cs,
+      commentCursorId: "c1",
+      commentsReadOnly: true,
+    });
+    expect(decideItemKeyAction(s, press("e")).action).toEqual({
+      type: "consume",
+    });
+    expect(decideItemKeyAction(s, press("o")).action).toEqual({ type: "none" });
+  });
+});
+
+describe("decideItemKeyAction — board list view", () => {
+  const order = ["a", "b", "c"];
+
+  it("moves down, clamps up, crosses down at the last row", () => {
+    expect(
+      decideItemKeyAction(
+        snap({ boardOrder: order, boardCursorId: "a" }),
+        press("ArrowDown"),
+      ).action,
+    ).toEqual({ type: "setBoardCursor", id: "b" });
+    // ↑ at the first row clamps (board is the top of the vertical stack).
+    expect(
+      decideItemKeyAction(
+        snap({ boardOrder: order, boardCursorId: "a" }),
+        press("ArrowUp"),
+      ).action,
+    ).toEqual({ type: "setBoardCursor", id: "a" });
+    expect(
+      decideItemKeyAction(
+        snap({ boardOrder: order, boardCursorId: "c" }),
+        press("ArrowDown"),
+      ).action,
+    ).toEqual({ type: "crossPane", dir: 1 });
+  });
+
+  it("maps the Phase A/B single keys", () => {
+    const s = snap({ boardOrder: order, boardCursorId: "b" });
+    expect(decideItemKeyAction(s, press("ArrowRight")).action).toEqual({
+      type: "toggleExpand",
+      id: "b",
+    });
+    expect(decideItemKeyAction(s, press("x")).action).toEqual({
+      type: "toggleDone",
+      id: "b",
+    });
+    expect(decideItemKeyAction(s, press("s")).action).toEqual({
+      type: "openMenu",
+      kind: "status",
+    });
+    expect(decideItemKeyAction(s, press("v")).action).toEqual({
+      type: "openMenu",
+      kind: "horizon",
+    });
+    expect(decideItemKeyAction(s, press("*")).action).toEqual({
+      type: "toggleStar",
+      id: "b",
+    });
+    expect(decideItemKeyAction(s, press("o")).action).toEqual({
+      type: "openDetail",
+      id: "b",
+    });
+    expect(decideItemKeyAction(s, press("e")).action).toEqual({
+      type: "editItem",
+      id: "b",
+    });
+    expect(decideItemKeyAction(s, press("#")).action).toEqual({
+      type: "deleteItem",
+      id: "b",
+    });
+  });
+
+  it("renames on bare Enter, opens detail on Shift+Enter", () => {
+    const s = snap({ boardOrder: order, boardCursorId: "b" });
+    expect(decideItemKeyAction(s, press("Enter")).action).toEqual({
+      type: "editItem",
+      id: "b",
+    });
+    expect(decideItemKeyAction(s, press("Enter", true)).action).toEqual({
+      type: "openDetail",
+      id: "b",
+    });
+  });
+});
+
+describe("decideItemKeyAction — board kanban view", () => {
+  // 3 columns mapping to STATUS_ORDER[0..2] (inbox / ongoing / doing).
+  const grid = [["a", "b"], ["c"], []];
+
+  it("moves the cursor within the grid (non-shift)", () => {
+    const s = snap({ view: "kanban", kanbanGrid: grid, boardCursorId: "a" });
+    expect(decideItemKeyAction(s, press("ArrowDown")).action).toEqual({
+      type: "moveKanbanCursor",
+      id: "b",
+      row: 1,
+    });
+  });
+
+  it("Shift+→ changes status to the next column", () => {
+    const s = snap({ view: "kanban", kanbanGrid: grid, boardCursorId: "a" });
+    expect(decideItemKeyAction(s, press("ArrowRight", true)).action).toEqual({
+      type: "changeStatus",
+      id: "a",
+      status: "ongoing",
+    });
+  });
+
+  it("Shift+↓ reorders within the column", () => {
+    const s = snap({ view: "kanban", kanbanGrid: grid, boardCursorId: "a" });
+    expect(decideItemKeyAction(s, press("ArrowDown", true)).action).toEqual({
+      type: "moveCard",
+      id: "a",
+      status: "inbox",
+      before: null,
+      after: "b",
+    });
+  });
+
+  it("Shift+↑ at the top row consumes without moving", () => {
+    const s = snap({ view: "kanban", kanbanGrid: grid, boardCursorId: "a" });
+    expect(decideItemKeyAction(s, press("ArrowUp", true)).action).toEqual({
+      type: "consume",
+    });
+  });
+
+  it("opens detail on Enter/o/e and acts on the card", () => {
+    const s = snap({ view: "kanban", kanbanGrid: grid, boardCursorId: "a" });
+    expect(decideItemKeyAction(s, press("Enter")).action).toEqual({
+      type: "openDetail",
+      id: "a",
+    });
+    expect(decideItemKeyAction(s, press("e")).action).toEqual({
+      type: "openDetail",
+      id: "a",
+    });
+    expect(decideItemKeyAction(s, press("x")).action).toEqual({
+      type: "toggleDone",
+      id: "a",
+    });
+  });
+});

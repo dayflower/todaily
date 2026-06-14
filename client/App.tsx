@@ -29,24 +29,25 @@ import {
   withReplyRemoved,
 } from "./domain/comments";
 import {
-  findKanbanPos,
+  decideItemKeyAction,
+  type KeySnapshot,
+  type Region,
+} from "./domain/keyboardDispatch";
+import {
   flattenCommentOrder,
   flattenTimelineOrder,
-  kanbanMove,
-  nextCursor,
   resolveCursor,
 } from "./domain/navigation";
 import type { Filters } from "./domain/selectors";
-import {
-  type CommentEntry,
-  type Horizon,
-  type LogEntry,
-  type MainMode,
-  type MeetingItem,
-  STATUS_ORDER,
-  type TaskItem,
-  type View,
-  type WikiPage as WikiPageModel,
+import type {
+  CommentEntry,
+  Horizon,
+  LogEntry,
+  MainMode,
+  MeetingItem,
+  TaskItem,
+  View,
+  WikiPage as WikiPageModel,
 } from "./domain/types";
 import { useBoardDerivations } from "./hooks/useBoardDerivations";
 import { useLazyRouteData } from "./hooks/useLazyRouteData";
@@ -61,22 +62,6 @@ import { useKeybindings } from "./lib/useKeybindings";
 import { usePersistentToggle } from "./lib/usePersistentToggle";
 import { store } from "./store";
 import type { AppSettings } from "./store/types";
-
-// The keyboard-cursor pane (PLAN-KEYBOARD Phase C). Single-key commands act on
-// the active region's cursor; `Tab` / `Shift+Tab` cycle the visible ones.
-// `composer` has no synthetic cursor — it means "focus is in the activity-log
-// composer"; it joins the Tab cycle and couples with the timeline via ↑/↓.
-// `main` is the overlay-route Main pane (Task detail / Wiki / Meeting page body);
-// it has no synthetic cursor either — it joins the Tab cycle and is navigated by
-// native focus / clicks. The Todo board's Main pane stays `board` (it has a
-// roving cursor). So the logical "Main pane" maps to `board` OR `main`.
-type Region =
-  | "board"
-  | "main"
-  | "timeline"
-  | "meeting"
-  | "composer"
-  | "comments";
 
 export function App() {
   // Collapse the TODO board so the activity log gets full height (SPEC §5.10).
@@ -1367,371 +1352,140 @@ export function App() {
   // cycling is handled separately via `cyclePane` in the hook's capture phase.)
   const handleItemKey = useCallback(
     (e: KeyboardEvent): boolean => {
-      // Normalize like the registry: single chars lower-cased, named keys kept.
-      const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-
-      // Settings fully owns the keyboard while open (it hides the cursor panes
-      // and traps Tab) — return false so its own buttons keep normal Enter/Space
-      // activation and no cursor command leaks to the panes behind it.
-      if (settingsOpenRef.current) return false;
-      // Bare `?` toggles the cheat sheet from anywhere outside a text field
-      // (PLAN-KEYBOARD §5.3) — the single-key companion to ⌘?; it also closes the
-      // sheet from within. Region-agnostic, handled before the per-region branches.
-      if (key === "?") {
-        setShowHelp((s) => !s);
-        return true;
-      }
-      // With the help sheet open (focus trapped inside it), don't let any other
-      // single key reach the cursored pane behind it.
-      if (showHelpRef.current) return false;
+      // Build a plain snapshot from the live refs + the ref-reading visibility
+      // helpers, then let the pure dispatcher (keyboardDispatch.ts) decide the
+      // logical action; App stays the only mutation owner by executing it here.
+      const snapshot: KeySnapshot = {
+        region: regionRef.current,
+        settingsOpen: settingsOpenRef.current,
+        showHelp: showHelpRef.current,
+        paneFocusHidden: paneFocusHiddenRef.current,
+        cursorVisible: cursorVisibleRef.current,
+        boardVisible: boardVisible(),
+        timelineVisible: timelineVisible(),
+        meetingVisible: meetingsRegionVisible(),
+        commentsVisible: commentsVisible(),
+        mainOverlayVisible: mainOverlayVisible(),
+        boardCursorId: cursorIdRef.current,
+        timelineCursorId: timelineCursorIdRef.current,
+        meetingCursorId: meetingCursorIdRef.current,
+        commentCursorId: commentCursorIdRef.current,
+        view: viewRef.current,
+        boardOrder: boardOrderRef.current,
+        kanbanGrid: kanbanGridIdsRef.current,
+        kanbanRowMemo: kanbanRowMemoRef.current,
+        timeline: timelineRef.current,
+        meetingIds: meetingsRef.current.map((m) => m.id),
+        comments: commentsRef.current,
+        commentsReadOnly: commentsReadOnlyRef.current,
+      };
+      const { reveal, action } = decideItemKeyAction(snapshot, {
+        key: e.key,
+        shiftKey: e.shiftKey,
+      });
 
       // First arrow after a mouse click (ring off) or after Esc (pane blurred):
-      // restore the pane highlight AND arm the ring, revealing the active region's
-      // retained cursor IN PLACE (no move). Only when there's a cursor to reveal;
-      // otherwise fall through so the region handler seeds it to an end.
-      if (
-        (key === "ArrowUp" ||
-          key === "ArrowDown" ||
-          key === "ArrowLeft" ||
-          key === "ArrowRight") &&
-        (paneFocusHiddenRef.current || !cursorVisibleRef.current)
-      ) {
+      // restore the pane highlight AND arm the ring (the dispatcher decided the
+      // accompanying cursor action — reveal-in-place is a `consume`).
+      if (reveal) {
         setPaneFocusHidden(false);
         setCursorVisible(true);
-        const r = regionRef.current;
-        const retained =
-          r === "board"
-            ? cursorIdRef.current
-            : r === "timeline"
-              ? timelineCursorIdRef.current
-              : r === "meeting"
-                ? meetingCursorIdRef.current
-                : r === "comments"
-                  ? commentCursorIdRef.current
-                  : null;
-        if (retained != null) return true; // reveal in place
       }
 
-      // --- Composer region (focus is in the activity-log composer) ------------
-      // Focus is in an editable element here, so the hook's gate keeps the
-      // single-key commands out — nothing to dispatch (Tab is handled in the
-      // capture phase, ↑-exit inside the Composer).
-      if (regionRef.current === "composer") return false;
-
-      // --- Main pane on an overlay route (Task detail / Wiki / Meeting page) ---
-      // No synthetic cursor — native focus / clicks drive it. The only keyboard
-      // command is the vertical crossing: ↓ drops into the Sub pane; ↑ clamps
-      // (Main is the top of the stack). Fires only when focus is on the body
-      // (the hook gate keeps these keys out of the page's editors / controls).
-      if (regionRef.current === "main") {
-        if (!mainOverlayVisible()) return false;
-        if (key === "ArrowDown") {
-          crossPane(1);
-          return true;
+      // Execute the decided action through the existing handlers + the DOM side
+      // effects the pure function can't perform (confirm dialogs, title lookups).
+      switch (action.type) {
+        case "none":
+        case "consume":
+          break;
+        case "toggleHelp":
+          setShowHelp((s) => !s);
+          break;
+        case "crossPane":
+          crossPane(action.dir);
+          break;
+        case "setBoardCursor":
+          setCursorId(action.id);
+          break;
+        case "moveKanbanCursor":
+          kanbanRowMemoRef.current = action.row;
+          if (action.id) setCursorId(action.id);
+          break;
+        case "setTimelineCursor":
+          setTimelineCursorId(action.id);
+          break;
+        case "setMeetingCursor":
+          setMeetingCursorId(action.id);
+          break;
+        case "setCommentCursor":
+          setCommentCursorId(action.id);
+          break;
+        case "editLog":
+          setEditingLogId(action.id);
+          break;
+        case "removeNote":
+          if (window.confirm("Delete this note?")) removeNote(action.id);
+          break;
+        case "removeNoteReply":
+          if (window.confirm("Delete this reply?"))
+            removeNoteReply(action.parentId, action.id);
+          break;
+        case "openMeeting":
+          openMeeting(action.id);
+          break;
+        case "toggleMeetingDone":
+          toggleMeetingDone(action.id);
+          break;
+        case "deleteMeeting": {
+          const m = meetingsRef.current.find((x) => x.id === action.id);
+          if (m && window.confirm(`Delete "${m.title}"?`))
+            deleteMeeting(action.id);
+          break;
         }
-        if (key === "ArrowUp") return true; // clamp
-        return false;
+        case "editComment":
+          setCommentEditingId(action.id);
+          break;
+        case "removeComment":
+          if (window.confirm("Delete this comment?"))
+            removeActiveCommentRef.current(action.id);
+          break;
+        case "removeCommentReply":
+          if (window.confirm("Delete this reply?"))
+            removeActiveCommentReplyRef.current(action.parentId, action.id);
+          break;
+        case "changeStatus":
+          changeStatus(action.id, action.status);
+          break;
+        case "moveCard":
+          moveCard(action.id, action.status, action.before, action.after);
+          break;
+        case "toggleDone":
+          toggleDone(action.id);
+          break;
+        case "toggleStar":
+          toggleStar(action.id);
+          break;
+        case "openDetail":
+          openDetail(action.id);
+          break;
+        case "deleteItem": {
+          const it = itemsRef.current.find((x) => x.id === action.id);
+          if (it && window.confirm(`Delete "${it.title}"?`))
+            deleteItem(action.id);
+          break;
+        }
+        case "openMenu":
+          openCursorMenu(action.kind);
+          break;
+        case "editItem":
+          setEditingItemId(action.id);
+          break;
+        case "toggleExpand":
+          toggleExpand(action.id);
+          break;
       }
-
-      // --- Timeline region (activity-log entries) -----------------------------
-      if (regionRef.current === "timeline") {
-        if (!timelineVisible()) return false;
-        const tl = timelineRef.current;
-        // Notes + their replies, flattened so each reply is its own cursor stop.
-        const ids = flattenTimelineOrder(tl);
-        const cur = timelineCursorIdRef.current;
-        if (key === "ArrowDown" || key === "ArrowUp") {
-          const dir = key === "ArrowDown" ? 1 : -1;
-          // At the bottom stop, ↓ crosses down into the Composer; at the top
-          // stop, ↑ crosses up into the Main pane (board) — both through the
-          // vertical pane stack. A no-op cross just clamps (key consumed).
-          if (cur && dir === 1 && ids[ids.length - 1] === cur) {
-            crossPane(1);
-            return true;
-          }
-          if (cur && dir === -1 && ids[0] === cur) {
-            crossPane(-1);
-            return true;
-          }
-          const next = nextCursor(ids, cur, dir);
-          if (next) setTimelineCursorId(next);
-          return true;
-        }
-        if (!cur) return false;
-        const entry = tl.find((en) => en.id === cur);
-        if (entry) {
-          // A note (or system line) is focused. Edit / delete apply to user
-          // entries only; system lines hold the cursor (read / link follow) but
-          // `e` and delete no-op on them (still consumed).
-          switch (key) {
-            case "e":
-              if (entry.kind === "activity") setEditingLogId(cur);
-              return true;
-            case "#":
-            case "Delete":
-              if (
-                entry.kind === "activity" &&
-                window.confirm("Delete this note?")
-              )
-                removeNote(cur);
-              return true;
-            default:
-              return false;
-          }
-        }
-        // Otherwise the cursor is on a reply — find the note that owns it and
-        // act on that reply (`e` edits inline, delete removes it). Reuses
-        // `editingLogId` as the timeline's single keyboard-edit target (ids are
-        // unique across notes and replies).
-        const parent = tl.find(
-          (en) =>
-            en.kind === "activity" && en.replies?.some((r) => r.id === cur),
-        );
-        if (!parent) return false;
-        switch (key) {
-          case "e":
-            setEditingLogId(cur);
-            return true;
-          case "#":
-          case "Delete":
-            if (window.confirm("Delete this reply?"))
-              removeNoteReply(parent.id, cur);
-            return true;
-          default:
-            return false;
-        }
-      }
-
-      // --- Meetings region ----------------------------------------------------
-      if (regionRef.current === "meeting") {
-        if (!meetingsRegionVisible()) return false;
-        const ms = meetingsRef.current;
-        const cur = meetingCursorIdRef.current;
-        if (key === "ArrowDown" || key === "ArrowUp") {
-          const next = nextCursor(
-            ms.map((m) => m.id),
-            cur,
-            key === "ArrowDown" ? 1 : -1,
-          );
-          if (next) setMeetingCursorId(next);
-          return true;
-        }
-        if (!cur) return false;
-        switch (key) {
-          case "Enter":
-          case "o":
-            openMeeting(cur);
-            return true;
-          case "x":
-            toggleMeetingDone(cur);
-            return true;
-          case "#":
-          case "Delete": {
-            const m = ms.find((x) => x.id === cur);
-            if (m && window.confirm(`Delete "${m.title}"?`)) deleteMeeting(cur);
-            return true;
-          }
-          default:
-            return false;
-        }
-      }
-
-      // --- Comments region (item detail / meeting / wiki Comments pane) ---------
-      if (regionRef.current === "comments") {
-        if (!commentsVisible()) return false;
-        const cs = commentsRef.current;
-        // Comments + their replies, flattened so each reply is its own cursor
-        // stop (mirrors the timeline region).
-        const ids = flattenCommentOrder(cs);
-        const cur = commentCursorIdRef.current;
-        if (key === "ArrowDown" || key === "ArrowUp") {
-          const dir = key === "ArrowDown" ? 1 : -1;
-          // At the bottom stop, ↓ crosses down into the comment Composer; at the
-          // top stop, ↑ crosses up into the Main pane (the detail / wiki / meeting
-          // body). A no-op cross just clamps (key consumed).
-          if (cur && dir === 1 && ids[ids.length - 1] === cur) {
-            crossPane(1);
-            return true;
-          }
-          if (cur && dir === -1 && ids[0] === cur) {
-            crossPane(-1);
-            return true;
-          }
-          const next = nextCursor(ids, cur, dir);
-          if (next) setCommentCursorId(next);
-          return true;
-        }
-        if (!cur) return false;
-        // Read-only routes (archived item) consume edit/delete but no-op.
-        if (commentsReadOnlyRef.current)
-          return key === "e" || key === "#" || key === "Delete";
-        // A top-level comment is focused — `e` opens its inline editor, delete
-        // removes it (ids are unique across comments and replies, so the same
-        // `commentEditingId` drives whichever line matches).
-        if (cs.some((c) => c.id === cur)) {
-          switch (key) {
-            case "e":
-              setCommentEditingId(cur);
-              return true;
-            case "#":
-            case "Delete":
-              if (window.confirm("Delete this comment?"))
-                removeActiveCommentRef.current(cur);
-              return true;
-            default:
-              return false;
-          }
-        }
-        // Otherwise the cursor is on a reply — find the comment that owns it and
-        // act on that reply (`e` edits inline, delete removes it).
-        const parent = cs.find((c) =>
-          (c.replies ?? []).some((r) => r.id === cur),
-        );
-        if (!parent) return false;
-        switch (key) {
-          case "e":
-            setCommentEditingId(cur);
-            return true;
-          case "#":
-          case "Delete":
-            if (window.confirm("Delete this reply?"))
-              removeActiveCommentReplyRef.current(parent.id, cur);
-            return true;
-          default:
-            return false;
-        }
-      }
-
-      // --- Board region -------------------------------------------------------
-      if (!boardVisible()) return false;
-      const cur = cursorIdRef.current;
-
-      // Kanban is a 2-D grid: arrows navigate (with remembered vertical index),
-      // Shift+arrows carry the card across status columns / reorder it in place
-      // (design §8). The shared action keys (x / * / o / delete) still apply.
-      if (viewRef.current === "kanban") {
-        const grid = kanbanGridIdsRef.current;
-        if (
-          key === "ArrowDown" ||
-          key === "ArrowUp" ||
-          key === "ArrowLeft" ||
-          key === "ArrowRight"
-        ) {
-          if (e.shiftKey) {
-            if (!cur) return false;
-            const pos = findKanbanPos(grid, cur);
-            if (!pos) return false;
-            if (key === "ArrowLeft" || key === "ArrowRight") {
-              // Move the card to the previous / next status column (cursor
-              // follows). Grid columns track STATUS_ORDER, so the column index
-              // is the status index.
-              const to = pos.col + (key === "ArrowRight" ? 1 : -1);
-              if (to >= 0 && to < STATUS_ORDER.length)
-                changeStatus(cur, STATUS_ORDER[to]);
-            } else {
-              // Reorder within the column: hop over the neighbor above / below.
-              const colIds = grid[pos.col];
-              const status = STATUS_ORDER[pos.col];
-              if (key === "ArrowUp" && pos.row > 0)
-                moveCard(cur, status, colIds[pos.row - 1], null);
-              else if (key === "ArrowDown" && pos.row < colIds.length - 1)
-                moveCard(cur, status, null, colIds[pos.row + 1]);
-            }
-            return true;
-          }
-          const dir =
-            key === "ArrowDown"
-              ? "down"
-              : key === "ArrowUp"
-                ? "up"
-                : key === "ArrowLeft"
-                  ? "left"
-                  : "right";
-          const moved = kanbanMove(grid, cur, dir, kanbanRowMemoRef.current);
-          kanbanRowMemoRef.current = moved.row;
-          if (moved.id) setCursorId(moved.id);
-          return true;
-        }
-        // Card actions (no inline rename on a card — `e`/Enter open the detail).
-        if (!cur) return false;
-        switch (key) {
-          case "x":
-            toggleDone(cur);
-            return true;
-          case "*":
-            toggleStar(cur);
-            return true;
-          case "o":
-          case "e":
-          case "Enter":
-            openDetail(cur);
-            return true;
-          case "#":
-          case "Delete": {
-            const it = itemsRef.current.find((x) => x.id === cur);
-            if (it && window.confirm(`Delete "${it.title}"?`)) deleteItem(cur);
-            return true;
-          }
-          default:
-            return false;
-        }
-      }
-
-      // List view: roving over the visual row order, with the Phase A/B keys.
-      const order = boardOrderRef.current;
-      if (key === "ArrowDown" || key === "ArrowUp") {
-        const dir = key === "ArrowDown" ? 1 : -1;
-        // At the last row, ↓ crosses down into the Sub pane (timeline); ↑ at the
-        // first row clamps — the board is the top of the vertical stack.
-        if (cur && dir === 1 && order[order.length - 1] === cur) {
-          crossPane(1);
-          return true;
-        }
-        const next = nextCursor(order, cur, dir);
-        if (next) setCursorId(next);
-        return true;
-      }
-      if (!cur) return false;
-      switch (key) {
-        case "ArrowRight":
-        case "ArrowLeft":
-          // List: expand / collapse the subtree.
-          toggleExpand(cur);
-          return true;
-        case "x":
-          toggleDone(cur);
-          return true;
-        case "s":
-          // Open the status menu on the cursor row (roving ↑↓ / Enter / Esc).
-          openCursorMenu("status");
-          return true;
-        case "v":
-          // Open the horizon submenu (in the kebab) on the cursor row.
-          openCursorMenu("horizon");
-          return true;
-        case "*":
-          toggleStar(cur);
-          return true;
-        case "o":
-          openDetail(cur);
-          return true;
-        case "Enter":
-          // Shift+Enter opens the detail page; bare Enter renames in place.
-          if (e.shiftKey) openDetail(cur);
-          else setEditingItemId(cur);
-          return true;
-        case "e":
-          setEditingItemId(cur);
-          return true;
-        case "#":
-        case "Delete": {
-          const it = itemsRef.current.find((x) => x.id === cur);
-          if (it && window.confirm(`Delete "${it.title}"?`)) deleteItem(cur);
-          return true;
-        }
-        default:
-          return false;
-      }
+      // Anything but `none` consumed the key, so the hook should preventDefault.
+      return action.type !== "none";
     },
     [
       toggleExpand,
