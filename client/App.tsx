@@ -32,8 +32,6 @@ import type { Filters } from "./domain/selectors";
 import type {
   Horizon,
   MainMode,
-  MeetingItem,
-  TaskItem,
   View,
   WikiPage as WikiPageModel,
 } from "./domain/types";
@@ -227,6 +225,8 @@ export function App() {
     loading,
     refresh,
     refreshTimeline,
+    itemsRef,
+    meetingsRef,
     changeStatus,
     changeHorizon,
     promoteItem,
@@ -283,14 +283,9 @@ export function App() {
     focusCapture,
   });
 
-  // A live mirror of `items` / `meetings` so the keyboard dispatcher reads the
-  // current record (and snapshots for confirms) without a stale closure. (The
-  // data layer keeps its own mirrors for its mutators; these are App's own, for
-  // the keyboard code that still lives here — moved into the keyboard hook next.)
-  const itemsRef = useRef<TaskItem[]>(items);
-  itemsRef.current = items;
-  const meetingsRef = useRef<MeetingItem[]>(meetings);
-  meetingsRef.current = meetings;
+  // The keyboard dispatcher reads the current record (and snapshots for confirms)
+  // via the live `items` / `meetings` mirrors the data layer already maintains for
+  // its own mutators — reused here rather than App keeping a duplicate ref.
 
   // On-demand store reads keyed off the active route / visible mode (archived
   // index + detail, Wiki page, tag search, Tags / Wiki indexes, Settings). The
