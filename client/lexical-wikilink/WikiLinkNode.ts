@@ -9,12 +9,11 @@
 // left to host CSS (`[data-wikilink]` in client/index.css), mirroring the
 // vendored link nodes' `md-link` convention so the editor theme stays untouched.
 
+import type { LexicalNode, SerializedTextNode } from "lexical";
 import {
-  type EditorConfig,
-  type LexicalNode,
-  type SerializedTextNode,
-  TextNode,
-} from "lexical";
+  applyTextNodeFields,
+  InlineTokenNode,
+} from "../lexical-shared/InlineTokenNode";
 import {
   WIKILINK_ATTR,
   WIKILINK_NAME_ATTR,
@@ -22,7 +21,7 @@ import {
   wikiLinkName,
 } from "./constants";
 
-export class WikiLinkNode extends TextNode {
+export class WikiLinkNode extends InlineTokenNode {
   static getType(): string {
     return WIKILINK_NODE_TYPE;
   }
@@ -31,45 +30,24 @@ export class WikiLinkNode extends TextNode {
     return new WikiLinkNode(node.__text, node.__key);
   }
 
-  createDOM(config: EditorConfig): HTMLElement {
-    const dom = super.createDOM(config);
-    dom.setAttribute(WIKILINK_ATTR, "");
-    const name = wikiLinkName(this.__text);
-    if (name) dom.setAttribute(WIKILINK_NAME_ATTR, name);
-    return dom;
-  }
-
-  updateDOM(prevNode: this, dom: HTMLElement, config: EditorConfig): boolean {
-    const recreate = super.updateDOM(prevNode, dom, config);
-    if (!recreate) {
-      const name = wikiLinkName(this.__text);
-      if (name) dom.setAttribute(WIKILINK_NAME_ATTR, name);
-      else dom.removeAttribute(WIKILINK_NAME_ATTR);
-    }
-    return recreate;
-  }
-
   static importJSON(serializedNode: SerializedTextNode): WikiLinkNode {
-    const node = $createWikiLinkNode(serializedNode.text);
-    node.setFormat(serializedNode.format);
-    node.setDetail(serializedNode.detail);
-    node.setMode(serializedNode.mode);
-    node.setStyle(serializedNode.style);
-    return node;
+    return applyTextNodeFields(
+      $createWikiLinkNode(serializedNode.text),
+      serializedNode,
+    );
   }
 
-  exportJSON(): SerializedTextNode {
-    return {
-      ...super.exportJSON(),
-      type: WIKILINK_NODE_TYPE,
-      version: 1,
-    };
+  protected tokenAttr(): string {
+    return WIKILINK_ATTR;
   }
 
-  // The resolved target page name (part before any `|alias`), or null when the
-  // text is not (any longer) a well-formed wikilink.
-  getName(): string | null {
-    return wikiLinkName(this.getLatest().__text);
+  protected nameAttr(): string {
+    return WIKILINK_NAME_ATTR;
+  }
+
+  // Resolves the target page name (part before any `|alias`).
+  protected extractName(text: string): string | null {
+    return wikiLinkName(text);
   }
 }
 
