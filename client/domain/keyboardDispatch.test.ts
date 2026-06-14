@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  crossColumn,
   cycleOrder,
   decideItemKeyAction,
   type KeyInput,
   type KeySnapshot,
+  pickCrossPane,
   pickCyclePane,
   type Region,
   regionVisible,
@@ -648,5 +650,34 @@ describe("pickCyclePane", () => {
     // steps to the last pane. So a fresh Tab/Shift+Tab still lands on a real pane.
     expect(pickCyclePane(visible, "comments", 1)).toBe("board");
     expect(pickCyclePane(visible, "comments", -1)).toBe("meeting");
+  });
+});
+
+describe("crossColumn", () => {
+  it("is the board column off an overlay route", () => {
+    expect(crossColumn(false)).toEqual(["board", "timeline", "composer"]);
+  });
+  it("is the overlay-page column on an overlay route", () => {
+    expect(crossColumn(true)).toEqual(["main", "comments", "composer"]);
+  });
+});
+
+describe("pickCrossPane", () => {
+  const visible: Region[] = ["board", "timeline", "composer"];
+
+  it("steps down / up without wrapping", () => {
+    expect(pickCrossPane(visible, "board", 1)).toBe("timeline");
+    expect(pickCrossPane(visible, "composer", -1)).toBe("timeline");
+  });
+  it("clamps (null) at the top and bottom of the column", () => {
+    expect(pickCrossPane(visible, "board", -1)).toBeNull();
+    expect(pickCrossPane(visible, "composer", 1)).toBeNull();
+  });
+  it("returns null when the current pane isn't in the column", () => {
+    expect(pickCrossPane(visible, "meeting", 1)).toBeNull();
+  });
+  it("skips a collapsed pane via the filtered visible set", () => {
+    // Timeline collapsed out → board and composer are now adjacent.
+    expect(pickCrossPane(["board", "composer"], "board", 1)).toBe("composer");
   });
 });

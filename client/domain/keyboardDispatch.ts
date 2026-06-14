@@ -547,3 +547,24 @@ export function pickCyclePane(
   const base = idx < 0 ? (dir === 1 ? visible.length - 1 : 0) : idx;
   return visible[(base + dir + visible.length) % visible.length];
 }
+
+// The vertical center-column stack ↑/↓ crosses through (Main ↔ Sub ↔ Composer).
+// The Meeting pane is to the side and the Kanban grid is 2-D, so neither joins.
+export function crossColumn(overlayRoute: boolean): Region[] {
+  return overlayRoute
+    ? ["main", "comments", "composer"]
+    : ["board", "timeline", "composer"];
+}
+
+// Pick the pane above / below the current one in the vertical column. Unlike the
+// Tab cycle this does NOT wrap: returns null at the top/bottom clamp, or when the
+// current pane isn't in the visible column (the hook then leaves focus put).
+export function pickCrossPane(
+  visible: Region[],
+  current: Region,
+  dir: 1 | -1,
+): Region | null {
+  const i = visible.indexOf(current);
+  if (i < 0) return null;
+  return visible[i + dir] ?? null;
+}

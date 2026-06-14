@@ -8,9 +8,11 @@ import {
   useState,
 } from "react";
 import {
+  crossColumn,
   cycleOrder,
   decideItemKeyAction,
   type KeySnapshot,
+  pickCrossPane,
   pickCyclePane,
   type Region,
   regionVisible as regionVisiblePure,
@@ -568,14 +570,13 @@ export function useKeyboardNavigation(
   // pane is to the SIDE and the Kanban grid is 2-D, so neither joins this crossing.
   const crossPane = useCallback(
     (dir: 1 | -1): boolean => {
-      const vertical: Region[] = overlayRouteRef.current
-        ? ["main", "comments", "composer"]
-        : ["board", "timeline", "composer"];
-      const visible = vertical.filter(regionVisible);
-      const i = visible.indexOf(regionRef.current);
-      if (i < 0) return false;
-      const next = visible[i + dir];
-      if (!next) return false; // clamp at the top / bottom of the stack
+      // The pure core picks the adjacent visible pane (no wrap); null = clamp at
+      // the top / bottom, or the current pane isn't in this column.
+      const visible = crossColumn(overlayRouteRef.current).filter(
+        regionVisible,
+      );
+      const next = pickCrossPane(visible, regionRef.current, dir);
+      if (!next) return false;
       // Release any focused editor so single keys reach the entered pane's cursor.
       const active = document.activeElement as HTMLElement | null;
       if (
