@@ -28,87 +28,13 @@
 // section; and a freshly inserted `tags:` line is appended to the end of any
 // existing frontmatter block (frontmatter key order is otherwise preserved).
 
-import { newString } from "../lib/hqid7";
+import {
+  commentToMarkdown,
+  emitTags,
+  parseComments,
+  parseTags,
+} from "./markdownCodec";
 import type { CommentEntry, WikiPage } from "./types";
-
-// --- Tag-array encoding (mirrors itemMarkdown.ts) --------------------------
-
-function emitTag(s: string): string {
-  return s === "" || /[,\]\s"]/.test(s) ? JSON.stringify(s) : s;
-}
-
-function emitTags(tags: string[]): string {
-  return `[${tags.map(emitTag).join(", ")}]`;
-}
-
-// Parse `[a, b]` (values bare or JSON-quoted) into a string array. A small
-// hand-rolled tokenizer so commas inside quoted values don't split.
-function parseTags(raw: string): string[] {
-  const t = raw.trim();
-  if (!t.startsWith("[") || !t.endsWith("]")) return [];
-  const inner = t.slice(1, -1);
-  const out: string[] = [];
-  let i = 0;
-  while (i < inner.length) {
-    while (i < inner.length && /\s/.test(inner[i])) i++;
-    if (i >= inner.length) break;
-    if (inner[i] === '"') {
-      let j = i + 1;
-      while (j < inner.length) {
-        if (inner[j] === "\\") {
-          j += 2;
-          continue;
-        }
-        if (inner[j] === '"') break;
-        j++;
-      }
-      out.push(JSON.parse(inner.slice(i, j + 1)) as string);
-      i = j + 1;
-      while (i < inner.length && inner[i] !== ",") i++;
-      i++; // skip the comma
-    } else {
-      let j = i;
-      while (j < inner.length && inner[j] !== ",") j++;
-      out.push(inner.slice(i, j).trim());
-      i = j + 1;
-    }
-  }
-  return out;
-}
-
-// --- Comments round-trip (mirrors itemMarkdown.ts) --------------------------
-
-function commentToMarkdown(c: CommentEntry): string {
-  const [first = "", ...rest] = c.body.split("\n");
-  const head = `- ${c.createdAt} ${first}`;
-  if (rest.length === 0) return head;
-  return [head, ...rest.map((l) => `  ${l}`)].join("\n");
-}
-
-function parseComments(section: string): CommentEntry[] {
-  const out: CommentEntry[] = [];
-  let current: { createdAt: string; lines: string[] } | null = null;
-  const flush = () => {
-    if (!current) return;
-    out.push({
-      id: newString(),
-      createdAt: current.createdAt,
-      body: current.lines.join("\n"),
-    });
-    current = null;
-  };
-  for (const line of section.split("\n")) {
-    const m = /^- (\S+)(?: (.*))?$/.exec(line);
-    if (m) {
-      flush();
-      current = { createdAt: m[1], lines: [m[2] ?? ""] };
-    } else if (current) {
-      current.lines.push(line.replace(/^ {1,2}/, ""));
-    }
-  }
-  flush();
-  return out;
-}
 
 // --- Frontmatter `tags:` management ----------------------------------------
 //
