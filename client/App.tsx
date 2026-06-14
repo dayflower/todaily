@@ -25,6 +25,7 @@ import { WikiPage } from "./components/WikiPage";
 import { PaneLayoutProvider } from "./contexts/PaneLayoutContext";
 import type { Filters } from "./domain/selectors";
 import type { Horizon, ItemOps, MainMode, NoteOps, View } from "./domain/types";
+import { localDayKey } from "./domain/util";
 import { useBoardDerivations } from "./hooks/useBoardDerivations";
 import { useKeyboardNavigation } from "./hooks/useKeyboardNavigation";
 import { useLazyRouteData } from "./hooks/useLazyRouteData";
@@ -910,6 +911,15 @@ export function App() {
                         : "Wiki",
               };
 
+  // The working-day date, shown at the right of the macOS titlebar as a compact
+  // YYYYMMDD stamp. Derived from the session's start time (the canonical "today",
+  // not the wall clock — SPEC#persistence), so it stays fixed once `Start day`
+  // opens the session. Undefined before a session exists, so the titlebar shows
+  // only the section label until the day is locked in.
+  const workspaceDate = session.startedAt
+    ? localDayKey(new Date(session.startedAt)).replace(/-/g, "")
+    : undefined;
+
   // The context hint bar: on by default, toggled in
   // Settings (persisted). Its keys track the focused, on-screen cursor region —
   // `null` (globals only) when no cursor pane is up: Settings, a full-page route
@@ -968,6 +978,7 @@ export function App() {
           <TitleBar
             label={titleBarHeader.label}
             onBack={titleBarHeader.onBack}
+            workspaceDate={workspaceDate}
             meetingsVisible={meetingsVisible}
             onToggleMeetings={toggleMeetings}
           />

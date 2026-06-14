@@ -1,4 +1,4 @@
-import { ArrowLeft, PanelRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, PanelRight } from "lucide-react";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
@@ -8,11 +8,17 @@ interface Props {
    */
   label: string;
   /**
-   * When set, the titlebar renders a "← Back │ <label>" header (the sub-page's
-   * own header is dropped on mac); when absent it shows just the label, as the
-   * board / notes modes do.
+   * Back navigation for a sub-page (its own in-pane header is dropped on mac).
+   * Drives the browser-style back chevron: live when set, disabled when absent
+   * (board / notes modes), so the chevron is always shown and never reflows.
    */
   onBack?: () => void;
+  /**
+   * The working-day date as a compact YYYYMMDD stamp, fixed when `Start day`
+   * opens the session (derived from `session.startedAt` — SPEC#persistence).
+   * Undefined before a session exists, so nothing is shown until the day locks in.
+   */
+  workspaceDate?: string;
   /** Whether the right-hand Meeting pane is shown (toggle sits at the right). */
   meetingsVisible: boolean;
   onToggleMeetings: () => void;
@@ -28,6 +34,7 @@ interface Props {
 export function TitleBar({
   label,
   onBack,
+  workspaceDate,
   meetingsVisible,
   onToggleMeetings,
 }: Props) {
@@ -36,16 +43,44 @@ export function TitleBar({
       className="flex h-[38px] shrink-0 items-center gap-3 bg-primary-100 pl-24 pr-2"
       style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
     >
-      {onBack && (
+      {/* Browser-style back/forward chevrons: ‹ › │ <date> │ <label>. Both are
+          always present so the row never shifts. Back is live only on pages with a
+          back target (otherwise disabled); forward has no target in this app, so it
+          is permanently disabled — it reads as a familiar nav affordance. Disabled
+          buttons drop the drag-region opt-out so their dead area stays draggable. */}
+      <div className="flex items-center gap-0.5">
+        <button
+          type="button"
+          onClick={onBack}
+          disabled={!onBack}
+          aria-label="Back"
+          className="grid size-7 place-items-center rounded-lg enabled:cursor-pointer enabled:text-primary-700 enabled:hover:bg-primary-200 disabled:cursor-default disabled:text-primary-300"
+          style={
+            onBack
+              ? ({ WebkitAppRegion: "no-drag" } as React.CSSProperties)
+              : undefined
+          }
+        >
+          <ChevronLeft size={18} />
+        </button>
+        <button
+          type="button"
+          disabled
+          aria-label="Forward"
+          className="grid size-7 cursor-default place-items-center rounded-lg text-primary-300"
+        >
+          <ChevronRight size={18} />
+        </button>
+      </div>
+      <span className="h-4 w-px bg-primary-300" />
+      {/* The working-day stamp, between the Back rule and the section label,
+          styled to match the label so they read as a set. Absent (with its
+          divider) before a session starts — the day isn't locked in yet. */}
+      {workspaceDate && (
         <>
-          <button
-            type="button"
-            onClick={onBack}
-            className="flex cursor-pointer items-center gap-1 text-primary-700 text-sm hover:text-primary-900"
-            style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
-          >
-            <ArrowLeft size={16} /> Back
-          </button>
+          <span className="font-semibold text-primary-700 text-xs uppercase tracking-wide tabular-nums">
+            {workspaceDate}
+          </span>
           <span className="h-4 w-px bg-primary-300" />
         </>
       )}
@@ -53,7 +88,7 @@ export function TitleBar({
         {label}
       </span>
       {/* Show/hide the right-hand Meeting pane — pushed to the far right of the
-          titlebar. Opts out of the drag region so the click registers. */}
+          titlebar (`ml-auto`). Opts out of the drag region so the click registers. */}
       <Tooltip
         label={meetingsVisible ? "Hide Meeting pane" : "Show Meeting pane"}
       >
