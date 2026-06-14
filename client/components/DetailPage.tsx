@@ -5,6 +5,7 @@ import {
   ChevronRight,
   RotateCcw,
   Star,
+  Trash2,
   X,
 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
@@ -260,8 +261,11 @@ export function DetailPage({
           </nav>
         )}
 
-        <div className="flex items-start gap-3">
-          <div className="pt-1.5">
+        {/* Title row: star + title (left, single-line truncated) with the
+            trash action right-aligned. Created/Updated drops to its own muted
+            line below so the title can use the full width. */}
+        <div>
+          <div className="flex items-center gap-3">
             {readOnly ? (
               <Star
                 size={16}
@@ -274,38 +278,57 @@ export function DetailPage({
                 onToggle={() => onToggleStar(item.id)}
               />
             )}
+            {editingTitle && !readOnly ? (
+              <input
+                // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
+                autoFocus
+                spellCheck={false}
+                value={titleDraft}
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={commitTitle}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                    commitTitle();
+                  if (e.key === "Escape") setEditingTitle(false);
+                }}
+                className="flex-1 rounded border border-primary-300 px-1 text-2xl font-semibold text-slate-800 focus:outline-none"
+              />
+            ) : (
+              <h1
+                onClick={readOnly ? undefined : startEditTitle}
+                title={readOnly ? item.title : "Click to rename"}
+                className={[
+                  "flex-1 truncate rounded border border-transparent px-1 text-2xl font-semibold text-slate-800",
+                  readOnly ? "" : "cursor-text hover:border-slate-200",
+                ].join(" ")}
+              >
+                {item.title}
+              </h1>
+            )}
+            {/* No copy button (the board is the source of truth) — just delete,
+                which removes the item and returns to the board. Hidden when the
+                item is read-only (archived items use Restore instead). */}
+            {!readOnly && (
+              <Tooltip label="Delete item">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(`Delete "${item.title}"?`)) {
+                      onDelete(item.id);
+                      onBack();
+                    }
+                  }}
+                  className="shrink-0 cursor-pointer rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
+                >
+                  <Trash2 size={16} />
+                </button>
+              </Tooltip>
+            )}
           </div>
-          {editingTitle && !readOnly ? (
-            <input
-              // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
-              autoFocus
-              spellCheck={false}
-              value={titleDraft}
-              onChange={(e) => setTitleDraft(e.target.value)}
-              onBlur={commitTitle}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing)
-                  commitTitle();
-                if (e.key === "Escape") setEditingTitle(false);
-              }}
-              className="flex-1 rounded border border-primary-300 px-1 text-2xl font-semibold text-slate-800 focus:outline-none"
-            />
-          ) : (
-            <h1
-              onClick={readOnly ? undefined : startEditTitle}
-              title={readOnly ? undefined : "Click to rename"}
-              className={[
-                "flex-1 rounded border border-transparent px-1 text-2xl font-semibold text-slate-800",
-                readOnly ? "" : "cursor-text hover:border-slate-200",
-              ].join(" ")}
-            >
-              {item.title}
-            </h1>
-          )}
-          <span className="shrink-0 pt-2 text-xs text-slate-400">
+          <div className="mt-1 text-right text-xs text-slate-400">
             Created {formatDate(item.createdAt)} · Updated{" "}
             {formatDate(item.updatedAt)}
-          </span>
+          </div>
         </div>
 
         {/* tags */}

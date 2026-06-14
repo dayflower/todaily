@@ -2,7 +2,7 @@ import { ArrowLeft, Trash2, X } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
 import type { WikiPage as WikiPageModel } from "../domain/types";
 import { isMac } from "../lib/platform";
-import { formatTime } from "../lib/visuals";
+import { formatDate, formatTime } from "../lib/visuals";
 import { CommentLine } from "./CommentLine";
 import { CommentsPane } from "./CommentsPane";
 import { Composer } from "./Composer";
@@ -165,7 +165,7 @@ export function WikiPage({
       {/* Fixed title + tags — stay put with the header while the body scrolls.
           The title is click-to-edit (rename); a trash button deletes an
           existing page (mirrors the item DetailPage). */}
-      <div className="flex shrink-0 items-baseline gap-3 px-6 pt-6 pb-1">
+      <div className="flex shrink-0 items-center gap-3 px-6 pt-6 pb-1">
         {editingName ? (
           <input
             // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
@@ -184,7 +184,7 @@ export function WikiPage({
           <h1
             onClick={startEditName}
             title="Click to rename"
-            className="flex-1 cursor-text rounded border border-transparent px-1 text-2xl font-semibold text-slate-800 hover:border-slate-200"
+            className="flex-1 truncate cursor-text rounded border border-transparent px-1 text-2xl font-semibold text-slate-800 hover:border-slate-200"
           >
             {name}
           </h1>
@@ -210,6 +210,16 @@ export function WikiPage({
           </Tooltip>
         )}
       </div>
+      {/* Created/Updated on its own muted line (mirrors the item / meeting
+          pages). A wiki page has no frontmatter timestamps — these come from the
+          file's stat (birthtime / mtime), so they only show for a saved page. */}
+      {page && (page.createdAt || page.updatedAt) && (
+        <div className="shrink-0 px-6 pb-1 text-right text-xs text-slate-400">
+          {page.createdAt && <>Created {formatDate(page.createdAt)}</>}
+          {page.createdAt && page.updatedAt && " · "}
+          {page.updatedAt && <>Updated {formatDate(page.updatedAt)}</>}
+        </div>
+      )}
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-2">
         {(page?.tags ?? []).map((t) => (
           <span

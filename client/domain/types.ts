@@ -75,6 +75,12 @@ export interface WikiPage {
   body: string; // the file's Markdown content (Lexical-edited)
   tags: string[]; // free-form labels, same shape as an item/meeting's `tags` (§3.6)
   comments: CommentEntry[]; // threaded comments, same shape as item/meeting comments
+  // Filesystem-derived timestamps from the page's `wiki/<slug>.md` file, attached
+  // by the store on read (birthtime / mtime). A wiki page has no Todaily
+  // frontmatter, so the file's stat is the source of truth — there is nothing to
+  // serialize. Absent for a not-yet-saved page; ignored on write.
+  createdAt?: string; // ISO
+  updatedAt?: string; // ISO
 }
 
 // A new item before the store assigns the server-owned fields. The store mints

@@ -9,7 +9,7 @@
 // §3.4), the end-of-day file-tree pipeline, and the archived-item read/restore
 // path (PLAN-FILE-STORAGE).
 
-import { access } from "node:fs/promises";
+import { access, stat } from "node:fs/promises";
 import {
   curatedSystemEntries,
   meetingDoneEntry,
@@ -809,9 +809,36 @@ export class TodoService implements TodoStore {
   // renderer holds the authoritative `WikiPage` and sends the next one — there is
   // no in-memory page state here to read-modify-write), created on first save.
 
+  // Attach a wiki page's filesystem-derived timestamps. A wiki file carries no
+  // Todaily frontmatter, so its timestamps come from the file's stat: mtime is
+  // the last edit, birthtime the creation. birthtime is unreliable on some
+  // filesystems (reported as 0 / epoch, or after mtime), so fall back to mtime
+  // and never report a creation later than the last edit. Returns the page
+  // unchanged if the stat fails (e.g. the file was removed mid-flight).
+  private async withWikiTimestamps(
+    name: string,
+    page: WikiPage,
+  ): Promise<WikiPage> {
+    if (!this.vault) return page;
+    try {
+      const s = await stat(this.vault.wikiPath(name));
+      const updatedAt = s.mtime.toISOString();
+      const birth = s.birthtime.getTime();
+      const createdAt =
+        birth > 0 && birth <= s.mtime.getTime()
+          ? s.birthtime.toISOString()
+          : updatedAt;
+      return { ...page, createdAt, updatedAt };
+    } catch {
+      return page;
+    }
+  }
+
   async getWiki(name: string): Promise<WikiPage | null> {
     if (!this.vault) return null;
-    return readWikiByName(this.vault, name);
+    const page = await readWikiByName(this.vault, name);
+    if (!page) return null;
+    return this.withWikiTimestamps(name, page);
   }
 
   async saveWiki(page: WikiPage): Promise<WikiPage> {
@@ -832,7 +859,9 @@ export class TodoService implements TodoStore {
       this.logs.push(wikiCreatedEntry(page.name, at));
       this.persist();
     }
-    return clone(page);
+    // Echo the saved page back with fresh stat timestamps so the renderer's
+    // "Updated" reflects this write without a reopen (the write just bumped mtime).
+    return this.withWikiTimestamps(page.name, clone(page));
   }
 
   // List every wiki page (the Wiki index, SPEC §6.7): a cheap recursive scan of

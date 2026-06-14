@@ -2,7 +2,7 @@ import { ArrowLeft, X } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
 import type { MeetingItem } from "../domain/types";
 import { isMac } from "../lib/platform";
-import { formatTime } from "../lib/visuals";
+import { formatDate, formatTime } from "../lib/visuals";
 import { CommentLine } from "./CommentLine";
 import { CommentsPane } from "./CommentsPane";
 import { Composer } from "./Composer";
@@ -159,12 +159,21 @@ export function MeetingPage({
         onToggleMeetings={onToggleMeetings}
       />
 
-      {/* Fixed title + tags — stay put with the header while the notes scroll. */}
-      <div className="flex shrink-0 items-baseline gap-3 px-6 pt-6 pb-1">
-        <h1 className="flex-1 text-2xl font-semibold text-slate-800">
+      {/* Fixed title + meta + tags — stay put with the header while the notes
+          scroll. Title (left, single-line truncated) with the copy action
+          right-aligned, then Created/Updated on its own muted line. */}
+      <div className="flex shrink-0 items-center gap-3 px-6 pt-6 pb-1">
+        <h1
+          title={meeting.title}
+          className="flex-1 truncate text-2xl font-semibold text-slate-800"
+        >
           {meeting.title}
         </h1>
         <CopyButton getMarkdown={() => meeting.notes} />
+      </div>
+      <div className="shrink-0 px-6 pb-1 text-right text-xs text-slate-400">
+        Created {formatDate(meeting.createdAt)} · Updated{" "}
+        {formatDate(meeting.updatedAt)}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-2">
         {/* `?? []` guards a meeting persisted before `tags` existed; the store
