@@ -1,31 +1,16 @@
-import {
-  Captions,
-  CaptionsOff,
-  Check,
-  ChevronDown,
-  Copy,
-  MessageCircleReply,
-  Pencil,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Captions, CaptionsOff, ChevronDown } from "lucide-react";
 import {
   forwardRef,
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useEffect,
   useRef,
-  useState,
 } from "react";
-import type { ActivityLogEntry, CommentEntry, LogEntry } from "../domain/types";
-import { useCopyFeedback } from "../hooks/useCopyFeedback";
-import { useEditMode } from "../hooks/useEditMode";
-import { useSaveEditor } from "../hooks/useSaveEditor";
+import type { ActivityLogEntry, LogEntry } from "../domain/types";
 import { formatTime } from "../lib/visuals";
 import { Composer, type ComposerHandle } from "./Composer";
-import { MarkdownEditor } from "./MarkdownEditor";
-import { ReplyComposer } from "./ReplyComposer";
 import { ResizeHandle } from "./ResizeHandle";
+import { ThreadLine } from "./ThreadLine";
 import { TimeGutter } from "./TimeGutter";
 import { Tooltip } from "./Tooltip";
 
@@ -476,12 +461,12 @@ interface LogBubbleProps {
   onForceEditDone?: () => void;
 }
 
-// A user note rendered as a dense, Slack-style line: a fixed time gutter, the
-// note text (read-only Markdown, no box), and hover-revealed copy/edit/delete/
-// reply actions. Editing swaps the line for an inline bordered editor seeded with
-// the body (the remount-to-clear pattern, SPEC §5.5). One-level thread replies
-// (SPEC §3.7) hang indented below the note, with a pinned reply editor when the
-// thread is open.
+// A user note in the Timeline pane — a thin wrapper over the shared <ThreadLine>
+// (the dense Slack-style line + one-level reply thread, SPEC §3.7), keyed on
+// `data-log-cursor-id` so App's timeline keyboard region drives it. The host's
+// id-first callbacks are bound to this entry's id here, so ThreadLine stays
+// id-agnostic. Its sibling CommentLine wraps the same ThreadLine for Comments
+// panes.
 function LogBubble({
   entry,
   showTime,
@@ -494,334 +479,20 @@ function LogBubble({
   editingId,
   onForceEditDone,
 }: LogBubbleProps) {
-  const isCursor = entry.id === cursorId;
-  const forceEditing = editingId === entry.id;
-  const [replying, setReplying] = useState(false);
-  const { copied, copy } = useCopyFeedback();
-  // Latest edited Markdown (kept in a ref so Save reads it without a stale
-  // closure). Seeded from the entry body each time editing starts.
-  const draftRef = useRef(entry.body);
-  // Enter edit mode when `forceEditing` flips false→true on a mounted bubble —
-  // the `e` keyboard rename path (seeds the draft from the latest body).
-  const { editing, setEditing } = useEditMode(forceEditing, () => {
-    draftRef.current = entry.body;
-  });
-
-  const replies = entry.replies ?? [];
-
-  const startEdit = () => {
-    draftRef.current = entry.body;
-    setEditing(true);
-  };
-  // Clearing edit mode also tells the parent to drop its keyboard-edit target,
-  // so a later `e` on the same entry re-triggers (mirrors ItemRow's finishEdit).
-  const finishEdit = () => {
-    setEditing(false);
-    onForceEditDone?.();
-  };
-
-  // Empty edit deletes the note (Slack-style); otherwise persist the change.
-  const { save } = useSaveEditor({
-    original: entry.body,
-    onSave: (body) => onEdit(entry.id, body),
-    onDelete: () => onRemove(entry.id),
-    onFinish: finishEdit,
-  });
-
-  // The note row — the editor when editing, else the read-only line with its
-  // hover actions. Wrapped (with the thread below) in one `<li>` per entry.
-  const noteRow = editing ? (
-    <div className="flex items-start gap-2 px-2 py-1">
-      <TimeGutter at={entry.createdAt} show={showTime} className="pt-1.5" />
-      <div className="min-w-0 flex-1 space-y-1.5">
-        <MarkdownEditor
-          key={`edit-${entry.id}`}
-          value={entry.body}
-          onChange={(md) => {
-            draftRef.current = md;
-          }}
-          onChangeDebounceMs={0}
-          // Keyboard rename (`e`) opens this editor without a pointer, so land
-          // the cursor inside it ready to type.
-          autoFocus
-          placeholder="Edit note…"
-          minHeight="2rem"
-          textClassName="text-base text-slate-700"
-        />
-        <div className="flex gap-1.5 text-xs">
-          <button
-            type="button"
-            onClick={() => save(draftRef.current)}
-            className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-white hover:bg-primary-700"
-          >
-            <Check size={13} /> Save
-          </button>
-          <button
-            type="button"
-            onClick={finishEdit}
-            className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-slate-500 hover:bg-slate-200"
-          >
-            <X size={13} /> Cancel
-          </button>
-        </div>
-      </div>
-    </div>
-  ) : (
-    <div
-      className={`group flex items-baseline gap-2 rounded px-2 py-0.5 ${
-        isCursor
-          ? "bg-primary-50/40 ring-1 ring-primary-300"
-          : "hover:bg-slate-100"
-      }`}
-    >
-      <TimeGutter at={entry.createdAt} show={showTime} />
-      <div className="min-w-0 flex-1">
-        <MarkdownEditor
-          key={`view-${entry.id}-${entry.editedAt ?? ""}`}
-          value={entry.body}
-          editable={false}
-          bordered={false}
-          minHeight="0"
-          textClassName="text-base text-slate-700"
-        />
-      </div>
-      {entry.editedAt && (
-        <span className="shrink-0 text-xs text-slate-300 italic">edited</span>
-      )}
-      <span
-        className={`mt-1 shrink-0 flex gap-0.5 self-start transition-opacity ${
-          isCursor ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-        }`}
-      >
-        <Tooltip label="Reply to note">
-          <button
-            type="button"
-            onClick={() => setReplying(true)}
-            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-          >
-            <MessageCircleReply size={12} />
-          </button>
-        </Tooltip>
-        <Tooltip label="Copy note">
-          <button
-            type="button"
-            onClick={() => copy(entry.body)}
-            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-          >
-            {copied ? <Check size={12} /> : <Copy size={12} />}
-          </button>
-        </Tooltip>
-        <Tooltip label="Edit note">
-          <button
-            type="button"
-            onClick={startEdit}
-            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-          >
-            <Pencil size={12} />
-          </button>
-        </Tooltip>
-        <Tooltip label="Delete note">
-          <button
-            type="button"
-            onClick={() => onRemove(entry.id)}
-            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-600"
-          >
-            <Trash2 size={12} />
-          </button>
-        </Tooltip>
-      </span>
-    </div>
-  );
-
   return (
-    <li data-log-cursor-id={entry.id}>
-      {noteRow}
-      {(replies.length > 0 || replying) && (
-        // The thread: replies indented under the note (past the time gutter)
-        // with a thin rail, plus the reply editor when open.
-        <div className="ml-12 border-l-2 border-slate-200 pl-1.5">
-          {replies.length > 0 && (
-            <ul className="space-y-0.5">
-              {replies.map((reply, i) => (
-                <ReplyLine
-                  key={reply.id}
-                  reply={reply}
-                  // Collapse the timestamp when this reply shares its minute with
-                  // the one above it (mirrors the main timeline).
-                  showTime={
-                    i === 0 ||
-                    formatTime(reply.createdAt) !==
-                      formatTime(replies[i - 1].createdAt)
-                  }
-                  onEdit={(body) => onEditReply(entry.id, reply.id, body)}
-                  onRemove={() => onRemoveReply(entry.id, reply.id)}
-                  isCursor={reply.id === cursorId}
-                  forceEditing={editingId === reply.id}
-                  onForceEditDone={onForceEditDone}
-                />
-              ))}
-            </ul>
-          )}
-          {replying && (
-            <ReplyComposer
-              onSend={(body) => onAddReply(entry.id, body)}
-              onExit={() => setReplying(false)}
-            />
-          )}
-        </div>
-      )}
-    </li>
-  );
-}
-
-interface ReplyLineProps {
-  reply: CommentEntry;
-  /** Hide the timestamp when this reply shares its minute with the one above. */
-  showTime: boolean;
-  onEdit: (body: string) => void;
-  onRemove: () => void;
-  // Keyboard cursor: each reply is its own focus stop, so draw the ring here
-  // and enter edit mode when `forceEditing` flips true (the `e` key), mirroring
-  // the note bubble.
-  isCursor?: boolean;
-  forceEditing?: boolean;
-  onForceEditDone?: () => void;
-}
-
-// One thread reply under a note: the same dense, borderless Slack line as a note
-// (smaller text), with hover-revealed copy/edit/delete. Editing swaps in an inline
-// editor; an empty save deletes the reply (mirrors the note bubble).
-function ReplyLine({
-  reply,
-  showTime,
-  onEdit,
-  onRemove,
-  isCursor,
-  forceEditing,
-  onForceEditDone,
-}: ReplyLineProps) {
-  const { copied, copy } = useCopyFeedback();
-  const draftRef = useRef(reply.body);
-  // Enter edit mode when `forceEditing` flips false→true on a mounted reply —
-  // the `e` keyboard edit path (seeds the draft from the latest body).
-  const { editing, setEditing } = useEditMode(forceEditing, () => {
-    draftRef.current = reply.body;
-  });
-
-  const startEdit = () => {
-    draftRef.current = reply.body;
-    setEditing(true);
-  };
-  // Clearing edit mode drops the parent's keyboard-edit target so a later `e`
-  // on the same reply re-triggers (mirrors LogBubble's finishEdit).
-  const finishEdit = () => {
-    setEditing(false);
-    onForceEditDone?.();
-  };
-
-  const { save } = useSaveEditor({
-    original: reply.body,
-    onSave: onEdit,
-    onDelete: onRemove,
-    onFinish: finishEdit,
-  });
-
-  if (editing) {
-    return (
-      <li
-        data-log-cursor-id={reply.id}
-        className="flex items-start gap-2 px-2 py-1"
-      >
-        <TimeGutter at={reply.createdAt} show={showTime} className="pt-1.5" />
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <MarkdownEditor
-            key={`reply-edit-${reply.id}`}
-            value={reply.body}
-            onChange={(md) => {
-              draftRef.current = md;
-            }}
-            onChangeDebounceMs={0}
-            // Keyboard edit (`e`) opens this editor without a pointer, so land
-            // the cursor inside it ready to type (mirrors the note bubble).
-            autoFocus
-            placeholder="Edit reply…"
-            minHeight="2rem"
-            textClassName="text-base text-slate-700"
-          />
-          <div className="flex gap-1.5 text-xs">
-            <button
-              type="button"
-              onClick={() => save(draftRef.current)}
-              className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-white hover:bg-primary-700"
-            >
-              <Check size={13} /> Save
-            </button>
-            <button
-              type="button"
-              onClick={finishEdit}
-              className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-slate-500 hover:bg-slate-200"
-            >
-              <X size={13} /> Cancel
-            </button>
-          </div>
-        </div>
-      </li>
-    );
-  }
-
-  return (
-    <li
-      data-log-cursor-id={reply.id}
-      className={`group/reply flex items-baseline gap-2 rounded px-2 py-0.5 ${
-        isCursor
-          ? "bg-primary-50/40 ring-1 ring-primary-300"
-          : "hover:bg-slate-100"
-      }`}
-    >
-      <TimeGutter at={reply.createdAt} show={showTime} />
-      <div className="min-w-0 flex-1">
-        <MarkdownEditor
-          key={`reply-view-${reply.id}`}
-          value={reply.body}
-          editable={false}
-          bordered={false}
-          minHeight="0"
-          textClassName="text-base text-slate-700"
-        />
-      </div>
-      <span
-        className={`mt-1 shrink-0 flex gap-0.5 self-start transition-opacity ${
-          isCursor ? "opacity-100" : "opacity-0 group-hover/reply:opacity-100"
-        }`}
-      >
-        <Tooltip label="Copy reply">
-          <button
-            type="button"
-            onClick={() => copy(reply.body)}
-            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-          >
-            {copied ? <Check size={12} /> : <Copy size={12} />}
-          </button>
-        </Tooltip>
-        <Tooltip label="Edit reply">
-          <button
-            type="button"
-            onClick={startEdit}
-            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-          >
-            <Pencil size={12} />
-          </button>
-        </Tooltip>
-        <Tooltip label="Delete reply">
-          <button
-            type="button"
-            onClick={onRemove}
-            className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-600"
-          >
-            <Trash2 size={12} />
-          </button>
-        </Tooltip>
-      </span>
-    </li>
+    <ThreadLine
+      entry={entry}
+      showTime={showTime}
+      noun="note"
+      cursorAttr="data-log-cursor-id"
+      cursorId={cursorId}
+      editingId={editingId}
+      onEditingDone={onForceEditDone}
+      onEdit={(body) => onEdit(entry.id, body)}
+      onRemove={() => onRemove(entry.id)}
+      onAddReply={(body) => onAddReply(entry.id, body)}
+      onEditReply={(replyId, body) => onEditReply(entry.id, replyId, body)}
+      onRemoveReply={(replyId) => onRemoveReply(entry.id, replyId)}
+    />
   );
 }
