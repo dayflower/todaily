@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  cycleOrder,
   decideItemKeyAction,
   type KeyInput,
   type KeySnapshot,
+  pickCyclePane,
+  type Region,
   regionVisible,
   type VisibilityFlags,
 } from "./keyboardDispatch";
@@ -602,5 +605,48 @@ describe("regionVisible — comments / main / meeting", () => {
         "meeting",
       ),
     ).toBe(false);
+  });
+});
+
+describe("cycleOrder", () => {
+  it("uses the board/timeline order off an overlay route", () => {
+    expect(cycleOrder(false)).toEqual([
+      "board",
+      "timeline",
+      "composer",
+      "meeting",
+    ]);
+  });
+  it("uses the main/comments order on an overlay route", () => {
+    expect(cycleOrder(true)).toEqual([
+      "main",
+      "comments",
+      "composer",
+      "meeting",
+    ]);
+  });
+});
+
+describe("pickCyclePane", () => {
+  const visible: Region[] = ["board", "timeline", "composer", "meeting"];
+
+  it("advances forward and wraps at the end", () => {
+    expect(pickCyclePane(visible, "board", 1)).toBe("timeline");
+    expect(pickCyclePane(visible, "meeting", 1)).toBe("board");
+  });
+  it("steps backward and wraps at the start", () => {
+    expect(pickCyclePane(visible, "timeline", -1)).toBe("board");
+    expect(pickCyclePane(visible, "board", -1)).toBe("meeting");
+  });
+  it("returns null when fewer than two panes are visible", () => {
+    expect(pickCyclePane([], "board", 1)).toBeNull();
+    expect(pickCyclePane(["board"], "board", 1)).toBeNull();
+  });
+  it("enters from the edge when current isn't in the visible set", () => {
+    // "comments" is absent here (e.g. a route mismatch / just-blurred state). Tab
+    // uses base = last (3) → wraps to the first pane; Shift+Tab uses base = 0 →
+    // steps to the last pane. So a fresh Tab/Shift+Tab still lands on a real pane.
+    expect(pickCyclePane(visible, "comments", 1)).toBe("board");
+    expect(pickCyclePane(visible, "comments", -1)).toBe("meeting");
   });
 });

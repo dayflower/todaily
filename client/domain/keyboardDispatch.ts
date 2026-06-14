@@ -522,3 +522,28 @@ export function regionVisible(flags: VisibilityFlags, r: Region): boolean {
       return flags.meetingsVisible && !flags.settingsOpen;
   }
 }
+
+// The four logical panes Tab / Shift+Tab cycle, in fixed order. Main is `board`
+// on the Todo route, `main` on an overlay route; Sub is `timeline` vs `comments`
+// the same way. The hook filters this by `regionVisible` before cycling.
+export function cycleOrder(overlayRoute: boolean): Region[] {
+  return overlayRoute
+    ? ["main", "comments", "composer", "meeting"]
+    : ["board", "timeline", "composer", "meeting"];
+}
+
+// Pick the next pane in the Tab cycle (with wrap). `visible` is the on-screen
+// subset of `cycleOrder` in order; `dir` +1 = Tab, -1 = Shift+Tab. Returns null
+// when there are <2 panes to cycle (the hook stands down and lets Tab through).
+// When `current` isn't in the visible set, a Tab lands on the last pane and a
+// Shift+Tab on the first (matching a fresh entry from a blurred state).
+export function pickCyclePane(
+  visible: Region[],
+  current: Region,
+  dir: 1 | -1,
+): Region | null {
+  if (visible.length < 2) return null;
+  const idx = visible.indexOf(current);
+  const base = idx < 0 ? (dir === 1 ? visible.length - 1 : 0) : idx;
+  return visible[(base + dir + visible.length) % visible.length];
+}

@@ -8,8 +8,10 @@ import {
   useState,
 } from "react";
 import {
+  cycleOrder,
   decideItemKeyAction,
   type KeySnapshot,
+  pickCyclePane,
   type Region,
   regionVisible as regionVisiblePure,
   type VisibilityFlags,
@@ -502,17 +504,11 @@ export function useKeyboardNavigation(
           // Stepped off the first / last control — fall through to the pane cycle.
         }
       }
-      // Tab cycles the four logical panes (Main / Sub / Composer / Meeting); Main
-      // is `board` on the Todo route, `main` on an overlay route; Sub is
-      // `timeline` vs `comments` the same way.
-      const order: Region[] = overlayRouteRef.current
-        ? ["main", "comments", "composer", "meeting"]
-        : ["board", "timeline", "composer", "meeting"];
-      const visible = order.filter(regionVisible);
-      if (visible.length < 2) return false;
-      const idx = visible.indexOf(regionRef.current);
-      const base = idx < 0 ? (dir === 1 ? visible.length - 1 : 0) : idx;
-      const next = visible[(base + dir + visible.length) % visible.length];
+      // Tab cycles the four logical panes (Main / Sub / Composer / Meeting); the
+      // pure core picks the next visible one (with wrap), standing down when <2.
+      const visible = cycleOrder(overlayRouteRef.current).filter(regionVisible);
+      const next = pickCyclePane(visible, regionRef.current, dir);
+      if (!next) return false;
       // Release the editor so subsequent single-key commands reach the cursor.
       const active = document.activeElement as HTMLElement | null;
       if (
