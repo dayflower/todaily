@@ -142,10 +142,8 @@ export function MeetingPage({
         Created {formatDate(meeting.createdAt)} · Updated{" "}
         {formatDate(meeting.updatedAt)}
       </div>
-      {/* `?? []` guards a meeting persisted before `tags` existed; the store
-          backfills it on next load, but this keeps the session from crashing. */}
       <TagInput
-        tags={meeting.tags ?? []}
+        tags={meeting.tags}
         onAdd={(t) => onAddTag(meeting.id, t)}
         onRemove={(t) => onRemoveTag(meeting.id, t)}
         className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-2"

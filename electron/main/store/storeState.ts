@@ -62,7 +62,10 @@ export function makeStoreState(blob: PersistedBlob): StoreState {
   return {
     items: blob.items,
     logs: blob.logs,
-    meetings: blob.meetings,
+    // Backfill `tags` for meetings persisted before it existed (no migration),
+    // mirroring the `sessionStartedAt` defense below — keeps in-memory state's
+    // `tags` always a real array so the renderer needs no `?? []`.
+    meetings: blob.meetings.map((m) => ({ ...m, tags: m.tags ?? [] })),
     notes: blob.notes,
     // Defend a blob written before `sessionStartedAt` existed (no migration).
     sessionStartedAt: blob.sessionStartedAt ?? null,

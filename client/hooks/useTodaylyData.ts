@@ -74,6 +74,25 @@ function makeMutatorFactories<T extends { id: string }>(
   return { fieldMutator, entityMutator };
 }
 
+// Tag add/remove are identical across entities with a `tags: string[]` field;
+// build both from one entity's `entityMutator` (above) so item & meeting share
+// one true implementation. After `storeState` backfills `tags`, no `?? []` is
+// needed. `addTag` no-ops on a duplicate; `removeTag` drops the tag.
+function makeTagMutators<T extends { id: string; tags: string[] }>(
+  entityMutator: <A extends unknown[]>(
+    build: (e: T, ...args: A) => Partial<T> | null,
+  ) => (id: string, ...args: A) => void,
+) {
+  const addTag = entityMutator((e: T, tag: string) =>
+    e.tags.includes(tag) ? null : ({ tags: [...e.tags, tag] } as Partial<T>),
+  );
+  const removeTag = entityMutator(
+    (e: T, tag: string) =>
+      ({ tags: e.tags.filter((t) => t !== tag) }) as Partial<T>,
+  );
+  return { addTag, removeTag };
+}
+
 interface Params {
   notify: (text: string, tone?: "info" | "error") => void;
   /** Current board view — `onAddTodo` lands capture-mode items on the right horizon. */
@@ -375,19 +394,8 @@ export function useTodaylyData({
 
   const changeSize = useMemo(() => fieldMutator("size"), [fieldMutator]);
 
-  const addTag = useMemo(
-    () =>
-      itemMutator((it, tag: string) =>
-        it.tags.includes(tag) ? null : { tags: [...it.tags, tag] },
-      ),
-    [itemMutator],
-  );
-
-  const removeTag = useMemo(
-    () =>
-      itemMutator((it, tag: string) => ({
-        tags: it.tags.filter((t) => t !== tag),
-      })),
+  const { addTag, removeTag } = useMemo(
+    () => makeTagMutators(itemMutator),
     [itemMutator],
   );
 
@@ -869,20 +877,8 @@ export function useTodaylyData({
     [meetingField],
   );
 
-  const addMeetingTag = useMemo(
-    () =>
-      meetingMutator((m, tag: string) => {
-        const tags = m.tags ?? [];
-        return tags.includes(tag) ? null : { tags: [...tags, tag] };
-      }),
-    [meetingMutator],
-  );
-
-  const removeMeetingTag = useMemo(
-    () =>
-      meetingMutator((m, tag: string) => ({
-        tags: (m.tags ?? []).filter((t) => t !== tag),
-      })),
+  const { addTag: addMeetingTag, removeTag: removeMeetingTag } = useMemo(
+    () => makeTagMutators(meetingMutator),
     [meetingMutator],
   );
 
