@@ -1,4 +1,4 @@
-import { ArrowLeft, Trash2, X } from "lucide-react";
+import { ArrowLeft, Trash2 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
 import type { WikiPage as WikiPageModel } from "../domain/types";
 import { isMac } from "../lib/platform";
@@ -10,6 +10,7 @@ import { CopyButton } from "./CopyButton";
 import { CopyTextButton } from "./CopyTextButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
+import { TagInput } from "./TagInput";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
@@ -131,7 +132,6 @@ export function WikiPage({
   meetingsVisible,
   onToggleMeetings,
 }: Props) {
-  const [tagDraft, setTagDraft] = useState("");
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(name);
 
@@ -145,13 +145,6 @@ export function WikiPage({
     const next = nameDraft.trim();
     if (next && next !== name) onRename(next);
     setEditingName(false);
-  };
-
-  const commitTag = () => {
-    // Strip leading "#" so "#foo"/"##foo" are stored as "foo".
-    const t = tagDraft.trim().replace(/^#+/, "").trim();
-    if (t) onAddTag(t);
-    setTagDraft("");
   };
 
   return (
@@ -220,36 +213,12 @@ export function WikiPage({
           {page.updatedAt && <>Updated {formatDate(page.updatedAt)}</>}
         </div>
       )}
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-2">
-        {(page?.tags ?? []).map((t) => (
-          <span
-            key={t}
-            className="flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600"
-          >
-            #{t}
-            <Tooltip label={`Remove tag ${t}`}>
-              <button
-                type="button"
-                onClick={() => onRemoveTag(t)}
-                className="cursor-pointer text-slate-400 hover:text-slate-600"
-              >
-                <X size={12} />
-              </button>
-            </Tooltip>
-          </span>
-        ))}
-        <input
-          spellCheck={false}
-          value={tagDraft}
-          onChange={(e) => setTagDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) commitTag();
-          }}
-          onBlur={commitTag}
-          placeholder="Add tag…"
-          className="w-24 rounded border border-slate-200 px-2 py-0.5 text-xs focus:border-primary-300 focus:outline-none"
-        />
-      </div>
+      <TagInput
+        tags={page?.tags ?? []}
+        onAdd={onAddTag}
+        onRemove={onRemoveTag}
+        className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-2"
+      />
 
       {/* Body: the only scrolling pane, between the fixed title above and the
           fixed Comments pane below. */}

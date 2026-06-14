@@ -1,5 +1,5 @@
-import { ArrowLeft, X } from "lucide-react";
-import { type PointerEvent as ReactPointerEvent, useState } from "react";
+import { ArrowLeft } from "lucide-react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import type { MeetingItem } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
@@ -9,7 +9,7 @@ import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
-import { Tooltip } from "./Tooltip";
+import { TagInput } from "./TagInput";
 
 interface Props {
   /** The meeting being viewed, or null while loading / once it no longer exists
@@ -124,8 +124,6 @@ export function MeetingPage({
   meetingsVisible,
   onToggleMeetings,
 }: Props) {
-  const [tagDraft, setTagDraft] = useState("");
-
   if (!meeting) {
     return (
       <div className="flex h-full min-h-0 flex-col">
@@ -143,13 +141,6 @@ export function MeetingPage({
       </div>
     );
   }
-
-  const commitTag = () => {
-    // Strip leading "#" so "#foo"/"##foo" are stored as "foo".
-    const t = tagDraft.trim().replace(/^#+/, "").trim();
-    if (t) onAddTag(meeting.id, t);
-    setTagDraft("");
-  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -175,38 +166,14 @@ export function MeetingPage({
         Created {formatDate(meeting.createdAt)} · Updated{" "}
         {formatDate(meeting.updatedAt)}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-2">
-        {/* `?? []` guards a meeting persisted before `tags` existed; the store
-            backfills it on next load, but this keeps the session from crashing. */}
-        {(meeting.tags ?? []).map((t) => (
-          <span
-            key={t}
-            className="flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-600"
-          >
-            #{t}
-            <Tooltip label={`Remove tag ${t}`}>
-              <button
-                type="button"
-                onClick={() => onRemoveTag(meeting.id, t)}
-                className="cursor-pointer text-slate-400 hover:text-slate-600"
-              >
-                <X size={12} />
-              </button>
-            </Tooltip>
-          </span>
-        ))}
-        <input
-          spellCheck={false}
-          value={tagDraft}
-          onChange={(e) => setTagDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) commitTag();
-          }}
-          onBlur={commitTag}
-          placeholder="Add tag…"
-          className="w-24 rounded border border-slate-200 px-2 py-0.5 text-xs focus:border-primary-300 focus:outline-none"
-        />
-      </div>
+      {/* `?? []` guards a meeting persisted before `tags` existed; the store
+          backfills it on next load, but this keeps the session from crashing. */}
+      <TagInput
+        tags={meeting.tags ?? []}
+        onAdd={(t) => onAddTag(meeting.id, t)}
+        onRemove={(t) => onRemoveTag(meeting.id, t)}
+        className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-2"
+      />
 
       {/* Body: the notes editor — the only scrolling pane, between the fixed
           title above and the fixed Comments pane below. */}

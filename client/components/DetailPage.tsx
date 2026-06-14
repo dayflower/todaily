@@ -6,7 +6,6 @@ import {
   RotateCcw,
   Star,
   Trash2,
-  X,
 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
 import {
@@ -36,6 +35,7 @@ import { MeetingsToggle } from "./MeetingsToggle";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
+import { TagInput } from "./TagInput";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
@@ -149,7 +149,6 @@ export function DetailPage({
   meetingsVisible,
   onToggleMeetings,
 }: Props) {
-  const [tagDraft, setTagDraft] = useState("");
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(item.title);
   // Start expanded only when there are subitems; collapse by default otherwise.
@@ -165,13 +164,6 @@ export function DetailPage({
     const t = titleDraft.trim();
     if (t && t !== item.title) onRename(item.id, t);
     setEditingTitle(false);
-  };
-
-  const commitTag = () => {
-    // Strip leading "#" so "#foo"/"##foo" are stored as "foo".
-    const t = tagDraft.trim().replace(/^#+/, "").trim();
-    if (t) onAddTag(item.id, t);
-    setTagDraft("");
   };
 
   return (
@@ -332,44 +324,14 @@ export function DetailPage({
         </div>
 
         {/* tags */}
-        <div className="flex flex-wrap items-center gap-2">
-          {item.tags.length === 0 && readOnly && (
-            <span className="text-sm text-slate-400">No tags</span>
-          )}
-          {item.tags.map((t) => (
-            <span
-              key={t}
-              className="flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 text-sm text-slate-600"
-            >
-              #{t}
-              {!readOnly && (
-                <Tooltip label={`Remove tag ${t}`}>
-                  <button
-                    type="button"
-                    onClick={() => onRemoveTag(item.id, t)}
-                    className="cursor-pointer text-slate-400 hover:text-slate-600"
-                  >
-                    <X size={12} />
-                  </button>
-                </Tooltip>
-              )}
-            </span>
-          ))}
-          {!readOnly && (
-            <input
-              spellCheck={false}
-              value={tagDraft}
-              onChange={(e) => setTagDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing)
-                  commitTag();
-              }}
-              onBlur={commitTag}
-              placeholder="Add tag…"
-              className="w-28 rounded border border-slate-200 px-2 py-0.5 text-sm focus:border-primary-300 focus:outline-none"
-            />
-          )}
-        </div>
+        <TagInput
+          tags={item.tags}
+          onAdd={(t) => onAddTag(item.id, t)}
+          onRemove={(t) => onRemoveTag(item.id, t)}
+          readOnly={readOnly}
+          size="sm"
+          className="flex flex-wrap items-center gap-2"
+        />
 
         {/* controls */}
         <div className="flex flex-wrap items-center gap-3">
