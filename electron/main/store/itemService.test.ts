@@ -96,6 +96,15 @@ describe("ItemService (vault-independent core)", () => {
     expect(res.wiki).toEqual(wiki);
   });
 
+  test("searchTag includes Cold items — cold is an ordinary active horizon", async () => {
+    const { svc } = open();
+    await svc.create(
+      newItem({ title: "Chilled", horizon: "cold", tags: ["x"] }),
+    );
+    const res = svc.searchTag("x", []);
+    expect(res.items.map((i) => i.title)).toEqual(["Chilled"]);
+  });
+
   test("listTags aggregates in-memory + extra tag lists, sorted, counted once", async () => {
     const { svc } = open();
     await svc.create(newItem({ title: "A", tags: ["alpha", "Beta"] }));

@@ -6,6 +6,7 @@ import {
   GalleryHorizontalEnd,
   ListTree,
   Plus,
+  Refrigerator,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Filters, HorizonOccupancy } from "../domain/selectors";
@@ -55,7 +56,12 @@ interface Props {
   onFilters: (f: Filters) => void;
   /** Whether the read-only Archived view is active. */
   archived: boolean;
-  onToggleArchived: () => void;
+  /** Select the Archived view (radio peer of the horizon tabs / Cold). */
+  onSelectArchived: () => void;
+  /** Whether the Cold view is active (an active horizon, reached by its icon). */
+  cold: boolean;
+  /** Select the Cold view (radio peer of the horizon tabs / Archived). */
+  onSelectCold: () => void;
   /** Whether the overlay is collapsed to its handle (board hidden). */
   collapsed: boolean;
   onToggleCollapsed: () => void;
@@ -90,7 +96,9 @@ export function BoardPane({
   filters,
   onFilters,
   archived,
-  onToggleArchived,
+  onSelectArchived,
+  cold,
+  onSelectCold,
   collapsed,
   onToggleCollapsed,
   summary,
@@ -163,9 +171,10 @@ export function BoardPane({
 
         {!collapsed && (
           <>
-            {/* horizon selector — Today / Week / Someday and Archived form one
-                mutually-exclusive selection (the Archived toggle lives in the
-                right cluster). Picking a horizon here leaves Archived. */}
+            {/* horizon selector — Today / Week / Someday, plus Cold and Archived
+                (their icons live in the right cluster), form one
+                mutually-exclusive selection. Picking a horizon here leaves Cold
+                and Archived. */}
             <nav className="flex gap-1 text-sm">
               {HORIZON_ORDER.map((h) => {
                 const occ = horizonStatus[h] ?? "empty";
@@ -244,19 +253,21 @@ export function BoardPane({
 
             <span className="h-5 w-px bg-slate-200" />
 
-            {/* list / kanban toggle — disabled on the all-horizons board, which
-                has no single horizon to lay out as a list or kanban. */}
+            {/* list / kanban toggle — disabled on the all-horizons board (no
+                single horizon to lay out) and on the restore-only Cold / Archived
+                views. */}
             <div
               className={[
                 "relative grid grid-cols-2 rounded-lg bg-slate-100 p-0.5 text-sm",
-                view === "horizon" || archived ? "opacity-50" : "",
+                view === "horizon" || archived || cold ? "opacity-50" : "",
               ].join(" ")}
             >
               {/* The selected segment is a single white pill that slides between
                   the two cells (each an equal grid column) instead of the bg
                   jumping per-button. Hidden when no list/kanban lens is active
-                  (the all-horizons board / Archived), where neither is selected. */}
-              {!archived && view !== "horizon" && (
+                  (the all-horizons board / Cold / Archived), where neither is
+                  selected. */}
+              {!archived && !cold && view !== "horizon" && (
                 <span
                   aria-hidden
                   className="absolute inset-y-0.5 left-0.5 w-[calc(50%-0.125rem)] rounded-md bg-white shadow transition-transform duration-200 ease-out"
@@ -270,14 +281,16 @@ export function BoardPane({
                 <button
                   key={v}
                   type="button"
-                  disabled={view === "horizon" || archived}
+                  disabled={view === "horizon" || archived || cold}
                   onClick={() => onView(v)}
                   className={[
                     "relative z-10 rounded-md px-3 py-1 transition-colors duration-150",
-                    !archived && view === v
+                    !archived && !cold && view === v
                       ? "text-slate-800"
                       : "text-slate-500",
-                    view === "horizon" || archived ? "cursor-not-allowed" : "",
+                    view === "horizon" || archived || cold
+                      ? "cursor-not-allowed"
+                      : "",
                   ].join(" ")}
                 >
                   {VIEW_LABEL[v]}
@@ -308,12 +321,31 @@ export function BoardPane({
             )}
 
             <div className="ml-auto flex items-center gap-2">
-              {/* Archived view — a selection peer of the horizon tabs (not a
-                  filter), placed left of the star. Click again to return. */}
+              {/* Cold and Archived — selection peers of the horizon tabs (one
+                  mutually-exclusive group), reached by their own icons rather
+                  than a tab. Cold is an ordinary active horizon kept off the
+                  tabs (SPEC#layout); Archived is the read-only terminal view.
+                  Both are radio, not toggle: clicking the active one is a no-op;
+                  you leave by picking another selection. */}
+              <Tooltip label="Cold">
+                <button
+                  type="button"
+                  onClick={onSelectCold}
+                  aria-pressed={cold}
+                  className={[
+                    "grid size-8 place-items-center rounded-lg transition-colors duration-150 active:scale-95",
+                    cold
+                      ? "bg-primary-600 text-white"
+                      : "text-slate-400 hover:bg-slate-100",
+                  ].join(" ")}
+                >
+                  <Refrigerator size={16} />
+                </button>
+              </Tooltip>
               <Tooltip label={withKey("Archived", ShortcutId.ArchivedToggle)}>
                 <button
                   type="button"
-                  onClick={onToggleArchived}
+                  onClick={onSelectArchived}
                   aria-pressed={archived}
                   className={[
                     "grid size-8 place-items-center rounded-lg transition-colors duration-150 active:scale-95",
@@ -366,6 +398,7 @@ export function BoardPane({
           it stays pinned to the corner regardless of scroll position. */}
       {!collapsed &&
         !archived &&
+        !cold &&
         view === "list" &&
         onQuickAdd &&
         !quickAdding && (

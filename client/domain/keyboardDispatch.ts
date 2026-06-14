@@ -468,6 +468,9 @@ export interface VisibilityFlags {
   railMode: MainMode | null;
   boardCollapsed: boolean;
   archived: boolean;
+  // The Cold lens — like `archived`, a restore-only full-screen view with no
+  // roving board cursor (SPEC#layout).
+  cold: boolean;
   view: View;
   subPaneCollapsed: boolean;
   meetingsVisible: boolean;
@@ -487,6 +490,7 @@ export function regionVisible(flags: VisibilityFlags, r: Region): boolean {
         flags.railMode === "todo" &&
         !flags.boardCollapsed &&
         !flags.archived &&
+        !flags.cold &&
         (flags.view === "list" || flags.view === "kanban")
       );
     case "main":
@@ -500,7 +504,8 @@ export function regionVisible(flags: VisibilityFlags, r: Region): boolean {
       if (flags.railMode === "notes") return true;
       if (flags.railMode === "todo") {
         const maximized =
-          (flags.view !== "list" || flags.archived) && !flags.boardCollapsed;
+          (flags.view !== "list" || flags.archived || flags.cold) &&
+          !flags.boardCollapsed;
         return !maximized;
       }
       return false;

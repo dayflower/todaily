@@ -21,7 +21,7 @@ import { type CSSProperties, useState } from "react";
 import type { SubStat } from "../domain/selectors";
 import {
   HORIZON_LABEL,
-  HORIZON_ORDER,
+  HORIZON_PICK_ORDER,
   type Horizon,
   type Size,
   type Status,
@@ -367,7 +367,7 @@ export function ItemRow({
             label: "Horizon",
             icon: CalendarRange,
             current: item.horizon,
-            options: HORIZON_ORDER.map((h) => ({
+            options: HORIZON_PICK_ORDER.map((h) => ({
               value: h,
               label: HORIZON_LABEL[h],
             })),

@@ -7,11 +7,16 @@
 export type Status = "inbox" | "ongoing" | "doing" | "waiting" | "done";
 // `archived` is a terminal, mutually-exclusive horizon (an archived item has no
 // active horizon). It is NOT part of HORIZON_ORDER below — the board tabs,
-// kanban columns, and horizon pills only ever offer the three active horizons;
-// archived items live in their own read-only view (see SPEC#status-and-horizon / SPEC#persistence).
-export type Horizon = "today" | "week" | "someday" | "archived";
-// The horizons that appear on the boards (tabs, columns, pickers). `archived`
-// is excluded — archived items live only in the read-only Archived view.
+// kanban columns, and horizon pills only ever offer the three tabbed active
+// horizons; archived items live in their own read-only view (see
+// SPEC#status-and-horizon / SPEC#persistence). `cold` is an ordinary active
+// horizon (archived at end of day, found by tag search, list/kanban — just like
+// today/week/someday), but it is reached via its own icon button beside Archived
+// rather than a tab, so it too is excluded from HORIZON_ORDER (see SPEC#layout).
+export type Horizon = "today" | "week" | "someday" | "cold" | "archived";
+// Any non-terminal horizon (everything except `archived`) — the set an item can
+// be moved between. Includes `cold`. Distinct from HORIZON_ORDER, which is only
+// the *tabbed* subset (cold is selectable but not a tab).
 export type ActiveHorizon = Exclude<Horizon, "archived">;
 export type Size = "XS" | "S" | "M" | "L" | "XL" | "XXL" | null;
 export type View = "list" | "kanban" | "horizon";
@@ -217,9 +222,23 @@ export const STATUS_ORDER: Status[] = [
   "waiting",
   "done",
 ];
-// Active horizons only — drives the board tabs, kanban/horizon columns, and the
-// horizon pickers. `archived` is intentionally excluded (see Horizon above).
+// The *tabbed* horizons — drives the board's Today/Week/Someday tabs, the
+// kanban/horizon columns, and the all-horizons board. `archived` AND `cold` are
+// intentionally excluded: both are reached via their own icon button, not a tab
+// (see Horizon above). For the set a user can *move* an item to, use
+// HORIZON_PICK_ORDER (which adds cold).
 export const HORIZON_ORDER: ActiveHorizon[] = ["today", "week", "someday"];
+
+// The horizons offered by the per-item horizon picker (kebab menu / detail
+// page): every non-terminal horizon, so an item can be sent to (or pulled out
+// of) Cold. `archived` is excluded — archiving happens at end of day, not via
+// the picker. Superset of HORIZON_ORDER by `cold`.
+export const HORIZON_PICK_ORDER: ActiveHorizon[] = [
+  "today",
+  "week",
+  "someday",
+  "cold",
+];
 
 export const STATUS_LABEL: Record<Status, string> = {
   inbox: "Inbox",
@@ -233,5 +252,6 @@ export const HORIZON_LABEL: Record<Horizon, string> = {
   today: "Today",
   week: "Week",
   someday: "Someday",
+  cold: "Cold",
   archived: "Archived",
 };

@@ -52,7 +52,12 @@ export function HorizonView({
     <DragDropGrid<ActiveHorizon>
       items={items}
       columnKeys={HORIZON_ORDER}
-      columnOf={(it) => (it.horizon === "archived" ? null : it.horizon)}
+      // Archived and Cold have no column on the all-horizons board — each is
+      // reached by its own view (SPEC#layout). `columnKeys` already omits them,
+      // so this is belt-and-suspenders but keeps the intent explicit.
+      columnOf={(it) =>
+        it.horizon === "archived" || it.horizon === "cold" ? null : it.horizon
+      }
       labelOf={(h) => HORIZON_LABEL[h]}
       columnClassOf={(h) => HORIZON_STYLE[h].column}
       onMoveItem={onMoveHorizon}

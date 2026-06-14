@@ -68,6 +68,23 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     expect(await service.timeline()).toHaveLength(0);
   });
 
+  test("a done Cold item archives like any other active horizon (SPEC#status-and-horizon)", async () => {
+    const { service } = await openService();
+    const done = await service.create(
+      newItem({ title: "Cold + done", status: "done", horizon: "cold" }),
+    );
+    await service.create(newItem({ title: "Cold + open", horizon: "cold" }));
+
+    const summary = await service.endOfDay();
+    if (!summary) throw new Error("expected a summary with a vault");
+
+    // The done cold item archives (gone from JSON); the open cold item stays.
+    expect(summary.archivedCount).toBe(1);
+    const remaining = await service.list();
+    expect(remaining.map((i) => i.id)).not.toContain(done.id);
+    expect(remaining.map((i) => i.title)).toEqual(["Cold + open"]);
+  });
+
   test("a done child is NOT archived on its own — only top-level items are", async () => {
     const { service } = await openService();
     const parent = await service.create(newItem({ title: "Parent" }));

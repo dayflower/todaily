@@ -74,6 +74,9 @@ export interface UseKeyboardNavigationArgs {
   railMode: MainMode | null;
   view: View;
   archived: boolean;
+  // The Cold lens — a restore-only full-screen view (like `archived`), so the
+  // board region carries no roving cursor while it's up.
+  cold: boolean;
   boardCollapsed: boolean;
   subPaneCollapsed: boolean;
   meetingsVisible: boolean;
@@ -168,6 +171,7 @@ export function useKeyboardNavigation(
     railMode,
     view,
     archived,
+    cold,
     boardCollapsed,
     subPaneCollapsed,
     meetingsVisible,
@@ -260,6 +264,8 @@ export function useKeyboardNavigation(
   cursorIdRef.current = cursorId;
   const archivedRef = useRef(archived);
   archivedRef.current = archived;
+  const coldRef = useRef(cold);
+  coldRef.current = cold;
   const boardCollapsedRef = useRef(boardCollapsed);
   boardCollapsedRef.current = boardCollapsed;
   const boardOrderRef = useRef<string[]>([]);
@@ -366,6 +372,7 @@ export function useKeyboardNavigation(
       railMode: railModeRef.current,
       boardCollapsed: boardCollapsedRef.current,
       archived: archivedRef.current,
+      cold: coldRef.current,
       view: viewRef.current,
       subPaneCollapsed: subPaneCollapsedRef.current,
       meetingsVisible: meetingsVisibleRef.current,
@@ -662,8 +669,10 @@ export function useKeyboardNavigation(
           newWikiPage();
           break;
         case ShortcutId.ArchivedToggle:
+          // Radio select, matching the button: pick Archived (no un-toggle).
+          // Leave it with a horizon shortcut / ⌘[ ⌘] (which clear `archived`).
           selectMode("todo");
-          setArchived((a) => !a);
+          setArchived(true);
           break;
         case ShortcutId.StarToggle:
           selectMode("todo");

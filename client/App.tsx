@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./index.css";
 import { ArchivedView } from "./components/ArchivedView";
 import { BoardPane } from "./components/BoardPane";
+import { ColdView } from "./components/ColdView";
 import type { ComposerHandle } from "./components/Composer";
 import { DailyNotesPage } from "./components/DailyNotesPage";
 import { DayGreeting } from "./components/DayGreeting";
@@ -155,6 +156,12 @@ export function App() {
   // the index rows + an archived item's on-demand DetailPage
   // are loaded by `useLazyRouteData` below.
   const [archived, setArchived] = useState(false);
+  // Whether the Cold lens is selected (an active horizon reached by its own icon,
+  // SPEC#layout). Like Archived it is a full-screen, restore-only view, not a tab
+  // — so it gates the board body, the board-maximized layout, the keyboard board
+  // cursor, and the icon's pressed state. Derived (not its own state): selecting
+  // Cold just sets `horizon` to "cold" via selectHorizon.
+  const coldView = !archived && view !== "horizon" && horizon === "cold";
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   // The id of the row in inline-edit mode: set for a
   // freshly created item (quick-add) AND by the `Enter`/`e` keyboard rename, so
@@ -463,6 +470,16 @@ export function App() {
     [detailId, refresh, notify, refreshArchived, setArchivedRefs],
   );
 
+  // Restore a Cold item to the visible board. Cold is an ordinary active horizon
+  // (the item already lives in `items`), so this is just a horizon change back to
+  // Someday — a neutral re-triage horizon, mirroring the archived restore target
+  // (SPEC#status-and-horizon). No file/index work: the Cold view is restore-only
+  // but the data is live.
+  const restoreCold = useCallback(
+    (id: string) => changeHorizon(id, "someday"),
+    [changeHorizon],
+  );
+
   // Manual end-of-day (SPEC#timeline / SPEC#timeline / SPEC#layout): one
   // call mirrors today's items to per-item files, exports the day's notes +
   // curated events to the daily Markdown file, archives all done items into the
@@ -724,6 +741,7 @@ export function App() {
     railMode,
     view,
     archived,
+    cold: coldView,
     boardCollapsed,
     subPaneCollapsed,
     meetingsVisible,
@@ -815,11 +833,21 @@ export function App() {
     </div>
   ) : null;
 
-  // The board body (List / Kanban / Horizon / Archived), hosted inside the
+  // Cold items for the Cold view: live `items` on the cold horizon, newest-
+  // updated first. (Comparing ISO strings sorts chronologically.)
+  const coldItems = useMemo(
+    () =>
+      items
+        .filter((it) => it.horizon === "cold")
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    [items],
+  );
+
+  // The board body (List / Kanban / Horizon / Cold / Archived), hosted inside the
   // floating overlay (SPEC#timeline). Built every render but only mounted when the
   // board+log composite is shown (not loading, not on a detail page).
   const boardBody =
-    !archived && items.length === 0 ? (
+    !archived && !coldView && items.length === 0 ? (
       // Empty store (a fresh `ipc` install starts with no items) — SPEC#non-goals.
       <div className="grid place-items-center py-16 text-slate-400">
         <p className="text-sm">No tasks yet.</p>
@@ -830,6 +858,8 @@ export function App() {
         onOpen={openDetail}
         onRestore={restoreItem}
       />
+    ) : coldView ? (
+      <ColdView items={coldItems} onOpen={openDetail} onRestore={restoreCold} />
     ) : view === "list" ? (
       <ListView
         nodes={boardNodes}
@@ -1209,7 +1239,8 @@ export function App() {
                     collapsed={subPaneCollapsed}
                     onToggleCollapsed={toggleBottom}
                     boardMaximized={
-                      (view !== "list" || archived) && !boardCollapsed
+                      (view !== "list" || archived || coldView) &&
+                      !boardCollapsed
                     }
                     // The log is the fixed-height Sub pane below the flex-1
                     // board; its boundary + height are the shared Sub pane ones
@@ -1241,7 +1272,17 @@ export function App() {
                         filters={filters}
                         onFilters={setFilters}
                         archived={archived}
-                        onToggleArchived={() => setArchived((a) => !a)}
+                        // Radio, not toggle: selecting Archived never un-toggles
+                        // back to a horizon — you leave by picking another
+                        // selection (which clears `archived`). Re-clicking is a
+                        // no-op (SPEC#layout).
+                        onSelectArchived={() => setArchived(true)}
+                        // Cold is an ordinary active horizon (`horizon ===
+                        // "cold"`) reached by its own icon, so selecting it just
+                        // routes through selectHorizon (which leaves Archived /
+                        // the all-horizons board).
+                        cold={coldView}
+                        onSelectCold={() => selectHorizon("cold")}
                         collapsed={boardCollapsed}
                         onToggleCollapsed={() => setBoardCollapsed((c) => !c)}
                         summary={boardSummary}

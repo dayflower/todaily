@@ -48,4 +48,5 @@ a **Main pane** (top) over a **Sub pane** (bottom).
 ## Task item axes
 
 - **Status** — `Inbox → Ongoing → Doing → Waiting → Done`.
-- **Horizon** — `Today / Week / Someday` (plus the terminal `Archived`).
+- **Horizon** — `Today / Week / Someday` (tabs) plus `Cold` (an active horizon
+  reached by its own icon, not a tab) and the terminal `Archived`.

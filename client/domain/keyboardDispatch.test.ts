@@ -493,6 +493,7 @@ function flags(over: Partial<VisibilityFlags> = {}): VisibilityFlags {
     railMode: "todo",
     boardCollapsed: false,
     archived: false,
+    cold: false,
     view: "list",
     subPaneCollapsed: false,
     meetingsVisible: true,
@@ -511,6 +512,8 @@ describe("regionVisible — board", () => {
     expect(regionVisible(flags({ overlayRoute: true }), "board")).toBe(false);
     expect(regionVisible(flags({ boardCollapsed: true }), "board")).toBe(false);
     expect(regionVisible(flags({ archived: true }), "board")).toBe(false);
+    // Cold is a restore-only view like Archived — no roving board cursor.
+    expect(regionVisible(flags({ cold: true }), "board")).toBe(false);
   });
 });
 
@@ -533,6 +536,8 @@ describe("regionVisible — timeline", () => {
     expect(regionVisible(flags({ view: "kanban" }), "timeline")).toBe(false);
     // Archived list with the board expanded → maximized → hidden.
     expect(regionVisible(flags({ archived: true }), "timeline")).toBe(false);
+    // Cold maximizes the board (full-screen restore-only view), hiding timeline.
+    expect(regionVisible(flags({ cold: true }), "timeline")).toBe(false);
     // …but collapsing the board un-maximizes it → timeline shows again.
     expect(
       regionVisible(

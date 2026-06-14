@@ -37,10 +37,14 @@ export const STATUS_STYLE: Record<
 // horizon darkest) so they read as one axis and don't clash with the colored
 // status pills sitting inside each row.
 // Active horizons only — `archived` has no board column (it's a read-only view).
+// `cold` likewise has no column on the all-horizons board (it's its own
+// icon-reached view, SPEC#layout); the entry exists only to keep this map total
+// over ActiveHorizon.
 export const HORIZON_STYLE: Record<ActiveHorizon, { column: string }> = {
   today: { column: "border-slate-700" },
   week: { column: "border-slate-400" },
   someday: { column: "border-slate-200" },
+  cold: { column: "border-sky-300" },
 };
 
 export const SIZE_LABEL: Record<NonNullable<Size>, string> = {

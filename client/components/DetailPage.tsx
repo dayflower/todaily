@@ -12,7 +12,7 @@ import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import type { CommentOps } from "../domain/comments";
 import {
   HORIZON_LABEL,
-  HORIZON_ORDER,
+  HORIZON_PICK_ORDER,
   type ItemOps,
   type NoteOps,
   STATUS_LABEL,
@@ -323,7 +323,7 @@ export function DetailPage({
               </span>
             ) : (
               <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs">
-                {HORIZON_ORDER.map((h) => (
+                {HORIZON_PICK_ORDER.map((h) => (
                   <button
                     key={h}
                     type="button"

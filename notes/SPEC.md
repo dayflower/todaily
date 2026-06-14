@@ -35,7 +35,8 @@ Two ideas define Todaily.
 **1. Two orthogonal axes.** Every Task item lives at the intersection of:
 
 - **Status** — workflow state: `Inbox → Ongoing → Doing → Waiting → Done`.
-- **Horizon** — when the user intends to act: `Today / Week / Someday`, plus the
+- **Horizon** — when the user intends to act: `Today / Week / Someday`, plus
+  `Cold` (an ordinary active horizon kept off the tabs — see below) and the
   terminal `Archived`.
 
 The two are independent: a `doing` item can be in any horizon. The board shows
@@ -105,9 +106,26 @@ semantics are spec'd here.
 - The row checkbox is a shortcut: checking sets `done`, unchecking restores
   `inbox`. The status pill can set any value, including `done`. This redundancy
   is intentional.
-- `archived` is a **terminal, mutually-exclusive horizon** — not a fourth tab and
-  not a separate axis. An item is in exactly one of Today / Week / Someday /
-  Archived, so it has no active horizon to remember while archived. Archiving
+- `cold` is an **ordinary active horizon for data purposes** — its items live in
+  `items`, archive at End of day when done, and show in tag search, exactly like
+  Today / Week / Someday. The place for "a task I thought of but want out of
+  sight for now" — neither done (Archived) nor in the visible Someday rotation.
+  It differs in *how it is reached and presented*: it is **not a tab**, but a
+  selection peer of Archived, picked via its own icon button (a fridge) in the
+  board header, and — like Archived — it renders as a **full-screen,
+  restore-only list** (`ColdView`), not List / Kanban. Restore is the one in-view
+  action: it moves the item back to the visible board (Someday), which for Cold
+  is simply a horizon change (the item was never evicted, unlike Archived). The
+  per-item horizon picker offers `cold` (so an item can be sent there), but the
+  Today/Week/Someday tabs and the all-horizons board deliberately omit it.
+- The board's lens is a **single mutually-exclusive selection**: Today / Week /
+  Someday (tabs), the all-horizons board, Cold, and Archived. Selecting Cold or
+  Archived is **radio, not toggle** — re-clicking the active one is a no-op; you
+  leave only by picking another selection. (There is no "click Archived again to
+  return to the previous horizon" anymore.)
+- `archived` is a **terminal, mutually-exclusive horizon** — not a tab and
+  not a separate axis. An item is in exactly one of Today / Week / Someday / Cold
+  / Archived, so it has no active horizon to remember while archived. Archiving
   reuses the ordinary horizon-change path; it stamps `archivedAt`. Restoring
   clears `archivedAt` and returns the item to `inbox` / `today` — the pre-archive
   horizon is intentionally **not** preserved. While archived, the item is

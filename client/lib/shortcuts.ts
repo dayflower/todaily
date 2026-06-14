@@ -235,7 +235,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   // Filters
   {
     id: ShortcutId.ArchivedToggle,
-    label: "Toggle the Archived view",
+    label: "Show the Archived view",
     group: "Filters",
     combo: { key: "a", mod: true, shift: true },
   },

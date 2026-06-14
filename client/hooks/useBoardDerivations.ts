@@ -119,12 +119,14 @@ export function useBoardDerivations({
     () =>
       view === "horizon"
         ? applyFilters(
-            // The all-horizons board spans active horizons only — archived
-            // items live in their own view, never on a board. Subtasks are
-            // top-level-equivalent rows here only when the user opts in.
+            // The all-horizons board spans the tabbed horizons only — archived
+            // items (their own read-only view) and cold items (their own
+            // icon-reached view, SPEC#layout) never appear on a board. Subtasks
+            // are top-level-equivalent rows here only when the user opts in.
             items.filter(
               (it) =>
                 it.horizon !== "archived" &&
+                it.horizon !== "cold" &&
                 (showHorizonSubtasks || !it.parentId),
             ),
             filters,
