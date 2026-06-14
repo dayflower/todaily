@@ -22,26 +22,15 @@ import { TimelinePane } from "./components/TimelinePane";
 import { TitleBar } from "./components/TitleBar";
 import { WikiListPage } from "./components/WikiListPage";
 import { WikiPage } from "./components/WikiPage";
-import {
-  withCommentEdited,
-  withReplyAppended,
-  withReplyEdited,
-  withReplyRemoved,
-} from "./domain/comments";
 import type { Filters } from "./domain/selectors";
-import type {
-  Horizon,
-  MainMode,
-  View,
-  WikiPage as WikiPageModel,
-} from "./domain/types";
+import type { Horizon, MainMode, View } from "./domain/types";
 import { useBoardDerivations } from "./hooks/useBoardDerivations";
 import { useKeyboardNavigation } from "./hooks/useKeyboardNavigation";
 import { useLazyRouteData } from "./hooks/useLazyRouteData";
 import { navigate, useRoute } from "./hooks/useRoute";
 import { useToast } from "./hooks/useToast";
 import { useTodaylyData } from "./hooks/useTodaylyData";
-import { newString } from "./lib/hqid7";
+import { useWikiPage } from "./hooks/useWikiPage";
 import { isMac } from "./lib/platform";
 import type { HintRegion } from "./lib/shortcuts";
 import { useDragResize } from "./lib/useDragResize";
@@ -371,76 +360,19 @@ export function App() {
   // reconcile with the authoritative page it returns. The Wiki view edits body /
   // tags / comments through the derived callbacks below, each of which builds the
   // next full page (the store has no in-memory page state to read-modify-write).
-  const persistWiki = useCallback(
-    (next: WikiPageModel) => {
-      setWikiPage(next);
-      store
-        .saveWiki(next)
-        .then((page) => {
-          setWikiPage(page);
-          // The first save of a new page emits a `wiki.created` system message
-          // into the day-scoped log (SPEC §6.7), so re-sync the timeline (cheap;
-          // mirrors the item `patch` path). Later edits emit nothing.
-          void refreshTimeline();
-        })
-        .catch((err) => {
-          console.error("Todaily: wiki save failed", err);
-          notify("Could not save the wiki page.", "error");
-        });
-    },
-    [notify, refreshTimeline, setWikiPage],
-  );
-
-  // Rename the current Wiki page (SPEC §6.7). A never-saved page (no file yet)
-  // is just a route move — the first edit creates it under the new name. An
-  // existing page is moved through the store (which unlinks the old file), then
-  // navigated to; the route change reloads the page at its new name. References
-  // elsewhere are left dangling (Obsidian-style). A name already taken by a
-  // different page is refused (`wiki-rename-conflict`).
-  const renameWiki = useCallback(
-    (from: string, page: WikiPageModel | null, rawName: string) => {
-      const to = rawName.trim();
-      if (!to || to === from) return;
-      if (page === null) {
-        navigate(`#/wiki/${encodeURIComponent(to)}`);
-        return;
-      }
-      store
-        .renameWiki(from, { ...page, name: to })
-        .then(() => navigate(`#/wiki/${encodeURIComponent(to)}`))
-        .catch((err) => {
-          console.error("Todaily: wiki rename failed", err);
-          notify(
-            err instanceof Error && err.message.includes("wiki-rename-conflict")
-              ? `A wiki page named "${to}" already exists.`
-              : "Could not rename the wiki page.",
-            "error",
-          );
-        });
-    },
-    [notify],
-  );
-
-  // Delete the current Wiki page (SPEC §6.7) and return to the board. References
-  // elsewhere become unresolved links (Obsidian-style; no vault-wide rewrite).
-  const removeWiki = useCallback(
-    (name: string) => {
-      store
-        .removeWiki(name)
-        .then(() => {
-          // Deleting an existing page emits a `wiki.deleted` system message into
-          // the day-scoped log (SPEC §6.7); re-sync the timeline before returning
-          // to the board so it shows.
-          void refreshTimeline();
-          navigate("#/");
-        })
-        .catch((err) => {
-          console.error("Todaily: wiki delete failed", err);
-          notify("Could not delete the wiki page.", "error");
-        });
-    },
-    [notify, refreshTimeline],
-  );
+  // Wiki-page mutations (SPEC §6.7) live in their own hook so App stays the
+  // mutation owner that talks only to the store. It owns the optimistic page
+  // write + body / tag / comment edits (bound to the current route page) plus the
+  // index-level new / delete.
+  const wiki = useWikiPage({
+    name: wikiName,
+    page: wikiPage,
+    setWikiPage,
+    setWikiList,
+    refreshTimeline,
+    refreshWikiList,
+    notify,
+  });
 
   // Open a page from the Wiki index (`#/wiki/:name`).
   const openWiki = useCallback(
@@ -453,38 +385,6 @@ export function App() {
   const openTag = useCallback(
     (tag: string) => navigate(`#/tag/${encodeURIComponent(tag)}`),
     [],
-  );
-
-  // Create a fresh scratch page from the Wiki index. The name is a local
-  // date+time stamp (`YYYYMMDD-HHMMSS`) — short, time-sortable, and unique enough
-  // for quick memos. Creation is Obsidian-style lazy: this only navigates to the
-  // (not-yet-existing) page; the empty editor opens and the first edit writes the
-  // file, after which it shows up in the index.
-  const newWikiPage = useCallback(() => {
-    const d = new Date();
-    const p = (n: number) => `${n}`.padStart(2, "0");
-    const name = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
-    navigate(`#/wiki/${encodeURIComponent(name)}`);
-  }, []);
-
-  // Delete a page from the Wiki index (optimistic: drop the row, then unlink the
-  // file). References elsewhere are left dangling (Obsidian-style), matching
-  // `removeWiki`. Re-list on failure so a failed delete reappears.
-  const deleteWikiFromList = useCallback(
-    (name: string) => {
-      setWikiList((prev) => prev.filter((r) => r.name !== name));
-      store
-        .removeWiki(name)
-        // Deleting an existing page emits a `wiki.deleted` system message; re-sync
-        // the timeline so it shows when the user returns to the Todo/Notes view.
-        .then(() => refreshTimeline())
-        .catch((err) => {
-          console.error("Todaily: wiki delete failed", err);
-          notify("Could not delete the wiki page.", "error");
-          void refreshWikiList();
-        });
-    },
-    [notify, refreshWikiList, refreshTimeline, setWikiList],
   );
 
   // Once the board is showing (not loading, not on a detail page), honor a
@@ -744,11 +644,7 @@ export function App() {
     if (detailId && detailItem) removeComment(detailItem.id, commentId);
     else if (meetingId && meetingItem)
       removeMeetingComment(meetingItem.id, commentId);
-    else if (wikiName && wikiPage)
-      persistWiki({
-        ...wikiPage,
-        comments: wikiPage.comments.filter((c) => c.id !== commentId),
-      });
+    else if (wikiName && wikiPage) wiki.commentOps.onRemoveComment(commentId);
   };
   const removeActiveCommentReply = (commentId: string, replyId: string) => {
     if (detailId && detailItem)
@@ -756,10 +652,7 @@ export function App() {
     else if (meetingId && meetingItem)
       removeMeetingCommentReply(meetingItem.id, commentId, replyId);
     else if (wikiName && wikiPage)
-      persistWiki({
-        ...wikiPage,
-        comments: withReplyRemoved(wikiPage.comments, commentId, replyId),
-      });
+      wiki.commentOps.onRemoveCommentReply(commentId, replyId);
   };
 
   // The full keyboard-navigation state machine (region / cursor state, the
@@ -847,7 +740,7 @@ export function App() {
     focusComposer,
     quickAdd,
     newMeeting,
-    newWikiPage,
+    newWikiPage: wiki.newWikiPage,
     openSettings,
     endOfDay,
     backToBoard,
@@ -1040,7 +933,7 @@ export function App() {
           mode={railMode}
           onMode={onRailMode}
           notesIndicator={dailyNotes.trim().length > 0}
-          onNewWiki={newWikiPage}
+          onNewWiki={wiki.newWikiPage}
           focusMode={subPaneCollapsed}
           onToggleFocus={toggleBottom}
         />
@@ -1131,121 +1024,34 @@ export function App() {
                   />
                 </div>
               ) : wikiName ? (
-                (() => {
-                  // The page to edit from: the loaded one, or a fresh empty page that
-                  // the first edit will create (Obsidian-style). Each callback builds
-                  // the next full page off this base; comment ids/timestamps are minted
-                  // client-side like item/meeting comments.
-                  const base: WikiPageModel = wikiPage ?? {
-                    name: wikiName,
-                    body: "",
-                    tags: [],
-                    comments: [],
-                  };
-                  return (
-                    <div className="flex min-h-0 flex-1 flex-col">
-                      <WikiPage
-                        name={wikiName}
-                        page={wikiPage}
-                        loading={wikiLoading}
-                        onBack={backToBoard}
-                        onRename={(newName) =>
-                          renameWiki(wikiName, wikiPage, newName)
-                        }
-                        onDelete={() => removeWiki(wikiName)}
-                        onChangeBody={(body) => persistWiki({ ...base, body })}
-                        onAddTag={(tag) => {
-                          if (!base.tags.includes(tag))
-                            persistWiki({ ...base, tags: [...base.tags, tag] });
-                        }}
-                        onRemoveTag={(tag) =>
-                          persistWiki({
-                            ...base,
-                            tags: base.tags.filter((t) => t !== tag),
-                          })
-                        }
-                        commentOps={{
-                          onAddComment: (body) =>
-                            persistWiki({
-                              ...base,
-                              comments: [
-                                ...base.comments,
-                                {
-                                  id: newString(),
-                                  body,
-                                  createdAt: new Date().toISOString(),
-                                },
-                              ],
-                            }),
-                          onRemoveComment: (commentId) =>
-                            persistWiki({
-                              ...base,
-                              comments: base.comments.filter(
-                                (c) => c.id !== commentId,
-                              ),
-                            }),
-                          onEditComment: (commentId, body) =>
-                            persistWiki({
-                              ...base,
-                              comments: withCommentEdited(
-                                base.comments,
-                                commentId,
-                                body,
-                                new Date().toISOString(),
-                              ),
-                            }),
-                          onAddCommentReply: (commentId, body) =>
-                            persistWiki({
-                              ...base,
-                              comments: withReplyAppended(
-                                base.comments,
-                                commentId,
-                                {
-                                  id: newString(),
-                                  body,
-                                  createdAt: new Date().toISOString(),
-                                },
-                              ),
-                            }),
-                          onEditCommentReply: (commentId, replyId, body) =>
-                            persistWiki({
-                              ...base,
-                              comments: withReplyEdited(
-                                base.comments,
-                                commentId,
-                                replyId,
-                                body,
-                                new Date().toISOString(),
-                              ),
-                            }),
-                          onRemoveCommentReply: (commentId, replyId) =>
-                            persistWiki({
-                              ...base,
-                              comments: withReplyRemoved(
-                                base.comments,
-                                commentId,
-                                replyId,
-                              ),
-                            }),
-                        }}
-                        commentCursorId={
-                          cursorRegion === "comments" ? commentCursorId : null
-                        }
-                        commentEditingId={commentEditingId}
-                        onCommentEditingDone={() => setCommentEditingId(null)}
-                        commentsActive={activeRegion === "comments"}
-                        onComposerArrowUp={composerArrowUp}
-                        onComposerFocus={composerFocused}
-                        subPaneHeight={subPaneResize.size}
-                        onResizeSubPane={subPaneResize.onPointerDown}
-                        subPaneCollapsed={subPaneCollapsed}
-                        onToggleBottom={toggleBottom}
-                        meetingsVisible={meetingsVisible}
-                        onToggleMeetings={toggleMeetings}
-                      />
-                    </div>
-                  );
-                })()
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <WikiPage
+                    name={wikiName}
+                    page={wikiPage}
+                    loading={wikiLoading}
+                    onBack={backToBoard}
+                    onRename={wiki.onRename}
+                    onDelete={wiki.onDelete}
+                    onChangeBody={wiki.onChangeBody}
+                    onAddTag={wiki.onAddTag}
+                    onRemoveTag={wiki.onRemoveTag}
+                    commentOps={wiki.commentOps}
+                    commentCursorId={
+                      cursorRegion === "comments" ? commentCursorId : null
+                    }
+                    commentEditingId={commentEditingId}
+                    onCommentEditingDone={() => setCommentEditingId(null)}
+                    commentsActive={activeRegion === "comments"}
+                    onComposerArrowUp={composerArrowUp}
+                    onComposerFocus={composerFocused}
+                    subPaneHeight={subPaneResize.size}
+                    onResizeSubPane={subPaneResize.onPointerDown}
+                    subPaneCollapsed={subPaneCollapsed}
+                    onToggleBottom={toggleBottom}
+                    meetingsVisible={meetingsVisible}
+                    onToggleMeetings={toggleMeetings}
+                  />
+                </div>
               ) : meetingId ? (
                 <div className="flex min-h-0 flex-1 flex-col">
                   <MeetingPage
@@ -1314,8 +1120,8 @@ export function App() {
                     pages={wikiList}
                     loading={wikiListLoading}
                     onOpen={openWiki}
-                    onNew={newWikiPage}
-                    onDelete={deleteWikiFromList}
+                    onNew={wiki.newWikiPage}
+                    onDelete={wiki.deleteWikiFromList}
                     meetingsVisible={meetingsVisible}
                     onToggleMeetings={toggleMeetings}
                   />
