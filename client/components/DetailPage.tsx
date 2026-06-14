@@ -8,6 +8,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
+import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import type { CommentOps } from "../domain/comments";
 import {
   HORIZON_LABEL,
@@ -86,12 +87,6 @@ interface Props {
   subPaneHeight: number;
   /** Begins a Sub pane drag (from `useDragResize`). */
   onResizeSubPane: (e: ReactPointerEvent) => void;
-  /** Bottom-pane collapse — the shared App flag (comments + activity together). */
-  subPaneCollapsed: boolean;
-  onToggleBottom: () => void;
-  /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
-  meetingsVisible: boolean;
-  onToggleMeetings: () => void;
 }
 
 // Full-page detail view (mirrors MeetingPage's fixed-header / scrolling-body /
@@ -127,11 +122,9 @@ export function DetailPage({
   onComposerFocus,
   subPaneHeight,
   onResizeSubPane,
-  subPaneCollapsed,
-  onToggleBottom,
-  meetingsVisible,
-  onToggleMeetings,
 }: Props) {
+  const { subPaneCollapsed, toggleBottom, meetingsVisible, toggleMeetings } =
+    usePaneLayout();
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(item.title);
   // Start expanded only when there are subitems; collapse by default otherwise.
@@ -187,7 +180,7 @@ export function DetailPage({
             {!isMac && (
               <MeetingsToggle
                 visible={meetingsVisible}
-                onToggle={onToggleMeetings}
+                onToggle={toggleMeetings}
               />
             )}
           </div>
@@ -524,7 +517,7 @@ export function DetailPage({
         subPaneHeight={subPaneHeight}
         onResizeSubPane={onResizeSubPane}
         collapsed={subPaneCollapsed}
-        onToggleCollapsed={onToggleBottom}
+        onToggleCollapsed={toggleBottom}
         active={commentsActive}
         composer={
           // Pinned composer. Reuses the activity-log Composer so comment entry

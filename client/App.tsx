@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./index.css";
 import { ArchivedView } from "./components/ArchivedView";
 import { BoardPane } from "./components/BoardPane";
@@ -22,6 +22,7 @@ import { TimelinePane } from "./components/TimelinePane";
 import { TitleBar } from "./components/TitleBar";
 import { WikiListPage } from "./components/WikiListPage";
 import { WikiPage } from "./components/WikiPage";
+import { PaneLayoutProvider } from "./contexts/PaneLayoutContext";
 import type { Filters } from "./domain/selectors";
 import type { Horizon, MainMode, View } from "./domain/types";
 import { useBoardDerivations } from "./hooks/useBoardDerivations";
@@ -905,6 +906,20 @@ export function App() {
               ? "timeline"
               : null;
 
+  // The pane-layout flags the document pages share, provided via context so they
+  // needn't be drilled four-per-page (the board / Sub-pane panes keep their own
+  // single `collapsed` prop). App still owns the state — the keyboard hook reads
+  // and toggles it too.
+  const paneLayout = useMemo(
+    () => ({
+      subPaneCollapsed,
+      toggleBottom,
+      meetingsVisible,
+      toggleMeetings,
+    }),
+    [subPaneCollapsed, toggleBottom, meetingsVisible, toggleMeetings],
+  );
+
   // Persistent two-column shell (SPEC §5.10): the icon rail is always present
   // (loading, detail, and board states alike); only the Main pane swaps. The
   // board+log composite stacks the TODO board pane over the activity log
@@ -912,245 +927,274 @@ export function App() {
   // composer, hosted by TimelinePane, stays exposed in every state (the global
   // hotkey focuses it via `composerRef`).
   return (
-    <div className="flex h-screen flex-col bg-white text-slate-800">
-      {/* macOS only: a primary-colored unified titlebar painted by the renderer
+    <PaneLayoutProvider value={paneLayout}>
+      <div className="flex h-screen flex-col bg-white text-slate-800">
+        {/* macOS only: a primary-colored unified titlebar painted by the renderer
           (the native one is hidden — see TitleBar / electron main). It hosts the
           active route's header (the in-pane header is dropped on mac) — a plain
           section label for the board / notes modes, "← Back │ <section>" for
           sub-pages (see `titleBarHeader`). */}
-      {isMac && (
-        <TitleBar
-          label={titleBarHeader.label}
-          onBack={titleBarHeader.onBack}
-          meetingsVisible={meetingsVisible}
-          onToggleMeetings={toggleMeetings}
-        />
-      )}
-      <div className="flex min-h-0 flex-1">
-        <Rail
-          onEndOfDay={endOfDay}
-          onSettings={openSettings}
-          mode={railMode}
-          onMode={onRailMode}
-          notesIndicator={dailyNotes.trim().length > 0}
-          onNewWiki={wiki.newWikiPage}
-          focusMode={subPaneCollapsed}
-          onToggleFocus={toggleBottom}
-        />
-        {settingsOpen ? (
-          // Full-screen settings (Phase 5.1): spans everything right of the rail
-          // — the Main pane AND the Meeting pane — reading as an overlay that
-          // opened. Dismissed by its own X button (in its content) or Escape, not
-          // a titlebar back link. The gear always wins over the other routes.
-          <div className="flex min-h-0 flex-1 flex-col">
-            <SettingsScreen
-              settings={settings}
-              loading={settingsLoading}
-              onClose={() => setSettingsOpen(false)}
-              onChangeVault={changeVault}
-              onUpdateSettings={updateSettings}
-            />
-          </div>
-        ) : (
-          <>
-            <main
-              data-pane="main"
-              // The Main pane has no header of its own, so the focused-pane cue
-              // is a line along its top edge — shown only while the Main pane (the
-              // Todo `board` or an overlay route's `main`) is the active region
-              // and not blurred (transparent otherwise so the height never shifts).
-              className={`relative flex min-w-0 flex-1 flex-col border-t-2 transition-colors ${
-                activeRegion === "board" || activeRegion === "main"
-                  ? "border-primary-400"
-                  : "border-transparent"
-              }`}
-            >
-              {loading ? (
-                // Initial load (SPEC §8) — the `ipc` store starts empty and
-                // round-trips to main, so show a spinner until list() resolves.
-                <div className="grid h-full place-items-center text-slate-400">
-                  <span className="text-sm">Loading…</span>
-                </div>
-              ) : detailId && detailItem ? (
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <DetailPage
-                    item={detailItem}
-                    parent={detailParent}
-                    subItems={items.filter((x) => x.parentId === detailItem.id)}
-                    onAddSubitem={addSubitem}
-                    onPromote={promoteItem}
-                    onBack={backToBoard}
-                    onOpen={openDetail}
-                    onChangeStatus={changeStatus}
-                    onChangeHorizon={changeHorizon}
-                    onChangeSize={changeSize}
-                    onToggleStar={toggleStar}
-                    onRename={renameItem}
-                    onToggleDone={toggleDone}
-                    onDelete={deleteItem}
-                    onAddTag={addTag}
-                    onRemoveTag={removeTag}
-                    onChangeDescription={changeDescription}
-                    onChangeNotes={changeNotes}
-                    commentOps={{
-                      onAddComment: (body) => addComment(detailItem.id, body),
-                      onRemoveComment: (cid) =>
-                        removeComment(detailItem.id, cid),
-                      onEditComment: (cid, body) =>
-                        editComment(detailItem.id, cid, body),
-                      onAddCommentReply: (cid, body) =>
-                        addCommentReply(detailItem.id, cid, body),
-                      onEditCommentReply: (cid, rid, body) =>
-                        editCommentReply(detailItem.id, cid, rid, body),
-                      onRemoveCommentReply: (cid, rid) =>
-                        removeCommentReply(detailItem.id, cid, rid),
-                    }}
-                    commentCursorId={
-                      cursorRegion === "comments" ? commentCursorId : null
-                    }
-                    commentEditingId={commentEditingId}
-                    onCommentEditingDone={() => setCommentEditingId(null)}
-                    commentsActive={activeRegion === "comments"}
-                    onComposerArrowUp={composerArrowUp}
-                    onComposerFocus={composerFocused}
-                    onRestore={restoreItem}
-                    readOnly={detailItem.horizon === "archived"}
-                    subPaneHeight={subPaneResize.size}
-                    onResizeSubPane={subPaneResize.onPointerDown}
-                    subPaneCollapsed={subPaneCollapsed}
-                    onToggleBottom={toggleBottom}
-                    meetingsVisible={meetingsVisible}
-                    onToggleMeetings={toggleMeetings}
-                  />
-                </div>
-              ) : wikiName ? (
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <WikiPage
-                    name={wikiName}
-                    page={wikiPage}
-                    loading={wikiLoading}
-                    onBack={backToBoard}
-                    onRename={wiki.onRename}
-                    onDelete={wiki.onDelete}
-                    onChangeBody={wiki.onChangeBody}
-                    onAddTag={wiki.onAddTag}
-                    onRemoveTag={wiki.onRemoveTag}
-                    commentOps={wiki.commentOps}
-                    commentCursorId={
-                      cursorRegion === "comments" ? commentCursorId : null
-                    }
-                    commentEditingId={commentEditingId}
-                    onCommentEditingDone={() => setCommentEditingId(null)}
-                    commentsActive={activeRegion === "comments"}
-                    onComposerArrowUp={composerArrowUp}
-                    onComposerFocus={composerFocused}
-                    subPaneHeight={subPaneResize.size}
-                    onResizeSubPane={subPaneResize.onPointerDown}
-                    subPaneCollapsed={subPaneCollapsed}
-                    onToggleBottom={toggleBottom}
-                    meetingsVisible={meetingsVisible}
-                    onToggleMeetings={toggleMeetings}
-                  />
-                </div>
-              ) : meetingId ? (
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <MeetingPage
-                    meeting={meetingItem}
-                    onBack={backToBoard}
-                    onChangeNotes={changeMeetingNotes}
-                    onAddTag={addMeetingTag}
-                    onRemoveTag={removeMeetingTag}
-                    commentOps={{
-                      onAddComment: (body) =>
-                        meetingItem && addMeetingComment(meetingItem.id, body),
-                      onRemoveComment: (cid) =>
-                        meetingItem &&
-                        removeMeetingComment(meetingItem.id, cid),
-                      onEditComment: (cid, body) =>
-                        meetingItem &&
-                        editMeetingComment(meetingItem.id, cid, body),
-                      onAddCommentReply: (cid, body) =>
-                        meetingItem &&
-                        addMeetingCommentReply(meetingItem.id, cid, body),
-                      onEditCommentReply: (cid, rid, body) =>
-                        meetingItem &&
-                        editMeetingCommentReply(meetingItem.id, cid, rid, body),
-                      onRemoveCommentReply: (cid, rid) =>
-                        meetingItem &&
-                        removeMeetingCommentReply(meetingItem.id, cid, rid),
-                    }}
-                    commentCursorId={
-                      cursorRegion === "comments" ? commentCursorId : null
-                    }
-                    commentEditingId={commentEditingId}
-                    onCommentEditingDone={() => setCommentEditingId(null)}
-                    commentsActive={activeRegion === "comments"}
-                    onComposerArrowUp={composerArrowUp}
-                    onComposerFocus={composerFocused}
-                    subPaneHeight={subPaneResize.size}
-                    onResizeSubPane={subPaneResize.onPointerDown}
-                    subPaneCollapsed={subPaneCollapsed}
-                    onToggleBottom={toggleBottom}
-                    meetingsVisible={meetingsVisible}
-                    onToggleMeetings={toggleMeetings}
-                  />
-                </div>
-              ) : tagName ? (
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <TagSearchPage
-                    tag={tagName}
-                    result={tagResult}
-                    loading={tagLoading}
-                    onBack={backToBoard}
-                    onOpenItem={openDetail}
-                    onOpenWiki={openWiki}
-                    onOpenMeeting={openMeeting}
-                    meetingsVisible={meetingsVisible}
-                    onToggleMeetings={toggleMeetings}
-                  />
-                </div>
-              ) : mode === "wiki" ? (
-                // Wiki mode (SPEC §6.7): the standalone Wiki index takes over the
-                // whole column (a peer of the Todo / Daily-notes views, picked from
-                // the Rail toggle). Unlike those, it hosts no composer — it is a
-                // navigation surface; opening a row routes to its `#/wiki/:name`
-                // page. Switch back via the Rail's Todo / Notes toggle.
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <WikiListPage
-                    pages={wikiList}
-                    loading={wikiListLoading}
-                    onOpen={openWiki}
-                    onNew={wiki.newWikiPage}
-                    onDelete={wiki.deleteWikiFromList}
-                    meetingsVisible={meetingsVisible}
-                    onToggleMeetings={toggleMeetings}
-                  />
-                </div>
-              ) : mode === "tags" ? (
-                // Tags mode (SPEC §6.8): the cross-cutting tag index takes over
-                // the column (a peer of Todo / Notes / Wiki, picked from the
-                // Rail). Like Wiki it hosts no composer; opening a row routes to
-                // that tag's `#/tag/:name` search page.
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <TagsIndexPage
-                    tags={tagList}
-                    loading={tagListLoading}
-                    onOpen={openTag}
-                    meetingsVisible={meetingsVisible}
-                    onToggleMeetings={toggleMeetings}
-                  />
-                </div>
-              ) : mode === "notes" ? (
-                // Notes mode (PLAN-DAILY-NOTES Phase 4): the daily-notes document takes
-                // over the whole column as a full-page view (like Meeting notes),
-                // rather than floating over the log. The activity log + composer are
-                // pinned at the bottom (like MeetingPage's Comments pane); switch back
-                // via the Rail's Todo toggle.
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <DailyNotesPage
+        {isMac && (
+          <TitleBar
+            label={titleBarHeader.label}
+            onBack={titleBarHeader.onBack}
+            meetingsVisible={meetingsVisible}
+            onToggleMeetings={toggleMeetings}
+          />
+        )}
+        <div className="flex min-h-0 flex-1">
+          <Rail
+            onEndOfDay={endOfDay}
+            onSettings={openSettings}
+            mode={railMode}
+            onMode={onRailMode}
+            notesIndicator={dailyNotes.trim().length > 0}
+            onNewWiki={wiki.newWikiPage}
+            focusMode={subPaneCollapsed}
+            onToggleFocus={toggleBottom}
+          />
+          {settingsOpen ? (
+            // Full-screen settings (Phase 5.1): spans everything right of the rail
+            // — the Main pane AND the Meeting pane — reading as an overlay that
+            // opened. Dismissed by its own X button (in its content) or Escape, not
+            // a titlebar back link. The gear always wins over the other routes.
+            <div className="flex min-h-0 flex-1 flex-col">
+              <SettingsScreen
+                settings={settings}
+                loading={settingsLoading}
+                onClose={() => setSettingsOpen(false)}
+                onChangeVault={changeVault}
+                onUpdateSettings={updateSettings}
+              />
+            </div>
+          ) : (
+            <>
+              <main
+                data-pane="main"
+                // The Main pane has no header of its own, so the focused-pane cue
+                // is a line along its top edge — shown only while the Main pane (the
+                // Todo `board` or an overlay route's `main`) is the active region
+                // and not blurred (transparent otherwise so the height never shifts).
+                className={`relative flex min-w-0 flex-1 flex-col border-t-2 transition-colors ${
+                  activeRegion === "board" || activeRegion === "main"
+                    ? "border-primary-400"
+                    : "border-transparent"
+                }`}
+              >
+                {loading ? (
+                  // Initial load (SPEC §8) — the `ipc` store starts empty and
+                  // round-trips to main, so show a spinner until list() resolves.
+                  <div className="grid h-full place-items-center text-slate-400">
+                    <span className="text-sm">Loading…</span>
+                  </div>
+                ) : detailId && detailItem ? (
+                  <div className="flex min-h-0 flex-1 flex-col">
+                    <DetailPage
+                      item={detailItem}
+                      parent={detailParent}
+                      subItems={items.filter(
+                        (x) => x.parentId === detailItem.id,
+                      )}
+                      onAddSubitem={addSubitem}
+                      onPromote={promoteItem}
+                      onBack={backToBoard}
+                      onOpen={openDetail}
+                      onChangeStatus={changeStatus}
+                      onChangeHorizon={changeHorizon}
+                      onChangeSize={changeSize}
+                      onToggleStar={toggleStar}
+                      onRename={renameItem}
+                      onToggleDone={toggleDone}
+                      onDelete={deleteItem}
+                      onAddTag={addTag}
+                      onRemoveTag={removeTag}
+                      onChangeDescription={changeDescription}
+                      onChangeNotes={changeNotes}
+                      commentOps={{
+                        onAddComment: (body) => addComment(detailItem.id, body),
+                        onRemoveComment: (cid) =>
+                          removeComment(detailItem.id, cid),
+                        onEditComment: (cid, body) =>
+                          editComment(detailItem.id, cid, body),
+                        onAddCommentReply: (cid, body) =>
+                          addCommentReply(detailItem.id, cid, body),
+                        onEditCommentReply: (cid, rid, body) =>
+                          editCommentReply(detailItem.id, cid, rid, body),
+                        onRemoveCommentReply: (cid, rid) =>
+                          removeCommentReply(detailItem.id, cid, rid),
+                      }}
+                      commentCursorId={
+                        cursorRegion === "comments" ? commentCursorId : null
+                      }
+                      commentEditingId={commentEditingId}
+                      onCommentEditingDone={() => setCommentEditingId(null)}
+                      commentsActive={activeRegion === "comments"}
+                      onComposerArrowUp={composerArrowUp}
+                      onComposerFocus={composerFocused}
+                      onRestore={restoreItem}
+                      readOnly={detailItem.horizon === "archived"}
+                      subPaneHeight={subPaneResize.size}
+                      onResizeSubPane={subPaneResize.onPointerDown}
+                    />
+                  </div>
+                ) : wikiName ? (
+                  <div className="flex min-h-0 flex-1 flex-col">
+                    <WikiPage
+                      name={wikiName}
+                      page={wikiPage}
+                      loading={wikiLoading}
+                      onBack={backToBoard}
+                      onRename={wiki.onRename}
+                      onDelete={wiki.onDelete}
+                      onChangeBody={wiki.onChangeBody}
+                      onAddTag={wiki.onAddTag}
+                      onRemoveTag={wiki.onRemoveTag}
+                      commentOps={wiki.commentOps}
+                      commentCursorId={
+                        cursorRegion === "comments" ? commentCursorId : null
+                      }
+                      commentEditingId={commentEditingId}
+                      onCommentEditingDone={() => setCommentEditingId(null)}
+                      commentsActive={activeRegion === "comments"}
+                      onComposerArrowUp={composerArrowUp}
+                      onComposerFocus={composerFocused}
+                      subPaneHeight={subPaneResize.size}
+                      onResizeSubPane={subPaneResize.onPointerDown}
+                    />
+                  </div>
+                ) : meetingId ? (
+                  <div className="flex min-h-0 flex-1 flex-col">
+                    <MeetingPage
+                      meeting={meetingItem}
+                      onBack={backToBoard}
+                      onChangeNotes={changeMeetingNotes}
+                      onAddTag={addMeetingTag}
+                      onRemoveTag={removeMeetingTag}
+                      commentOps={{
+                        onAddComment: (body) =>
+                          meetingItem &&
+                          addMeetingComment(meetingItem.id, body),
+                        onRemoveComment: (cid) =>
+                          meetingItem &&
+                          removeMeetingComment(meetingItem.id, cid),
+                        onEditComment: (cid, body) =>
+                          meetingItem &&
+                          editMeetingComment(meetingItem.id, cid, body),
+                        onAddCommentReply: (cid, body) =>
+                          meetingItem &&
+                          addMeetingCommentReply(meetingItem.id, cid, body),
+                        onEditCommentReply: (cid, rid, body) =>
+                          meetingItem &&
+                          editMeetingCommentReply(
+                            meetingItem.id,
+                            cid,
+                            rid,
+                            body,
+                          ),
+                        onRemoveCommentReply: (cid, rid) =>
+                          meetingItem &&
+                          removeMeetingCommentReply(meetingItem.id, cid, rid),
+                      }}
+                      commentCursorId={
+                        cursorRegion === "comments" ? commentCursorId : null
+                      }
+                      commentEditingId={commentEditingId}
+                      onCommentEditingDone={() => setCommentEditingId(null)}
+                      commentsActive={activeRegion === "comments"}
+                      onComposerArrowUp={composerArrowUp}
+                      onComposerFocus={composerFocused}
+                      subPaneHeight={subPaneResize.size}
+                      onResizeSubPane={subPaneResize.onPointerDown}
+                    />
+                  </div>
+                ) : tagName ? (
+                  <div className="flex min-h-0 flex-1 flex-col">
+                    <TagSearchPage
+                      tag={tagName}
+                      result={tagResult}
+                      loading={tagLoading}
+                      onBack={backToBoard}
+                      onOpenItem={openDetail}
+                      onOpenWiki={openWiki}
+                      onOpenMeeting={openMeeting}
+                      meetingsVisible={meetingsVisible}
+                      onToggleMeetings={toggleMeetings}
+                    />
+                  </div>
+                ) : mode === "wiki" ? (
+                  // Wiki mode (SPEC §6.7): the standalone Wiki index takes over the
+                  // whole column (a peer of the Todo / Daily-notes views, picked from
+                  // the Rail toggle). Unlike those, it hosts no composer — it is a
+                  // navigation surface; opening a row routes to its `#/wiki/:name`
+                  // page. Switch back via the Rail's Todo / Notes toggle.
+                  <div className="flex min-h-0 flex-1 flex-col">
+                    <WikiListPage
+                      pages={wikiList}
+                      loading={wikiListLoading}
+                      onOpen={openWiki}
+                      onNew={wiki.newWikiPage}
+                      onDelete={wiki.deleteWikiFromList}
+                      meetingsVisible={meetingsVisible}
+                      onToggleMeetings={toggleMeetings}
+                    />
+                  </div>
+                ) : mode === "tags" ? (
+                  // Tags mode (SPEC §6.8): the cross-cutting tag index takes over
+                  // the column (a peer of Todo / Notes / Wiki, picked from the
+                  // Rail). Like Wiki it hosts no composer; opening a row routes to
+                  // that tag's `#/tag/:name` search page.
+                  <div className="flex min-h-0 flex-1 flex-col">
+                    <TagsIndexPage
+                      tags={tagList}
+                      loading={tagListLoading}
+                      onOpen={openTag}
+                      meetingsVisible={meetingsVisible}
+                      onToggleMeetings={toggleMeetings}
+                    />
+                  </div>
+                ) : mode === "notes" ? (
+                  // Notes mode (PLAN-DAILY-NOTES Phase 4): the daily-notes document takes
+                  // over the whole column as a full-page view (like Meeting notes),
+                  // rather than floating over the log. The activity log + composer are
+                  // pinned at the bottom (like MeetingPage's Comments pane); switch back
+                  // via the Rail's Todo toggle.
+                  <div className="flex min-h-0 flex-1 flex-col">
+                    <DailyNotesPage
+                      ref={composerRef}
+                      value={dailyNotes}
+                      onChange={saveDailyNotes}
+                      timeline={visibleTimeline}
+                      showSystemMessages={showSystemMessages}
+                      onToggleSystemMessages={toggleSystemMessages}
+                      onOpenItem={openDetail}
+                      onOpenMeeting={openMeeting}
+                      onOpenWiki={openWiki}
+                      onSend={onSend}
+                      onEditLog={editNote}
+                      onRemoveLog={removeNote}
+                      onAddReply={addNoteReply}
+                      onEditReply={editNoteReply}
+                      onRemoveReply={removeNoteReply}
+                      emptyState={dayGreeting}
+                      enterToSend={enterToSend}
+                      subPaneHeight={subPaneResize.size}
+                      onResizeSubPane={subPaneResize.onPointerDown}
+                      logCursorId={
+                        cursorRegion === "timeline" ? timelineCursorId : null
+                      }
+                      logActive={activeRegion === "timeline"}
+                      editingLogId={editingLogId}
+                      onEditingLogDone={() => setEditingLogId(null)}
+                      onComposerArrowUp={composerArrowUp}
+                      onComposerFocus={composerFocused}
+                    />
+                  </div>
+                ) : (
+                  <TimelinePane
                     ref={composerRef}
-                    value={dailyNotes}
-                    onChange={saveDailyNotes}
+                    // Switching to the Todo view lands the cursor in the composer
+                    // (the capture surface) ready to type.
+                    autoFocusComposer
                     timeline={visibleTimeline}
                     showSystemMessages={showSystemMessages}
                     onToggleSystemMessages={toggleSystemMessages}
@@ -1158,6 +1202,7 @@ export function App() {
                     onOpenMeeting={openMeeting}
                     onOpenWiki={openWiki}
                     onSend={onSend}
+                    onAddTodo={onAddTodo}
                     onEditLog={editNote}
                     onRemoveLog={removeNote}
                     onAddReply={addNoteReply}
@@ -1165,135 +1210,101 @@ export function App() {
                     onRemoveReply={removeNoteReply}
                     emptyState={dayGreeting}
                     enterToSend={enterToSend}
+                    collapsed={subPaneCollapsed}
+                    onToggleCollapsed={toggleBottom}
+                    boardMaximized={
+                      (view !== "list" || archived) && !boardCollapsed
+                    }
+                    // The log is the fixed-height Sub pane below the flex-1
+                    // board; its boundary + height are the shared Sub pane ones
+                    // (unified with the doc/notes Comments panes). When the board is
+                    // collapsed to its handle there's no filler above, so the log
+                    // fills the column instead (`fill`).
                     subPaneHeight={subPaneResize.size}
                     onResizeSubPane={subPaneResize.onPointerDown}
-                    subPaneCollapsed={subPaneCollapsed}
-                    onToggleActivity={toggleBottom}
-                    meetingsVisible={meetingsVisible}
-                    onToggleMeetings={toggleMeetings}
-                    logCursorId={
+                    fill={boardCollapsed}
+                    cursorId={
                       cursorRegion === "timeline" ? timelineCursorId : null
                     }
-                    logActive={activeRegion === "timeline"}
+                    active={activeRegion === "timeline"}
                     editingLogId={editingLogId}
                     onEditingLogDone={() => setEditingLogId(null)}
                     onComposerArrowUp={composerArrowUp}
                     onComposerFocus={composerFocused}
+                    board={
+                      <BoardPane
+                        horizon={horizon}
+                        onHorizon={selectHorizon}
+                        horizonStatus={horizonStatus}
+                        view={view}
+                        onView={changeView}
+                        showHorizonSubtasks={showHorizonSubtasks}
+                        onToggleHorizonSubtasks={() =>
+                          setShowHorizonSubtasks((s) => !s)
+                        }
+                        filters={filters}
+                        onFilters={setFilters}
+                        archived={archived}
+                        onToggleArchived={() => setArchived((a) => !a)}
+                        collapsed={boardCollapsed}
+                        onToggleCollapsed={() => setBoardCollapsed((c) => !c)}
+                        summary={boardSummary}
+                        meetingsVisible={meetingsVisible}
+                        onToggleMeetings={toggleMeetings}
+                        onQuickAdd={quickAdd}
+                        quickAdding={editingItemId !== null}
+                      >
+                        {boardBody}
+                      </BoardPane>
+                    }
                   />
-                </div>
-              ) : (
-                <TimelinePane
-                  ref={composerRef}
-                  // Switching to the Todo view lands the cursor in the composer
-                  // (the capture surface) ready to type.
-                  autoFocusComposer
-                  timeline={visibleTimeline}
-                  showSystemMessages={showSystemMessages}
-                  onToggleSystemMessages={toggleSystemMessages}
-                  onOpenItem={openDetail}
-                  onOpenMeeting={openMeeting}
-                  onOpenWiki={openWiki}
-                  onSend={onSend}
-                  onAddTodo={onAddTodo}
-                  onEditLog={editNote}
-                  onRemoveLog={removeNote}
-                  onAddReply={addNoteReply}
-                  onEditReply={editNoteReply}
-                  onRemoveReply={removeNoteReply}
-                  emptyState={dayGreeting}
-                  enterToSend={enterToSend}
-                  collapsed={subPaneCollapsed}
-                  onToggleCollapsed={toggleBottom}
-                  boardMaximized={
-                    (view !== "list" || archived) && !boardCollapsed
-                  }
-                  // The log is the fixed-height Sub pane below the flex-1
-                  // board; its boundary + height are the shared Sub pane ones
-                  // (unified with the doc/notes Comments panes). When the board is
-                  // collapsed to its handle there's no filler above, so the log
-                  // fills the column instead (`fill`).
-                  subPaneHeight={subPaneResize.size}
-                  onResizeSubPane={subPaneResize.onPointerDown}
-                  fill={boardCollapsed}
-                  cursorId={
-                    cursorRegion === "timeline" ? timelineCursorId : null
-                  }
-                  active={activeRegion === "timeline"}
-                  editingLogId={editingLogId}
-                  onEditingLogDone={() => setEditingLogId(null)}
-                  onComposerArrowUp={composerArrowUp}
-                  onComposerFocus={composerFocused}
-                  board={
-                    <BoardPane
-                      horizon={horizon}
-                      onHorizon={selectHorizon}
-                      horizonStatus={horizonStatus}
-                      view={view}
-                      onView={changeView}
-                      showHorizonSubtasks={showHorizonSubtasks}
-                      onToggleHorizonSubtasks={() =>
-                        setShowHorizonSubtasks((s) => !s)
-                      }
-                      filters={filters}
-                      onFilters={setFilters}
-                      archived={archived}
-                      onToggleArchived={() => setArchived((a) => !a)}
-                      collapsed={boardCollapsed}
-                      onToggleCollapsed={() => setBoardCollapsed((c) => !c)}
-                      summary={boardSummary}
-                      meetingsVisible={meetingsVisible}
-                      onToggleMeetings={toggleMeetings}
-                      onQuickAdd={quickAdd}
-                      quickAdding={editingItemId !== null}
-                    >
-                      {boardBody}
-                    </BoardPane>
-                  }
-                />
-              )}
-            </main>
-            {/* Right pane: the day-scoped Meetings list, toggled from the Rail.
+                )}
+              </main>
+              {/* Right pane: the day-scoped Meetings list, toggled from the Rail.
                 The ResizeHandle is absolutely positioned, centered on the
                 MeetingPane's left border so it doesn't add extra whitespace.
                 Double-clicking the handle collapses the pane; when collapsed a
                 thin strip stays pinned to the window's right edge so a second
                 double-click reopens it. */}
-            {meetingsVisible ? (
-              <div className="relative flex shrink-0">
-                <ResizeHandle
-                  axis="x"
-                  onPointerDown={meetingsResize.onPointerDown}
-                  onDoubleClick={toggleMeetings}
-                  className="absolute inset-y-0 -left-0.5 z-30"
-                />
-                <MeetingPane
-                  meetings={meetings}
-                  onOpen={openMeeting}
-                  onAddMeetings={addMeetingsList}
-                  onToggleDone={toggleMeetingDone}
-                  onRename={renameMeeting}
-                  onDelete={deleteMeeting}
-                  width={meetingsResize.size}
-                  openRegisterSignal={meetingRegisterSignal}
-                  cursorId={cursorRegion === "meeting" ? meetingCursorId : null}
-                  active={activeRegion === "meeting"}
-                />
-              </div>
-            ) : (
-              <ResizeHandle axis="x" onDoubleClick={toggleMeetings} />
-            )}
-          </>
-        )}
-      </div>
-      {/* Context hint bar (§5.2): a thin footer of the focused pane's pressable
+              {meetingsVisible ? (
+                <div className="relative flex shrink-0">
+                  <ResizeHandle
+                    axis="x"
+                    onPointerDown={meetingsResize.onPointerDown}
+                    onDoubleClick={toggleMeetings}
+                    className="absolute inset-y-0 -left-0.5 z-30"
+                  />
+                  <MeetingPane
+                    meetings={meetings}
+                    onOpen={openMeeting}
+                    onAddMeetings={addMeetingsList}
+                    onToggleDone={toggleMeetingDone}
+                    onRename={renameMeeting}
+                    onDelete={deleteMeeting}
+                    width={meetingsResize.size}
+                    openRegisterSignal={meetingRegisterSignal}
+                    cursorId={
+                      cursorRegion === "meeting" ? meetingCursorId : null
+                    }
+                    active={activeRegion === "meeting"}
+                  />
+                </div>
+              ) : (
+                <ResizeHandle axis="x" onDoubleClick={toggleMeetings} />
+              )}
+            </>
+          )}
+        </div>
+        {/* Context hint bar (§5.2): a thin footer of the focused pane's pressable
           keys, spanning the full width below the rail + main + meetings. */}
-      {hintBarVisible && <HintBar region={hintRegion} />}
-      {/* Keyboard-shortcut cheat sheet (⌘?), a `fixed` overlay above everything. */}
-      {showHelp && <ShortcutHelp onClose={() => setShowHelp(false)} />}
-      {/* Transient toast — `fixed`, so it renders at the root regardless of the
+        {hintBarVisible && <HintBar region={hintRegion} />}
+        {/* Keyboard-shortcut cheat sheet (⌘?), a `fixed` overlay above everything. */}
+        {showHelp && <ShortcutHelp onClose={() => setShowHelp(false)} />}
+        {/* Transient toast — `fixed`, so it renders at the root regardless of the
           active route (incl. settings, which spans the main + Meetings area). */}
-      {toastEl}
-    </div>
+        {toastEl}
+      </div>
+    </PaneLayoutProvider>
   );
 }
 

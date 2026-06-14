@@ -3,6 +3,7 @@ import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import type { LogEntry } from "../domain/types";
 import { isMac } from "../lib/platform";
 import type { ComposerHandle } from "./Composer";
@@ -38,12 +39,6 @@ interface Props {
   subPaneHeight: number;
   /** Begins a Sub pane drag (from `useDragResize`). */
   onResizeSubPane: (e: ReactPointerEvent) => void;
-  /** Collapse the Timeline pane to its header bar (maximizes the notes). */
-  subPaneCollapsed: boolean;
-  onToggleActivity: () => void;
-  /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
-  meetingsVisible: boolean;
-  onToggleMeetings: () => void;
   // Keyboard timeline cursor (PLAN-KEYBOARD Phase C) — forwarded to the embedded
   // TimelinePane so the Notes-mode log is cursor-navigable too.
   logCursorId?: string | null;
@@ -93,10 +88,6 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       enterToSend,
       subPaneHeight,
       onResizeSubPane,
-      subPaneCollapsed,
-      onToggleActivity,
-      meetingsVisible,
-      onToggleMeetings,
       logCursorId,
       logActive = false,
       editingLogId,
@@ -106,6 +97,12 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
     },
     composerRef,
   ) {
+    const {
+      subPaneCollapsed,
+      toggleBottom: onToggleActivity,
+      meetingsVisible,
+      toggleMeetings: onToggleMeetings,
+    } = usePaneLayout();
     return (
       <div className="flex h-full min-h-0 flex-col">
         {/* Fixed (non-scrolling) header naming the page — mirrors MeetingPage.

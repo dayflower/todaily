@@ -1,5 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import type { PointerEvent as ReactPointerEvent } from "react";
+import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import type { CommentOps } from "../domain/comments";
 import type { MeetingItem } from "../domain/types";
 import { isMac } from "../lib/platform";
@@ -39,12 +40,6 @@ interface Props {
   subPaneHeight: number;
   /** Begins a Sub pane drag (from `useDragResize`). */
   onResizeSubPane: (e: ReactPointerEvent) => void;
-  /** Bottom-pane collapse — the shared App flag (comments + activity together). */
-  subPaneCollapsed: boolean;
-  onToggleBottom: () => void;
-  /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
-  meetingsVisible: boolean;
-  onToggleMeetings: () => void;
 }
 
 // A fixed (non-scrolling) top bar: the back button, a splitter, and a small
@@ -102,18 +97,16 @@ export function MeetingPage({
   onComposerFocus,
   subPaneHeight,
   onResizeSubPane,
-  subPaneCollapsed,
-  onToggleBottom,
-  meetingsVisible,
-  onToggleMeetings,
 }: Props) {
+  const { subPaneCollapsed, toggleBottom, meetingsVisible, toggleMeetings } =
+    usePaneLayout();
   if (!meeting) {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <Header
           onBack={onBack}
           meetingsVisible={meetingsVisible}
-          onToggleMeetings={onToggleMeetings}
+          onToggleMeetings={toggleMeetings}
         />
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
           <p className="text-sm text-slate-400">
@@ -130,7 +123,7 @@ export function MeetingPage({
       <Header
         onBack={onBack}
         meetingsVisible={meetingsVisible}
-        onToggleMeetings={onToggleMeetings}
+        onToggleMeetings={toggleMeetings}
       />
 
       {/* Fixed title + meta + tags — stay put with the header while the notes
@@ -190,7 +183,7 @@ export function MeetingPage({
         subPaneHeight={subPaneHeight}
         onResizeSubPane={onResizeSubPane}
         collapsed={subPaneCollapsed}
-        onToggleCollapsed={onToggleBottom}
+        onToggleCollapsed={toggleBottom}
         active={commentsActive}
         composer={
           <Composer

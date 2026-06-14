@@ -1,5 +1,6 @@
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
+import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import type { CommentOps } from "../domain/comments";
 import type { WikiPage as WikiPageModel } from "../domain/types";
 import { isMac } from "../lib/platform";
@@ -47,12 +48,6 @@ interface Props {
   subPaneHeight: number;
   /** Begins a Sub pane drag (from `useDragResize`). */
   onResizeSubPane: (e: ReactPointerEvent) => void;
-  /** Bottom-pane collapse — the shared App flag (comments + activity together). */
-  subPaneCollapsed: boolean;
-  onToggleBottom: () => void;
-  /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
-  meetingsVisible: boolean;
-  onToggleMeetings: () => void;
 }
 
 // A fixed (non-scrolling) top bar: the back button, a splitter, and a small
@@ -115,11 +110,9 @@ export function WikiPage({
   onComposerFocus,
   subPaneHeight,
   onResizeSubPane,
-  subPaneCollapsed,
-  onToggleBottom,
-  meetingsVisible,
-  onToggleMeetings,
 }: Props) {
+  const { subPaneCollapsed, toggleBottom, meetingsVisible, toggleMeetings } =
+    usePaneLayout();
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(name);
 
@@ -140,7 +133,7 @@ export function WikiPage({
       <Header
         onBack={onBack}
         meetingsVisible={meetingsVisible}
-        onToggleMeetings={onToggleMeetings}
+        onToggleMeetings={toggleMeetings}
       />
 
       {/* Fixed title + tags — stay put with the header while the body scrolls.
@@ -245,7 +238,7 @@ export function WikiPage({
         subPaneHeight={subPaneHeight}
         onResizeSubPane={onResizeSubPane}
         collapsed={subPaneCollapsed}
-        onToggleCollapsed={onToggleBottom}
+        onToggleCollapsed={toggleBottom}
         active={commentsActive}
         composer={
           <Composer
