@@ -79,7 +79,7 @@ export interface TodoStore {
   updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem>;
   removeMeeting(id: string): Promise<void>;
 
-  // Daily notes (PLAN-DAILY-NOTES) — one day-scoped, free-form Markdown document
+  // Daily notes — one day-scoped, free-form Markdown document
   // edited as a whole (distinct from the append-only `logs` stream). Day-scoped
   // like `logs` / `meetings`: the EOD pipeline exports it into the daily file and
   // clears it. Renderer-driven autosave (no `store-changed` broadcast).
@@ -123,7 +123,7 @@ export interface TagSearchResult {
 }
 
 // A lightweight reference to an archived item, read from `todo/archived.md`
-// (PLAN-FILE-STORAGE §3.3). Archived items leave the working-set JSON, so the
+// Archived items leave the working-set JSON, so the
 // Archived view (§5.9) lists these index rows instead of full `TaskItem`s; the full
 // content is fetched on demand from the per-item file (`getArchived`). Frozen
 // `status` / `size` / `tags` are intentionally NOT carried here (memo §3
@@ -145,7 +145,7 @@ export interface WikiRef {
   updatedAt: string; // ISO (file mtime)
 }
 
-// User settings persisted outside the data blob (PLAN-FILE-STORAGE Phase 5.1).
+// User settings persisted outside the data blob.
 // `vaultRoot` is the Markdown file tree's root directory. Changing it does NOT
 // move existing files and takes effect on the next launch (documented first-cut
 // limitation). `null` in modes without a filesystem (memory / `local`).
@@ -157,7 +157,7 @@ export interface WikiRef {
 export interface AppSettings {
   vaultRoot: string | null;
   enterToSend: boolean;
-  // Show the context hint bar (PLAN-KEYBOARD §5.2): a one-line footer of the
+  // Show the context hint bar: a one-line footer of the
   // focused pane's pressable keys. Optional so older settings files / the
   // filesystem-less stores fall back to the on-by-default behavior (`?? true`).
   hintBar?: boolean;
@@ -170,18 +170,18 @@ export interface ExportSummary {
   dir: string;
   itemCount: number; // timeline entries written to the daily-log file
   fileCount: number; // daily-log files written (always 1)
-  // End-of-day also mirrors per-item files and archives done items
-  // (PLAN-FILE-STORAGE Phase 5); these count that work for the toast.
+  // End-of-day also mirrors per-item files and archives done items;
+  // these count that work for the toast.
   archivedCount: number; // done items moved to the archived index
   itemFileCount: number; // per-item Markdown files written / refreshed
   meetingCount: number; // per-meeting Markdown files written (the day's meetings)
   // Minutes worked this session (now − sessionStartedAt), for the post-EOD
-  // greeting (PLAN-WORKDAY). `null` for a session-less (zero-activity) EOD or a
+  // greeting. `null` for a session-less (zero-activity) EOD or a
   // mode that doesn't track a session.
   workedMinutes: number | null;
 }
 
-// The working-day session (PLAN-WORKDAY §4.3): the renderer reads this to drive
+// The working-day session: the renderer reads this to drive
 // the empty-state greeting (morning vs. just-after-EOD) and the `Start day`
 // affordance. Distinct from the day-scoped streams — it persists `startedAt` in
 // the blob, while `canUndoEndOfDay` / `lastSessionDay` are session-only (main).
@@ -200,7 +200,7 @@ export interface TodoClient extends TodoStore {
   // lines) to a daily Markdown file, archive done items into the file tree, then
   // clear the day's `logs` and `meetings`. Main-initiated (touches the filesystem); resolves to
   // `null` in modes with no vault (the day's streams are still cleared). The
-  // standalone Archive-done action folded in here (PLAN-FILE-STORAGE Phase 5).
+  // standalone Archive-done action folded in here.
   endOfDay(): Promise<ExportSummary | null>;
 
   // Undo the most recent end-of-day (SPEC §5.10): restore the day's streams
@@ -211,8 +211,8 @@ export interface TodoClient extends TodoStore {
   // daily/meeting files EOD wrote (by design).
   undoEndOfDay(): Promise<boolean>;
 
-  // Archived items live in the Markdown file tree, not in `items` (SPEC §5.9 /
-  // PLAN-FILE-STORAGE Phase 6). `archivedRefs` lists the `archived.md` index;
+  // Archived items live in the Markdown file tree, not in `items` (SPEC §5.9).
+  // `archivedRefs` lists the `archived.md` index;
   // `getArchived` reads one full item from its file (read-only DetailPage);
   // `restore` removes its index row, reads it back, and pushes it into the active
   // board. In modes without a vault: `[]`, `null`, and a reject respectively.
@@ -220,7 +220,7 @@ export interface TodoClient extends TodoStore {
   getArchived(id: string): Promise<TaskItem | null>;
   restore(id: string): Promise<TaskItem>;
 
-  // Settings (PLAN-FILE-STORAGE Phase 5.1). `getSettings` reads the persisted
+  // Settings. `getSettings` reads the persisted
   // settings; `setVaultRoot` pops a folder picker (main) and persists the chosen
   // root, returning the updated settings. `updateSettings` persists a partial
   // patch of the renderer-owned fields (e.g. `enterToSend`) and returns the
@@ -253,7 +253,7 @@ export interface TodoClient extends TodoStore {
   // Delete a page's file. No-op for a never-saved page / no filesystem.
   removeWiki(name: string): Promise<void>;
 
-  // Working-day session (PLAN-WORKDAY). `startDay` explicitly opens the session
+  // Working-day session. `startDay` explicitly opens the session
   // (the empty-state button; the first day-scoped mutation opens it implicitly),
   // returning the current `startedAt`. `getSessionState` is the renderer's read
   // for the empty-state greeting. `dailyLogExists` reports whether today's daily

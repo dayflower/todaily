@@ -1,4 +1,4 @@
-// In-memory TodoStore — temporary (PLAN-ELECTRON Phase 2).
+// In-memory TodoStore — temporary.
 //
 // Holds the blob in memory, seeded from client/mock/data.ts, runs the shared
 // `curatedSystemEntries` on every write, and resolves immediately. This lets
@@ -45,7 +45,7 @@ export class MemoryStore implements TodoClient {
   private meetings: MeetingItem[] = [];
   // The day's free-form Markdown document, mirroring TodoService.
   private notes = "";
-  // Working-day session (PLAN-WORKDAY), mirroring TodoService: when the current
+  // Working-day session, mirroring TodoService: when the current
   // session started, and the day the last EOD finalized (in-memory only).
   private sessionStartedAt: string | null = null;
   private lastSessionDay: string | null = null;
@@ -67,7 +67,7 @@ export class MemoryStore implements TodoClient {
   }
 
   // Lazily open the working-day session on the first day-scoped mutation
-  // (PLAN-WORKDAY §2), mirroring TodoService.ensureSession.
+  // mirroring TodoService.ensureSession.
   private ensureSession(at: string): void {
     if (this.sessionStartedAt === null) this.sessionStartedAt = at;
   }
@@ -174,7 +174,7 @@ export class MemoryStore implements TodoClient {
     this.items = out;
   }
 
-  // --- Activity log (PLAN-UNIFIED-LOG, SPEC §3.7 / §5.10) — parity with
+  // --- Activity log (SPEC §3.7 / §5.10) — parity with
   // TodoService. One unified `logs[]`: `user` notes here, `system` milestone
   // lines appended by the mutation methods; system entries are immutable.
 
@@ -313,7 +313,7 @@ export class MemoryStore implements TodoClient {
     this.meetings = this.meetings.filter((m) => m.id !== id);
   }
 
-  // Archived items live in the Markdown file tree (PLAN-FILE-STORAGE Phase 6);
+  // Archived items live in the Markdown file tree;
   // the in-memory store has no vault, so it has nothing to list / read / restore.
   async archivedRefs(): Promise<ArchivedRef[]> {
     return [];
@@ -433,7 +433,7 @@ export class MemoryStore implements TodoClient {
     }
   }
 
-  // Daily notes (day-scoped free-form document, PLAN-DAILY-NOTES) — parity with
+  // Daily notes (day-scoped free-form document) — parity with
   // TodoService. One Markdown string, edited as a whole; cleared at end-of-day.
   async getDailyNotes(): Promise<string> {
     return this.notes;
@@ -444,7 +444,7 @@ export class MemoryStore implements TodoClient {
     return this.notes;
   }
 
-  // Working-day session (PLAN-WORKDAY) — parity with TodoService. No filesystem,
+  // Working-day session — parity with TodoService. No filesystem,
   // so `dailyLogExists` is always false and `workedMinutes` stays null.
   async startDay(): Promise<string | null> {
     if (this.sessionStartedAt === null) this.sessionStartedAt = now();
@@ -462,8 +462,8 @@ export class MemoryStore implements TodoClient {
   }
 
   // Clear the day's activity log (user + system entries) AND meetings (both
-  // day-scoped — the blob only holds the current day's, PLAN-FILE-STORAGE Phase
-  // 5). No filesystem to export to, so the daily-Markdown file is skipped and
+  // day-scoped — the blob only holds the current day's). No filesystem to
+  // export to, so the daily-Markdown file is skipped and
   // this resolves to `null` (SPEC §6.4) — but the day's streams are still cleared.
   async endOfDay(): Promise<ExportSummary | null> {
     // Snapshot the day's streams before clearing, so `undoEndOfDay` can restore
@@ -477,7 +477,7 @@ export class MemoryStore implements TodoClient {
             meetings: clone(this.meetings),
             notes: this.notes,
           };
-    // Record the finalized working day, then tear the session down (PLAN-WORKDAY).
+    // Record the finalized working day, then tear the session down.
     this.lastSessionDay = localDayKey(
       this.sessionStartedAt ? new Date(this.sessionStartedAt) : new Date(),
     );

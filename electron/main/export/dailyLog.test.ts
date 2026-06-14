@@ -313,7 +313,7 @@ describe("exportDailyLog", () => {
   });
 
   test("keeps a session crossing midnight whole (no calendar-day filter)", async () => {
-    // The bug PLAN-WORKDAY fixes: a session started on 6/9 whose EOD runs at
+    // The bug this fixes: a session started on 6/9 whose EOD runs at
     // 6/10 must still export every 6/9 entry. `day` = 6/10 (the working day's
     // file/heading) no longer drops the prior-day entries.
     const dir = await tmpDir();

@@ -13,7 +13,7 @@ const FOCUSABLE = [
 ].join(",");
 
 /**
- * Trap keyboard focus inside `ref` while `active` (PLAN-KEYBOARD §5.4). On
+ * Trap keyboard focus inside `ref` while `active`. On
  * activation it moves focus into the container (the first focusable, or the
  * container itself), wraps Tab / Shift+Tab around the focusable edges so it
  * can't escape, and restores focus to whatever was focused before on teardown.

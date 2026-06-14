@@ -1,4 +1,4 @@
-// TaskItem ↔ Markdown (PLAN-FILE-STORAGE Phase 2).
+// TaskItem ↔ Markdown.
 //
 // A pure-TS serializer/parser for the per-item Markdown files that back the
 // file-tree store (todo/YYYY/MM/<created> <title>.md). No Node / DOM imports, so

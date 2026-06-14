@@ -1,12 +1,12 @@
-// Daily activity-log export (PLAN-ACTIVITY Phase C, SPEC §3.7 / §5.10 / §8;
-// rewired by PLAN-UNIFIED-LOG §6 onto the unified `logs[]`).
+// Daily activity-log export (SPEC §3.7 / §5.10 / §8; rewired onto the unified
+// `logs[]`).
 //
 // On end-of-day, render the day's record to a single Obsidian daily-note-style
 // file, then the caller clears that day's `logs` / `meetings`. The file is
 // sectioned (not a single flat list):
 //
 //   # YYYY-MM-DD
-//   <daily notes>  — the day's free-form prose (PLAN-DAILY-NOTES), emitted
+//   <daily notes>  — the day's free-form prose, emitted
 //                    verbatim before the sections when non-empty; omitted entirely
 //                    when the day's `notes` document is empty
 //   ## Created     — items created today, as Obsidian wikilinks
@@ -24,7 +24,7 @@
 // EOD pipeline mirrors alongside this log. One-way (SPEC §1) — reading back is a
 // non-goal.
 //
-// `logs` holds exactly one session (cleared every end-of-day, PLAN-WORKDAY §2),
+// `logs` holds exactly one session (cleared every end-of-day),
 // so there is no calendar-day filter — a session crossing midnight is exported
 // whole. `day` is the working day (from the persisted session): it only names the
 // `# heading` and the filename, never scopes the content.
@@ -88,7 +88,7 @@ function pushSection(body: string[], heading: string, rows: string[]): void {
 // if needed; written atomically) and return the number of timeline entries
 // written (the Activity section's size, used for the export summary). The caller
 // owns the path convention — under the vault that is `daily/YYYYMM/
-// YYYYMMDD.md` (PLAN-FILE-STORAGE §8). The file's `# heading` stays the readable
+// YYYYMMDD.md`. The file's `# heading` stays the readable
 // `YYYY-MM-DD` day key.
 export async function exportDailyLog(
   logs: LogEntry[],
@@ -105,7 +105,7 @@ export async function exportDailyLog(
 
   const body: string[] = [`# ${dayKey}`, ""];
 
-  // The day's free-form notes as lede prose (PLAN-DAILY-NOTES §6): emitted
+  // The day's free-form notes as lede prose: emitted
   // verbatim before the auto-generated sections when non-empty, omitted entirely
   // (no heading, no placeholder) when empty so an unused day's file stays clean.
   const trimmedNotes = notes.trim();

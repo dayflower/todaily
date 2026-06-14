@@ -1,4 +1,4 @@
-// Tray integration (PLAN-ELECTRON Phase 6, SPEC §7).
+// Tray integration (SPEC §7).
 //
 // A menu-bar / system-tray icon that re-surfaces the window after it's been
 // hidden or closed, plus a launch-at-login toggle (Phase 6 task 4 — "behind a
@@ -35,7 +35,7 @@ export function createTray(handlers: TrayHandlers): Tray {
       type: "checkbox",
       checked: app.getLoginItemSettings().openAtLogin,
       // Launch-at-login lives in the OS, so toggling it here is self-persisting —
-      // no app-side settings store needed (PLAN-ELECTRON Phase 6 task 4).
+      // no app-side settings store needed.
       click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }),
     },
     { type: "separator" },

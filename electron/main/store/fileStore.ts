@@ -1,4 +1,4 @@
-// JSON persistence for the `ipc` mode (PLAN-ELECTRON Phase 4, SPEC §6.2).
+// JSON persistence for the `ipc` mode (SPEC §6.2).
 //
 // One namespaced blob (`{ items, logs, meetings, notes }`) lives in a single
 // file. The store loads it on start, the service mutates it in memory, and this
@@ -30,12 +30,12 @@ export interface PersistedBlob {
   items: TaskItem[];
   logs: LogEntry[];
   meetings: MeetingItem[];
-  // The day's free-form Markdown document (PLAN-DAILY-NOTES, SPEC §3.7).
+  // The day's free-form Markdown document (SPEC §3.7).
   // Day-scoped like `logs` / `meetings`: exported to the daily file and cleared
   // to "" at end-of-day.
   notes: string;
   // When the current working-day session started (ISO), or `null` before the
-  // first activity (PLAN-WORKDAY §3.1). The working day is derived from this (not
+  // first activity. The working day is derived from this (not
   // `new Date()`), so end-of-day targets the session's day and the day-scoped
   // streams survive crossing midnight. Cleared at end-of-day with the streams.
   // No migration: a blob written before this field reads back as `null` (the

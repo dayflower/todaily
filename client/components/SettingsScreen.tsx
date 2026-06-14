@@ -15,7 +15,7 @@ interface Props {
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
 }
 
-// Full-screen settings (PLAN-FILE-STORAGE Phase 5.1). Replaces the old
+// Full-screen settings. Replaces the old
 // gear-opens-the-folder-picker shortcut with a real screen. It reads as an
 // overlay that opened rather than a navigated page: dismissed by the top-right
 // close button or Escape (not a breadcrumb). The only setting so far is the
@@ -32,8 +32,8 @@ export function SettingsScreen({
   const enterToSend = settings?.enterToSend ?? true;
   const hintBar = settings?.hintBar ?? true;
 
-  // Trap Tab within the screen and restore focus to the opener on close
-  // (PLAN-KEYBOARD §5.4); it reads as a modal that took over the column.
+  // Trap Tab within the screen and restore focus to the opener on close;
+  // it reads as a modal that took over the column.
   const rootRef = useRef<HTMLDivElement>(null);
   useFocusTrap(rootRef);
 

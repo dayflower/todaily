@@ -26,8 +26,8 @@ interface RowHandlers {
   onToggleStar: (id: string) => void;
   onDelete: (id: string) => void;
   onAddSubitem: (id: string) => void;
-  // No per-item archive: archiving happens only at end-of-day now
-  // (PLAN-FILE-STORAGE Phase 6). `ItemRow.onArchive` stays optional and unset.
+  // No per-item archive: archiving happens only at end-of-day now.
+  // `ItemRow.onArchive` stays optional and unset.
 }
 
 interface Props extends RowHandlers {
@@ -40,11 +40,11 @@ interface Props extends RowHandlers {
   // ID of a freshly created item that should start in editing mode.
   editingItemId?: string | null;
   onEditingItemDone?: () => void;
-  // Keyboard cursor (PLAN-KEYBOARD Layer 2): the cursored row id + a callback to
+  // Keyboard cursor: the cursored row id + a callback to
   // move the cursor when a pointer lands on a row.
   cursorId?: string | null;
   onCursorTo?: (id: string) => void;
-  // Keyboard menu open signal (PLAN-KEYBOARD Phase B): routed to the targeted
+  // Keyboard menu open signal: routed to the targeted
   // row's status / horizon control so `s` / `v` open them.
   menuSignal?: { id: string; kind: "status" | "horizon"; n: number } | null;
 }

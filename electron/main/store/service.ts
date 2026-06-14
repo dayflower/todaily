@@ -1,5 +1,5 @@
-// The authoritative, persisted TodoStore for `ipc` mode (PLAN-ELECTRON Phase 4,
-// SPEC §6). It runs in the Electron main process and is the single source of
+// The authoritative, persisted TodoStore for `ipc` mode (SPEC §6). It runs in
+// the Electron main process and is the single source of
 // truth (SPEC §4.4): the renderer's IpcStore (Phase 5) round-trips here.
 //
 // This class is a thin **facade** (Phase 4 #6): it owns the shared `StoreState`
@@ -55,7 +55,7 @@ export class TodoService implements TodoStore {
   private constructor(
     private readonly file: FileStore,
     blob: PersistedBlob,
-    // The Markdown file tree (PLAN-FILE-STORAGE). Optional so non-Electron
+    // The Markdown file tree. Optional so non-Electron
     // callers / tests that don't exercise the file tree can omit it; when null,
     // EOD file mirroring is skipped.
     vault: Vault | null = null,
@@ -73,8 +73,7 @@ export class TodoService implements TodoStore {
   }
 
   // Load the persisted blob into a fresh service. The unified `logs[]` orders by
-  // insertion + a stable sort, so no numeric ordinal seeding is needed
-  // (PLAN-UNIFIED-LOG §1).
+  // insertion + a stable sort, so no numeric ordinal seeding is needed.
   static async open(file: FileStore, vault?: Vault): Promise<TodoService> {
     const blob = await file.load();
     return new TodoService(file, blob, vault ?? null);

@@ -14,7 +14,7 @@ interface Props {
   region: HintRegion | null;
 }
 
-// The context hint bar (PLAN-KEYBOARD §5.2): a one-line footer of the pressable
+// The context hint bar: a one-line footer of the pressable
 // single keys for the focused pane, built from the shared `SHORTCUTS` registry
 // (so it never drifts) and filtered to the active region. A lightweight always-
 // on companion to the full `?` cheat sheet; toggled off via Settings. Layout

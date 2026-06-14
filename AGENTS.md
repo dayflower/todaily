@@ -16,20 +16,19 @@ pane** or a **Comments pane**, with the **Composer** pinned at its bottom).
 The target architecture is an **Electron desktop app**: the React renderer talks
 to the Electron main process (which persists to a **JSON file**) through one
 storage abstraction (`ipc` mode). An optional `localStorage` static demo
-(`local` mode, GitHub Pages) is currently spec'd out. The full design is in
-[notes/SPEC.md](notes/SPEC.md) (canonical); the migration rationale and the
-main/preload/renderer split are in
-[notes/PLAN-ELECTRON.ja.md](notes/PLAN-ELECTRON.ja.md). Read both before
-non-trivial changes. The shared vocabulary (the canonical word for each pane,
-entity, and entry) is in [notes/GLOSSARY.md](notes/GLOSSARY.md) — use those
-terms when writing code and docs.
+(`local` mode, GitHub Pages) is currently spec'd out. The full design —
+including the migration rationale and the main/preload/renderer split — is in
+[notes/SPEC.md](notes/SPEC.md) (canonical). Read it before non-trivial changes.
+The shared vocabulary (the canonical word for each pane, entity, and entry) is
+in [notes/GLOSSARY.md](notes/GLOSSARY.md) — use those terms when writing code
+and docs.
 
 ## Tech stack
 
 - **Runtime / bundler:** Electron, built with `electron-vite` (three bundles:
   main / preload / renderer; the renderer keeps Vite HMR). Persistence is a JSON
   file in the main process (`userData/data.json`, atomic + debounced) — no
-  SQLite. See PLAN-ELECTRON.ja.md.
+  SQLite. See SPEC.md.
 - **Package manager / tests:** npm (`package-lock.json`) and `vitest`
   (`npm test`). Bun is no longer used. `.npmrc` sets `legacy-peer-deps=true`
   because electron-vite@5's peer range doesn't yet list vite@8.

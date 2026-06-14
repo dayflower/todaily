@@ -90,13 +90,13 @@ export function App() {
       defaultValue: true,
       storedTruthy: "not-false",
     });
-  // The Main pane's mode (PLAN-DAILY-NOTES Phase 4): `todo` shows the activity
+  // The Main pane's mode: `todo` shows the activity
   // log with the floating TODO board, `notes` swaps the whole column for the
   // full-page daily-notes document (like the Meeting notes view). Renderer-only
   // state — not persisted; defaults to `todo` on launch.
   const [mode, setMode] = useState<MainMode>("todo");
-  // Minutes worked in the session the most recent EOD just closed (PLAN-WORKDAY
-  // §6.1), for the post-EOD greeting. Set on EOD, cleared on undo / start-day.
+  // Minutes worked in the session the most recent EOD just closed,
+  // for the post-EOD greeting. Set on EOD, cleared on undo / start-day.
   const [lastWorkedMinutes, setLastWorkedMinutes] = useState<number | null>(
     null,
   );
@@ -150,26 +150,26 @@ export function App() {
     starredOnly: false,
   });
   // The read-only Archived view is a separate lens, orthogonal to list/kanban.
-  // Archived items live in the Markdown file tree, not in `items` (PLAN-FILE-
-  // STORAGE Phase 6); the index rows + an archived item's on-demand DetailPage
+  // Archived items live in the Markdown file tree, not in `items`;
+  // the index rows + an archived item's on-demand DetailPage
   // are loaded by `useLazyRouteData` below.
   const [archived, setArchived] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  // The id of the row in inline-edit mode (PLAN-KEYBOARD Phase A): set for a
+  // The id of the row in inline-edit mode: set for a
   // freshly created item (quick-add) AND by the `Enter`/`e` keyboard rename, so
   // create-then-edit and key-then-edit share one App-owned path. ItemRow enters
   // edit mode when its id matches; on commit/cancel it calls back to clear this.
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
-  // The keyboard cursor (PLAN-KEYBOARD Layer 2): the id of the cursored board
+  // The keyboard cursor: the id of the cursored board
   // row (not an index — so it survives list changes; a re-resolve effect below
   // keeps it valid). `null` until the first arrow press or hover lands it.
-  // The board keyboard cursor (PLAN-KEYBOARD Layer 2): an id, not an index — so it
+  // The board keyboard cursor: an id, not an index — so it
   // survives list changes. Stays App-owned (not in `useKeyboardNavigation`) because
   // the day-scoped data hook's `quickAdd`, constructed before the keyboard hook,
   // seeds it; the keyboard hook takes it as a prop. `null` until the first arrow /
   // pointer lands it.
   const [cursorId, setCursorId] = useState<string | null>(null);
-  // Settings modal (PLAN-FILE-STORAGE Phase 5.1): `settingsOpen` toggles the
+  // Settings modal: `settingsOpen` toggles the
   // dialog; its contents (`settings`) are loaded on demand by `useLazyRouteData`.
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -462,7 +462,7 @@ export function App() {
     [detailId, refresh, notify, refreshArchived, setArchivedRefs],
   );
 
-  // Manual end-of-day (SPEC §3.7 / §5.10 / §5.1, PLAN-FILE-STORAGE Phase 5): one
+  // Manual end-of-day (SPEC §3.7 / §5.10 / §5.1): one
   // call mirrors today's items to per-item files, exports the day's notes +
   // curated events to the daily Markdown file, archives all done items into the
   // file tree, and clears the day's logs + events. Main also broadcasts
@@ -536,7 +536,7 @@ export function App() {
       });
   }, [refresh, notify]);
 
-  // Start a fresh working-day session (PLAN-WORKDAY §6.2). If today's daily log
+  // Start a fresh working-day session. If today's daily log
   // already exists, confirm first — a new session would overwrite it at the next
   // EOD. `refresh` re-pulls the session so the greeting updates.
   const startDay = useCallback(async () => {
@@ -553,7 +553,7 @@ export function App() {
     await refresh();
   }, [refresh]);
 
-  // Settings (PLAN-FILE-STORAGE Phase 5.1): the gear opens the settings modal.
+  // Settings: the gear opens the settings modal.
   const openSettings = useCallback(() => setSettingsOpen(true), []);
 
   // Pick the vault folder from the settings page. The change takes effect on the
@@ -784,7 +784,7 @@ export function App() {
     lastBoardView,
   });
 
-  // The working-day greeting (PLAN-WORKDAY §6), shown in the empty activity log
+  // The working-day greeting, shown in the empty activity log
   // only in the morning (no session yet) or just after EOD (undo still offered).
   // When a session is running with no activity yet, leave it undefined so the
   // plain "No activity yet." shows instead.
@@ -848,7 +848,7 @@ export function App() {
         onReorder={reorder}
         editingItemId={editingItemId}
         onEditingItemDone={() => setEditingItemId(null)}
-        // Only the active region shows its cursor ring (PLAN-KEYBOARD feedback):
+        // Only the active region shows its cursor ring:
         // an inactive (or Esc-blurred) pane keeps its remembered cursor in App
         // state but draws no ring, so it's always clear which pane the keys act on.
         cursorId={cursorRegion === "board" ? cursorId : null}
@@ -910,7 +910,7 @@ export function App() {
                         : "Wiki",
               };
 
-  // The context hint bar (PLAN-KEYBOARD §5.2): on by default, toggled in
+  // The context hint bar: on by default, toggled in
   // Settings (persisted). Its keys track the focused, on-screen cursor region —
   // `null` (globals only) when no cursor pane is up: Settings, a full-page route
   // (board/timeline gone, but the Meeting pane persists), the all-horizons
@@ -1138,7 +1138,7 @@ export function App() {
                     />
                   </div>
                 ) : mode === "notes" ? (
-                  // Notes mode (PLAN-DAILY-NOTES Phase 4): the daily-notes document takes
+                  // Notes mode: the daily-notes document takes
                   // over the whole column as a full-page view (like Meeting notes),
                   // rather than floating over the log. The activity log + composer are
                   // pinned at the bottom (like MeetingPage's Comments pane); switch back

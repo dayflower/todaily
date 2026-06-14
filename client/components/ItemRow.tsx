@@ -78,17 +78,17 @@ interface Props {
   // Kanban child card): a breadcrumb back to the project. `null`/absent = none.
   parentCrumb?: { id: string; title: string } | null;
   // Start the row in editing mode immediately (used for freshly created items
-  // and the `Enter`/`e` keyboard rename, PLAN-KEYBOARD Phase A). The row enters
+  // and the `Enter`/`e` keyboard rename). The row enters
   // edit mode both on mount and when this flips false→true on an already-mounted
   // row. When editing ends, `onInitialEditDone` is called so the parent can clear
   // its "this row is being edited" state.
   initialEditing?: boolean;
   onInitialEditDone?: () => void;
-  // Keyboard cursor (PLAN-KEYBOARD Layer 2): `isCursor` draws the focus ring;
+  // Keyboard cursor: `isCursor` draws the focus ring;
   // `onCursorTo` reports a click on this row so the cursor moves there.
   isCursor?: boolean;
   onCursorTo?: (id: string) => void;
-  // Keyboard menu open signal (PLAN-KEYBOARD Phase B): when it targets this row,
+  // Keyboard menu open signal: when it targets this row,
   // the bumped counter opens the status menu (`s`) or the kebab's horizon
   // submenu (`v`) in roving mode. Routed to the matching control below.
   menuSignal?: { id: string; kind: "status" | "horizon"; n: number } | null;
@@ -124,7 +124,7 @@ export function ItemRow({
 }: Props) {
   const done = item.status === "done";
   // Per-control keyboard open signals: only the targeted menu on this row sees a
-  // bumped counter (PLAN-KEYBOARD Phase B); the rest stay at 0 (never open).
+  // bumped counter; the rest stay at 0 (never open).
   const statusMenuSignal =
     menuSignal && menuSignal.id === item.id && menuSignal.kind === "status"
       ? menuSignal.n
@@ -142,7 +142,7 @@ export function ItemRow({
   const [draft, setDraft] = useState(item.title);
   // Enter edit mode when `initialEditing` flips false→true on an already-mounted
   // row, or starts the freshly created row in edit mode (`editOnMount`) — the
-  // `Enter`/`e` keyboard rename path (PLAN-KEYBOARD Phase A).
+  // `Enter`/`e` keyboard rename path.
   const { editing, setEditing } = useEditMode(
     initialEditing,
     () => setDraft(item.title),
@@ -179,7 +179,7 @@ export function ItemRow({
     <div
       ref={drag?.setNodeRef}
       style={drag?.style}
-      // The keyboard cursor (PLAN-KEYBOARD Layer 2) follows a click on the row,
+      // The keyboard cursor follows a click on the row,
       // which reports it upward via `onCursorTo`. The id attribute lets App
       // scroll the cursored row into view after an arrow move.
       data-cursor-id={item.id}

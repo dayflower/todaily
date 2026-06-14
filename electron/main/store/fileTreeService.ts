@@ -29,7 +29,7 @@ import {
 export class FileTreeService {
   constructor(private readonly vault: Vault) {}
 
-  // --- Archived items, sourced from the file tree (PLAN-FILE-STORAGE Phase 6) -
+  // --- Archived items, sourced from the file tree ------------------------
 
   // The `archived.md` index rows (newest-archived first, as stored).
   async archivedRefs(): Promise<ArchivedRef[]> {

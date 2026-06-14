@@ -4,7 +4,7 @@ import { cleanup, render } from "vitest-browser-react";
 import { App } from "../App";
 
 // Characterization (golden-master) tests for the keyboard navigation wired up by
-// useKeyboardNavigation (REFACTOR-PLAN Phase 5b). They drive the REAL <App /> in a
+// useKeyboardNavigation characterization tests. They drive the REAL <App /> in a
 // browser (memory store, seeded from client/mock/data.ts) and pin the OBSERVABLE
 // focus/cursor behavior so the Phase 5c hook split can be proven not to change it.
 //

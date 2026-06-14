@@ -1,4 +1,4 @@
-// Keyboard cursor navigation (PLAN-KEYBOARD Layer 2). Pure movement math over
+// Keyboard cursor navigation. Pure movement math over
 // the board's *visual* row order — kept separate from the `boardNodes`
 // parent/child shape because the cursor walks rows exactly as the List renders
 // them (top row → its expanded children), not the tree. App owns the cursor id
@@ -8,7 +8,7 @@
 import type { BoardNode } from "./selectors";
 import type { CommentEntry, LogEntry } from "./types";
 
-// The visual DOM order of List row ids (PLAN-KEYBOARD Phase A), matching exactly
+// The visual DOM order of List row ids, matching exactly
 // how `ListView` renders: each node's own row, then — for an expanded top-level
 // node — its child rows (the description block has no cursor, so it is skipped).
 // Detached cross-horizon child nodes carry no children and contribute just their
@@ -94,7 +94,7 @@ export function resolveCursor(
   return nextOrder[Math.min(prevIndex, nextOrder.length - 1)];
 }
 
-// --- Kanban 2-D grid navigation (PLAN-KEYBOARD Phase C / design §8) ----------
+// --- Kanban 2-D grid navigation (design §8) ----------
 // The Kanban cursor walks a grid: `grid[col]` is one status column's vertical
 // list of card ids (columns in `STATUS_ORDER`). Like the List cursor, App holds
 // the cursor id (not a position) plus a remembered vertical index so horizontal

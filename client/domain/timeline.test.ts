@@ -54,8 +54,8 @@ describe("buildTimeline", () => {
   });
 
   test("keeps all entries regardless of day (no calendar-day filter)", () => {
-    // A session crossing midnight: yesterday's entry must survive (PLAN-WORKDAY
-    // §2 — the blob holds exactly one session, so there is nothing to filter).
+    // A session crossing midnight: yesterday's entry must survive (the blob
+    // holds exactly one session, so there is nothing to filter).
     const logs: LogEntry[] = [
       systemLog({ id: "y", createdAt: at(23, 30, 9) }), // 6/9 23:30
       systemLog({ id: "t", createdAt: at(1, 0, 10) }), // 6/10 01:00

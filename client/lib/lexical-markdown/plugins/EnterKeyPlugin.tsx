@@ -15,7 +15,7 @@ interface Props {
 }
 
 // Host hook for intercepting Enter (Todaily's activity-log composer turns plain
-// Enter into "send", PLAN-ACTIVITY D1). Registered at CRITICAL priority so it
+// Enter into "send"). Registered at CRITICAL priority so it
 // pre-empts ListBehaviorPlugin's HIGH-priority Enter handler.
 export default function EnterKeyPlugin({ onEnter }: Props): null {
   const [editor] = useLexicalComposerContext();

@@ -49,7 +49,7 @@ export class ItemService {
   ) {}
 
   // Lazily start the working-day session on the first day-scoped mutation
-  // (PLAN-WORKDAY §2): so a user never has to press `Start day`. Piggybacks on
+  // so a user never has to press `Start day`. Piggybacks on
   // the caller's own `persist()` (it doesn't write on its own). Public so the
   // pipeline's `restore` can open a session before logging into the day.
   ensureSession(at: string): void {
@@ -188,7 +188,7 @@ export class ItemService {
     this.persist();
   }
 
-  // --- Activity log (PLAN-UNIFIED-LOG, SPEC §3.7 / §5.10) ------------------
+  // --- Activity log (SPEC §3.7 / §5.10) -----------------------------------
   //
   // One unified `logs[]` holds both kinds. `user` notes are appended/edited/
   // removed here; `system` milestone lines are appended by the mutation methods
@@ -344,7 +344,7 @@ export class ItemService {
       createdAt: prev.createdAt,
       updatedAt: at,
     };
-    // Append-once `meeting.done` system entry (PLAN-UNIFIED-LOG §5.2): on the
+    // Append-once `meeting.done` system entry: on the
     // first false→true completion (guarded by `completedAt == null`), stamp
     // `completedAt` AND append one immutable system line to `logs[]`.
     // `completedAt` is **never cleared** — unchecking and re-checking touch
@@ -371,7 +371,7 @@ export class ItemService {
     if (this.state.meetings.length !== before) this.persist();
   }
 
-  // --- Working-day session (PLAN-WORKDAY) ----------------------------------
+  // --- Working-day session -------------------------------------------------
   //
   // The session is the persisted `sessionStartedAt`. It opens lazily on the first
   // day-scoped mutation (`ensureSession`) or explicitly via `startDay` (a nicer
@@ -414,7 +414,7 @@ export class ItemService {
     this.state.logs = [];
     this.state.meetings = [];
     this.state.notes = "";
-    // Tear the session down too (PLAN-WORKDAY §4.1): the next day-scoped mutation
+    // Tear the session down too: the next day-scoped mutation
     // (or `startDay`) opens a fresh session.
     this.state.sessionStartedAt = null;
     this.persist();
@@ -480,7 +480,7 @@ export class ItemService {
     return true;
   }
 
-  // --- Daily notes (day-scoped free-form document, PLAN-DAILY-NOTES) --------
+  // --- Daily notes (day-scoped free-form document) -------------------------
   //
   // One day-scoped Markdown string, edited as a whole (unlike the append-only
   // log). Renderer-driven autosave (no `store-changed`); exported as lede prose

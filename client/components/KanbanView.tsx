@@ -32,7 +32,7 @@ interface Props extends Handlers {
     beforeId: string | null,
     afterId: string | null,
   ) => void;
-  // Keyboard cursor (PLAN-KEYBOARD Phase C): the cursored card id + a callback to
+  // Keyboard cursor: the cursored card id + a callback to
   // move the cursor when a pointer lands on a card.
   cursorId?: string | null;
   onCursorTo?: (id: string) => void;

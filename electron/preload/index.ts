@@ -1,4 +1,4 @@
-// Preload bridge (PLAN-ELECTRON Phase 5, SPEC §6.3).
+// Preload bridge (SPEC §6.3).
 //
 // contextIsolation + sandbox are on (electron/main/index.ts), so this is the only
 // place a renderer-reachable surface can be exposed. It exposes exactly the typed
@@ -35,7 +35,7 @@ const bridge: TodaiilyBridge = {
   remove: (id: string) => ipcRenderer.invoke("todaily:remove", id),
   reorder: (orderedIds: string[]) =>
     ipcRenderer.invoke("todaily:reorder", orderedIds),
-  // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10).
+  // Activity log (SPEC §3.7 / §5.10).
   timeline: () => ipcRenderer.invoke("todaily:timeline"),
   appendLog: (body: string) => ipcRenderer.invoke("todaily:log-append", body),
   editLog: (id: string, body: string) =>
@@ -58,11 +58,11 @@ const bridge: TodaiilyBridge = {
     ipcRenderer.invoke("todaily:meeting-update", id, patch),
   removeMeeting: (id: string) =>
     ipcRenderer.invoke("todaily:meeting-remove", id),
-  // Daily notes (PLAN-DAILY-NOTES, SPEC §3.7).
+  // Daily notes (SPEC §3.7).
   getDailyNotes: () => ipcRenderer.invoke("todaily:daily-notes-get"),
   saveDailyNotes: (body: string) =>
     ipcRenderer.invoke("todaily:daily-notes-save", body),
-  // Archived items + settings (PLAN-FILE-STORAGE).
+  // Archived items + settings.
   archivedRefs: () => ipcRenderer.invoke("todaily:archived-refs"),
   getArchived: (id: string) => ipcRenderer.invoke("todaily:get-archived", id),
   restore: (id: string) => ipcRenderer.invoke("todaily:restore", id),
@@ -80,7 +80,7 @@ const bridge: TodaiilyBridge = {
   // Cross-cutting tag search + index (SPEC §6.8).
   searchTag: (tag: string) => ipcRenderer.invoke("todaily:search-tag", tag),
   listTags: () => ipcRenderer.invoke("todaily:list-tags"),
-  // Working-day session (PLAN-WORKDAY).
+  // Working-day session.
   startDay: () => ipcRenderer.invoke("todaily:start-day"),
   getSessionState: () => ipcRenderer.invoke("todaily:session-state"),
   dailyLogExists: () => ipcRenderer.invoke("todaily:daily-exists"),

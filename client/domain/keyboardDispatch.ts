@@ -1,4 +1,4 @@
-// Layer-2 keyboard decision logic (PLAN-KEYBOARD), extracted as a pure function
+// Layer-2 keyboard decision logic, extracted as a pure function
 // so the most branch-heavy part of the dispatcher — region routing, arrow
 // cross/clamp, the Kanban 2-D grid, single-key → command mapping, and the
 // edit/delete gating (read-only / system lines) — is testable in the plain node
@@ -24,7 +24,7 @@ import {
   type View,
 } from "./types";
 
-// The keyboard-cursor pane (PLAN-KEYBOARD Phase C). Single-key commands act on
+// The keyboard-cursor pane. Single-key commands act on
 // the active region's cursor; `Tab` / `Shift+Tab` cycle the visible ones.
 // `composer` has no synthetic cursor — it means "focus is in the activity-log
 // composer"; it joins the Tab cycle and couples with the timeline via ↑/↓.

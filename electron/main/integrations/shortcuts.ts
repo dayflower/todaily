@@ -1,4 +1,4 @@
-// Global hotkey quick-capture (PLAN-ELECTRON Phase 6, SPEC §6.3).
+// Global hotkey quick-capture (SPEC §6.3).
 //
 // Registers a system-wide accelerator. On press the caller brings the window
 // forward and tells the renderer to focus its quick-capture input (the
@@ -21,7 +21,7 @@ export function registerQuickCapture(
 ): boolean {
   // macOS routes global hotkeys through the accessibility / input-monitoring
   // permission. Registration still "succeeds" without it but the callback never
-  // fires, so surface a hint rather than failing silently (PLAN-ELECTRON.ja §8).
+  // fires, so surface a hint rather than failing silently.
   if (
     process.platform === "darwin" &&
     !systemPreferences.isTrustedAccessibilityClient(false)

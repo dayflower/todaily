@@ -12,7 +12,7 @@ import { MeetingsToggle } from "./MeetingsToggle";
 import { TimelinePane } from "./TimelinePane";
 
 interface Props {
-  /** The day's free-form Markdown document (PLAN-DAILY-NOTES §1.1). */
+  /** The day's free-form Markdown document. */
   value: string;
   /** Debounced autosave of the edited body (App round-trips to the store). */
   onChange: (body: string) => void;
@@ -31,7 +31,7 @@ interface Props {
   onAddReply: (parentId: string, body: string) => void;
   onEditReply: (parentId: string, replyId: string, body: string) => void;
   onRemoveReply: (parentId: string, replyId: string) => void;
-  /** Forwarded to the embedded TimelinePane's empty state (PLAN-WORKDAY §6). */
+  /** Forwarded to the embedded TimelinePane's empty state. */
   emptyState?: ReactNode;
   /** Composer send/newline key assignment (settings, SPEC §5.10). */
   enterToSend?: boolean;
@@ -39,7 +39,7 @@ interface Props {
   subPaneHeight: number;
   /** Begins a Sub pane drag (from `useDragResize`). */
   onResizeSubPane: (e: ReactPointerEvent) => void;
-  // Keyboard timeline cursor (PLAN-KEYBOARD Phase C) — forwarded to the embedded
+  // Keyboard timeline cursor — forwarded to the embedded
   // TimelinePane so the Notes-mode log is cursor-navigable too.
   logCursorId?: string | null;
   // Whether the timeline region is active — underlines the embedded log's header.

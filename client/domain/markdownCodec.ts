@@ -1,4 +1,4 @@
-// Shared Markdown serialization primitives (REFACTOR-OVERVIEW #1).
+// Shared Markdown serialization primitives.
 //
 // The hand-rolled frontmatter / tag-array / comment helpers that the per-entity
 // serializers (itemMarkdown.ts / meetingMarkdown.ts / wikiMarkdown.ts) all need.

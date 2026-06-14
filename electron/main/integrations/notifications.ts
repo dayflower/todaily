@@ -1,4 +1,4 @@
-// Native OS notifications (PLAN-ELECTRON Phase 6, SPEC §7).
+// Native OS notifications (SPEC §7).
 //
 // A one-line wrapper over Electron's Notification so the rest of main can fire
 // an OS-level notice without each call site re-checking support. Used for

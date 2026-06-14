@@ -125,13 +125,12 @@ interface Props {
   maxHeight?: string;
   /**
    * Intercept Enter (return `true` to consume it). Used by the activity-log
-   * composer for Enter-to-send (PLAN-ACTIVITY D1).
+   * composer for Enter-to-send.
    */
   onEnter?: (event: KeyboardEvent | null) => boolean;
   /**
    * Intercept ArrowUp (return `true` to consume it). The activity-log composer
-   * uses this to exit upward to the timeline when the caret is on the first line
-   * (PLAN-KEYBOARD feedback).
+   * uses this to exit upward to the timeline when the caret is on the first line.
    */
   onArrowUp?: (event: KeyboardEvent | null) => boolean;
   /**
@@ -141,7 +140,7 @@ interface Props {
   onChangeDebounceMs?: number;
   /**
    * Wrap the editor in the bordered, padded box. Default `true`; the activity
-   * log passes `false` to render notes as bare, dense text (PLAN-ACTIVITY D2).
+   * log passes `false` to render notes as bare, dense text.
    */
   bordered?: boolean;
   /**

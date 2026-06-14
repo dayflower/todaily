@@ -24,7 +24,7 @@ interface Props {
   /** Hover tooltip for the trigger. Defaults to the current option's label. */
   title?: string;
   /**
-   * Keyboard open trigger (PLAN-KEYBOARD Phase B): a monotonically bumped counter
+   * Keyboard open trigger: a monotonically bumped counter
    * that opens the menu and moves focus into it for roving (↑↓ select / Enter
    * confirm / Esc cancel), so `s` on the cursor row can open the status menu
    * without a click. `0`/undefined never opens; each new value re-opens.
@@ -35,7 +35,7 @@ interface Props {
 // A small click-to-open picker rendered as a pill. Used for both status and
 // horizon so they share look and behavior. When opened from the keyboard
 // (`openSignal`) it becomes a roving menu: focus moves into it and ↑↓ / Enter /
-// Esc drive selection (PLAN-KEYBOARD Phase B).
+// Esc drive selection.
 export function MenuPill({
   current,
   options,
@@ -53,7 +53,7 @@ export function MenuPill({
   const currentOption = options.find((o) => o.value === current);
   const currentLabel = currentOption?.label ?? current;
 
-  // Roving-menu state (PLAN-KEYBOARD Phase B): the highlighted option index. Set
+  // Roving-menu state: the highlighted option index. Set
   // to the current value when the menu opens from the keyboard; `pendingFocus`
   // defers focusing the menu until it has mounted + positioned.
   const [highlight, setHighlight] = useState(0);
@@ -120,8 +120,8 @@ export function MenuPill({
         setOpen(false);
         break;
       case "Tab":
-        // Trap focus inside the menu (PLAN-KEYBOARD §5.4 is Phase D, but a roving
-        // menu must not tab away mid-selection).
+        // Trap focus inside the menu (a roving menu must not tab away
+        // mid-selection).
         e.preventDefault();
         break;
     }

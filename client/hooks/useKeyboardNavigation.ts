@@ -41,7 +41,7 @@ import { useCursorResolve } from "./useCursorResolve";
 // App imports the keyboard vocabulary from this hook.
 export type { Region };
 
-// The full keyboard-navigation state machine (PLAN-KEYBOARD), lifted out of App
+// The full keyboard-navigation state machine, lifted out of App
 // so the renderer stays a thin orchestrator. It owns the region / cursor state,
 // every mirror ref the window-level dispatcher reads, the Layer-1 (modifier) +
 // Layer-2 (single-key) dispatchers, pane cycling / crossing, and all the cursor

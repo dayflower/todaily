@@ -31,7 +31,7 @@ export interface TodaiilyBridge {
   remove(id: string): Promise<void>;
   reorder(orderedIds: string[]): Promise<void>;
 
-  // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10).
+  // Activity log (SPEC §3.7 / §5.10).
   timeline(): Promise<LogEntry[]>;
   appendLog(body: string): Promise<LogEntry>;
   editLog(id: string, body: string): Promise<LogEntry>;
@@ -53,17 +53,17 @@ export interface TodaiilyBridge {
   updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem>;
   removeMeeting(id: string): Promise<void>;
 
-  // Daily notes (PLAN-DAILY-NOTES, SPEC §3.7).
+  // Daily notes (SPEC §3.7).
   getDailyNotes(): Promise<string>;
   saveDailyNotes(body: string): Promise<string>;
 
-  // Archived items, sourced from the Markdown file tree (PLAN-FILE-STORAGE
-  // Phase 6): list the index, fetch one full item, restore one to the board.
+  // Archived items, sourced from the Markdown file tree: list the index,
+  // fetch one full item, restore one to the board.
   archivedRefs(): Promise<ArchivedRef[]>;
   getArchived(id: string): Promise<TaskItem | null>;
   restore(id: string): Promise<TaskItem>;
 
-  // Settings (PLAN-FILE-STORAGE Phase 5.1).
+  // Settings.
   getSettings(): Promise<AppSettings>;
   setVaultRoot(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
@@ -77,7 +77,7 @@ export interface TodaiilyBridge {
   renameWiki(from: string, page: WikiPage): Promise<WikiPage>;
   removeWiki(name: string): Promise<void>;
 
-  // Working-day session (PLAN-WORKDAY).
+  // Working-day session.
   startDay(): Promise<string | null>;
   getSessionState(): Promise<SessionState>;
   dailyLogExists(): Promise<boolean>;

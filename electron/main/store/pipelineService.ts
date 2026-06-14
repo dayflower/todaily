@@ -23,7 +23,7 @@ import { writeMeetingFile } from "./meetingFiles";
 import type { Persist, StoreState } from "./storeState";
 import type { Vault } from "./vault";
 
-// The minimal index row for an archived item (PLAN-FILE-STORAGE §3.3). Falls
+// The minimal index row for an archived item. Falls
 // back to `updatedAt` when an archived item has no `archivedAt` stamped.
 function toArchivedRef(vault: Vault, item: TaskItem): ArchivedRef {
   return {
@@ -42,7 +42,7 @@ export class PipelineService {
     private readonly items: ItemService,
   ) {}
 
-  // Single end-of-day pipeline (PLAN-FILE-STORAGE Phase 5.2), collapsing the old
+  // Single end-of-day pipeline, collapsing the old
   // split of `endOfDay` (export + clear) and `archiveDone` (archive) into one
   // atomic-ish sequence:
   //
@@ -65,7 +65,7 @@ export class PipelineService {
     // can restore them (session-only). Skip the snapshot for an empty day —
     // there is nothing to put back.
     this.items.captureUndoSnapshot();
-    // The working day is the session's start day (PLAN-WORKDAY §2), not "now" —
+    // The working day is the session's start day, not "now" —
     // so an EOD pressed past midnight still targets the day the work happened on.
     // Falls back to now for a session-less (Start-day-skipped, zero-activity) EOD.
     const startedAt = this.state.sessionStartedAt;
@@ -116,7 +116,7 @@ export class PipelineService {
     let itemFileCount = 0;
     for (const it of this.state.items) {
       if (doneIds.has(it.id)) continue;
-      // Session-based "changed" test (PLAN-WORKDAY §4.1): an item edited since the
+      // Session-based "changed" test: an item edited since the
       // session started, OR referenced by a system log entry this session. ISO
       // strings sort lexicographically = chronologically. This is stricter than
       // the old calendar-day test — a title/notes edit emits no curated entry, so
@@ -196,7 +196,7 @@ export class PipelineService {
     if (!item) throw new Error(`TodoService.restore: file missing for ${id}`);
     const at = now();
     // Restore pushes an `item.restored` entry into the day-scoped `logs[]`, so it
-    // must belong to a started session (PLAN-WORKDAY §4.1).
+    // must belong to a started session.
     this.items.ensureSession(at);
     const restored: TaskItem = {
       ...item,

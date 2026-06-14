@@ -19,7 +19,7 @@ function formatWorked(minutes: number): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-// The empty-state greeting for the activity log (PLAN-WORKDAY §6), shown only
+// The empty-state greeting for the activity log, shown only
 // when the timeline is empty. Two faces:
 //   - just-after-EOD (`canUndoEndOfDay`): a wrap-up card with the worked time, an
 //     Undo, and a `Start day` that stays disabled until the day rolls over;

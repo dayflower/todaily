@@ -10,7 +10,7 @@ interface Props {
 }
 
 // Read-only list of archived items, sourced from the `archived.md` index
-// (PLAN-FILE-STORAGE Phase 6). Archived items no longer live in `items`, so only
+// Archived items no longer live in `items`, so only
 // the index's minimal info is shown — `archivedAt` + `title` + a link to the
 // (read-only) detail. Frozen status / size / tags are intentionally NOT listed
 // (memo §3 decision 1); open the item to see them. Restore is the one mutation.

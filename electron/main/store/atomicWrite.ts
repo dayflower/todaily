@@ -1,4 +1,4 @@
-// Crash-safe file write (PLAN-FILE-STORAGE cross-cutting "Atomicity").
+// Crash-safe file write (cross-cutting "Atomicity").
 //
 // Write to a sibling temp file, fsync it, then `rename` it over the target. The
 // rename is the only operation that touches `path`, and rename is atomic on the

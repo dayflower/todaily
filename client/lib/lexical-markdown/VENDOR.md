@@ -18,15 +18,13 @@ This directory is a vendored copy of the `src/` of
      for read-only rendering (comments, the Archived view).
   2. `LexicalMarkdownEditor` gained an optional `onEnter` prop wired to a new
      `plugins/EnterKeyPlugin.tsx`, letting the host intercept Enter before the
-     list/markdown behaviors (the activity-log composer's Enter-to-send,
-     PLAN-ACTIVITY D1).
+     list/markdown behaviors (the activity-log composer's Enter-to-send).
   3. Generic extension seams: `LexicalMarkdownEditor` gained `extraNodes` /
      `extraTransformers` / `extraPlugins` props (and `createInitialConfig` an
      `extraNodes` param), so a host can register custom nodes + transformers +
      plugins without forking the editor. Todaily uses these to add `[[wikilink]]`
-     support, whose feature code lives Todaily-side in `client/lexical-wikilink/`
-     (see notes/PLAN-WIKILINK.ja.md). The seams are feature-agnostic; the editor
-     ships no wikilink knowledge.
+     support, whose feature code lives Todaily-side in `client/lexical-wikilink/`.
+     The seams are feature-agnostic; the editor ships no wikilink knowledge.
   4. `LexicalMarkdownEditor` gained an optional `shouldPreserveNewLines` prop
      (default `false`, upstream behavior), threaded into the
      `InitialValuePlugin` / `ControlledValuePlugin` / `OnChangePlugin`
@@ -37,7 +35,7 @@ This directory is a vendored copy of the `src/` of
      `plugins/ArrowUpKeyPlugin.tsx` (mirrors `onEnter` / `EnterKeyPlugin`),
      letting the host intercept ArrowUp before the default caret movement. The
      activity-log composer uses it to exit upward to the timeline when the caret
-     is on the first line (PLAN-KEYBOARD keyboard-navigation feedback).
+     is on the first line (keyboard-navigation feedback).
   Everything else is byte-for-byte upstream.
 - Todaily's `tsconfig.json` intentionally leaves `noUncheckedIndexedAccess` and
   `noImplicitOverride` off so this vendored code type-checks as-is (upstream

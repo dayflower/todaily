@@ -58,7 +58,7 @@ export interface LazyRouteData {
 }
 
 // All the on-demand store reads that hang off a route or a mode's visibility
-// (PLAN-FILE-STORAGE Phase 6 / SPEC §6.7 / §6.8 / Phase 5.1): the archived index
+// (SPEC §6.7 / §6.8): the archived index
 // + an archived item's detail, the standalone Wiki page, the tag-search results,
 // the Tags / Wiki indexes, and the Settings contents. This hook owns the state
 // and the loaders; the optimistic write mutators (which call `store.save*` and
@@ -88,7 +88,7 @@ export function useLazyRouteData({
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [settingsLoading, setSettingsLoading] = useState(false);
 
-  // Reload the archived index rows (PLAN-FILE-STORAGE Phase 6). Cheap; called on
+  // Reload the archived index rows. Cheap; called on
   // entering the Archived view and after end-of-day archives new items.
   const refreshArchived = useCallback(
     () =>

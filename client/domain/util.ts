@@ -1,4 +1,4 @@
-// Shared low-level utilities (REFACTOR-OVERVIEW #2).
+// Shared low-level utilities.
 //
 // Helpers that were triplicated across store/memoryStore.ts /
 // electron/main/store/service.ts / electron/main/export/dailyLog.ts (and a fourth
@@ -21,7 +21,7 @@ export function now(): string {
 }
 
 // Local calendar-day key (YYYY-MM-DD), in the local timezone — used to record the
-// day an EOD finalized and to key daily-log files (PLAN-WORKDAY).
+// day an EOD finalized and to key daily-log files.
 export function localDayKey(d: Date): string {
   const y = d.getFullYear();
   const m = `${d.getMonth() + 1}`.padStart(2, "0");

@@ -1,8 +1,8 @@
 // Core domain types for Todaily.
 //
 // This layer is pure TS — no React, no DOM, no Node — so both the renderer and
-// the Electron main process can import it (see PLAN-ELECTRON §8 "shared-bundle
-// discipline"). Presentation helpers live in client/lib/visuals.ts, not here.
+// the Electron main process can import it (shared-bundle discipline).
+// Presentation helpers live in client/lib/visuals.ts, not here.
 
 export type Status = "inbox" | "ongoing" | "doing" | "waiting" | "done";
 // `archived` is a terminal, mutually-exclusive horizon (an archived item has no
@@ -16,8 +16,8 @@ export type ActiveHorizon = Exclude<Horizon, "archived">;
 export type Size = "XS" | "S" | "M" | "L" | "XL" | "XXL" | null;
 export type View = "list" | "kanban" | "horizon";
 
-// The Main pane view, picked by the Rail's toggle group (PLAN-DAILY-NOTES
-// Phase 4 + the Wiki index): `todo` shows the TODO board over the activity log,
+// The Main pane view, picked by the Rail's toggle group: `todo` shows the
+// TODO board over the activity log,
 // `notes` the day-scoped daily-notes document, `wiki` the standalone Wiki index
 // (SPEC §6.7), `tags` the cross-cutting tag index (SPEC §6.8). Renderer-only
 // state — not persisted.
@@ -129,8 +129,8 @@ export interface MeetingItem {
   done: boolean;
   // ISO, stamped on the first false→true completion and then **never cleared** —
   // it doubles as the append-once idempotency guard for the `meeting.done` system
-  // log entry (the store appends one entry the first time `completedAt` is set; see
-  // PLAN-UNIFIED-LOG §5.2). Unchecking and re-checking never re-fires the entry.
+  // log entry (the store appends one entry the first time `completedAt` is set).
+  // Unchecking and re-checking never re-fires the entry.
   completedAt: string | null;
   notes: string; // Markdown notes body (Lexical-edited)
   tags: string[]; // free-form labels, same shape as an item's `tags` (§3.6)
@@ -145,7 +145,7 @@ export type NewMeetingItem = Omit<
   "id" | "createdAt" | "updatedAt"
 >;
 
-// The unified Timeline pane log (PLAN-UNIFIED-LOG §1). One append-only array
+// The unified Timeline pane log. One append-only array
 // `logs[]` holds both **Activity log** entries (typed, editable) and **System
 // log** entries (generated, immutable). They live and sort the same way; only
 // presentation and editability differ. Day-scoped — the end-of-day export

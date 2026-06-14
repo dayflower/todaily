@@ -3,8 +3,8 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "electron-vite";
 
-// Three bundles (main / preload / renderer), per PLAN-ELECTRON Phase 3 and
-// SPEC §7. The renderer keeps Vite HMR; main and preload are Node/CJS bundles.
+// Three bundles (main / preload / renderer), per SPEC §7. The renderer keeps
+// Vite HMR; main and preload are Node/CJS bundles.
 
 // Storage backend baked into the renderer build (SPEC §4.3). Defaults to `ipc`
 // — the renderer talks to the persisted main-process TodoService over the

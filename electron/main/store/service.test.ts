@@ -222,7 +222,7 @@ describe("TodoService", () => {
     service.clearDay();
 
     expect(await service.list()).toHaveLength(1);
-    // Both day-scoped streams are gone (PLAN-FILE-STORAGE Phase 5).
+    // Both day-scoped streams are gone.
     const tl = await service.timeline();
     expect(tl).toHaveLength(0);
   });

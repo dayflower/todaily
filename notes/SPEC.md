@@ -56,7 +56,7 @@ prototype to a real, persisted app.
   agents is **one-way** for now (§6.2 note, §8). **Narrow exception:** archived
   items live only as Markdown files (evicted from the working-set JSON), so the
   app reads those files back to browse / restore them — an app-internal read
-  path, not general external-edit sync (§5.9 / §6.2 / PLAN-FILE-STORAGE.ja.md).
+  path, not general external-edit sync (§5.9 / §6.2).
 - Two-way reconciliation of externally-edited Wiki files. The standalone Wiki
   is **built** (§6.7), but writing/reading is app-driven (`wiki/<slug>.md` is the
   store, not a synced external doc); editing those files outside the app is not a
@@ -204,9 +204,8 @@ lines that share the one day-scoped `logs[]` array with **Activity log** entries
 (§3.7) and render in the **Timeline pane** (§5.10). This is a **curated**
 log, not a full-field audit — only a handful of milestones are emitted, and each
 carries its own **pre-rendered `message`** so nothing downstream has to re-derive
-wording. (PLAN-UNIFIED-LOG.md folded the earlier separate `events[]` / `ItemEvent`
-stream into this union; PLAN-FILE-STORAGE.ja.md §3 had already cut it down to
-curated-only.)
+wording. (The earlier separate `events[]` / `ItemEvent` stream was folded into
+this union; §3 had already cut it down to curated-only.)
 
 | Field          | Type              | Notes                                                                 |
 | -------------- | ----------------- | --------------------------------------------------------------------- |
@@ -241,7 +240,7 @@ curated-only.)
 ### 3.7 `LogEntry` — Timeline pane entries (`ActivityLogEntry | SystemLogEntry`)
 
 The **Timeline pane**'s stream (§5.10) is **one array** of `LogEntry`s,
-discriminated by `kind` (PLAN-UNIFIED-LOG.md):
+discriminated by `kind`:
 
 ```ts
 type LogEntry = ActivityLogEntry | SystemLogEntry; // client/domain/types.ts
@@ -306,7 +305,7 @@ clears it from JSON.
   `completedAt` and appends **one immutable System log entry** of type
   `meeting.done` (`"Completed meeting '<title>'"`, linking the meeting) to the
   day's Timeline pane. Unchecking and re-checking touches neither `completedAt`
-  nor the log, so the milestone fires exactly once (PLAN-UNIFIED-LOG.md §5.2).
+  nor the log, so the milestone fires exactly once (§5.2).
   System log entries are unified `LogEntry` rows tagged `kind: "system"` (§3.5).
 - **Not a TODO item.** A meeting has no `status` / `horizon` / `starred` / `size`
   / `tags` / `parentId` / `sortOrder` — it is a separate day-scoped entity, never
@@ -316,7 +315,7 @@ clears it from JSON.
 
 ### 3.9 Daily note — day-scoped free-form notes buffer
 
-A single free-form Markdown document scoped to the current day (PLAN-DAILY-NOTES.md),
+A single free-form Markdown document scoped to the current day,
 distinct from the **Timeline pane**'s stream (§3.7): the Timeline pane is an
 append-only stream of discrete entries (Activity log + System log), the daily
 note is **one editable document** for reflective, restructurable prose. Like
@@ -609,8 +608,8 @@ Reached via the Archived toggle in the board overlay header (§5.1), not the hor
 - **List only.** No kanban (status is frozen, so columns are meaningless). The
   horizon tabs and List/Kanban toggle are disabled while active.
 - **Source: the `archived.md` index.** Archived items are evicted from the
-  working-set JSON and live only as Markdown files (§6.2 /
-  PLAN-FILE-STORAGE.ja.md), so this list is built from the `archived.md` index
+  working-set JSON and live only as Markdown files (§6.2), so this list is built
+  from the `archived.md` index
   (link + minimal info per row), not from `list()`. Opening an item reads its
   per-item file (parsing frontmatter → `TaskItem`).
 - **Read-only rows, minimal meta.** No inline rename, no pills, no drag reorder.
@@ -796,8 +795,8 @@ The preload exposes only a typed, whitelisted API — never raw `ipcRenderer`.
 
 ### 6.2 Persisted shape — working-set JSON + Markdown file tree
 
-Persistence is a **hybrid** (target model; PLAN-FILE-STORAGE.ja.md is the full
-decision record): a small **working-set JSON blob** is the source of truth for
+Persistence is a **hybrid** (target model): a small **working-set JSON blob** is
+the source of truth for
 *active* data, and a **Markdown file tree** under a (settings-configurable) root
 holds the durable, Obsidian-readable content.
 
@@ -810,7 +809,7 @@ serializer):
 {
   "items":    [ /* TaskItem — ACTIVE only; archived items are evicted to files */ ],
   "logs":     [ /* LogEntry — current day only (§3.7): Activity log entries AND `kind:"system"`
-                   System log milestones, incl. `meeting.done` (PLAN-UNIFIED-LOG.md) */ ],
+                   System log milestones, incl. `meeting.done` */ ],
   "meetings": [ /* Meeting — current day only (§3.8); mirrored to files + cleared at EOD */ ],
   "notes":    ""   /* Daily note — current day only (§3.9): one free-form Markdown
                       document; exported to the daily file + cleared at EOD */
@@ -820,8 +819,7 @@ serializer):
 > **No schema version / migration.** The latest blob shape is the only truth: a
 > breaking change means recreating the data, not migrating it. `load` trusts
 > whatever it parses (a corrupt file is a hard error); there is no `schema` field
-> and no upgrade path. See §3.5 / §3.7 / §3.9, PLAN-UNIFIED-LOG.md, and
-> PLAN-DAILY-NOTES.md.
+> and no upgrade path. See §3.5 / §3.7 / §3.9.
 
 - **One file, whole-blob.** Main loads the blob on start, mutates it in memory,
   and writes it back. Fine for a single-user working set.
@@ -917,7 +915,7 @@ The preload maps each `TodoStore` method to an `ipcRenderer.invoke` channel
 | `todaily:update-settings`| `Partial<AppSettings>` | `AppSettings`  |
 
 > The earlier `todaily:events` (per-item audit read) and `todaily:archive-done`
-> (batch archive) channels were **removed** (PLAN-FILE-STORAGE): the full-field
+> (batch archive) channels were **removed**: the full-field
 > audit log is gone (§3.5), and archiving happens only at end-of-day (§5.1).
 
 **send (main → renderer):**
@@ -1015,7 +1013,7 @@ The static GitHub Pages demo keeps the **same blob** (§6.2) under a namespaced
 ### 6.7 Standalone Wiki + `[[wikilink]]` (implemented)
 
 Named long-form pages, distinct from each item's `notes` field: global, not
-attached to any task. See PLAN-WIKILINK.ja.md for the decision record.
+attached to any task.
 
 - **`[[Name]]` syntax** is recognized in **every** Markdown editor (description,
   item-notes, composer, read-only notes). `[[Name|alias]]` is also accepted
@@ -1050,7 +1048,7 @@ attached to any task. See PLAN-WIKILINK.ja.md for the decision record.
   slug to the same file share storage (accepted limitation — matches how Obsidian
   filenames can't hold those chars). In memory/`local` modes the in-memory store
   keeps pages in a map.
-- **Obsidian interop (first-cut decision — see PLAN-WIKILINK.ja.md):** placement
+- **Obsidian interop (first-cut decision):** placement
   stays a fixed `wiki/<…>.md` and reading relies on Obsidian resolving `[[Name]]`
   by basename / path-suffix across the vault (so a vault rooted at or above the
   Todaily root still resolves Todaily-authored links). A page with no tags or
@@ -1176,7 +1174,7 @@ The current prototype is intentionally rough in spots. Known areas to revisit
   **`## Meetings`** section (between Completed and Activity) is **now built**
   (§3.8): one `[[stem|title]]` wikilink per meeting attended that day, pointing at
   its mirrored `meeting/YYYYMM/` file. Richer grouping / threading can come later.
-- **File-tree storage (target, decided — see PLAN-FILE-STORAGE.ja.md):** move
+- **File-tree storage (target, decided):** move
   from a single `data.json` to the hybrid of §6.2 — a working-set JSON (active
   items + the current day's logs + meetings) plus a Markdown file tree
   (`todo/YYYYMM/<item>.md`, `todo/archived.md`, `daily/YYYYMM/`). Open
@@ -1186,13 +1184,13 @@ The current prototype is intentionally rough in spots. Known areas to revisit
 - **`LogEntry` delete (first cut decided):** `removeLog` is a **physical** delete
   (the entry is dropped from `logs[]`); `LogEntry.deletedAt` stays a reserved
   field so switching to logical delete later is additive (§3.7).
-- **Standalone Wiki (built — see §6.7 / PLAN-WIKILINK.ja.md):** named pages
+- **Standalone Wiki (built — see §6.7):** named pages
   linked by `[[Name]]` from any editor, each backed by `wiki/<slug>.md`. Page
   rename (click-to-edit title, conflict-refused) and delete are **now built**.
   Open follow-ups: a Wiki index (browse) view, `[[` input autocomplete, and
   slug-collision handling. Each item also keeps its own `wiki` field for
   task-scoped notes.
-- **Daily notes (built — see §3.9 / §5.12 / PLAN-DAILY-NOTES.md):** a
+- **Daily notes (built — see §3.9 / §5.12):** a
   day-scoped, free-form Markdown document (`notes`) edited in a Notes
   mode (Rail toggle, §5.1) as a full-page Main-pane view (the Timeline pane stays
   pinned below, §5.12); exported as lede prose into the daily Markdown

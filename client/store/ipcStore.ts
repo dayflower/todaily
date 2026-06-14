@@ -1,4 +1,4 @@
-// IpcStore — the renderer's TodoClient for `ipc` mode (PLAN-ELECTRON Phase 5).
+// IpcStore — the renderer's TodoClient for `ipc` mode.
 //
 // Each method is a one-liner over `window.todaily.*` (the preload bridge, §6.3);
 // the Electron main process owns persistence, diffing, events, and atomic writes
@@ -67,7 +67,7 @@ export class IpcStore implements TodoClient {
   reorder(orderedIds: string[]): Promise<void> {
     return bridge().reorder(orderedIds);
   }
-  // Activity log (PLAN-ACTIVITY, SPEC §3.7 / §5.10) — pass-throughs over the
+  // Activity log (SPEC §3.7 / §5.10) — pass-throughs over the
   // bridge.
   timeline(): Promise<LogEntry[]> {
     return bridge().timeline();
@@ -116,14 +116,14 @@ export class IpcStore implements TodoClient {
   removeMeeting(id: string): Promise<void> {
     return bridge().removeMeeting(id);
   }
-  // Daily notes (PLAN-DAILY-NOTES, SPEC §3.7) — pass-throughs over the bridge.
+  // Daily notes (SPEC §3.7) — pass-throughs over the bridge.
   getDailyNotes(): Promise<string> {
     return bridge().getDailyNotes();
   }
   saveDailyNotes(body: string): Promise<string> {
     return bridge().saveDailyNotes(body);
   }
-  // Archived items, sourced from the file tree (PLAN-FILE-STORAGE Phase 6).
+  // Archived items, sourced from the file tree.
   archivedRefs(): Promise<ArchivedRef[]> {
     return bridge().archivedRefs();
   }
@@ -133,7 +133,7 @@ export class IpcStore implements TodoClient {
   restore(id: string): Promise<TaskItem> {
     return bridge().restore(id);
   }
-  // Settings (PLAN-FILE-STORAGE Phase 5.1).
+  // Settings.
   getSettings(): Promise<AppSettings> {
     return bridge().getSettings();
   }
@@ -165,7 +165,7 @@ export class IpcStore implements TodoClient {
   removeWiki(name: string): Promise<void> {
     return bridge().removeWiki(name);
   }
-  // Working-day session (PLAN-WORKDAY).
+  // Working-day session.
   startDay(): Promise<string | null> {
     return bridge().startDay();
   }

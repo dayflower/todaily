@@ -1,7 +1,7 @@
-// IPC layer (PLAN-ELECTRON Phase 5, SPEC §6.3).
+// IPC layer (SPEC §6.3).
 //
 // Registers one `ipcMain.handle` per invoke channel, each delegating to the
-// authoritative TodoService (Phase 4). Handlers stay thin — marshalling only;
+// authoritative TodoService. Handlers stay thin — marshalling only;
 // all logic (diffing, events, guards, atomic writes) lives in the service. The
 // preload bridge (electron/preload) is the renderer's only door to these.
 
@@ -68,7 +68,7 @@ export function registerIpc(
     service.reorder(orderedIds),
   );
 
-  // --- Activity log (PLAN-ACTIVITY Phase C, SPEC §3.7 / §5.10) ------------
+  // --- Activity log (SPEC §3.7 / §5.10) ----------------------------------
   // Thin pass-throughs to the service, like the item channels above. `logs` are
   // their own stream — append/edit/remove do NOT emit ItemEvents (service docs).
 
@@ -120,7 +120,7 @@ export function registerIpc(
     service.removeMeeting(id),
   );
 
-  // --- Daily notes (PLAN-DAILY-NOTES, SPEC §3.7) -------------------------
+  // --- Daily notes (SPEC §3.7) -------------------------------------------
   // Day-scoped, renderer-driven (like the log/meeting channels) — autosaved on
   // edit, no store-changed broadcast. The EOD pipeline exports + clears it (and
   // already broadcasts).
@@ -129,7 +129,7 @@ export function registerIpc(
     service.saveDailyNotes(body),
   );
 
-  // End-of-day (SPEC §3.7 / §5.10, PLAN-FILE-STORAGE Phase 5) — the single
+  // End-of-day (SPEC §3.7 / §5.10) — the single
   // pipeline: mirror today's items to files, write the daily log under the vault,
   // archive done items into the file tree, then clear the day's logs + events. A
   // main-initiated mutation (it drops items + the day's streams), so broadcast a
@@ -157,7 +157,7 @@ export function registerIpc(
     return restored;
   });
 
-  // --- Working-day session (PLAN-WORKDAY) --------------------------------
+  // --- Working-day session ------------------------------------------------
   // Renderer-driven (no store-changed broadcast), like the meeting/notes reads:
   // `start-day` opens the session (the empty-state button), `session-state` is the
   // renderer's read for the greeting, `daily-exists` lets `Start day` warn before

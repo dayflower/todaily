@@ -7,7 +7,7 @@ interface Props {
   onChange: (s: Status) => void;
   /** Show only a colored dot instead of the labeled pill (compact rows). */
   dotOnly?: boolean;
-  /** Keyboard open trigger (PLAN-KEYBOARD Phase B): forwarded to the MenuPill so
+  /** Keyboard open trigger: forwarded to the MenuPill so
    * `s` on the cursor row opens the status menu for roving. */
   openSignal?: number;
 }

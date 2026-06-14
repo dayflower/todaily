@@ -12,7 +12,7 @@ interface Options {
    */
   onBack: () => boolean;
   /**
-   * Layer-2 (PLAN-KEYBOARD) single-key cursor commands. Invoked only after the
+   * Layer-2 single-key cursor commands. Invoked only after the
    * Layer-1 (modifier) combos fail to match, the event carries no ⌘/Ctrl/Alt,
    * and focus is NOT in a text field. Return `true` if it consumed the key so
    * the hook can `preventDefault` (arrows must not scroll, bare letters must not
@@ -20,7 +20,7 @@ interface Options {
    */
   onItemKey?: (e: KeyboardEvent) => boolean;
   /**
-   * Pane cycling (PLAN-KEYBOARD Phase C): `Tab` / `Shift+Tab` move the keyboard
+   * Pane cycling: `Tab` / `Shift+Tab` move the keyboard
    * region across the visible panes. Unlike the other Layer-2 keys this fires
    * even when focus is in an editor — handled in the capture phase so it beats
    * the editor's own Tab handling — because the auto-focused composer would
@@ -124,7 +124,7 @@ export function useKeybindings({
         }
       }
 
-      // Layer 2 (PLAN-KEYBOARD): unmodified single-key cursor commands. They
+      // Layer 2: unmodified single-key cursor commands. They
       // fire only outside text fields (so the inline editors / composer keep
       // their keys) and never carry the platform modifiers (those are Layer 1),
       // letting Shift-bearing combos like `*` / `#` / Shift+Enter still through.

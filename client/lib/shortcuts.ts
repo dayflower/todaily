@@ -34,7 +34,7 @@ export interface Combo {
 }
 
 /**
- * The keyboard-cursor region a Layer-2 binding belongs to (PLAN-KEYBOARD Phase D).
+ * The keyboard-cursor region a Layer-2 binding belongs to.
  * `board-list` / `board-kanban` are the view-specific board variants; `board`
  * marks keys shared by both. `undefined` on a Layer-2 def means "global single
  * key" (fires in any region — e.g. `Tab` pane cycling, bare `?` help).
@@ -69,7 +69,7 @@ export interface ShortcutDef {
    */
   manual?: boolean;
   /**
-   * Which layer this binding belongs to (PLAN-KEYBOARD): `1` = modifier-based
+   * Which layer this binding belongs to: `1` = modifier-based
    * global commands (the default), `2` = cursor single-key commands. Drives the
    * help-sheet split into "Global (⌘)" and "Task item / cursor (single key)".
    */
@@ -110,7 +110,7 @@ export const ShortcutId = {
   EndOfDay: "eod",
   HelpToggle: "help.toggle",
   Back: "back",
-  // Layer 2 — cursor single-key commands (PLAN-KEYBOARD). All `manual` /
+  // Layer 2 — cursor single-key commands. All `manual` /
   // display-only: App's cursor dispatcher (`handleItemKey`) owns the real
   // bindings; these entries exist so the help sheet + hint bar never drift.
   CursorMove: "cursor.move",
@@ -547,7 +547,7 @@ function regionApplies(
 
 /**
  * The curated set of Layer-2 bindings shown in the context hint bar for the
- * focused region (PLAN-KEYBOARD §5.2) — the `hint`-flagged entries whose region
+ * focused region — the `hint`-flagged entries whose region
  * applies, plus the global single keys. `region` is `null` when no cursor pane
  * is focused (a full-page route / the composer), leaving just the globals.
  */

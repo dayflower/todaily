@@ -43,8 +43,8 @@ export function horizonOccupancy(
 }
 
 // (Archived items no longer live in `items` — they are sourced from the
-// `archived.md` index via `store.archivedRefs()`, PLAN-FILE-STORAGE Phase 6 —
-// so the former `archivedItems(items)` selector was removed.)
+// `archived.md` index via `store.archivedRefs()` — so the former
+// `archivedItems(items)` selector was removed.)
 
 export function childMap(items: TaskItem[]): Map<string, TaskItem[]> {
   const map = new Map<string, TaskItem[]>();

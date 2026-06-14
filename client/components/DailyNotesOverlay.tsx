@@ -3,7 +3,7 @@ import { MarkdownEditor } from "./MarkdownEditor";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
-  /** The day's free-form Markdown document (PLAN-DAILY-NOTES §1.1). */
+  /** The day's free-form Markdown document. */
   value: string;
   /** Debounced autosave of the edited body (App round-trips to the store). */
   onChange: (body: string) => void;
@@ -12,7 +12,7 @@ interface Props {
   onToggleCollapsed: () => void;
 }
 
-// The daily-notes overlay (PLAN-DAILY-NOTES Phase 4): the Notes-mode companion
+// The daily-notes overlay: the Notes-mode companion
 // to BoardPane. It floats down from the top of the Main pane over the
 // activity log (positioned by its `absolute` root) and — like the List-view
 // board — never maximizes: it is capped at `min(content, 70vh)` so log entries

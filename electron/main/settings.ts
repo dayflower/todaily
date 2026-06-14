@@ -1,4 +1,4 @@
-// User settings persistence (PLAN-FILE-STORAGE Phase 5.1).
+// User settings persistence.
 //
 // A tiny `settings.json` under `userData`, kept separate from the data blob
 // (`data.json`) so a settings change never rewrites the working set. The only

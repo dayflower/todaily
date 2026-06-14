@@ -32,7 +32,7 @@ function groupBy(
 
 // The keyboard-shortcut cheat sheet (⌘? / Ctrl+? / bare ?). A centered modal
 // listing every binding from the shared registry, split into "Global (⌘)" and
-// "Task item / cursor (single key)" by layer (PLAN-KEYBOARD §5.7) and grouped by
+// "Task item / cursor (single key)" by layer and grouped by
 // section within each, so it can never drift from the keys the app binds.
 // Dismissed by Escape (App's global back), a backdrop click, or the close
 // button. Tab is trapped within (§5.4); focus returns to the opener on close.

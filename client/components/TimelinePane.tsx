@@ -68,8 +68,8 @@ interface Props {
   fill?: boolean;
   /**
    * What to render in the empty log region (timeline is empty). Defaults to the
-   * plain "No activity yet."; App passes the working-day greeting here (PLAN-
-   * WORKDAY §6) when the session is fresh or just after EOD.
+   * plain "No activity yet."; App passes the working-day greeting here
+   * when the session is fresh or just after EOD.
    */
   emptyState?: ReactNode;
   /** Composer send/newline key assignment (settings, SPEC §5.10). */
@@ -98,7 +98,7 @@ interface Props {
    * Notes view's embedded log leaves it off so the notes body keeps focus.
    */
   autoFocusComposer?: boolean;
-  // Keyboard cursor (PLAN-KEYBOARD Phase C): the cursored timeline entry id (user
+  // Keyboard cursor: the cursored timeline entry id (user
   // OR system — both can hold the cursor). Both user and system lines draw the
   // focus ring.
   cursorId?: string | null;
@@ -107,10 +107,10 @@ interface Props {
   // cursor sets it; the bubble clears it via `onEditingDone` on commit/cancel.
   editingLogId?: string | null;
   onEditingLogDone?: () => void;
-  // Composer ↑-at-first-line exit (PLAN-KEYBOARD feedback): forwarded to the
+  // Composer ↑-at-first-line exit: forwarded to the
   // Composer so App can move the cursor up to the timeline's last entry.
   onComposerArrowUp?: () => void;
-  // Composer focus (PLAN-KEYBOARD feedback): forwarded to the Composer so App can
+  // Composer focus: forwarded to the Composer so App can
   // leave the active cursor pane (its highlight clears) when focus lands here.
   onComposerFocus?: () => void;
   // Whether the timeline region is the active keyboard region — underlines the
@@ -119,8 +119,8 @@ interface Props {
 }
 
 // The Timeline pane (SPEC §3.7 / §5.10): a flat, chronological timeline
-// (newest at the bottom, auto-scrolled) over one unified `LogEntry[]`
-// (PLAN-UNIFIED-LOG §1) — user notes interleaved with system "milestone" lines,
+// (newest at the bottom, auto-scrolled) over one unified `LogEntry[]` —
+// user notes interleaved with system "milestone" lines,
 // with the composer pinned at the bottom. User entries are editable/deletable
 // bubbles; system entries are read-only and link (per `entry.link.kind`) to
 // their item / meeting. The composer's `focus()` is forwarded (App wires the
@@ -451,7 +451,7 @@ interface LogBubbleProps {
   onAddReply: (parentId: string, body: string) => void;
   onEditReply: (parentId: string, replyId: string, body: string) => void;
   onRemoveReply: (parentId: string, replyId: string) => void;
-  // Keyboard cursor (PLAN-KEYBOARD Phase C): the timeline cursor / edit-target
+  // Keyboard cursor: the timeline cursor / edit-target
   // ids (raw, not booleans) so the bubble can ring the note OR one of its
   // replies, and enter edit mode on whichever the `e` key targeted. Each reply
   // is its own focus stop, so the ring sits on the note line or a single reply

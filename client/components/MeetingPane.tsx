@@ -26,7 +26,7 @@ interface Props {
    * without owning the popover's own open/close state.
    */
   openRegisterSignal?: number;
-  // Keyboard cursor (PLAN-KEYBOARD Phase C): the cursored meeting id.
+  // Keyboard cursor: the cursored meeting id.
   cursorId?: string | null;
   // Whether the meetings region is the active keyboard region — underlines the
   // header to mark the focused pane (mirrors the timeline / comments panes).
@@ -130,7 +130,7 @@ interface MeetingRowProps {
   onToggleDone: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onDelete: (id: string) => void;
-  // Keyboard cursor (PLAN-KEYBOARD Phase C): draw the ring on the cursored row.
+  // Keyboard cursor: draw the ring on the cursored row.
   isCursor?: boolean;
 }
 

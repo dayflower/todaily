@@ -60,8 +60,8 @@ interface Props {
   noteOps: NoteOps;
   /** The Comments-pane callback bundle, pre-bound to this item by App. */
   commentOps: CommentOps;
-  // Restore brings an archived item back to the active board (PLAN-FILE-STORAGE
-  // Phase 6). There is no per-item archive — archiving is end-of-day only.
+  // Restore brings an archived item back to the active board.
+  // There is no per-item archive — archiving is end-of-day only.
   onRestore: (id: string) => void;
   /** Archived items render read-only — view notes without un-archiving. */
   readOnly?: boolean;

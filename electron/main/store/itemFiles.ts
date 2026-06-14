@@ -1,4 +1,4 @@
-// Per-item Markdown file IO (PLAN-FILE-STORAGE Phase 3.2).
+// Per-item Markdown file IO.
 //
 // Writes/reads the `todo/YYYYMM/<YYYYMMDD> <title>.md` files via the pure
 // `serializeItem` / `parseItem` (client/domain/itemMarkdown.ts) and the shared

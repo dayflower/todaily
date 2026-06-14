@@ -194,7 +194,7 @@ describe("MemoryStore", () => {
 
     expect(await store.list()).toHaveLength(1);
     const tl = await store.timeline();
-    // Both streams are day-scoped and cleared at EOD (PLAN-FILE-STORAGE P5).
+    // Both streams are day-scoped and cleared at EOD.
     expect(tl).toHaveLength(0);
   });
 
@@ -216,7 +216,7 @@ describe("MemoryStore", () => {
     expect(await store.getDailyNotes()).toBe("");
   });
 
-  // --- Working-day session (PLAN-WORKDAY) — parity with TodoService ---------
+  // --- Working-day session — parity with TodoService ---------
 
   test("the first mutation auto-starts the session", async () => {
     const store = new MemoryStore([]);

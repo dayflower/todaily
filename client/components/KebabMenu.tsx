@@ -25,7 +25,7 @@ interface Props {
   items: KebabItem[];
   align?: "left" | "right";
   /**
-   * Keyboard open trigger (PLAN-KEYBOARD Phase B): a monotonically bumped counter
+   * Keyboard open trigger: a monotonically bumped counter
    * that opens the menu straight into its first submenu (the horizon submenu) in
    * roving mode — focus moves into it and ↑↓ / Enter / Esc drive selection — so
    * `v` on the cursor row opens the horizon menu without a click. `0`/undefined
@@ -47,7 +47,7 @@ export function KebabMenu({
   const { open, setOpen, pos, triggerRef, menuRef, menuStyle } =
     useAnchoredMenu(align);
   const [openSub, setOpenSub] = useState<number | null>(null);
-  // Keyboard roving (PLAN-KEYBOARD Phase B): `kbMode` marks a submenu opened from
+  // Keyboard roving: `kbMode` marks a submenu opened from
   // the keyboard (`v`) so it takes focus and ↑↓ / Enter / Esc drive it;
   // `subHighlight` is the highlighted option; `pendingFocus` defers focusing the
   // submenu until it has mounted + positioned.

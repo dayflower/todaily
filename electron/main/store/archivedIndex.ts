@@ -1,4 +1,4 @@
-// Archived index — todo/archived.md (PLAN-FILE-STORAGE Phase 3.3).
+// Archived index — todo/archived.md.
 //
 // `archived.md` is an **index only**: a link plus the minimal info the Archived
 // view needs (`archivedAt`, `title`, file path), newest-archived first. The full

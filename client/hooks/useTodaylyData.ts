@@ -306,7 +306,7 @@ export function useTodaylyData({
     };
   }, [refresh, notify, focusCapture]);
 
-  // Persist a daily-notes edit (PLAN-DAILY-NOTES Phase 4). Optimistic like
+  // Persist a daily-notes edit. Optimistic like
   // `saveWiki`: the editor already holds the latest body (this onChange is
   // debounced by the editor), so set it locally and round-trip to the store,
   // surfacing a toast on failure. Day-scoped — end-of-day clears it via refresh.
@@ -683,7 +683,7 @@ export function useTodaylyData({
       );
       await refresh();
       // Create → inline edit → the cursor follows the new row, so a follow-up
-      // single-key command (x / s / …) lands on it (PLAN-KEYBOARD §5.6).
+      // single-key command (x / s / …) lands on it.
       setEditingItemId(item.id);
       setCursorId(item.id);
     } catch (err) {

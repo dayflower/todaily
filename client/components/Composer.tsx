@@ -46,7 +46,7 @@ interface Props {
    */
   autoFocus?: boolean;
   /**
-   * Keyboard exit (PLAN-KEYBOARD feedback): pressing ↑ while the caret is on the
+   * Keyboard exit: pressing ↑ while the caret is on the
    * editor's first line blurs the composer and calls this, so App can move the
    * cursor up to the activity log's last entry — making the composer feel like
    * the bottom of the timeline. Only fires at the top line, so multi-line / list
@@ -56,7 +56,7 @@ interface Props {
   /**
    * Fired when focus enters the composer (editor or its controls), by mouse or
    * keyboard. App uses this to make the composer the active keyboard region, so a
-   * cursor pane's highlight clears once focus lands here (PLAN-KEYBOARD feedback).
+   * cursor pane's highlight clears once focus lands here.
    */
   onFocus?: () => void;
 }
@@ -105,7 +105,7 @@ function caretAtFirstLine(root: HTMLElement): boolean {
 // sends) for multi-line input, and sending resets it to off. The send-time
 // note-vs-task parse lives in App — this component only collects Markdown.
 //
-// Enter handling rides the vendored editor's `onEnter` hook (PLAN-ACTIVITY D1):
+// Enter handling rides the vendored editor's `onEnter` hook:
 // it runs at CRITICAL priority, ahead of the list/markdown behaviors, so a plain
 // Enter never splits the list when it should send. The editor emits Markdown with
 // a 0ms debounce so the latest draft is in `draftRef` synchronously when Enter
@@ -173,7 +173,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     if (editorKey > 0) focusEditor();
   }, [editorKey, focusEditor]);
 
-  // ↑ at the first line exits the composer upward (PLAN-KEYBOARD feedback).
+  // ↑ at the first line exits the composer upward.
   // Wired through the vendored editor's `onArrowUp` command hook (the same
   // reliable path as `onEnter`), so it runs before Lexical's caret movement.
   // Returning true consumes ArrowUp; the blur + jump is deferred to a microtask
@@ -217,7 +217,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     setEditorKey((k) => k + 1); // remount empty
   }, [captureOn, onAddTodo, onSend]);
 
-  // Runs at CRITICAL priority inside the editor (PLAN-ACTIVITY D1). The send key
+  // Runs at CRITICAL priority inside the editor. The send key
   // is the one that does NOT match `plainEnterSends`'s "plain Enter" expectation:
   // when plain Enter sends, Shift+Enter inserts a newline, and vice versa.
   // Returning `true` consumes the event (no default newline).

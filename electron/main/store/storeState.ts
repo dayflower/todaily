@@ -20,17 +20,17 @@ import type { FileStore, PersistedBlob } from "./fileStore";
 
 export interface StoreState {
   items: TaskItem[];
-  // The unified, day-scoped activity log (schema 5, PLAN-UNIFIED-LOG): one
+  // The unified, day-scoped activity log (schema 5): one
   // append-ordered array holding both `user` notes and `system` milestone lines.
   // Mirrored to the daily file and cleared at end-of-day.
   logs: LogEntry[];
   // The day-scoped Meetings list (schema 4). Mirrored to `meeting/YYYYMM/` files
   // and cleared at end-of-day, like `logs`.
   meetings: MeetingItem[];
-  // The day's free-form Markdown document (PLAN-DAILY-NOTES). Exported as lede
+  // The day's free-form Markdown document. Exported as lede
   // prose into the daily file and cleared at end-of-day, like `logs`.
   notes: string;
-  // When the current working-day session started (PLAN-WORKDAY): the working day
+  // When the current working-day session started: the working day
   // is derived from this (not `new Date()`), so end-of-day targets the session's
   // day even across midnight. Persisted (defended with `?? null`); set by the
   // first day-scoped mutation (`ensureSession`) or explicit `startDay`, cleared at
@@ -38,7 +38,7 @@ export interface StoreState {
   sessionStartedAt: string | null;
   // The local `YYYY-MM-DD` finalized by the most recent end-of-day (in-memory
   // only — lost on relaunch, by design): used to disable a same-day `Start day`
-  // until the working day has rolled over (PLAN-WORKDAY §4.1 / §9). NOT persisted.
+  // until the working day has rolled over. NOT persisted.
   lastSessionDay: string | null;
   // Undo-end-of-day snapshot (session-only, in-memory): the day-scoped streams
   // (`logs` / `meetings` / `notes`) captured just before the most recent

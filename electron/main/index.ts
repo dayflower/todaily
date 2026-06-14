@@ -14,8 +14,7 @@ import { Vault } from "./store/vault";
 // Electron shell. Creates one BrowserWindow and loads the renderer — the Vite
 // dev server in development, the built index.html otherwise.
 //
-// Phase 5 (PLAN-ELECTRON): the renderer talks to the authoritative, persisted
-// TodoService over IPC. `registerIpc` wires `ipcMain.handle` channels (SPEC §6.3)
+// The renderer talks to the authoritative, persisted TodoService over IPC. `registerIpc` wires `ipcMain.handle` channels (SPEC §6.3)
 // that delegate to the service; the preload bridge exposes them as
 // `window.todaily`, which the renderer's IpcStore consumes.
 //
@@ -155,7 +154,7 @@ if (!gotLock) {
     const userData = app.getPath("userData");
     const dataPath = join(userData, "data.json");
 
-    // Settings + the Markdown file tree (PLAN-FILE-STORAGE Phase 5.1). The vault
+    // Settings + the Markdown file tree. The vault
     // root defaults to <userData>/vault and is user-configurable via settings;
     // the service is bound to it once at boot (a root change needs a relaunch).
     const settings = new SettingsStore(join(userData, "settings.json"), {

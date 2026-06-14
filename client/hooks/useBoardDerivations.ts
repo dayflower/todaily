@@ -142,7 +142,7 @@ export function useBoardDerivations({
     [items, filters, horizon],
   );
 
-  // The List board's visual row order (PLAN-KEYBOARD Phase A) — the sequence the
+  // The List board's visual row order — the sequence the
   // keyboard cursor walks, matching exactly how `ListView` paints rows (incl.
   // expanded children).
   const boardOrder = useMemo(
@@ -150,7 +150,7 @@ export function useBoardDerivations({
     [boardNodes, expanded],
   );
 
-  // The Kanban 2-D grid (PLAN-KEYBOARD Phase C): one id list per status column,
+  // The Kanban 2-D grid: one id list per status column,
   // in `STATUS_ORDER`, over the current board's items — the structure the grid
   // cursor walks.
   const kanbanGridIds = useMemo(

@@ -1,6 +1,6 @@
 // LocalStore — localStorage-backed demo store (SPEC §6.4).
 //
-// **Currently spec'd out** (PLAN-ELECTRON Phase 2 / §10): the GitHub Pages demo
+// **Currently spec'd out**: the GitHub Pages demo
 // is not built yet, so this is a compile-only stub that marks the seam. When the
 // demo is revived it becomes the real thing — same shared `curatedEvents` /
 // event-append logic as the main `service`, persisting the JSON blob to a
@@ -44,7 +44,7 @@ export class LocalStore implements TodoClient {
   reorder(_orderedIds: string[]): Promise<void> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  // Archived items + settings (PLAN-FILE-STORAGE) — spec'd out with the demo.
+  // Archived items + settings — spec'd out with the demo.
   archivedRefs(): Promise<ArchivedRef[]> {
     return Promise.reject(new Error(SPEC_OUT));
   }
@@ -130,7 +130,7 @@ export class LocalStore implements TodoClient {
   removeMeeting(_id: string): Promise<void> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  // Daily notes (PLAN-DAILY-NOTES) — spec'd out with the rest of the demo.
+  // Daily notes — spec'd out with the rest of the demo.
   getDailyNotes(): Promise<string> {
     return Promise.reject(new Error(SPEC_OUT));
   }
@@ -145,7 +145,7 @@ export class LocalStore implements TodoClient {
   undoEndOfDay(): Promise<boolean> {
     return Promise.resolve(false);
   }
-  // Working-day session (PLAN-WORKDAY) — spec'd out with the rest of the demo.
+  // Working-day session — spec'd out with the rest of the demo.
   startDay(): Promise<string | null> {
     return Promise.reject(new Error(SPEC_OUT));
   }

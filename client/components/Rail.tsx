@@ -25,11 +25,11 @@ interface Props {
    * archive all done items (moved here from the old toolbar).
    */
   onEndOfDay: () => void;
-  /** Open the settings page (PLAN-FILE-STORAGE Phase 5.1). */
+  /** Open the settings page. */
   onSettings: () => void;
   /**
-   * The mode whose main view is currently on screen (PLAN-DAILY-NOTES Phase 4 +
-   * the Wiki index): `todo` floats the TODO board over the log, `notes` the
+   * The mode whose main view is currently on screen (including the Wiki
+   * index): `todo` floats the TODO board over the log, `notes` the
    * daily-notes document, `wiki` the standalone Wiki index (SPEC §6.7). `null`
    * when an overlaying page (item / wiki / meeting detail) or Settings is up —
    * none of the three toggles are highlighted (the "no mode" shadow state).
@@ -90,7 +90,7 @@ export function Rail({
             </span>
           </div>
         </div>
-        {/* View toggle (PLAN-DAILY-NOTES Phase 4 + the Wiki index): pick the main
+        {/* View toggle (including the Wiki index): pick the main
             column view — the TODO board, the daily-notes document, or the
             standalone Wiki index (SPEC §6.7). The selected one gets a soft primary
             tint (distinct from the saturated brand badge above). Todo/Notes keep

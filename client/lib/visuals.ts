@@ -89,7 +89,7 @@ export function formatDate(iso: string): string {
 }
 
 // Time of day to the minute, e.g. "12:22", in local time. The activity-log
-// timeline prefixes each entry with this (PLAN-ACTIVITY D2).
+// timeline prefixes each entry with this.
 export function formatTime(iso: string): string {
   const { hh, mm } = localHM(iso);
   return `${hh}:${mm}`;

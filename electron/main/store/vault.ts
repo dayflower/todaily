@@ -1,4 +1,4 @@
-// Vault path resolver (PLAN-FILE-STORAGE Phase 3.1).
+// Vault path resolver.
 //
 // Given a root directory, resolves every path in the Markdown file tree. The
 // layout pins each per-item file to its **creation month** (todo/YYYYMM/), so

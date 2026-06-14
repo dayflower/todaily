@@ -1,5 +1,5 @@
 // The Slack-style "commit an inline edit" decision shared by the note / comment
-// bubbles and their replies (REFACTOR-OVERVIEW #4). Trimming an editor down to
+// bubbles and their replies. Trimming an editor down to
 // nothing deletes the entry; an unchanged body is a no-op; anything else saves
 // the trimmed text. Kept pure (no React) so it can be unit-tested directly.
 

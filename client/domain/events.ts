@@ -1,4 +1,4 @@
-// Curated milestone emit factories (PLAN-UNIFIED-LOG §4.2).
+// Curated milestone emit factories.
 //
 // System log entries are minted here, at the mutation point, with their human
 // `message` pre-rendered. Both MemoryStore and the Electron main `service` call
@@ -6,9 +6,8 @@
 // holds. Pure TS — shared across the renderer/main bundles. There is no full-field
 // audit log; only the curated milestones the timeline surfaces are produced.
 //
-// Entries are day-scoped like the rest of `logs[]` (cleared on end-of-day,
-// PLAN-UNIFIED-LOG §5). `timeline.ts`'s day filter is a safety net, not the
-// primary scoper.
+// Entries are day-scoped like the rest of `logs[]` (cleared on end-of-day).
+// `timeline.ts`'s day filter is a safety net, not the primary scoper.
 
 import { newString } from "../lib/hqid7";
 import {
@@ -205,8 +204,8 @@ export function wikiDeletedEntry(name: string, at: string): SystemLogEntry {
 }
 
 // The system entry for a meeting completion (the row's checkbox). Appended once,
-// the first time the meeting is checked (see PLAN-UNIFIED-LOG §5.2 — the store
-// guards on `MeetingItem.completedAt`).
+// the first time the meeting is checked (the store guards on
+// `MeetingItem.completedAt`).
 export function meetingDoneEntry(
   meeting: MeetingItem,
   at: string,

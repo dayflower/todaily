@@ -33,7 +33,7 @@ interface Props {
   // Parent context for a subtask card — a breadcrumb back to its project, since
   // the Kanban is flat and the parent may live on another horizon (SPEC §3.4).
   parentCrumb?: { id: string; title: string } | null;
-  // Keyboard cursor (PLAN-KEYBOARD Phase C): `isCursor` draws the focus ring;
+  // Keyboard cursor: `isCursor` draws the focus ring;
   // `onCursorTo` reports a click on this card so the cursor moves there.
   isCursor?: boolean;
   onCursorTo?: (id: string) => void;
