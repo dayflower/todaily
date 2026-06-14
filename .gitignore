@@ -27,6 +27,10 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .cache
 *.tsbuildinfo
 
+# vitest browser-mode failure artifacts
+__screenshots__
+.vitest-attachments
+
 # IntelliJ based IDEs
 .idea
 

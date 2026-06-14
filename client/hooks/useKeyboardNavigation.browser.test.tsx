@@ -179,3 +179,37 @@ describe("composer ArrowUp return", () => {
     expect(activeRegion()).toBe("sub"); // timeline
   });
 });
+
+describe("escape hierarchy", () => {
+  // Escape closes the topmost overlay first (here a detail route), restoring the
+  // board; with nothing open it blurs the focused pane — dropping the active edge
+  // and the cursor ring while retaining the region underneath.
+  test("Escape on a detail route returns to the board", async () => {
+    const screen = await renderApp();
+    location.hash = "#/item/1";
+    await expect
+      .poll(() => document.querySelectorAll("[data-comment-cursor-id]").length)
+      .toBeGreaterThan(0);
+    await expect.poll(activeRegion).toBe("sub"); // comments pane
+
+    await press("{Escape}"); // close the detail overlay → back to the board
+    await expect
+      .element(screen.getByText("Send back the manuscript review"))
+      .toBeVisible(); // board content is back on screen
+    // Returning to the board route re-mounts and auto-focuses the activity-log
+    // composer, so the active region settles there (matching the launch state).
+    await expect.poll(activeRegion).toBe("composer");
+  });
+
+  test("Escape with nothing open blurs the focused pane", async () => {
+    await renderApp();
+    await press("{Tab}{Tab}"); // composer → meeting → board
+    await press("{ArrowDown}"); // arm the board cursor ring
+    expect(activeRegion()).toBe("main");
+    expect(ringedId("data-cursor-id")).toBe("1");
+
+    await press("{Escape}"); // nothing open → blur the pane (keep the region)
+    expect(activeRegion()).toBeNull(); // active edge dropped
+    expect(ringedId("data-cursor-id")).toBeNull(); // ring dropped
+  });
+});
