@@ -34,6 +34,21 @@ import { useKeybindings } from "../lib/useKeybindings";
 // App imports the keyboard vocabulary from this hook.
 export type { Region };
 
+// Keep a cursor valid as its list changes (toggle done, filter, delete, add):
+// keep it if it still exists, else fall back to the entry now in its old slot —
+// so it never points at a vanished row. The board / timeline / meeting / comment
+// cursors all share this shape, differing only in their order + prev-ref + setter.
+function useCursorResolve(
+  order: string[],
+  prevRef: MutableRefObject<string[]>,
+  setCursor: Dispatch<SetStateAction<string | null>>,
+) {
+  useEffect(() => {
+    setCursor((cur) => resolveCursor(order, prevRef.current, cur));
+    prevRef.current = order;
+  }, [order, setCursor, prevRef]);
+}
+
 // The full keyboard-navigation state machine (PLAN-KEYBOARD), lifted out of App
 // so the renderer stays a thin orchestrator. It owns the region / cursor state,
 // every mirror ref the window-level dispatcher reads, the Layer-1 (modifier) +
@@ -402,19 +417,21 @@ export function useKeyboardNavigation(
     () => overlayRouteRef.current && !settingsOpenRef.current,
     [],
   );
+  // Each region's visibility predicate, keyed by region. The predicates read
+  // refs live (so this is a lookup of functions, not a precomputed boolean map),
+  // letting the dispatcher ask `regionVisible(r)` at key-press time.
   const regionVisible = useCallback(
-    (r: Region) =>
-      r === "board"
-        ? boardVisible()
-        : r === "main"
-          ? mainOverlayVisible()
-          : r === "timeline"
-            ? timelineVisible()
-            : r === "composer"
-              ? composerVisible()
-              : r === "comments"
-                ? commentsVisible()
-                : meetingsRegionVisible(),
+    (r: Region): boolean => {
+      const map: Record<Region, () => boolean> = {
+        board: boardVisible,
+        main: mainOverlayVisible,
+        timeline: timelineVisible,
+        composer: composerVisible,
+        comments: commentsVisible,
+        meeting: meetingsRegionVisible,
+      };
+      return map[r]();
+    },
     [
       boardVisible,
       mainOverlayVisible,
@@ -1001,29 +1018,11 @@ export function useKeyboardNavigation(
     };
   }, [paneToRegion, enterPane]);
 
-  // Keep the board cursor valid as the visible board changes (toggle done, filter,
-  // delete, list↔kanban): keep it if it still exists, else fall back to the entry
-  // now in its old slot — so it never points at a vanished card/row.
-  useEffect(() => {
-    setCursorId((cur) =>
-      resolveCursor(boardCursorOrder, prevBoardOrderRef.current, cur),
-    );
-    prevBoardOrderRef.current = boardCursorOrder;
-  }, [boardCursorOrder, setCursorId]);
-
-  // Keep the Timeline / Meetings cursors valid as their lists change.
-  useEffect(() => {
-    setTimelineCursorId((cur) =>
-      resolveCursor(timelineOrder, prevTimelineOrderRef.current, cur),
-    );
-    prevTimelineOrderRef.current = timelineOrder;
-  }, [timelineOrder]);
-  useEffect(() => {
-    setMeetingCursorId((cur) =>
-      resolveCursor(meetingOrder, prevMeetingOrderRef.current, cur),
-    );
-    prevMeetingOrderRef.current = meetingOrder;
-  }, [meetingOrder]);
+  // Keep each cursor valid as its list changes (board: toggle done / filter /
+  // delete / list↔kanban; timeline / meeting: add / remove). See useCursorResolve.
+  useCursorResolve(boardCursorOrder, prevBoardOrderRef, setCursorId);
+  useCursorResolve(timelineOrder, prevTimelineOrderRef, setTimelineCursorId);
+  useCursorResolve(meetingOrder, prevMeetingOrderRef, setMeetingCursorId);
 
   // Scroll the cursored board entry into view after an arrow move (no-op when
   // already visible). Covers List rows + Kanban cards.
@@ -1062,12 +1061,7 @@ export function useKeyboardNavigation(
   }, [detailId, meetingId, wikiName, tagName]);
 
   // Keep the comment cursor valid as the active list changes (add / remove).
-  useEffect(() => {
-    setCommentCursorId((cur) =>
-      resolveCursor(commentOrder, prevCommentOrderRef.current, cur),
-    );
-    prevCommentOrderRef.current = commentOrder;
-  }, [commentOrder]);
+  useCursorResolve(commentOrder, prevCommentOrderRef, setCommentCursorId);
 
   // Scroll the cursored comment into view after an arrow move.
   useEffect(() => {
