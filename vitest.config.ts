@@ -1,12 +1,42 @@
+import react from "@vitejs/plugin-react";
+import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
-// Unit tests run on Node — the suites under client/ cover the pure domain and
-// store logic (no DOM), and the suites under electron/ cover the main-process
-// store (fs persistence, service). Kept separate from electron.vite.config.ts
-// (which vitest does not auto-load, since it only looks for vite.config.*).
+// Two projects, filtered by `--project <name>`:
+//
+// - "node": fast unit tests on Node — the suites under client/ cover the pure
+//   domain and store logic (no DOM), and the suites under electron/ cover the
+//   main-process store (fs persistence, service). This is the CI default
+//   (`npm test`), kept Chrome-free.
+// - "browser": renderer DOM/focus behavior in a real browser (`npm run
+//   test:browser`, local only) — used for the keyboard-navigation
+//   characterization tests. Runs on the locally installed Google Chrome via
+//   Playwright's `channel`, so no bundled Chromium download is needed.
+//
+// Kept separate from electron.vite.config.ts (which vitest does not auto-load,
+// since it only looks for vite.config.*).
 export default defineConfig({
   test: {
-    include: ["client/**/*.test.ts", "electron/**/*.test.ts"],
-    environment: "node",
+    projects: [
+      {
+        test: {
+          name: "node",
+          include: ["client/**/*.test.ts", "electron/**/*.test.ts"],
+          environment: "node",
+        },
+      },
+      {
+        plugins: [react()],
+        test: {
+          name: "browser",
+          include: ["client/**/*.browser.test.tsx"],
+          browser: {
+            enabled: true,
+            provider: playwright({ launchOptions: { channel: "chrome" } }),
+            instances: [{ browser: "chromium" }],
+          },
+        },
+      },
+    ],
   },
 });
