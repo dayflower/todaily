@@ -1,0 +1,570 @@
+// The vault-independent core of the store (Phase 4 #6): every in-memory mutation
+// over the day's working set (items, the unified activity log, meetings, daily
+// notes, the working-day session, and the undo snapshot). It depends only on the
+// shared `StoreState` + the injected `persist` — no filesystem — so it is the
+// part that can be unit-tested without a vault or fs mocks.
+//
+// Behavior intentionally mirrors client/store/memoryStore.ts — both run the same
+// shared `curatedSystemEntries` (client/domain/events.ts), so "same behavior in
+// every mode" holds. The vault file tree, end-of-day pipeline, and Wiki page IO
+// live in FileTreeService / PipelineService; TodoService composes the three.
+//
+// Absence policy for the mutators here (items / logs / meetings):
+// **updates throw, deletes are idempotent no-ops**. `update` / `updateMeeting`
+// (and the reply edits via `userNote`) reject an unknown id — patching something
+// that isn't there is a caller bug worth surfacing. `remove` / `removeLog` /
+// `removeMeeting` / `removeLogReply` instead return quietly when the target is
+// already gone, so a double-delete (e.g. a keyboard delete racing a re-sync) is
+// harmless and `persist()` is skipped when nothing changed.
+
+import {
+  curatedSystemEntries,
+  meetingDoneEntry,
+  wikiCreatedEntry,
+  wikiDeletedEntry,
+} from "../../../client/domain/events";
+import { bodyHasTag, bodyTags } from "../../../client/domain/parseMessage";
+import { buildTimeline } from "../../../client/domain/timeline";
+import type {
+  ActivityLogEntry,
+  LogEntry,
+  MeetingItem,
+  NewTaskItem,
+  TaskItem,
+} from "../../../client/domain/types";
+import { clone, now } from "../../../client/domain/util";
+import { newString } from "../../../client/lib/hqid7";
+import type {
+  SessionState,
+  TagCount,
+  TagSearchResult,
+  WikiRef,
+} from "../../../client/store/types";
+import type { Persist, StoreState } from "./storeState";
+
+export class ItemService {
+  constructor(
+    private readonly state: StoreState,
+    private readonly persist: Persist,
+  ) {}
+
+  // Lazily start the working-day session on the first day-scoped mutation
+  // (PLAN-WORKDAY §2): so a user never has to press `Start day`. Piggybacks on
+  // the caller's own `persist()` (it doesn't write on its own). Public so the
+  // pipeline's `restore` can open a session before logging into the day.
+  ensureSession(at: string): void {
+    if (this.state.sessionStartedAt === null) this.state.sessionStartedAt = at;
+  }
+
+  // Reject a parent reference that would break the single-level rule (SPEC §3.4):
+  // the target must exist, must not itself be a child, and `childId` (if it has
+  // children of its own) must not become a child. `null` clears the parent.
+  private guardParent(childId: string | null, parentId: string | null): void {
+    if (parentId === null) return;
+    if (parentId === childId) {
+      throw new Error("TodoService: an item cannot be its own parent");
+    }
+    const parent = this.state.items.find((x) => x.id === parentId);
+    if (!parent) {
+      throw new Error(`TodoService: unknown parent ${parentId}`);
+    }
+    if (parent.parentId !== null) {
+      throw new Error(
+        "TodoService: sub-todos are single-level (parent is a child)",
+      );
+    }
+    if (childId && this.state.items.some((x) => x.parentId === childId)) {
+      throw new Error("TodoService: cannot nest an item that has children");
+    }
+  }
+
+  async list(): Promise<TaskItem[]> {
+    return clone(this.state.items);
+  }
+
+  async get(id: string): Promise<TaskItem | null> {
+    const it = this.state.items.find((x) => x.id === id);
+    return it ? clone(it) : null;
+  }
+
+  async create(input: NewTaskItem): Promise<TaskItem> {
+    const at = now();
+    this.ensureSession(at);
+    const item: TaskItem = {
+      ...clone(input),
+      id: newString(),
+      createdAt: at,
+      updatedAt: at,
+    };
+    // A task born in `waiting` starts its waiting clock now (mirrors `update`).
+    if (item.status === "waiting" && !item.waitingSince) item.waitingSince = at;
+    this.guardParent(item.id, item.parentId);
+    this.state.items.push(item);
+    this.state.logs.push(...curatedSystemEntries(null, item, at));
+    this.persist();
+    return clone(item);
+  }
+
+  async update(id: string, patch: Partial<TaskItem>): Promise<TaskItem> {
+    const idx = this.state.items.findIndex((x) => x.id === id);
+    if (idx < 0) throw new Error(`TodoService.update: unknown item ${id}`);
+    const prev = this.state.items[idx];
+    const at = now();
+    this.ensureSession(at);
+    // id/createdAt are store-owned and never patched; updatedAt is stamped here.
+    const next: TaskItem = {
+      ...prev,
+      ...clone(patch),
+      id: prev.id,
+      createdAt: prev.createdAt,
+      updatedAt: at,
+    };
+    if ("parentId" in patch) this.guardParent(next.id, next.parentId);
+    // Stamp/clear `archivedAt` on horizon transitions into/out of `archived`,
+    // unless the caller set it explicitly (SPEC §3.3) — mirrors MemoryStore.
+    if (!("archivedAt" in patch)) {
+      if (next.horizon === "archived" && prev.horizon !== "archived")
+        next.archivedAt = at;
+      else if (next.horizon !== "archived" && prev.horizon === "archived")
+        next.archivedAt = null;
+    }
+    // Stamp/clear `waitingSince` on status transitions into/out of `waiting`,
+    // unless the caller set it explicitly — so editing other fields while waiting
+    // does not reset the waiting clock (mirrors `archivedAt` above).
+    if (!("waitingSince" in patch)) {
+      if (next.status === "waiting" && prev.status !== "waiting")
+        next.waitingSince = at;
+      else if (next.status !== "waiting" && prev.status === "waiting")
+        next.waitingSince = null;
+    }
+    this.state.items[idx] = next;
+    this.state.logs.push(...curatedSystemEntries(prev, next, at));
+    this.persist();
+    return clone(next);
+  }
+
+  // Cascades to sub-todos (single-level), logging a `deleted` entry for each.
+  async remove(id: string): Promise<void> {
+    const at = now();
+    const removed = this.state.items.filter(
+      (x) => x.id === id || x.parentId === id,
+    );
+    if (removed.length === 0) return;
+    this.ensureSession(at);
+    this.state.items = this.state.items.filter(
+      (x) => x.id !== id && x.parentId !== id,
+    );
+    for (const it of removed)
+      this.state.logs.push(...curatedSystemEntries(it, null, at));
+    this.persist();
+  }
+
+  // Reorder top-level items to match `orderedIds`, keeping each parent's children
+  // adjacent (mirrors MemoryStore.reorder). Ids absent from `orderedIds` keep
+  // their relative order at the end.
+  async reorder(orderedIds: string[]): Promise<void> {
+    const rank = new Map(orderedIds.map((id, i) => [id, i]));
+    const children = new Map<string, TaskItem[]>();
+    for (const it of this.state.items) {
+      if (!it.parentId) continue;
+      const arr = children.get(it.parentId) ?? [];
+      arr.push(it);
+      children.set(it.parentId, arr);
+    }
+    const top = this.state.items
+      .filter((it) => !it.parentId)
+      .sort(
+        (a, b) =>
+          (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+          (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+      );
+    const out: TaskItem[] = [];
+    for (const parent of top) {
+      out.push(parent);
+      for (const c of children.get(parent.id) ?? []) out.push(c);
+    }
+    for (const it of this.state.items) if (!out.includes(it)) out.push(it);
+    this.state.items = out;
+    this.persist();
+  }
+
+  // --- Activity log (PLAN-UNIFIED-LOG, SPEC §3.7 / §5.10) ------------------
+  //
+  // One unified `logs[]` holds both kinds. `user` notes are appended/edited/
+  // removed here; `system` milestone lines are appended by the mutation methods
+  // (`create` / `update` / `remove` / `updateMeeting`) and are immutable — they
+  // are never edited or removed by `editLog` / `removeLog` (those guard
+  // `kind === "activity"`).
+
+  // The day-scoped, time-ordered view (default day = today). Both kinds already
+  // live in one array, so `buildTimeline` only day-scopes + sorts (the shared
+  // pure fn, so `local`/memory agree).
+  async timeline(): Promise<LogEntry[]> {
+    return buildTimeline(this.state.logs);
+  }
+
+  async appendLog(body: string): Promise<LogEntry> {
+    const at = now();
+    this.ensureSession(at);
+    const entry: LogEntry = {
+      kind: "activity",
+      id: newString(),
+      body,
+      createdAt: at,
+      editedAt: null,
+      deletedAt: null,
+      replies: [],
+    };
+    this.state.logs.push(entry);
+    this.persist();
+    return clone(entry);
+  }
+
+  // Edit a user note. System entries are immutable — an id that resolves to a
+  // non-`user` entry (or no entry) is rejected.
+  async editLog(id: string, body: string): Promise<LogEntry> {
+    const entry = this.state.logs.find((l) => l.id === id);
+    if (entry?.kind !== "activity")
+      throw new Error(`TodoService.editLog: unknown user log ${id}`);
+    entry.body = body;
+    entry.editedAt = now();
+    this.persist();
+    return clone(entry);
+  }
+
+  // Physical delete for the first cut (SPEC §8): drop the entry from `logs[]`.
+  // System entries are immutable — only `user` entries are removable.
+  // `deletedAt` stays reserved on the type for a later logical-delete switch.
+  async removeLog(id: string): Promise<void> {
+    const before = this.state.logs.length;
+    this.state.logs = this.state.logs.filter(
+      (l) => !(l.id === id && l.kind === "activity"),
+    );
+    if (this.state.logs.length !== before) this.persist();
+  }
+
+  // Resolve a user note by id for reply mutations, defaulting its `replies` for
+  // entries written before the field existed. Rejects a system / missing id —
+  // replies hang only off user notes (SPEC §3.7).
+  private userNote(id: string): ActivityLogEntry {
+    const entry = this.state.logs.find((l) => l.id === id);
+    if (entry?.kind !== "activity")
+      throw new Error(`TodoService: unknown user log ${id}`);
+    if (!entry.replies) entry.replies = [];
+    return entry;
+  }
+
+  // Append a one-level reply to a user note. The store mints the reply's id /
+  // `createdAt`; returns the updated parent entry (mirrors `appendLog`).
+  async appendLogReply(parentId: string, body: string): Promise<LogEntry> {
+    const parent = this.userNote(parentId);
+    parent.replies.push({ id: newString(), body, createdAt: now() });
+    this.persist();
+    return clone(parent);
+  }
+
+  async editLogReply(
+    parentId: string,
+    replyId: string,
+    body: string,
+  ): Promise<LogEntry> {
+    const parent = this.userNote(parentId);
+    const reply = parent.replies.find((r) => r.id === replyId);
+    if (!reply)
+      throw new Error(`TodoService.editLogReply: unknown reply ${replyId}`);
+    reply.body = body;
+    this.persist();
+    return clone(parent);
+  }
+
+  async removeLogReply(parentId: string, replyId: string): Promise<void> {
+    const parent = this.userNote(parentId);
+    const before = parent.replies.length;
+    parent.replies = parent.replies.filter((r) => r.id !== replyId);
+    if (parent.replies.length !== before) this.persist();
+  }
+
+  // --- Meetings (right-pane Meetings list) ---------------------------------
+  //
+  // Day-scoped, like `logs`: `addMeetings` appends the day's list from a fresh
+  // set of titles (from the registration popover); `updateMeeting` edits a
+  // meeting's `notes` / `comments`. The EOD pipeline mirrors each to a file and
+  // clears the list. A first completion appends one immutable `meeting.done`
+  // system entry to the unified `logs[]` (append-once, §5.2).
+
+  async listMeetings(): Promise<MeetingItem[]> {
+    return clone(this.state.meetings);
+  }
+
+  async getMeeting(id: string): Promise<MeetingItem | null> {
+    const m = this.state.meetings.find((x) => x.id === id);
+    return m ? clone(m) : null;
+  }
+
+  // Append new meetings from the popover's titles (existing rows untouched —
+  // title edits / deletion / done are per-row actions). New meetings start
+  // not-done with empty notes. Returns the full list.
+  async addMeetings(titles: string[]): Promise<MeetingItem[]> {
+    const at = now();
+    if (titles.length > 0) this.ensureSession(at);
+    for (const title of titles) {
+      this.state.meetings.push({
+        id: newString(),
+        title,
+        done: false,
+        completedAt: null,
+        notes: "",
+        tags: [],
+        comments: [],
+        createdAt: at,
+        updatedAt: at,
+      });
+    }
+    if (titles.length > 0) this.persist();
+    return clone(this.state.meetings);
+  }
+
+  // Patch a meeting's editable fields (`title` / `done` / `notes` / `tags` /
+  // `comments`).
+  // `id` / `createdAt` are owned and never patched; `updatedAt` is stamped here.
+  async updateMeeting(
+    id: string,
+    patch: Partial<MeetingItem>,
+  ): Promise<MeetingItem> {
+    const idx = this.state.meetings.findIndex((x) => x.id === id);
+    if (idx < 0)
+      throw new Error(`TodoService.updateMeeting: unknown meeting ${id}`);
+    const prev = this.state.meetings[idx];
+    const at = now();
+    this.ensureSession(at);
+    const next: MeetingItem = {
+      ...prev,
+      ...clone(patch),
+      id: prev.id,
+      createdAt: prev.createdAt,
+      updatedAt: at,
+    };
+    // Append-once `meeting.done` system entry (PLAN-UNIFIED-LOG §5.2): on the
+    // first false→true completion (guarded by `completedAt == null`), stamp
+    // `completedAt` AND append one immutable system line to `logs[]`.
+    // `completedAt` is **never cleared** — unchecking and re-checking touch
+    // neither it nor the log, so the milestone is recorded exactly once.
+    if (next.done && !prev.done && next.completedAt == null) {
+      next.completedAt = at;
+      this.state.logs.push(meetingDoneEntry(next, at));
+    }
+    this.state.meetings[idx] = next;
+    this.persist();
+    return clone(next);
+  }
+
+  // Delete is JSON-only and never touches the file tree (matching `remove`
+  // above). Meeting `.md` files are written **only** at end-of-day; deleting a
+  // meeting during the day removes it before any file exists, so there is
+  // nothing to unlink. A meeting that already survived an end-of-day has been
+  // cleared from `meetings[]` and is no longer reachable here — its exported
+  // `meeting/YYYYMM/*.md` is a finalized artifact and is intentionally left in
+  // place (cleanup of finalized files is out of scope; see notes/IDEA.ja.md).
+  async removeMeeting(id: string): Promise<void> {
+    const before = this.state.meetings.length;
+    this.state.meetings = this.state.meetings.filter((m) => m.id !== id);
+    if (this.state.meetings.length !== before) this.persist();
+  }
+
+  // --- Working-day session (PLAN-WORKDAY) ----------------------------------
+  //
+  // The session is the persisted `sessionStartedAt`. It opens lazily on the first
+  // day-scoped mutation (`ensureSession`) or explicitly via `startDay` (a nicer
+  // morning state), and closes at end-of-day (`clearDay`). The working day is
+  // derived from it, so EOD and the daily export target the session's day.
+
+  // Explicitly open the session if not already started (the empty-state `Start
+  // day` button). A no-op while a session is running. Returns the current value.
+  async startDay(): Promise<string | null> {
+    if (this.state.sessionStartedAt === null) {
+      this.state.sessionStartedAt = now();
+      this.persist();
+    }
+    return this.state.sessionStartedAt;
+  }
+
+  // The renderer's view of the session (empty-state greeting, §6): when it
+  // started, whether the last EOD can still be undone, and the day the last EOD
+  // finalized (to disable a same-day `Start day`).
+  async getSessionState(): Promise<SessionState> {
+    return {
+      startedAt: this.state.sessionStartedAt,
+      canUndoEndOfDay: this.state.undoSnapshot !== null,
+      lastSessionDay: this.state.lastSessionDay,
+    };
+  }
+
+  // Clear the day's activity log (user + system entries), meetings, AND the
+  // daily-notes document (all day-scoped — the blob only holds the current
+  // day's, §3.7 / Phase 5). Kept separate so tests can exercise the mutation
+  // without a vault, and so the no-filesystem EOD path reuses it.
+  clearDay(): void {
+    if (
+      this.state.logs.length === 0 &&
+      this.state.meetings.length === 0 &&
+      this.state.notes === "" &&
+      this.state.sessionStartedAt === null
+    )
+      return;
+    this.state.logs = [];
+    this.state.meetings = [];
+    this.state.notes = "";
+    // Tear the session down too (PLAN-WORKDAY §4.1): the next day-scoped mutation
+    // (or `startDay`) opens a fresh session.
+    this.state.sessionStartedAt = null;
+    this.persist();
+  }
+
+  // --- Undo end-of-day (session-only, SPEC §5.10) --------------------------
+  //
+  // EOD clears the day's streams (`logs` / `meetings` / `notes`); undo puts them
+  // back from a single in-memory snapshot taken just before the clear. It does
+  // NOT touch the file tree — the daily Markdown file and any meeting files that
+  // EOD wrote are left in place (a re-run of EOD overwrites them) — and it does
+  // NOT un-archive items (by design). The snapshot lives only for this process,
+  // holds only the most recent EOD, and is consumed on undo.
+
+  // Capture the day's streams unless the day was empty (nothing to undo). Public
+  // so the pipeline can snapshot just before it clears the day.
+  captureUndoSnapshot(): void {
+    if (
+      this.state.logs.length === 0 &&
+      this.state.meetings.length === 0 &&
+      this.state.notes === ""
+    ) {
+      this.state.undoSnapshot = null;
+      return;
+    }
+    this.state.undoSnapshot = {
+      logs: clone(this.state.logs),
+      meetings: clone(this.state.meetings),
+      notes: this.state.notes,
+    };
+  }
+
+  // True while the last EOD can still be undone (the renderer uses this to show
+  // the undo affordance after a relaunch / re-sync).
+  canUndoEndOfDay(): boolean {
+    return this.state.undoSnapshot !== null;
+  }
+
+  // Restore the snapshotted streams. To stay safe against anything appended
+  // after EOD, the snapshot is MERGED back (snapshot entries first, then any
+  // current entries not already present by id); notes are joined when both are
+  // non-empty. Returns false when there is nothing to undo. The snapshot is
+  // consumed on success.
+  async undoEndOfDay(): Promise<boolean> {
+    const snap = this.state.undoSnapshot;
+    if (!snap) return false;
+    const seenLogs = new Set(snap.logs.map((l) => l.id));
+    this.state.logs = [
+      ...clone(snap.logs),
+      ...this.state.logs.filter((l) => !seenLogs.has(l.id)),
+    ];
+    const seenMeetings = new Set(snap.meetings.map((m) => m.id));
+    this.state.meetings = [
+      ...clone(snap.meetings),
+      ...this.state.meetings.filter((m) => !seenMeetings.has(m.id)),
+    ];
+    this.state.notes =
+      this.state.notes && snap.notes
+        ? `${snap.notes}\n\n${this.state.notes}`
+        : this.state.notes || snap.notes;
+    this.state.undoSnapshot = null;
+    this.persist();
+    return true;
+  }
+
+  // --- Daily notes (day-scoped free-form document, PLAN-DAILY-NOTES) --------
+  //
+  // One day-scoped Markdown string, edited as a whole (unlike the append-only
+  // log). Renderer-driven autosave (no `store-changed`); exported as lede prose
+  // into the daily file and cleared at end-of-day (via `clearDay`).
+
+  async getDailyNotes(): Promise<string> {
+    return this.state.notes;
+  }
+
+  async saveDailyNotes(body: string): Promise<string> {
+    this.ensureSession(now());
+    this.state.notes = body;
+    this.persist();
+    return this.state.notes;
+  }
+
+  // --- Tags, in-memory sources (SPEC §6.8) ---------------------------------
+  //
+  // The active items, the day's meetings, and the day's log notes. Wiki hits are
+  // a file scan owned by FileTreeService; TodoService passes them in so the
+  // matching / counting logic stays here and stays unit-testable.
+
+  // Cross-cutting tag search over the in-memory sources, combined with the
+  // caller-supplied wiki hits. Matching is case-insensitive: structured `tags[]`
+  // for items / meetings, inline `#tag` body tokens for log notes (reusing
+  // `bodyHasTag`). Archived items and past EOD exports are out of scope.
+  searchTag(tag: string, wiki: WikiRef[]): TagSearchResult {
+    const want = tag.toLowerCase();
+    const hasTag = (tags: string[]) =>
+      tags.some((t) => t.toLowerCase() === want);
+    const items = this.state.items.filter((it) => hasTag(it.tags)).map(clone);
+    const meetings = this.state.meetings
+      .filter((m) => hasTag(m.tags))
+      .map(clone);
+    const notes = this.state.logs
+      .filter(
+        (l): l is ActivityLogEntry =>
+          l.kind === "activity" && bodyHasTag(l.body, tag),
+      )
+      .map(clone);
+    return { items, meetings, notes, wiki };
+  }
+
+  // Every distinct tag with its count, merging the in-memory sources with the
+  // caller-supplied wiki tag lists. Each entity counts once per tag, merged
+  // case-insensitively (display keeps the first-seen casing). Sorted by name.
+  listTags(extraTagLists: string[][]): TagCount[] {
+    const counts = new Map<string, TagCount>();
+    const add = (tags: string[]) => {
+      const seen = new Set<string>();
+      for (const t of tags) {
+        const key = t.toLowerCase();
+        if (seen.has(key)) continue; // count each entity once per tag
+        seen.add(key);
+        const cur = counts.get(key);
+        if (cur) cur.count++;
+        else counts.set(key, { tag: t, count: 1 });
+      }
+    };
+    for (const it of this.state.items) add(it.tags);
+    for (const m of this.state.meetings) add(m.tags);
+    for (const l of this.state.logs)
+      if (l.kind === "activity") add(bodyTags(l.body));
+    for (const tags of extraTagLists) add(tags);
+    return [...counts.values()].sort((a, b) => a.tag.localeCompare(b.tag));
+  }
+
+  // --- Wiki milestones (in-memory log side of the Wiki page IO) ------------
+  //
+  // The page file itself is written/removed by FileTreeService; these record the
+  // one-time `wiki.created` / `wiki.deleted` milestones in the day's log when the
+  // facade determines a real create / delete happened.
+
+  logWikiCreated(name: string): void {
+    const at = now();
+    this.ensureSession(at);
+    this.state.logs.push(wikiCreatedEntry(name, at));
+    this.persist();
+  }
+
+  logWikiDeleted(name: string): void {
+    const at = now();
+    this.ensureSession(at);
+    this.state.logs.push(wikiDeletedEntry(name, at));
+    this.persist();
+  }
+}

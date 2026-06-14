@@ -1,0 +1,216 @@
+// The cross-cutting orchestration of the store (Phase 4 #6): the end-of-day
+// pipeline and archive-restore. Both span concerns — they read/write the file
+// tree AND mutate the shared in-memory working set — so they sit above
+// ItemService (whose session/undo/clear helpers they reuse) and FileTreeService.
+//
+// `vault` is nullable: a no-vault EOD (memory/test fallback) still snapshots and
+// clears the day, it just skips the file mirroring and returns null.
+
+import { curatedSystemEntries } from "../../../client/domain/events";
+import { meetingHasContent } from "../../../client/domain/meetingMarkdown";
+import type { TaskItem } from "../../../client/domain/types";
+import { clone, localDayKey, now } from "../../../client/domain/util";
+import type { ArchivedRef, ExportSummary } from "../../../client/store/types";
+import { exportDailyLog } from "../export/dailyLog";
+import {
+  appendArchived,
+  readArchivedIndex,
+  removeArchived,
+} from "./archivedIndex";
+import { readItemFileByPath, writeItemFile } from "./itemFiles";
+import type { ItemService } from "./itemService";
+import { writeMeetingFile } from "./meetingFiles";
+import type { Persist, StoreState } from "./storeState";
+import type { Vault } from "./vault";
+
+// The minimal index row for an archived item (PLAN-FILE-STORAGE §3.3). Falls
+// back to `updatedAt` when an archived item has no `archivedAt` stamped.
+function toArchivedRef(vault: Vault, item: TaskItem): ArchivedRef {
+  return {
+    id: item.id,
+    title: item.title,
+    archivedAt: item.archivedAt ?? item.updatedAt,
+    path: vault.relative(vault.itemPath(item)),
+  };
+}
+
+export class PipelineService {
+  constructor(
+    private readonly state: StoreState,
+    private readonly persist: Persist,
+    private readonly vault: Vault | null,
+    private readonly items: ItemService,
+  ) {}
+
+  // Single end-of-day pipeline (PLAN-FILE-STORAGE Phase 5.2), collapsing the old
+  // split of `endOfDay` (export + clear) and `archiveDone` (archive) into one
+  // atomic-ish sequence:
+  //
+  //   1. Mirror to per-item files every item changed today (updatedAt local-day
+  //      is today, OR referenced by a today system log entry), plus every done
+  //      item about to be archived (force-written so its file isn't stale).
+  //   2. Write daily/YYYYMM/YYYYMMDD.md from the day's timeline.
+  //   3. Archive done items: write the final archived file + an archived.md row,
+  //      then drop them from `items` (archive is index-only — no horizon mutation
+  //      entry; `archivedAt` is stamped on the written file/row, §3.3).
+  //   4. Clear the day's `logs` AND `meetings`; persist.
+  //
+  // Ordering matters for crash-safety (cross-cutting "Partial-failure"): all
+  // files + the index are written BEFORE `items` is trimmed and the day's streams
+  // are cleared, so a crash mid-EOD leaves data recoverable from JSON (re-run EOD).
+  // Returns `null` when there is no vault (memory/test fallback) — the day's
+  // streams are still cleared.
+  async endOfDay(): Promise<ExportSummary | null> {
+    // Snapshot the day's streams before anything clears them, so `undoEndOfDay`
+    // can restore them (session-only). Skip the snapshot for an empty day —
+    // there is nothing to put back.
+    this.items.captureUndoSnapshot();
+    // The working day is the session's start day (PLAN-WORKDAY §2), not "now" —
+    // so an EOD pressed past midnight still targets the day the work happened on.
+    // Falls back to now for a session-less (Start-day-skipped, zero-activity) EOD.
+    const startedAt = this.state.sessionStartedAt;
+    const day = startedAt ? new Date(startedAt) : new Date();
+    this.state.lastSessionDay = localDayKey(day);
+    const workedMinutes = startedAt
+      ? Math.round((Date.now() - new Date(startedAt).getTime()) / 60000)
+      : null;
+    if (!this.vault) {
+      this.items.clearDay();
+      return null;
+    }
+    const vault = this.vault;
+    const todayKey = localDayKey(day);
+
+    // Archive top-level done items, cascading to their children. A done CHILD is
+    // never archived on its own — its accomplishment stays visible under the
+    // parent (SPEC §3.3) — but when a top-level parent is done it is archived
+    // together with all its children, retiring the record with its context once
+    // the whole tree completes.
+    const doneParentIds = new Set(
+      this.state.items
+        .filter(
+          (it) =>
+            it.parentId === null &&
+            it.status === "done" &&
+            it.horizon !== "archived",
+        )
+        .map((it) => it.id),
+    );
+    const doneToArchive = this.state.items.filter(
+      (it) =>
+        it.horizon !== "archived" &&
+        (doneParentIds.has(it.id) ||
+          (it.parentId !== null && doneParentIds.has(it.parentId))),
+    );
+    const doneIds = new Set(doneToArchive.map((it) => it.id));
+    // Items referenced by a today system log entry (created/done/archived/…) —
+    // their `link.id` flags "touched today" for the mirror step.
+    const touchedToday = new Set(
+      this.state.logs.flatMap((e) =>
+        e.kind === "system" && e.link?.kind === "item" ? [e.link.id] : [],
+      ),
+    );
+
+    // Step 1 — mirror items changed today that are NOT about to be archived
+    // (the archived ones get their final file in step 3).
+    let itemFileCount = 0;
+    for (const it of this.state.items) {
+      if (doneIds.has(it.id)) continue;
+      // Session-based "changed" test (PLAN-WORKDAY §4.1): an item edited since the
+      // session started, OR referenced by a system log entry this session. ISO
+      // strings sort lexicographically = chronologically. This is stricter than
+      // the old calendar-day test — a title/notes edit emits no curated entry, so
+      // it is absent from `touchedToday`, but `updatedAt >= startedAt` still
+      // catches it. Falls back to the calendar day for a session-less EOD.
+      const changedThisSession =
+        startedAt != null
+          ? it.updatedAt >= startedAt || touchedToday.has(it.id)
+          : localDayKey(new Date(it.updatedAt)) === todayKey ||
+            touchedToday.has(it.id);
+      if (changedThisSession) {
+        await writeItemFile(vault, it);
+        itemFileCount += 1;
+      }
+    }
+
+    // Step 2 — daily activity log.
+    const itemCount = await exportDailyLog(
+      this.state.logs,
+      this.state.items,
+      this.state.meetings,
+      this.state.notes,
+      vault.dailyPath(day),
+      (it) => vault.itemLinkTarget(it),
+      (m) => vault.meetingLinkTarget(m),
+      day,
+    );
+
+    // Step 3 — archive done items (file + index row, then drop from JSON).
+    const at = now();
+    for (const it of doneToArchive) {
+      const archived: TaskItem = {
+        ...it,
+        horizon: "archived",
+        archivedAt: it.archivedAt ?? at,
+      };
+      await writeItemFile(vault, archived);
+      await appendArchived(vault, toArchivedRef(vault, archived));
+      itemFileCount += 1;
+    }
+    this.state.items = this.state.items.filter((it) => !doneIds.has(it.id));
+
+    // Step 3.5 — mirror the day's meetings to `meeting/YYYYMM/` files (their
+    // notes survive the day; the list itself is cleared in step 4). Skip
+    // meetings with no notes/comments — a bare title + done isn't worth a file.
+    let meetingCount = 0;
+    for (const meeting of this.state.meetings) {
+      if (!meetingHasContent(meeting)) continue;
+      await writeMeetingFile(vault, meeting);
+      meetingCount += 1;
+    }
+
+    // Step 4 — clear the day's streams and persist.
+    this.items.clearDay();
+
+    return {
+      dir: vault.root,
+      itemCount,
+      fileCount: 1,
+      archivedCount: doneToArchive.length,
+      itemFileCount,
+      meetingCount,
+      workedMinutes,
+    };
+  }
+
+  // Restore an archived item to the active board: read it back, drop its index
+  // row, refresh its file, and push it into `items`. The pre-archive horizon is
+  // not preserved (archive is index-only now), so it lands on `someday` — a
+  // neutral active horizon to re-triage (Phase 6.2) — with `archivedAt` cleared.
+  async restore(id: string): Promise<TaskItem> {
+    if (!this.vault) throw new Error("TodoService.restore: no vault");
+    const ref = (await readArchivedIndex(this.vault)).find((r) => r.id === id);
+    if (!ref)
+      throw new Error(`TodoService.restore: unknown archived item ${id}`);
+    const item = await readItemFileByPath(this.vault, ref.path);
+    if (!item) throw new Error(`TodoService.restore: file missing for ${id}`);
+    const at = now();
+    // Restore pushes an `item.restored` entry into the day-scoped `logs[]`, so it
+    // must belong to a started session (PLAN-WORKDAY §4.1).
+    this.items.ensureSession(at);
+    const restored: TaskItem = {
+      ...item,
+      horizon: "someday",
+      archivedAt: null,
+      updatedAt: at,
+    };
+    await removeArchived(this.vault, id);
+    await writeItemFile(this.vault, restored); // keep the mirror current
+    this.state.items.push(restored);
+    // Surface the restore as a curated milestone (the file read above carries the
+    // pre-restore `horizon: "archived"`, so this emits `item.restored`).
+    this.state.logs.push(...curatedSystemEntries(item, restored, at));
+    this.persist();
+    return clone(restored);
+  }
+}
