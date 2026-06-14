@@ -216,8 +216,10 @@ export function useKeyboardNavigation(
   // cursor ring render inactive, but `region` and each cursor id are RETAINED —
   // Esc dims the cue while keeping where the keyboard is; Tab un-hides and moves.
   const [paneFocusHidden, setPaneFocusHidden] = useState(false);
-  // Whether the active region's cursor ring is shown. A click focuses a pane with
-  // the ring OFF; the first ↑/↓ (or a Tab / arrow-crossing seed) arms it.
+  // Whether the active region's cursor ring is shown. Focusing a pane — by click
+  // or by Tab — leaves the ring OFF; only the first ↑/↓ (or an arrow-crossing into
+  // the pane) arms it. Tab merely seeds the cursor so that first arrow reveals it
+  // in place.
   const [cursorVisible, setCursorVisible] = useState(false);
   const [timelineCursorId, setTimelineCursorId] = useState<string | null>(null);
   const [meetingCursorId, setMeetingCursorId] = useState<string | null>(null);
@@ -534,7 +536,11 @@ export function useKeyboardNavigation(
         active.blur();
       // A bare Tab when blurred (post-Esc) un-hides AND advances one pane.
       enterPane(next);
-      setCursorVisible(true); // Tab into a pane shows (and seeds) its cursor ring
+      // Tab focuses the pane (underline) but leaves the cursor ring OFF, matching
+      // a pointer focus: the ring arms only on the first ↑/↓ (reveal-in-place at
+      // the cursor seeded just below). Keyboard-only users still get a ring, one
+      // arrow later, exactly where Tab parked the cursor.
+      setCursorVisible(false);
       if (next === "composer") {
         focusComposer();
       } else if (next === "board" && !cursorIdRef.current) {
