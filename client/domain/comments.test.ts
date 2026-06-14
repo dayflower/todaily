@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  makeCommentOps,
   withCommentEdited,
   withReplyAppended,
   withReplyEdited,
@@ -79,5 +80,82 @@ describe("withReplyRemoved", () => {
   it("is a no-op for a comment with no replies", () => {
     const comments = [comment("a")];
     expect(withReplyRemoved(comments, "a", "r1")[0].replies).toEqual([]);
+  });
+});
+
+describe("makeCommentOps", () => {
+  // A host that holds a mutable comments array; `apply` swaps it in (mirroring an
+  // item/meeting/wiki optimistic write). Injected `newId`/`now` are fixed so the
+  // minted ids + timestamps are deterministic.
+  function host(initial: CommentEntry[] = []) {
+    const state = { comments: initial };
+    const ops = makeCommentOps({
+      getComments: () => state.comments,
+      apply: (comments) => {
+        state.comments = comments;
+      },
+      newId: () => "new-id",
+      now: () => "now-stamp",
+    });
+    return { state, ops };
+  }
+
+  it("onAddComment appends a freshly minted comment", () => {
+    const { state, ops } = host([comment("a")]);
+    ops.onAddComment("hello");
+    expect(state.comments).toEqual([
+      comment("a"),
+      { id: "new-id", body: "hello", createdAt: "now-stamp" },
+    ]);
+  });
+
+  it("onRemoveComment drops the matching comment", () => {
+    const { state, ops } = host([comment("a"), comment("b")]);
+    ops.onRemoveComment("a");
+    expect(state.comments).toEqual([comment("b")]);
+  });
+
+  it("onEditComment edits via withCommentEdited (body + editedAt stamp)", () => {
+    const { state, ops } = host([comment("a")]);
+    ops.onEditComment("a", "new");
+    expect(state.comments[0]).toEqual({
+      id: "a",
+      body: "new",
+      createdAt: "a-created",
+      editedAt: "now-stamp",
+    });
+  });
+
+  it("onAddCommentReply appends a minted reply", () => {
+    const { state, ops } = host([comment("a")]);
+    ops.onAddCommentReply("a", "re");
+    expect(state.comments[0].replies).toEqual([
+      { id: "new-id", body: "re", createdAt: "now-stamp" },
+    ]);
+  });
+
+  it("onEditCommentReply edits the matching reply", () => {
+    const { state, ops } = host([comment("a", [comment("r1")])]);
+    ops.onEditCommentReply("a", "r1", "new");
+    expect(state.comments[0].replies?.[0]).toEqual({
+      id: "r1",
+      body: "new",
+      createdAt: "r1-created",
+      editedAt: "now-stamp",
+    });
+  });
+
+  it("onRemoveCommentReply drops the matching reply", () => {
+    const { state, ops } = host([comment("a", [comment("r1"), comment("r2")])]);
+    ops.onRemoveCommentReply("a", "r1");
+    expect(state.comments[0].replies?.map((r) => r.id)).toEqual(["r2"]);
+  });
+
+  it("reads getComments() per call (sees the latest snapshot)", () => {
+    const { state, ops } = host([comment("a")]);
+    ops.onAddComment("first");
+    // A subsequent call must build off the updated array, not a stale capture.
+    ops.onAddComment("second");
+    expect(state.comments.map((c) => c.body)).toEqual(["a", "first", "second"]);
   });
 });

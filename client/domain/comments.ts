@@ -81,3 +81,38 @@ export interface CommentOps {
   ) => void;
   onRemoveCommentReply: (commentId: string, replyId: string) => void;
 }
+
+// Build a `CommentOps` bundle from a host that has bound the owning entity. The
+// six mutations are all "read the current comments, hand a fresh array to the
+// host" — so the item hook, the meeting hook, and the wiki hook share this one
+// implementation instead of three near-copies. `getComments` is read per call
+// (latest snapshot), `apply` performs the host's optimistic write, and
+// `newId` / `now` are injected to keep this React- and clock-free (unit-testable).
+export function makeCommentOps(deps: {
+  getComments: () => CommentEntry[];
+  apply: (comments: CommentEntry[]) => void;
+  newId: () => string;
+  now: () => string;
+}): CommentOps {
+  const { getComments, apply, newId, now } = deps;
+  return {
+    onAddComment: (body) =>
+      apply([...getComments(), { id: newId(), body, createdAt: now() }]),
+    onRemoveComment: (commentId) =>
+      apply(getComments().filter((c) => c.id !== commentId)),
+    onEditComment: (commentId, body) =>
+      apply(withCommentEdited(getComments(), commentId, body, now())),
+    onAddCommentReply: (commentId, body) =>
+      apply(
+        withReplyAppended(getComments(), commentId, {
+          id: newId(),
+          body,
+          createdAt: now(),
+        }),
+      ),
+    onEditCommentReply: (commentId, replyId, body) =>
+      apply(withReplyEdited(getComments(), commentId, replyId, body, now())),
+    onRemoveCommentReply: (commentId, replyId) =>
+      apply(withReplyRemoved(getComments(), commentId, replyId)),
+  };
+}

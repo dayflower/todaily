@@ -225,12 +225,7 @@ export function App() {
     removeTag,
     changeDescription,
     changeNotes,
-    addComment,
-    removeComment,
-    editComment,
-    addCommentReply,
-    editCommentReply,
-    removeCommentReply,
+    commentOpsForItem,
     toggleStar,
     toggleDone,
     renameItem,
@@ -251,12 +246,7 @@ export function App() {
     changeMeetingNotes,
     addMeetingTag,
     removeMeetingTag,
-    addMeetingComment,
-    removeMeetingComment,
-    editMeetingComment,
-    addMeetingCommentReply,
-    editMeetingCommentReply,
-    removeMeetingCommentReply,
+    commentOpsForMeeting,
     toggleMeetingDone,
     renameMeeting,
     deleteMeeting,
@@ -642,16 +632,20 @@ export function App() {
   // existing per-surface remove paths so App stays the only mutation owner.
   // Built fresh each render (cheap; the keyboard hook mirrors them into refs).
   const removeActiveComment = (commentId: string) => {
-    if (detailId && detailItem) removeComment(detailItem.id, commentId);
+    if (detailId && detailItem)
+      commentOpsForItem(detailItem.id).onRemoveComment(commentId);
     else if (meetingId && meetingItem)
-      removeMeetingComment(meetingItem.id, commentId);
+      commentOpsForMeeting(meetingItem.id).onRemoveComment(commentId);
     else if (wikiName && wikiPage) wiki.commentOps.onRemoveComment(commentId);
   };
   const removeActiveCommentReply = (commentId: string, replyId: string) => {
     if (detailId && detailItem)
-      removeCommentReply(detailItem.id, commentId, replyId);
+      commentOpsForItem(detailItem.id).onRemoveCommentReply(commentId, replyId);
     else if (meetingId && meetingItem)
-      removeMeetingCommentReply(meetingItem.id, commentId, replyId);
+      commentOpsForMeeting(meetingItem.id).onRemoveCommentReply(
+        commentId,
+        replyId,
+      );
     else if (wikiName && wikiPage)
       wiki.commentOps.onRemoveCommentReply(commentId, replyId);
   };
@@ -1010,19 +1004,7 @@ export function App() {
                       onRemoveTag={removeTag}
                       onChangeDescription={changeDescription}
                       onChangeNotes={changeNotes}
-                      commentOps={{
-                        onAddComment: (body) => addComment(detailItem.id, body),
-                        onRemoveComment: (cid) =>
-                          removeComment(detailItem.id, cid),
-                        onEditComment: (cid, body) =>
-                          editComment(detailItem.id, cid, body),
-                        onAddCommentReply: (cid, body) =>
-                          addCommentReply(detailItem.id, cid, body),
-                        onEditCommentReply: (cid, rid, body) =>
-                          editCommentReply(detailItem.id, cid, rid, body),
-                        onRemoveCommentReply: (cid, rid) =>
-                          removeCommentReply(detailItem.id, cid, rid),
-                      }}
+                      commentOps={commentOpsForItem(detailItem.id)}
                       commentCursorId={
                         cursorRegion === "comments" ? commentCursorId : null
                       }
@@ -1070,31 +1052,7 @@ export function App() {
                       onChangeNotes={changeMeetingNotes}
                       onAddTag={addMeetingTag}
                       onRemoveTag={removeMeetingTag}
-                      commentOps={{
-                        onAddComment: (body) =>
-                          meetingItem &&
-                          addMeetingComment(meetingItem.id, body),
-                        onRemoveComment: (cid) =>
-                          meetingItem &&
-                          removeMeetingComment(meetingItem.id, cid),
-                        onEditComment: (cid, body) =>
-                          meetingItem &&
-                          editMeetingComment(meetingItem.id, cid, body),
-                        onAddCommentReply: (cid, body) =>
-                          meetingItem &&
-                          addMeetingCommentReply(meetingItem.id, cid, body),
-                        onEditCommentReply: (cid, rid, body) =>
-                          meetingItem &&
-                          editMeetingCommentReply(
-                            meetingItem.id,
-                            cid,
-                            rid,
-                            body,
-                          ),
-                        onRemoveCommentReply: (cid, rid) =>
-                          meetingItem &&
-                          removeMeetingCommentReply(meetingItem.id, cid, rid),
-                      }}
+                      commentOps={commentOpsForMeeting(meetingId)}
                       commentCursorId={
                         cursorRegion === "comments" ? commentCursorId : null
                       }

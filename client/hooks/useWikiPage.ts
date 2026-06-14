@@ -4,13 +4,7 @@ import {
   useCallback,
   useMemo,
 } from "react";
-import {
-  type CommentOps,
-  withCommentEdited,
-  withReplyAppended,
-  withReplyEdited,
-  withReplyRemoved,
-} from "../domain/comments";
+import { type CommentOps, makeCommentOps } from "../domain/comments";
 import type { WikiPage as WikiPageModel } from "../domain/types";
 import { navigate } from "../hooks/useRoute";
 import { newString } from "../lib/hqid7";
@@ -110,56 +104,13 @@ export function useWikiPage({
   );
 
   const commentOps = useMemo<CommentOps>(
-    () => ({
-      onAddComment: (body) =>
-        persistWiki({
-          ...base,
-          comments: [
-            ...base.comments,
-            { id: newString(), body, createdAt: new Date().toISOString() },
-          ],
-        }),
-      onRemoveComment: (commentId) =>
-        persistWiki({
-          ...base,
-          comments: base.comments.filter((c) => c.id !== commentId),
-        }),
-      onEditComment: (commentId, body) =>
-        persistWiki({
-          ...base,
-          comments: withCommentEdited(
-            base.comments,
-            commentId,
-            body,
-            new Date().toISOString(),
-          ),
-        }),
-      onAddCommentReply: (commentId, body) =>
-        persistWiki({
-          ...base,
-          comments: withReplyAppended(base.comments, commentId, {
-            id: newString(),
-            body,
-            createdAt: new Date().toISOString(),
-          }),
-        }),
-      onEditCommentReply: (commentId, replyId, body) =>
-        persistWiki({
-          ...base,
-          comments: withReplyEdited(
-            base.comments,
-            commentId,
-            replyId,
-            body,
-            new Date().toISOString(),
-          ),
-        }),
-      onRemoveCommentReply: (commentId, replyId) =>
-        persistWiki({
-          ...base,
-          comments: withReplyRemoved(base.comments, commentId, replyId),
-        }),
-    }),
+    () =>
+      makeCommentOps({
+        getComments: () => base.comments,
+        apply: (comments) => persistWiki({ ...base, comments }),
+        newId: newString,
+        now: () => new Date().toISOString(),
+      }),
     [persistWiki, base],
   );
 

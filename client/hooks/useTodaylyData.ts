@@ -10,12 +10,7 @@ import {
   useState,
 } from "react";
 import type { ComposerHandle } from "../components/Composer";
-import {
-  withCommentEdited,
-  withReplyAppended,
-  withReplyEdited,
-  withReplyRemoved,
-} from "../domain/comments";
+import { type CommentOps, makeCommentOps } from "../domain/comments";
 import { parseMessage } from "../domain/parseMessage";
 import { moveTopLevel } from "../domain/selectors";
 import { subitemDrafts } from "../domain/subitems";
@@ -96,17 +91,9 @@ export interface TodaylyData {
   removeTag: (id: string, tag: string) => void;
   changeDescription: (id: string, description: string) => void;
   changeNotes: (id: string, notes: string) => void;
-  addComment: (id: string, body: string) => void;
-  removeComment: (id: string, commentId: string) => void;
-  editComment: (id: string, commentId: string, body: string) => void;
-  addCommentReply: (id: string, commentId: string, body: string) => void;
-  editCommentReply: (
-    id: string,
-    commentId: string,
-    replyId: string,
-    body: string,
-  ) => void;
-  removeCommentReply: (id: string, commentId: string, replyId: string) => void;
+  // A Comments-pane callback bundle pre-bound to one item (the six threaded-comment
+  // mutations share `domain/comments.makeCommentOps`). Call per item in render.
+  commentOpsForItem: (id: string) => CommentOps;
   toggleStar: (id: string) => void;
   toggleDone: (id: string) => void;
   renameItem: (id: string, title: string) => void;
@@ -147,21 +134,9 @@ export interface TodaylyData {
   changeMeetingNotes: (id: string, notes: string) => void;
   addMeetingTag: (id: string, tag: string) => void;
   removeMeetingTag: (id: string, tag: string) => void;
-  addMeetingComment: (id: string, body: string) => void;
-  removeMeetingComment: (id: string, commentId: string) => void;
-  editMeetingComment: (id: string, commentId: string, body: string) => void;
-  addMeetingCommentReply: (id: string, commentId: string, body: string) => void;
-  editMeetingCommentReply: (
-    id: string,
-    commentId: string,
-    replyId: string,
-    body: string,
-  ) => void;
-  removeMeetingCommentReply: (
-    id: string,
-    commentId: string,
-    replyId: string,
-  ) => void;
+  // The Comments-pane callback bundle pre-bound to one meeting (mirrors
+  // `commentOpsForItem`).
+  commentOpsForMeeting: (id: string) => CommentOps;
   toggleMeetingDone: (id: string) => void;
   renameMeeting: (id: string, title: string) => void;
   deleteMeeting: (id: string) => void;
@@ -410,74 +385,21 @@ export function useTodaylyData({
 
   const changeNotes = useMemo(() => fieldMutator("notes"), [fieldMutator]);
 
-  const addComment = useMemo(
-    () =>
-      itemMutator((it, body: string) => ({
-        // Comments are embedded objects the store treats opaquely (its diff only
-        // tracks scalar item fields), so the renderer mints their id + timestamp.
-        comments: [
-          ...it.comments,
-          { id: newString(), body, createdAt: new Date().toISOString() },
-        ],
-      })),
-    [itemMutator],
-  );
-
-  const removeComment = useMemo(
-    () =>
-      itemMutator((it, commentId: string) => ({
-        comments: it.comments.filter((c) => c.id !== commentId),
-      })),
-    [itemMutator],
-  );
-
-  const editComment = useMemo(
-    () =>
-      itemMutator((it, commentId: string, body: string) => ({
-        comments: withCommentEdited(
-          it.comments,
-          commentId,
-          body,
-          new Date().toISOString(),
-        ),
-      })),
-    [itemMutator],
-  );
-
-  const addCommentReply = useMemo(
-    () =>
-      itemMutator((it, commentId: string, body: string) => ({
-        // The renderer mints the reply id + timestamp (the store stores the
-        // comments array opaquely), matching addComment.
-        comments: withReplyAppended(it.comments, commentId, {
-          id: newString(),
-          body,
-          createdAt: new Date().toISOString(),
-        }),
-      })),
-    [itemMutator],
-  );
-
-  const editCommentReply = useMemo(
-    () =>
-      itemMutator((it, commentId: string, replyId: string, body: string) => ({
-        comments: withReplyEdited(
-          it.comments,
-          commentId,
-          replyId,
-          body,
-          new Date().toISOString(),
-        ),
-      })),
-    [itemMutator],
-  );
-
-  const removeCommentReply = useMemo(
-    () =>
-      itemMutator((it, commentId: string, replyId: string) => ({
-        comments: withReplyRemoved(it.comments, commentId, replyId),
-      })),
-    [itemMutator],
+  // The Comments pane needs six threaded-comment mutators bound to one item.
+  // They all read the item's current `comments[]` and hand a fresh array to
+  // `patch` (which stores it opaquely; the renderer mints ids + timestamps), so
+  // `makeCommentOps` implements them once and we bind it per id here. `patch`
+  // guards a missing id, so a stale/unloaded item is a no-op.
+  const commentOpsForItem = useCallback(
+    (id: string): CommentOps =>
+      makeCommentOps({
+        getComments: () =>
+          itemsRef.current.find((x) => x.id === id)?.comments ?? [],
+        apply: (comments) => patch(id, { comments }),
+        newId: newString,
+        now: () => new Date().toISOString(),
+      }),
+    [patch],
   );
 
   const toggleStar = useMemo(
@@ -964,72 +886,18 @@ export function useTodaylyData({
     [meetingMutator],
   );
 
-  const addMeetingComment = useMemo(
-    () =>
-      meetingMutator((m, body: string) => ({
-        // Comments are embedded objects (the store mints item ids; meetings reuse
-        // the shape), so the renderer mints their id + timestamp like item comments.
-        comments: [
-          ...m.comments,
-          { id: newString(), body, createdAt: new Date().toISOString() },
-        ],
-      })),
-    [meetingMutator],
-  );
-
-  const removeMeetingComment = useMemo(
-    () =>
-      meetingMutator((m, commentId: string) => ({
-        comments: m.comments.filter((c) => c.id !== commentId),
-      })),
-    [meetingMutator],
-  );
-
-  const editMeetingComment = useMemo(
-    () =>
-      meetingMutator((m, commentId: string, body: string) => ({
-        comments: withCommentEdited(
-          m.comments,
-          commentId,
-          body,
-          new Date().toISOString(),
-        ),
-      })),
-    [meetingMutator],
-  );
-
-  const addMeetingCommentReply = useMemo(
-    () =>
-      meetingMutator((m, commentId: string, body: string) => ({
-        comments: withReplyAppended(m.comments, commentId, {
-          id: newString(),
-          body,
-          createdAt: new Date().toISOString(),
-        }),
-      })),
-    [meetingMutator],
-  );
-
-  const editMeetingCommentReply = useMemo(
-    () =>
-      meetingMutator((m, commentId: string, replyId: string, body: string) => ({
-        comments: withReplyEdited(
-          m.comments,
-          commentId,
-          replyId,
-          body,
-          new Date().toISOString(),
-        ),
-      })),
-    [meetingMutator],
-  );
-
-  const removeMeetingCommentReply = useMemo(
-    () =>
-      meetingMutator((m, commentId: string, replyId: string) => ({
-        comments: withReplyRemoved(m.comments, commentId, replyId),
-      })),
-    [meetingMutator],
+  // The meeting Comments pane's six mutators, bound per id (mirrors
+  // `commentOpsForItem`; `patchMeeting` guards a missing id).
+  const commentOpsForMeeting = useCallback(
+    (id: string): CommentOps =>
+      makeCommentOps({
+        getComments: () =>
+          meetingsRef.current.find((m) => m.id === id)?.comments ?? [],
+        apply: (comments) => patchMeeting(id, { comments }),
+        newId: newString,
+        now: () => new Date().toISOString(),
+      }),
+    [patchMeeting],
   );
 
   const toggleMeetingDone = useMemo(
@@ -1075,12 +943,7 @@ export function useTodaylyData({
     removeTag,
     changeDescription,
     changeNotes,
-    addComment,
-    removeComment,
-    editComment,
-    addCommentReply,
-    editCommentReply,
-    removeCommentReply,
+    commentOpsForItem,
     toggleStar,
     toggleDone,
     renameItem,
@@ -1103,12 +966,7 @@ export function useTodaylyData({
     changeMeetingNotes,
     addMeetingTag,
     removeMeetingTag,
-    addMeetingComment,
-    removeMeetingComment,
-    editMeetingComment,
-    addMeetingCommentReply,
-    editMeetingCommentReply,
-    removeMeetingCommentReply,
+    commentOpsForMeeting,
     toggleMeetingDone,
     renameMeeting,
     deleteMeeting,
