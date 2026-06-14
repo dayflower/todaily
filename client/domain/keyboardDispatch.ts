@@ -18,6 +18,7 @@ import {
 import {
   type CommentEntry,
   type LogEntry,
+  type MainMode,
   STATUS_ORDER,
   type Status,
   type View,
@@ -456,5 +457,68 @@ export function decideItemKeyAction(
       return out({ type: "deleteItem", id: cur });
     default:
       return out({ type: "none" });
+  }
+}
+
+// The route / layout flags every region-visibility predicate reads. The hook
+// mirrors these into refs and builds this object at call time, so the predicate
+// logic itself stays pure (no DOM, no refs) and node-testable.
+export interface VisibilityFlags {
+  overlayRoute: boolean;
+  railMode: MainMode | null;
+  boardCollapsed: boolean;
+  archived: boolean;
+  view: View;
+  subPaneCollapsed: boolean;
+  meetingsVisible: boolean;
+  settingsOpen: boolean;
+  commentSurface: boolean;
+}
+
+// Is a region currently on screen + cursor-navigable, given the live flags? One
+// pure router over the six per-region predicates (formerly inline callbacks in
+// useKeyboardNavigation): the dispatcher / Tab cycle / vertical cross all gate on
+// this.
+export function regionVisible(flags: VisibilityFlags, r: Region): boolean {
+  switch (r) {
+    case "board":
+      return (
+        !flags.overlayRoute &&
+        flags.railMode === "todo" &&
+        !flags.boardCollapsed &&
+        !flags.archived &&
+        (flags.view === "list" || flags.view === "kanban")
+      );
+    case "main":
+      // The overlay-route Main pane is on screen whenever any overlay route is up
+      // and Settings isn't covering it.
+      return flags.overlayRoute && !flags.settingsOpen;
+    case "timeline": {
+      // A full-page overlay route replaces the board + activity log in `<main>`.
+      if (flags.overlayRoute) return false;
+      if (flags.subPaneCollapsed) return false;
+      if (flags.railMode === "notes") return true;
+      if (flags.railMode === "todo") {
+        const maximized =
+          (flags.view !== "list" || flags.archived) && !flags.boardCollapsed;
+        return !maximized;
+      }
+      return false;
+    }
+    case "composer":
+      // The composer joins as a focus target whenever the Sub pane is expanded:
+      // the activity-log composer in Todo / Notes, OR the page's comment composer
+      // on a comment-bearing overlay route.
+      return (
+        !flags.subPaneCollapsed &&
+        (flags.overlayRoute
+          ? flags.commentSurface
+          : flags.railMode === "todo" || flags.railMode === "notes")
+      );
+    case "comments":
+      // Visible on a comment-bearing overlay route whenever Comments is expanded.
+      return flags.commentSurface && !flags.subPaneCollapsed;
+    case "meeting":
+      return flags.meetingsVisible && !flags.settingsOpen;
   }
 }

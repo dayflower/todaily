@@ -3,6 +3,8 @@ import {
   decideItemKeyAction,
   type KeyInput,
   type KeySnapshot,
+  regionVisible,
+  type VisibilityFlags,
 } from "./keyboardDispatch";
 import type { ActivityLogEntry, CommentEntry, LogEntry } from "./types";
 
@@ -472,5 +474,133 @@ describe("decideItemKeyAction — board kanban view", () => {
       type: "toggleDone",
       id: "a",
     });
+  });
+});
+
+// A board-route layout with every pane on screen: the board visible, no overlay
+// route, sub pane + meetings expanded, nothing modal. Tests override only the
+// flags they exercise.
+function flags(over: Partial<VisibilityFlags> = {}): VisibilityFlags {
+  return {
+    overlayRoute: false,
+    railMode: "todo",
+    boardCollapsed: false,
+    archived: false,
+    view: "list",
+    subPaneCollapsed: false,
+    meetingsVisible: true,
+    settingsOpen: false,
+    commentSurface: false,
+    ...over,
+  };
+}
+
+describe("regionVisible — board", () => {
+  it("is visible on a list/kanban Todo board, hidden otherwise", () => {
+    expect(regionVisible(flags(), "board")).toBe(true);
+    expect(regionVisible(flags({ view: "kanban" }), "board")).toBe(true);
+    expect(regionVisible(flags({ view: "horizon" }), "board")).toBe(false);
+    expect(regionVisible(flags({ railMode: "notes" }), "board")).toBe(false);
+    expect(regionVisible(flags({ overlayRoute: true }), "board")).toBe(false);
+    expect(regionVisible(flags({ boardCollapsed: true }), "board")).toBe(false);
+    expect(regionVisible(flags({ archived: true }), "board")).toBe(false);
+  });
+});
+
+describe("regionVisible — timeline", () => {
+  it("hides under an overlay route or a collapsed sub pane", () => {
+    expect(regionVisible(flags({ overlayRoute: true }), "timeline")).toBe(
+      false,
+    );
+    expect(regionVisible(flags({ subPaneCollapsed: true }), "timeline")).toBe(
+      false,
+    );
+  });
+  it("is always visible in Notes mode (sub pane expanded)", () => {
+    expect(regionVisible(flags({ railMode: "notes" }), "timeline")).toBe(true);
+  });
+  it("hides on a maximized Todo board, shows otherwise", () => {
+    // List view, board not collapsed → not maximized → timeline shows.
+    expect(regionVisible(flags(), "timeline")).toBe(true);
+    // Kanban (view !== list) with the board expanded → maximized → hidden.
+    expect(regionVisible(flags({ view: "kanban" }), "timeline")).toBe(false);
+    // Archived list with the board expanded → maximized → hidden.
+    expect(regionVisible(flags({ archived: true }), "timeline")).toBe(false);
+    // …but collapsing the board un-maximizes it → timeline shows again.
+    expect(
+      regionVisible(
+        flags({ view: "kanban", boardCollapsed: true }),
+        "timeline",
+      ),
+    ).toBe(true);
+  });
+  it("hides in Wiki/Tags modes (neither todo nor notes)", () => {
+    expect(regionVisible(flags({ railMode: "wiki" }), "timeline")).toBe(false);
+    expect(regionVisible(flags({ railMode: null }), "timeline")).toBe(false);
+  });
+});
+
+describe("regionVisible — composer", () => {
+  it("hides when the sub pane is collapsed", () => {
+    expect(regionVisible(flags({ subPaneCollapsed: true }), "composer")).toBe(
+      false,
+    );
+  });
+  it("shows in Todo/Notes off an overlay route", () => {
+    expect(regionVisible(flags(), "composer")).toBe(true);
+    expect(regionVisible(flags({ railMode: "notes" }), "composer")).toBe(true);
+    expect(regionVisible(flags({ railMode: "wiki" }), "composer")).toBe(false);
+  });
+  it("on an overlay route follows commentSurface", () => {
+    expect(
+      regionVisible(
+        flags({ overlayRoute: true, commentSurface: true }),
+        "composer",
+      ),
+    ).toBe(true);
+    expect(
+      regionVisible(
+        flags({ overlayRoute: true, commentSurface: false }),
+        "composer",
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("regionVisible — comments / main / meeting", () => {
+  it("comments needs a comment surface with the sub pane expanded", () => {
+    expect(regionVisible(flags({ commentSurface: true }), "comments")).toBe(
+      true,
+    );
+    expect(regionVisible(flags({ commentSurface: false }), "comments")).toBe(
+      false,
+    );
+    expect(
+      regionVisible(
+        flags({ commentSurface: true, subPaneCollapsed: true }),
+        "comments",
+      ),
+    ).toBe(false);
+  });
+  it("main is the overlay-route Main pane unless Settings covers it", () => {
+    expect(regionVisible(flags({ overlayRoute: true }), "main")).toBe(true);
+    expect(regionVisible(flags(), "main")).toBe(false);
+    expect(
+      regionVisible(flags({ overlayRoute: true, settingsOpen: true }), "main"),
+    ).toBe(false);
+  });
+  it("meeting follows the meetings toggle unless Settings is open", () => {
+    expect(regionVisible(flags({ meetingsVisible: true }), "meeting")).toBe(
+      true,
+    );
+    expect(regionVisible(flags({ meetingsVisible: false }), "meeting")).toBe(
+      false,
+    );
+    expect(
+      regionVisible(
+        flags({ meetingsVisible: true, settingsOpen: true }),
+        "meeting",
+      ),
+    ).toBe(false);
   });
 });

@@ -11,6 +11,8 @@ import {
   decideItemKeyAction,
   type KeySnapshot,
   type Region,
+  regionVisible as regionVisiblePure,
+  type VisibilityFlags,
 } from "../domain/keyboardDispatch";
 import {
   flattenCommentOrder,
@@ -366,80 +368,50 @@ export function useKeyboardNavigation(
     setMenuSignal((prev) => ({ id, kind, n: (prev?.n ?? 0) + 1 }));
   }, []);
 
-  // Which panes are currently on screen + cursor-navigable (read live via refs).
+  // Snapshot the live route / layout flags the visibility predicates read. Built
+  // from refs at call time so the pure `regionVisible` stays DOM/ref-free.
+  const visibilityFlags = useCallback(
+    (): VisibilityFlags => ({
+      overlayRoute: overlayRouteRef.current,
+      railMode: railModeRef.current,
+      boardCollapsed: boardCollapsedRef.current,
+      archived: archivedRef.current,
+      view: viewRef.current,
+      subPaneCollapsed: subPaneCollapsedRef.current,
+      meetingsVisible: meetingsVisibleRef.current,
+      settingsOpen: settingsOpenRef.current,
+      commentSurface: commentSurfaceRef.current,
+    }),
+    [],
+  );
+  // Which panes are currently on screen + cursor-navigable (the pure predicate,
+  // fed the live flags). Kept as named callbacks so `handleItemKey`'s snapshot and
+  // the Tab cycle / vertical cross read them via stable identities.
   const boardVisible = useCallback(
-    () =>
-      !overlayRouteRef.current &&
-      railModeRef.current === "todo" &&
-      !boardCollapsedRef.current &&
-      !archivedRef.current &&
-      (viewRef.current === "list" || viewRef.current === "kanban"),
-    [],
+    () => regionVisiblePure(visibilityFlags(), "board"),
+    [visibilityFlags],
   );
-  const timelineVisible = useCallback(() => {
-    // A full-page overlay route replaces the board + activity log in `<main>`.
-    if (overlayRouteRef.current) return false;
-    if (subPaneCollapsedRef.current) return false;
-    const rm = railModeRef.current;
-    if (rm === "notes") return true;
-    if (rm === "todo") {
-      const maximized =
-        (viewRef.current !== "list" || archivedRef.current) &&
-        !boardCollapsedRef.current;
-      return !maximized;
-    }
-    return false;
-  }, []);
+  const timelineVisible = useCallback(
+    () => regionVisiblePure(visibilityFlags(), "timeline"),
+    [visibilityFlags],
+  );
   const meetingsRegionVisible = useCallback(
-    () => meetingsVisibleRef.current && !settingsOpenRef.current,
-    [],
+    () => regionVisiblePure(visibilityFlags(), "meeting"),
+    [visibilityFlags],
   );
-  // The composer joins the Tab cycle as a focus target whenever the Sub pane is
-  // expanded: the activity-log composer in Todo / Notes, OR the page's comment
-  // composer on a comment-bearing overlay route.
-  const composerVisible = useCallback(
-    () =>
-      !subPaneCollapsedRef.current &&
-      (overlayRouteRef.current
-        ? commentSurfaceRef.current
-        : railModeRef.current === "todo" || railModeRef.current === "notes"),
-    [],
-  );
-  // Comments region: visible on a comment-bearing overlay route whenever the
-  // Comments pane is expanded.
   const commentsVisible = useCallback(
-    () => commentSurfaceRef.current && !subPaneCollapsedRef.current,
-    [],
+    () => regionVisiblePure(visibilityFlags(), "comments"),
+    [visibilityFlags],
   );
-  // The overlay-route Main pane is on screen whenever any overlay route is up and
-  // Settings isn't covering it.
   const mainOverlayVisible = useCallback(
-    () => overlayRouteRef.current && !settingsOpenRef.current,
-    [],
+    () => regionVisiblePure(visibilityFlags(), "main"),
+    [visibilityFlags],
   );
-  // Each region's visibility predicate, keyed by region. The predicates read
-  // refs live (so this is a lookup of functions, not a precomputed boolean map),
-  // letting the dispatcher ask `regionVisible(r)` at key-press time.
+  // Each region's visibility, keyed by region — read live (flags snapshot per
+  // call), letting the dispatcher ask `regionVisible(r)` at key-press time.
   const regionVisible = useCallback(
-    (r: Region): boolean => {
-      const map: Record<Region, () => boolean> = {
-        board: boardVisible,
-        main: mainOverlayVisible,
-        timeline: timelineVisible,
-        composer: composerVisible,
-        comments: commentsVisible,
-        meeting: meetingsRegionVisible,
-      };
-      return map[r]();
-    },
-    [
-      boardVisible,
-      mainOverlayVisible,
-      timelineVisible,
-      composerVisible,
-      commentsVisible,
-      meetingsRegionVisible,
-    ],
+    (r: Region): boolean => regionVisiblePure(visibilityFlags(), r),
+    [visibilityFlags],
   );
 
   // Is the caret inside a list item of the focused editor? Tab there means
