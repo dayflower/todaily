@@ -1,5 +1,5 @@
 import { Check, ClipboardType } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCopyFeedback } from "../hooks/useCopyFeedback";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
@@ -23,28 +23,12 @@ export function CopyTextButton({
   size = 16,
   className = "",
 }: Props) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Clear the pending "copied" reset if the button unmounts mid-flash.
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  const { copied, copy } = useCopyFeedback();
 
   const onClick = async (e: React.MouseEvent) => {
     // Stop the click from bubbling to a row's open handler.
     e.stopPropagation();
-    try {
-      await navigator.clipboard.writeText(getText());
-      setCopied(true);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard denied — leave the icon unchanged.
-    }
+    await copy(getText());
   };
 
   return (

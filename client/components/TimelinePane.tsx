@@ -18,6 +18,7 @@ import {
   useState,
 } from "react";
 import type { ActivityLogEntry, CommentEntry, LogEntry } from "../domain/types";
+import { useCopyFeedback } from "../hooks/useCopyFeedback";
 import { formatTime } from "../lib/visuals";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -493,18 +494,11 @@ function LogBubble({
   const isCursor = entry.id === cursorId;
   const forceEditing = editingId === entry.id;
   const [editing, setEditing] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [replying, setReplying] = useState(false);
+  const { copied, copy } = useCopyFeedback();
   // Latest edited Markdown (kept in a ref so Save reads it without a stale
   // closure). Seeded from the entry body each time editing starts.
   const draftRef = useRef(entry.body);
-  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (copyTimer.current) clearTimeout(copyTimer.current);
-    },
-    [],
-  );
 
   const replies = entry.replies ?? [];
 
@@ -530,17 +524,6 @@ function LogBubble({
     }
     wasForceEditing.current = forceEditing ?? false;
   }, [forceEditing, entry.body]);
-
-  const copyBody = async () => {
-    try {
-      await navigator.clipboard.writeText(entry.body);
-      setCopied(true);
-      if (copyTimer.current) clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard denied/unavailable — leave icon unchanged.
-    }
-  };
 
   const save = () => {
     const body = draftRef.current.trim();
@@ -627,7 +610,7 @@ function LogBubble({
         <Tooltip label="Copy note">
           <button
             type="button"
-            onClick={copyBody}
+            onClick={() => copy(entry.body)}
             className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
           >
             {copied ? <Check size={12} /> : <Copy size={12} />}
@@ -723,15 +706,8 @@ function ReplyLine({
   onForceEditDone,
 }: ReplyLineProps) {
   const [editing, setEditing] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyFeedback();
   const draftRef = useRef(reply.body);
-  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (copyTimer.current) clearTimeout(copyTimer.current);
-    },
-    [],
-  );
 
   const startEdit = () => {
     draftRef.current = reply.body;
@@ -755,17 +731,6 @@ function ReplyLine({
     }
     wasForceEditing.current = forceEditing ?? false;
   }, [forceEditing, reply.body]);
-
-  const copyBody = async () => {
-    try {
-      await navigator.clipboard.writeText(reply.body);
-      setCopied(true);
-      if (copyTimer.current) clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard denied/unavailable — leave icon unchanged.
-    }
-  };
 
   const save = () => {
     const body = draftRef.current.trim();
@@ -845,7 +810,7 @@ function ReplyLine({
         <Tooltip label="Copy reply">
           <button
             type="button"
-            onClick={copyBody}
+            onClick={() => copy(reply.body)}
             className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
           >
             {copied ? <Check size={12} /> : <Copy size={12} />}
