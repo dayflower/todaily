@@ -1,4 +1,5 @@
 import { Sunrise, Sunset } from "lucide-react";
+import { localDayKey } from "../domain/util";
 import type { SessionState } from "../store/types";
 
 interface Props {
@@ -9,15 +10,6 @@ interface Props {
   onStartDay: () => void;
   /** Undo the most recent end-of-day (post-EOD card only). */
   onUndo: () => void;
-}
-
-// Local calendar-day key (YYYY-MM-DD), mirroring the store — to disable a
-// same-day `Start day` until the working day has rolled over.
-function localDayKey(d: Date): string {
-  const y = d.getFullYear();
-  const m = `${d.getMonth() + 1}`.padStart(2, "0");
-  const day = `${d.getDate()}`.padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }
 
 // "1h 23m" / "45m" / "0m" from a minute count.

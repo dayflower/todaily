@@ -27,6 +27,7 @@ import type {
   TaskItem,
   WikiPage,
 } from "../../../client/domain/types";
+import { clone, localDayKey, now } from "../../../client/domain/util";
 import { newString } from "../../../client/lib/hqid7";
 import type {
   ArchivedRef,
@@ -66,23 +67,6 @@ function toArchivedRef(vault: Vault, item: TaskItem): ArchivedRef {
     archivedAt: item.archivedAt ?? item.updatedAt,
     path: vault.relative(vault.itemPath(item)),
   };
-}
-
-function clone<T>(value: T): T {
-  return structuredClone(value);
-}
-
-function now(): string {
-  return new Date().toISOString();
-}
-
-// Local calendar-day key (YYYY-MM-DD) — matches timeline.ts / dailyLog.ts so the
-// "changed today" detection and the day-scoped clear agree on the day boundary.
-function localDayKey(d: Date): string {
-  const y = d.getFullYear();
-  const m = `${d.getMonth() + 1}`.padStart(2, "0");
-  const day = `${d.getDate()}`.padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }
 
 export class TodoService implements TodoStore {

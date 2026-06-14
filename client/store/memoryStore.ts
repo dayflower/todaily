@@ -21,6 +21,7 @@ import type {
   TaskItem,
   WikiPage,
 } from "../domain/types";
+import { clone, localDayKey, now } from "../domain/util";
 import { newString } from "../lib/hqid7";
 import { seedItems } from "../mock/data";
 import type {
@@ -34,25 +35,6 @@ import type {
   TodoClient,
   WikiRef,
 } from "./types";
-
-// Defensive copy so callers can never mutate the store's internal records;
-// every read returns a snapshot and every write copies its input.
-function clone<T>(value: T): T {
-  return structuredClone(value);
-}
-
-function now(): string {
-  return new Date().toISOString();
-}
-
-// Local calendar-day key (YYYY-MM-DD), mirroring TodoService — used to record the
-// day the last EOD finalized (PLAN-WORKDAY).
-function localDayKey(d: Date): string {
-  const y = d.getFullYear();
-  const m = `${d.getMonth() + 1}`.padStart(2, "0");
-  const day = `${d.getDate()}`.padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
 
 export class MemoryStore implements TodoClient {
   private items: TaskItem[];

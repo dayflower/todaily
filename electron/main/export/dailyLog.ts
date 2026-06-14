@@ -37,16 +37,8 @@ import type {
   MeetingItem,
   TaskItem,
 } from "../../../client/domain/types";
+import { localDayKey } from "../../../client/domain/util";
 import { atomicWrite } from "../store/atomicWrite";
-
-// Local calendar-day key (YYYY-MM-DD) for the filename — mirrors timeline.ts's
-// internal `localDayKey`, kept local so this module stays self-contained.
-function localDayKey(d: Date): string {
-  const y = d.getFullYear();
-  const m = `${d.getMonth() + 1}`.padStart(2, "0");
-  const day = `${d.getDate()}`.padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
 
 // Alias text for an Obsidian `[[stem|alias]]` wikilink: flatten newlines and
 // neutralize `]` / `|`, which would otherwise close the link or split the alias.
