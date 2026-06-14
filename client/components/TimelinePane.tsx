@@ -24,6 +24,7 @@ import { useSaveEditor } from "../hooks/useSaveEditor";
 import { formatTime } from "../lib/visuals";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { ReplyComposer } from "./ReplyComposer";
 import { ResizeHandle } from "./ResizeHandle";
 import { TimeGutter } from "./TimeGutter";
 import { Tooltip } from "./Tooltip";
@@ -822,74 +823,5 @@ function ReplyLine({
         </Tooltip>
       </span>
     </li>
-  );
-}
-
-// The inline editor for a new reply, pinned under the thread — chat-style, no
-// buttons: Shift+Enter sends and keeps the thread open (the editor remounts empty
-// for the next reply), while plain Enter inserts a newline so a reply can hold
-// multi-line prose / Markdown lists. Escape exits; losing focus (clicking away)
-// also exits. Auto-focused on open; each send bumps `editorKey` to remount empty,
-// and the new editor's AutoFocus refocuses it — the transient blur during that
-// remount is filtered out by the `contains` check below.
-function ReplyComposer({
-  onSend,
-  onExit,
-}: {
-  onSend: (body: string) => void;
-  onExit: () => void;
-}) {
-  const draftRef = useRef("");
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const [editorKey, setEditorKey] = useState(0);
-
-  const send = () => {
-    const body = draftRef.current.trim();
-    if (body === "") return; // empty Enter: nothing to send, stay open
-    onSend(body);
-    draftRef.current = "";
-    setEditorKey((k) => k + 1); // remount empty for the next reply
-  };
-
-  return (
-    <div
-      ref={wrapperRef}
-      className="px-2 py-1"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.preventDefault();
-          onExit();
-        }
-      }}
-      onBlur={() => {
-        // Exit when focus leaves the composer for good — but not on the brief
-        // blur while a send remounts the editor (AutoFocus lands back inside).
-        setTimeout(() => {
-          const el = wrapperRef.current;
-          if (el && !el.contains(document.activeElement)) onExit();
-        }, 0);
-      }}
-    >
-      <MarkdownEditor
-        key={editorKey}
-        value=""
-        onChange={(md) => {
-          draftRef.current = md;
-        }}
-        onEnter={(event) => {
-          // Shift+Enter sends; plain Enter inserts a newline (so a reply can
-          // hold multi-line prose / a `- ` list).
-          if (!event?.shiftKey) return false;
-          event?.preventDefault();
-          send();
-          return true;
-        }}
-        onChangeDebounceMs={0}
-        autoFocus
-        placeholder="Reply…  (Shift+Enter to send, Esc to close)"
-        minHeight="2rem"
-        textClassName="text-sm text-slate-700"
-      />
-    </div>
   );
 }
