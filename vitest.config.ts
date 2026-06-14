@@ -32,6 +32,8 @@ export default defineConfig({
           include: ["client/**/*.browser.test.tsx"],
           browser: {
             enabled: true,
+            // Run headless so the test run doesn't pop a visible Chrome window.
+            headless: true,
             provider: playwright({ launchOptions: { channel: "chrome" } }),
             instances: [{ browser: "chromium" }],
           },
