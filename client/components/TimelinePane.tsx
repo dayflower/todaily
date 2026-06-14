@@ -22,6 +22,7 @@ import { formatTime } from "../lib/visuals";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { ResizeHandle } from "./ResizeHandle";
+import { TimeGutter } from "./TimeGutter";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
@@ -452,27 +453,6 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
     );
   },
 );
-
-// Fixed-width time gutter shared by note and event lines. Renders blank (but
-// keeps its width) when `show` is false, so consecutive same-minute entries
-// align without repeating the timestamp.
-function TimeGutter({
-  at,
-  show,
-  className = "",
-}: {
-  at: string;
-  show: boolean;
-  className?: string;
-}) {
-  return (
-    <time
-      className={`w-10 shrink-0 text-right text-xs text-slate-400 tabular-nums ${className}`}
-    >
-      {show ? formatTime(at) : ""}
-    </time>
-  );
-}
 
 interface LogBubbleProps {
   entry: ActivityLogEntry;

@@ -8,8 +8,9 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { CommentEntry } from "../domain/types";
-import { formatDate, formatTime } from "../lib/visuals";
+import { formatTime } from "../lib/visuals";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { TimeGutter } from "./TimeGutter";
 import { Tooltip } from "./Tooltip";
 
 // The shared comment thread surface used by every Comments pane (item detail /
@@ -253,28 +254,6 @@ export function CommentLine({
         </div>
       )}
     </li>
-  );
-}
-
-// Fixed-width time gutter (full date on hover) shared by the comment and reply
-// lines. Renders blank (but keeps its width) when `show` is false, so consecutive
-// same-minute lines align without repeating the timestamp.
-function TimeGutter({
-  at,
-  show,
-  className = "",
-}: {
-  at: string;
-  show: boolean;
-  className?: string;
-}) {
-  return (
-    <time
-      className={`w-10 shrink-0 text-right text-xs text-slate-400 tabular-nums ${className}`}
-      title={formatDate(at)}
-    >
-      {show ? formatTime(at) : ""}
-    </time>
   );
 }
 
