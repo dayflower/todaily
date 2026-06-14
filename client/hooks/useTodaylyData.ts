@@ -49,6 +49,31 @@ function draftOf(
   };
 }
 
+// Build the two factories that cover most optimistic mutators over an entity
+// list: `fieldMutator` sets one scalar field to its argument; `entityMutator`
+// derives the change from the current record (return null to no-op — target
+// missing, or nothing actually changed). Both read the live ref (no stale
+// closure) and route through the entity's optimistic `patch`. Item and meeting
+// share this; bind it once per entity.
+function makeMutatorFactories<T extends { id: string }>(
+  ref: MutableRefObject<T[]>,
+  patch: (id: string, change: Partial<T>) => void,
+) {
+  const fieldMutator =
+    <K extends keyof T>(field: K) =>
+    (id: string, value: T[K]) =>
+      patch(id, { [field]: value } as unknown as Partial<T>);
+  const entityMutator =
+    <A extends unknown[]>(build: (e: T, ...args: A) => Partial<T> | null) =>
+    (id: string, ...args: A) => {
+      const e = ref.current.find((x) => x.id === id);
+      if (!e) return;
+      const change = build(e, ...args);
+      if (change) patch(id, change);
+    };
+  return { fieldMutator, entityMutator };
+}
+
 interface Params {
   notify: (text: string, tone?: "info" | "error") => void;
   /** Current board view — `onAddTodo` lands capture-mode items on the right horizon. */
@@ -313,22 +338,10 @@ export function useTodaylyData({
   //   `fieldMutator` — set one scalar field to its argument.
   //   `itemMutator`  — derive the change from the current record; return null to
   //                    no-op (target missing, or nothing actually changed).
-  const fieldMutator = useCallback(
-    <K extends keyof TaskItem>(field: K) =>
-      (id: string, value: TaskItem[K]) =>
-        patch(id, { [field]: value } as Partial<TaskItem>),
-    [patch],
-  );
-  const itemMutator = useCallback(
-    <A extends unknown[]>(
-      build: (item: TaskItem, ...args: A) => Partial<TaskItem> | null,
-    ) =>
-      (id: string, ...args: A) => {
-        const it = itemsRef.current.find((x) => x.id === id);
-        if (!it) return;
-        const change = build(it, ...args);
-        if (change) patch(id, change);
-      },
+  // Both come from the shared `makeMutatorFactories` builder; stable while
+  // `patch` is (`itemsRef` is a stable ref).
+  const { fieldMutator, entityMutator: itemMutator } = useMemo(
+    () => makeMutatorFactories(itemsRef, patch),
     [patch],
   );
 
@@ -843,24 +856,11 @@ export function useTodaylyData({
     [notify, refreshTimeline],
   );
 
-  // Meeting mutators mirror the item ones: `meetingField` sets one scalar,
-  // `meetingMutator` derives the change from the current record (null = no-op).
-  const meetingField = useCallback(
-    <K extends keyof MeetingItem>(field: K) =>
-      (id: string, value: MeetingItem[K]) =>
-        patchMeeting(id, { [field]: value } as Partial<MeetingItem>),
-    [patchMeeting],
-  );
-  const meetingMutator = useCallback(
-    <A extends unknown[]>(
-      build: (m: MeetingItem, ...args: A) => Partial<MeetingItem> | null,
-    ) =>
-      (id: string, ...args: A) => {
-        const m = meetingsRef.current.find((x) => x.id === id);
-        if (!m) return;
-        const change = build(m, ...args);
-        if (change) patchMeeting(id, change);
-      },
+  // Meeting mutators mirror the item ones via the shared `makeMutatorFactories`
+  // builder: `meetingField` sets one scalar, `meetingMutator` derives the change
+  // from the current record (null = no-op).
+  const { fieldMutator: meetingField, entityMutator: meetingMutator } = useMemo(
+    () => makeMutatorFactories(meetingsRef, patchMeeting),
     [patchMeeting],
   );
 
