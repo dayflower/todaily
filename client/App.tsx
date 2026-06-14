@@ -28,21 +28,9 @@ import {
   withReplyEdited,
   withReplyRemoved,
 } from "./domain/comments";
-import {
-  decideItemKeyAction,
-  type KeySnapshot,
-  type Region,
-} from "./domain/keyboardDispatch";
-import {
-  flattenCommentOrder,
-  flattenTimelineOrder,
-  resolveCursor,
-} from "./domain/navigation";
 import type { Filters } from "./domain/selectors";
 import type {
-  CommentEntry,
   Horizon,
-  LogEntry,
   MainMode,
   MeetingItem,
   TaskItem,
@@ -50,15 +38,15 @@ import type {
   WikiPage as WikiPageModel,
 } from "./domain/types";
 import { useBoardDerivations } from "./hooks/useBoardDerivations";
+import { useKeyboardNavigation } from "./hooks/useKeyboardNavigation";
 import { useLazyRouteData } from "./hooks/useLazyRouteData";
 import { navigate, useRoute } from "./hooks/useRoute";
 import { useToast } from "./hooks/useToast";
 import { useTodaylyData } from "./hooks/useTodaylyData";
 import { newString } from "./lib/hqid7";
 import { isMac } from "./lib/platform";
-import { type HintRegion, ShortcutId } from "./lib/shortcuts";
+import type { HintRegion } from "./lib/shortcuts";
 import { useDragResize } from "./lib/useDragResize";
-import { useKeybindings } from "./lib/useKeybindings";
 import { usePersistentToggle } from "./lib/usePersistentToggle";
 import { store } from "./store";
 import type { AppSettings } from "./store/types";
@@ -187,48 +175,12 @@ export function App() {
   // The keyboard cursor (PLAN-KEYBOARD Layer 2): the id of the cursored board
   // row (not an index — so it survives list changes; a re-resolve effect below
   // keeps it valid). `null` until the first arrow press or hover lands it.
+  // The board keyboard cursor (PLAN-KEYBOARD Layer 2): an id, not an index — so it
+  // survives list changes. Stays App-owned (not in `useKeyboardNavigation`) because
+  // the day-scoped data hook's `quickAdd`, constructed before the keyboard hook,
+  // seeds it; the keyboard hook takes it as a prop. `null` until the first arrow /
+  // pointer lands it.
   const [cursorId, setCursorId] = useState<string | null>(null);
-  // The active keyboard region (PLAN-KEYBOARD Phase C): which pane the single-key
-  // cursor commands act on. `Tab` / `Shift+Tab` cycle the visible panes; a
-  // pointer landing on a pane also makes it active (the `cursorTo*` wrappers).
-  // Each region keeps its own cursor id below, so switching panes restores the
-  // cursor where it was.
-  const [region, setRegion] = useState<Region>("board");
-  // The "blurred" visual state (focus feedback): when `true`, the focused pane's
-  // underline AND every cursor ring render as if inactive, but `region` and each
-  // per-pane cursor id below are RETAINED — so Esc dims the focus cue while
-  // keeping where the keyboard is, and a follow-up Tab un-hides and moves on.
-  const [paneFocusHidden, setPaneFocusHidden] = useState(false);
-  // Whether the active region's item cursor ring is shown. A pane gains focus by
-  // CLICK with the ring OFF (`false`) — the underline lights, but the cursor only
-  // turns on with the first ↑/↓ (or when Tab / an arrow-crossing seeds it). Esc
-  // hides both; the first arrow after Esc restores the pane AND the ring.
-  const [cursorVisible, setCursorVisible] = useState(false);
-  const [timelineCursorId, setTimelineCursorId] = useState<string | null>(null);
-  const [meetingCursorId, setMeetingCursorId] = useState<string | null>(null);
-  // The cursor over the comment list of the active overlay route (item detail /
-  // meeting / wiki). Like the others it holds an id, not an index, so it survives
-  // adds/removes (a re-resolve effect below keeps it valid). `null` until the
-  // first arrow press lands it — so the cursor ring + always-on delete button
-  // appear only once the keyboard is actually driving the list.
-  const [commentCursorId, setCommentCursorId] = useState<string | null>(null);
-  // The comment / reply the `e` key opened for inline edit (mirrors editingLogId
-  // for the timeline). The active page's CommentLine enters edit mode when an id
-  // matches and clears this on commit / cancel via onCommentEditingDone.
-  const [commentEditingId, setCommentEditingId] = useState<string | null>(null);
-  // The timeline entry the `e` key opened for inline edit (user entries only),
-  // mirroring the board's `editingItemId`. TimelinePane enters edit mode when an
-  // entry id matches and clears this on commit / cancel.
-  const [editingLogId, setEditingLogId] = useState<string | null>(null);
-  // Keyboard menu open signal (PLAN-KEYBOARD Phase B): `s` / `v` on the cursor
-  // row open its status menu / horizon submenu without a click. A monotonic `n`
-  // (bumped per press) lets the targeted control edge-detect and re-open even on
-  // a repeat press; `id`/`kind` route it to the right row + control.
-  const [menuSignal, setMenuSignal] = useState<{
-    id: string;
-    kind: "status" | "horizon";
-    n: number;
-  } | null>(null);
   // Settings modal (PLAN-FILE-STORAGE Phase 5.1): `settingsOpen` toggles the
   // dialog; its contents (`settings`) are loaded on demand by `useLazyRouteData`.
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -418,86 +370,6 @@ export function App() {
     archivedDetail,
     wikiPage,
   });
-
-  // Live mirrors of the board state so the keyboard dispatcher reads the current
-  // mode / view / horizon without a stale closure (it binds once via a ref).
-  const railModeRef = useRef(railMode);
-  railModeRef.current = railMode;
-  const viewRef = useRef(view);
-  viewRef.current = view;
-  const horizonRef = useRef(horizon);
-  horizonRef.current = horizon;
-  // Mirrors for the keyboard cursor dispatcher (PLAN-KEYBOARD Layer 2): it binds
-  // once via a ref and reads the live cursor / board-visibility / row order
-  // without a stale closure. `boardOrderRef` / `prevBoardOrderRef` are assigned
-  // below, once `boardOrder` is derived.
-  const cursorIdRef = useRef(cursorId);
-  cursorIdRef.current = cursorId;
-  const archivedRef = useRef(archived);
-  archivedRef.current = archived;
-  const boardCollapsedRef = useRef(boardCollapsed);
-  boardCollapsedRef.current = boardCollapsed;
-  const boardOrderRef = useRef<string[]>([]);
-  const prevBoardOrderRef = useRef<string[]>([]);
-  // Phase C: the active region + each pane's cursor, plus the order/visibility
-  // mirrors the dispatcher reads. `boardCursorOrderRef` is the board's validity
-  // order (List flatten or Kanban grid flattened — assigned below once derived);
-  // `kanbanGridIdsRef` is the 2-D grid (one id list per status column) for grid
-  // nav, and `kanbanRowMemoRef` the remembered vertical index across left/right.
-  const regionRef = useRef(region);
-  regionRef.current = region;
-  const paneFocusHiddenRef = useRef(paneFocusHidden);
-  paneFocusHiddenRef.current = paneFocusHidden;
-  const cursorVisibleRef = useRef(cursorVisible);
-  cursorVisibleRef.current = cursorVisible;
-  // The region to *render* the pane underline for: `null` while blurred (Esc), so
-  // every underline check reads `activeRegion === X` and dims in one move without
-  // losing the retained `region`.
-  const activeRegion: Region | null = paneFocusHidden ? null : region;
-  // The region to *render* the item cursor ring for: additionally `null` until the
-  // ring is armed (a click focuses the pane but leaves the ring off until ↑/↓).
-  const cursorRegion: Region | null =
-    paneFocusHidden || !cursorVisible ? null : region;
-  const timelineCursorIdRef = useRef(timelineCursorId);
-  timelineCursorIdRef.current = timelineCursorId;
-  const meetingCursorIdRef = useRef(meetingCursorId);
-  meetingCursorIdRef.current = meetingCursorId;
-  const commentCursorIdRef = useRef(commentCursorId);
-  commentCursorIdRef.current = commentCursorId;
-  // The active overlay route's comment list + a route-aware remove handler, plus
-  // whether ANY full-page overlay route is up. All assigned below once the route
-  // (`detailItem` / `meetingItem` / `wikiPage`) is derived; declared here so the
-  // dispatcher / visibility helpers can read them via a stable ref.
-  const commentsRef = useRef<CommentEntry[]>([]);
-  const removeActiveCommentRef = useRef<(id: string) => void>(() => {});
-  const removeActiveCommentReplyRef = useRef<
-    (commentId: string, replyId: string) => void
-  >(() => {});
-  const commentsReadOnlyRef = useRef(false);
-  // Whether the active route is a comment-bearing surface (item detail / meeting /
-  // wiki) — drives `commentsVisible()` and the region auto-switch effect.
-  const commentSurfaceRef = useRef(false);
-  const overlayRouteRef = useRef(false);
-  const prevCommentOrderRef = useRef<string[]>([]);
-  // `visibleTimeline` (derived in useBoardDerivations) drives the panes AND the
-  // keyboard-cursor refs/order below, so hidden lines are unreachable.
-  const timelineRef = useRef<LogEntry[]>(visibleTimeline);
-  timelineRef.current = visibleTimeline;
-  const subPaneCollapsedRef = useRef(subPaneCollapsed);
-  subPaneCollapsedRef.current = subPaneCollapsed;
-  const meetingsVisibleRef = useRef(meetingsVisible);
-  meetingsVisibleRef.current = meetingsVisible;
-  const settingsOpenRef = useRef(settingsOpen);
-  settingsOpenRef.current = settingsOpen;
-  // The help overlay traps Tab itself (PLAN-KEYBOARD §5.4), so pane cycling must
-  // stand down while it's open — read live by `cyclePane` in the capture phase.
-  const showHelpRef = useRef(showHelp);
-  showHelpRef.current = showHelp;
-  const boardCursorOrderRef = useRef<string[]>([]);
-  const prevTimelineOrderRef = useRef<string[]>([]);
-  const prevMeetingOrderRef = useRef<string[]>([]);
-  const kanbanGridIdsRef = useRef<string[][]>([]);
-  const kanbanRowMemoRef = useRef(0);
 
   // Persist a whole Wiki page (SPEC §6.7). Optimistic like `patch`: apply the
   // next page locally, write it through the store (which owns the file), then
@@ -828,13 +700,13 @@ export function App() {
   // case just selects the mode.
   const onRailMode = useCallback(
     (m: MainMode) => {
-      if (m === "todo" && railModeRef.current === "todo") {
+      if (m === "todo" && railMode === "todo") {
         setBoardCollapsed((c) => !c);
         return;
       }
       selectMode(m);
     },
-    [selectMode],
+    [selectMode, railMode],
   );
 
   // Keyboard shortcuts (Layer 1 — modifier-based). The registry in
@@ -861,794 +733,19 @@ export function App() {
       const horizons: Horizon[] = ["today", "week", "someday"];
       // 0..2 → horizons, 3 → all-horizons board.
       const at =
-        viewRef.current === "horizon"
-          ? 3
-          : Math.max(0, horizons.indexOf(horizonRef.current));
+        view === "horizon" ? 3 : Math.max(0, horizons.indexOf(horizon));
       const next = (at + dir + 4) % 4;
       selectMode("todo");
       if (next === 3) changeView("horizon");
       else selectHorizon(horizons[next]);
     },
-    [selectMode, selectHorizon, changeView],
+    [selectMode, selectHorizon, changeView, view, horizon],
   );
 
-  const runShortcut = useCallback(
-    (id: string) => {
-      switch (id) {
-        case ShortcutId.ModeTodo:
-          selectMode("todo");
-          break;
-        case ShortcutId.ModeNotes:
-          selectMode("notes");
-          break;
-        case ShortcutId.ModeWiki:
-          selectMode("wiki");
-          break;
-        case ShortcutId.ModeTags:
-          selectMode("tags");
-          break;
-        case ShortcutId.HorizonAll:
-          selectMode("todo");
-          changeView("horizon");
-          break;
-        case ShortcutId.HorizonPrev:
-          cycleHorizon(-1);
-          break;
-        case ShortcutId.HorizonNext:
-          cycleHorizon(1);
-          break;
-        case ShortcutId.ViewToggle: {
-          selectMode("todo");
-          // From the all-horizons board, flip relative to the last list/kanban
-          // choice; otherwise just swap list ↔ kanban.
-          const v = viewRef.current;
-          const base = v === "horizon" ? lastBoardView.current : v;
-          changeView(base === "kanban" ? "list" : "kanban");
-          break;
-        }
-        case ShortcutId.BoardToggle:
-          // Already on the Todo board → toggle it; elsewhere → come back to it
-          // shown (matches re-clicking the Rail's Todo button).
-          if (railModeRef.current === "todo") {
-            setBoardCollapsed((c) => !c);
-          } else {
-            selectMode("todo");
-            setBoardCollapsed(false);
-          }
-          break;
-        case ShortcutId.FocusModeToggle:
-          toggleBottom();
-          break;
-        case ShortcutId.MeetingsToggle:
-          toggleMeetings();
-          break;
-        case ShortcutId.ComposerFocus:
-          focusComposer();
-          break;
-        case ShortcutId.ItemNew:
-          selectMode("todo");
-          changeView("list"); // quick-add opens an inline editor in the list
-          void quickAdd();
-          break;
-        case ShortcutId.MeetingNew:
-          newMeeting();
-          break;
-        case ShortcutId.WikiNew:
-          newWikiPage();
-          break;
-        case ShortcutId.ArchivedToggle:
-          selectMode("todo");
-          setArchived((a) => !a);
-          break;
-        case ShortcutId.StarToggle:
-          selectMode("todo");
-          setFilters((f) => ({ ...f, starredOnly: !f.starredOnly }));
-          break;
-        case ShortcutId.SettingsOpen:
-          openSettings();
-          break;
-        case ShortcutId.EndOfDay:
-          if (
-            window.confirm(
-              "End of day: export the activity log, clear it, and archive done items?",
-            )
-          ) {
-            endOfDay();
-          }
-          break;
-        case ShortcutId.HelpToggle:
-          setShowHelp((s) => !s);
-          break;
-      }
-    },
-    [
-      selectMode,
-      changeView,
-      cycleHorizon,
-      toggleBottom,
-      toggleMeetings,
-      focusComposer,
-      quickAdd,
-      newMeeting,
-      newWikiPage,
-      openSettings,
-      endOfDay,
-    ],
-  );
-
-  // Escape → close the topmost overlay (help → settings → a detail/wiki/meeting/
-  // tag route), then "blur" the focused pane: hide its underline + cursor ring
-  // while RETAINING which pane / cursor was focused, so a follow-up Tab un-hides
-  // and moves on (requirement 2). Returns true when it consumed the key so the
-  // hook can preventDefault.
-  const handleBack = useCallback((): boolean => {
-    if (showHelp) {
-      setShowHelp(false);
-      return true;
-    }
-    if (settingsOpen) {
-      setSettingsOpen(false);
-      return true;
-    }
-    if (detailId || wikiName || meetingId || tagName) {
-      backToBoard();
-      return true;
-    }
-    // Nothing open: blur the focused pane (dim the cue, keep the position). Also
-    // release any focused native control so its ring / caret truly disappears.
-    if (!paneFocusHidden) {
-      setPaneFocusHidden(true);
-      const a = document.activeElement as HTMLElement | null;
-      if (
-        a &&
-        (a.isContentEditable ||
-          a.tagName === "INPUT" ||
-          a.tagName === "TEXTAREA")
-      )
-        a.blur();
-      return true;
-    }
-    return false; // already blurred → let Escape pass through
-  }, [
-    showHelp,
-    settingsOpen,
-    detailId,
-    wikiName,
-    meetingId,
-    tagName,
-    backToBoard,
-    paneFocusHidden,
-  ]);
-
-  // Layer-2 dispatcher (PLAN-KEYBOARD Phase A): unmodified single-key commands
-  // acting on the board cursor. The hook calls this only outside text fields and
-  // without ⌘/Ctrl/Alt; it reads live board state through refs and routes to the
-  // same handlers Layer 1 uses (App stays the only mutation owner). Returns true
-  // when it consumed the key so the hook can `preventDefault`.
-  // Open the cursor row's status menu (`s`) or horizon submenu (`v`) from the
-  // keyboard (PLAN-KEYBOARD Phase B): bump the signal counter so the targeted
-  // control edge-detects it and opens in roving mode. Reads the live cursor id.
-  const openCursorMenu = useCallback((kind: "status" | "horizon") => {
-    const id = cursorIdRef.current;
-    if (!id) return;
-    setMenuSignal((prev) => ({ id, kind, n: (prev?.n ?? 0) + 1 }));
-  }, []);
-
-  // The single entry point for "this pane is now focused": set the active region
-  // and clear the blurred state so the underline re-appears. It does NOT arm the
-  // cursor ring — keyboard paths (Tab / arrow) turn that on explicitly, pointer
-  // paths leave it off. Every focus-acquiring path routes through here so the
-  // un-hiding lives in one place.
-  const enterPane = useCallback((r: Region) => {
-    setRegion(r);
-    setPaneFocusHidden(false);
-  }, []);
-
-  // Pointer-driven cursor moves (PLAN-KEYBOARD Phase C): clicking a board item
-  // records where the click landed (so the first ↑/↓ reveals the cursor there)
-  // AND makes the board the active region — but leaves the ring OFF, since a
-  // click focuses the pane, not the item cursor. Passed down as `onCursorTo`.
-  // (Hover no longer moves the cursor; Timeline/Meeting panes have no pointer
-  // cursor move.)
-  const cursorToBoard = useCallback(
-    (id: string) => {
-      setCursorId(id);
-      enterPane("board");
-      setCursorVisible(false);
-    },
-    [enterPane],
-  );
-
-  // Which panes are currently on screen + cursor-navigable (read live via refs).
-  // Board: Todo mode, List/Kanban, not Archived/collapsed. Timeline: the activity
-  // log is shown and expanded (Todo with a non-maximized board, or Notes).
-  // Meetings: the pane is visible (it survives overlay routes, unlike the others).
-  const boardVisible = useCallback(
-    () =>
-      !overlayRouteRef.current &&
-      railModeRef.current === "todo" &&
-      !boardCollapsedRef.current &&
-      !archivedRef.current &&
-      (viewRef.current === "list" || viewRef.current === "kanban"),
-    [],
-  );
-  const timelineVisible = useCallback(() => {
-    // A full-page overlay route (detail / wiki / meeting / tag) replaces the
-    // board + activity log in `<main>`, so neither is navigable there.
-    if (overlayRouteRef.current) return false;
-    if (subPaneCollapsedRef.current) return false;
-    const rm = railModeRef.current;
-    if (rm === "notes") return true;
-    if (rm === "todo") {
-      const maximized =
-        (viewRef.current !== "list" || archivedRef.current) &&
-        !boardCollapsedRef.current;
-      return !maximized;
-    }
-    return false;
-  }, []);
-  const meetingsRegionVisible = useCallback(
-    () => meetingsVisibleRef.current && !settingsOpenRef.current,
-    [],
-  );
-  // The composer joins the Tab cycle as a focus target whenever the Sub pane is
-  // expanded: the activity-log composer in Todo / Notes modes (it stays exposed
-  // even in a maximized Kanban lens, unlike the timeline), OR the page's comment
-  // composer on a comment-bearing overlay route (item detail / meeting / wiki).
-  const composerVisible = useCallback(
-    () =>
-      !subPaneCollapsedRef.current &&
-      (overlayRouteRef.current
-        ? commentSurfaceRef.current
-        : railModeRef.current === "todo" || railModeRef.current === "notes"),
-    [],
-  );
-  // Comments region: visible on a comment-bearing overlay route (item detail /
-  // meeting / wiki) whenever the Comments pane is expanded.
-  const commentsVisible = useCallback(
-    () => commentSurfaceRef.current && !subPaneCollapsedRef.current,
-    [],
-  );
-  // The overlay-route Main pane (Task detail / Wiki / Meeting / Tag page body) is
-  // on screen whenever any overlay route is up and Settings isn't covering it.
-  const mainOverlayVisible = useCallback(
-    () => overlayRouteRef.current && !settingsOpenRef.current,
-    [],
-  );
-  const regionVisible = useCallback(
-    (r: Region) =>
-      r === "board"
-        ? boardVisible()
-        : r === "main"
-          ? mainOverlayVisible()
-          : r === "timeline"
-            ? timelineVisible()
-            : r === "composer"
-              ? composerVisible()
-              : r === "comments"
-                ? commentsVisible()
-                : meetingsRegionVisible(),
-    [
-      boardVisible,
-      mainOverlayVisible,
-      timelineVisible,
-      composerVisible,
-      commentsVisible,
-      meetingsRegionVisible,
-    ],
-  );
-
-  // Is the caret inside a list item of the focused editor? Tab there means
-  // indent / outdent (Lexical owns it), so pane cycling must stand down — the
-  // one Tab exception the user asked to preserve for Markdown lists.
-  const caretInListItem = useCallback((): boolean => {
-    const active = document.activeElement as HTMLElement | null;
-    if (!active?.isContentEditable) return false;
-    let node = window.getSelection()?.anchorNode ?? null;
-    while (node && node !== active) {
-      if (node instanceof HTMLElement && node.tagName === "LI") return true;
-      node = node.parentNode;
-    }
-    return false;
-  }, []);
-
-  // The overlay-route Main pane's own focusable controls, in DOM order (Task
-  // detail / Wiki / Meeting page body). Used for intra-pane Tab traversal: walk
-  // these with Tab / Shift+Tab, stepping out to the adjacent pane only at the
-  // ends. The Comments / Composer panes are DOM descendants of `<main>` but are
-  // their own Tab stops, so anything under a NESTED `[data-pane]` is excluded.
-  const mainPaneTabbables = useCallback((): HTMLElement[] => {
-    const root = document.querySelector<HTMLElement>('[data-pane="main"]');
-    if (!root) return [];
-    const sel =
-      "a[href], button:not([disabled]), input:not([disabled]), " +
-      "select:not([disabled]), textarea:not([disabled]), " +
-      '[contenteditable="true"], [tabindex]';
-    return Array.from(root.querySelectorAll<HTMLElement>(sel)).filter((el) => {
-      // Skip controls living in a nested pane (Comments / Composer).
-      if (el.closest("[data-pane]") !== root) return false;
-      if (el.getAttribute("tabindex") === "-1") return false; // opted out
-      if (el.getClientRects().length === 0) return false; // not rendered
-      return true;
-    });
-  }, []);
-
-  // Seed a region's cursor to its first (top) or last (bottom) stop. Used when
-  // *crossing* into a pane by arrow, where we always land at the edge nearest
-  // where we came from; the `main` / `composer` panes carry no synthetic cursor.
-  const seedRegionCursor = useCallback((r: Region, end: "first" | "last") => {
-    const pick = (ids: string[]) =>
-      end === "first" ? ids[0] : ids[ids.length - 1];
-    if (r === "board") {
-      const id = pick(boardCursorOrderRef.current);
-      if (id) setCursorId(id);
-    } else if (r === "timeline") {
-      const id = pick(flattenTimelineOrder(timelineRef.current));
-      if (id) setTimelineCursorId(id);
-    } else if (r === "meeting") {
-      const id = pick(meetingsRef.current.map((m) => m.id));
-      if (id) setMeetingCursorId(id);
-    } else if (r === "comments") {
-      const id = pick(flattenCommentOrder(commentsRef.current));
-      if (id) setCommentCursorId(id);
-    }
-  }, []);
-
-  // Tab / Shift+Tab cycle the visible panes (PLAN-KEYBOARD Phase C). Runs in the
-  // hook's capture phase, so it must release the focused editor (the composer is
-  // auto-focused) — otherwise the next single key would type into it instead of
-  // acting on the cursor. Stands down (returns false → normal Tab) when there
-  // are <2 panes to cycle, or when the caret is in a list item (let Tab indent).
-  // Entering the composer focuses it; entering a cursor pane seeds its cursor.
-  const cyclePane = useCallback(
-    (dir: 1 | -1): boolean => {
-      // A modal overlay owns Tab while it's up (it traps focus, §5.4) — let Tab
-      // cycle within it, not across the panes behind it. (Settings already
-      // hides every cursor pane, so only the help sheet needs guarding here.)
-      if (showHelpRef.current || settingsOpenRef.current) return false;
-      if (caretInListItem()) return false;
-      // Intra-pane Tab on an overlay route: walk the Main pane's own focusables
-      // in DOM order; only step OUT to the adjacent pane at the ends (falling
-      // through to the cycle below). Runs in the capture phase, so Lexical's
-      // TabIndentationPlugin never sees the Tab even in a non-list paragraph.
-      if (overlayRouteRef.current && regionRef.current === "main") {
-        const tabbables = mainPaneTabbables();
-        if (tabbables.length > 0) {
-          const active = document.activeElement as HTMLElement | null;
-          const idx = active ? tabbables.indexOf(active) : -1;
-          if (idx < 0) {
-            // Focus isn't on a Main-pane control yet (e.g. arrow-crossed in,
-            // leaving the body focused) — land on the first (Tab) / last
-            // (Shift+Tab) control.
-            tabbables[dir === 1 ? 0 : tabbables.length - 1].focus();
-            return true;
-          }
-          const nextIdx = idx + dir;
-          if (nextIdx >= 0 && nextIdx < tabbables.length) {
-            tabbables[nextIdx].focus();
-            return true;
-          }
-          // Stepped off the first / last control — fall through to the pane
-          // cycle, which crosses into the adjacent pane.
-        }
-      }
-      // Tab cycles the four logical panes (Main / Sub / Composer / Meeting) in
-      // order; Main is `board` on the Todo route, `main` on an overlay route, and
-      // Sub is `timeline` vs `comments` the same way.
-      const order: Region[] = overlayRouteRef.current
-        ? ["main", "comments", "composer", "meeting"]
-        : ["board", "timeline", "composer", "meeting"];
-      const visible = order.filter(regionVisible);
-      if (visible.length < 2) return false;
-      const idx = visible.indexOf(regionRef.current);
-      const base = idx < 0 ? (dir === 1 ? visible.length - 1 : 0) : idx;
-      const next = visible[(base + dir + visible.length) % visible.length];
-      // Release the editor so subsequent single-key commands reach the cursor.
-      const active = document.activeElement as HTMLElement | null;
-      if (
-        active &&
-        (active.tagName === "INPUT" ||
-          active.tagName === "TEXTAREA" ||
-          active.tagName === "SELECT" ||
-          active.isContentEditable)
-      )
-        active.blur();
-      // A bare Tab when blurred (post-Esc) un-hides AND advances one pane.
-      enterPane(next);
-      setCursorVisible(true); // Tab into a pane shows (and seeds) its cursor ring
-      if (next === "composer") {
-        focusComposer();
-      } else if (next === "board" && !cursorIdRef.current) {
-        const first = boardCursorOrderRef.current[0];
-        if (first) setCursorId(first);
-      } else if (next === "timeline" && !timelineCursorIdRef.current) {
-        const first = timelineRef.current[0]?.id;
-        if (first) setTimelineCursorId(first);
-      } else if (next === "meeting" && !meetingCursorIdRef.current) {
-        const first = meetingsRef.current[0]?.id;
-        if (first) setMeetingCursorId(first);
-      } else if (next === "comments" && !commentCursorIdRef.current) {
-        // Seed the newest comment (bottom of the list, nearest the composer).
-        const cs = commentsRef.current;
-        const last = cs[cs.length - 1]?.id;
-        if (last) setCommentCursorId(last);
-      } else if (next === "main") {
-        // `main` has no synthetic cursor — Tab into it lands directly on its
-        // first (Tab) / last (Shift+Tab) own control so intra-pane traversal
-        // flows from there. No control → just the underline (the editor was
-        // blurred above, so an ↑/↓ crossing still takes effect).
-        const tabbables = mainPaneTabbables();
-        const target = tabbables[dir === 1 ? 0 : tabbables.length - 1];
-        if (target) target.focus();
-      }
-      return true;
-    },
-    [
-      regionVisible,
-      caretInListItem,
-      mainPaneTabbables,
-      enterPane,
-      focusComposer,
-    ],
-  );
-
-  // Move keyboard focus to the pane above / below the current one in the vertical
-  // center column (Main ↔ Sub ↔ Composer) — `dir` +1 down / -1 up (requirement
-  // 5). The Meeting pane is to the SIDE and the Kanban grid is 2-D, so neither
-  // joins this crossing (they clamp; Tab still reaches the Meeting pane). Seeds
-  // the entered pane's cursor at the edge nearest where we came from: crossing
-  // down lands on its first (top) stop, crossing up on its last (bottom).
-  const crossPane = useCallback(
-    (dir: 1 | -1): boolean => {
-      const vertical: Region[] = overlayRouteRef.current
-        ? ["main", "comments", "composer"]
-        : ["board", "timeline", "composer"];
-      const visible = vertical.filter(regionVisible);
-      const i = visible.indexOf(regionRef.current);
-      if (i < 0) return false;
-      const next = visible[i + dir];
-      if (!next) return false; // clamp at the top / bottom of the stack
-      // Release any focused editor so single keys reach the entered pane's cursor.
-      const active = document.activeElement as HTMLElement | null;
-      if (
-        active &&
-        (active.tagName === "INPUT" ||
-          active.tagName === "TEXTAREA" ||
-          active.tagName === "SELECT" ||
-          active.isContentEditable)
-      )
-        active.blur();
-      enterPane(next);
-      setCursorVisible(true); // arrow-crossing seeds + shows the entered ring
-      if (next === "composer") focusComposer();
-      else seedRegionCursor(next, dir === 1 ? "first" : "last");
-      return true;
-    },
-    [regionVisible, enterPane, focusComposer, seedRegionCursor],
-  );
-
-  // The composer's "↑ at the first line" exit (PLAN-KEYBOARD feedback): cross up
-  // out of the composer into the Sub pane (timeline / comments) — landing on its
-  // bottom stop — or the Main pane when the Sub pane is empty. Delegates to
-  // `crossPane`. The Composer has already blurred itself, so focus is on the body
-  // and the keys take effect. Used for both the activity and comment composers.
-  const composerArrowUp = useCallback(() => {
-    crossPane(-1);
-  }, [crossPane]);
-
-  // Focus entering any composer (the activity-log one or a page's comment one),
-  // by mouse or keyboard, makes the composer the active region so the cursor pane
-  // it left (board / timeline / comments) drops its highlight — the ring tracks
-  // where the keyboard actually is.
-  const composerFocused = useCallback(() => {
-    enterPane("composer");
-  }, [enterPane]);
-
-  // Layer-2 dispatcher (PLAN-KEYBOARD Phases A–C): unmodified single-key commands
-  // acting on the active region's cursor. The hook calls this only outside text
-  // fields and without ⌘/Ctrl/Alt; it reads live state through refs and routes to
-  // the same handlers Layer 1 uses (App stays the only mutation owner). Returns
-  // true when it consumed the key so the hook can `preventDefault`. (Tab pane
-  // cycling is handled separately via `cyclePane` in the hook's capture phase.)
-  const handleItemKey = useCallback(
-    (e: KeyboardEvent): boolean => {
-      // Build a plain snapshot from the live refs + the ref-reading visibility
-      // helpers, then let the pure dispatcher (keyboardDispatch.ts) decide the
-      // logical action; App stays the only mutation owner by executing it here.
-      const snapshot: KeySnapshot = {
-        region: regionRef.current,
-        settingsOpen: settingsOpenRef.current,
-        showHelp: showHelpRef.current,
-        paneFocusHidden: paneFocusHiddenRef.current,
-        cursorVisible: cursorVisibleRef.current,
-        boardVisible: boardVisible(),
-        timelineVisible: timelineVisible(),
-        meetingVisible: meetingsRegionVisible(),
-        commentsVisible: commentsVisible(),
-        mainOverlayVisible: mainOverlayVisible(),
-        boardCursorId: cursorIdRef.current,
-        timelineCursorId: timelineCursorIdRef.current,
-        meetingCursorId: meetingCursorIdRef.current,
-        commentCursorId: commentCursorIdRef.current,
-        view: viewRef.current,
-        boardOrder: boardOrderRef.current,
-        kanbanGrid: kanbanGridIdsRef.current,
-        kanbanRowMemo: kanbanRowMemoRef.current,
-        timeline: timelineRef.current,
-        meetingIds: meetingsRef.current.map((m) => m.id),
-        comments: commentsRef.current,
-        commentsReadOnly: commentsReadOnlyRef.current,
-      };
-      const { reveal, action } = decideItemKeyAction(snapshot, {
-        key: e.key,
-        shiftKey: e.shiftKey,
-      });
-
-      // First arrow after a mouse click (ring off) or after Esc (pane blurred):
-      // restore the pane highlight AND arm the ring (the dispatcher decided the
-      // accompanying cursor action — reveal-in-place is a `consume`).
-      if (reveal) {
-        setPaneFocusHidden(false);
-        setCursorVisible(true);
-      }
-
-      // Execute the decided action through the existing handlers + the DOM side
-      // effects the pure function can't perform (confirm dialogs, title lookups).
-      switch (action.type) {
-        case "none":
-        case "consume":
-          break;
-        case "toggleHelp":
-          setShowHelp((s) => !s);
-          break;
-        case "crossPane":
-          crossPane(action.dir);
-          break;
-        case "setBoardCursor":
-          setCursorId(action.id);
-          break;
-        case "moveKanbanCursor":
-          kanbanRowMemoRef.current = action.row;
-          if (action.id) setCursorId(action.id);
-          break;
-        case "setTimelineCursor":
-          setTimelineCursorId(action.id);
-          break;
-        case "setMeetingCursor":
-          setMeetingCursorId(action.id);
-          break;
-        case "setCommentCursor":
-          setCommentCursorId(action.id);
-          break;
-        case "editLog":
-          setEditingLogId(action.id);
-          break;
-        case "removeNote":
-          if (window.confirm("Delete this note?")) removeNote(action.id);
-          break;
-        case "removeNoteReply":
-          if (window.confirm("Delete this reply?"))
-            removeNoteReply(action.parentId, action.id);
-          break;
-        case "openMeeting":
-          openMeeting(action.id);
-          break;
-        case "toggleMeetingDone":
-          toggleMeetingDone(action.id);
-          break;
-        case "deleteMeeting": {
-          const m = meetingsRef.current.find((x) => x.id === action.id);
-          if (m && window.confirm(`Delete "${m.title}"?`))
-            deleteMeeting(action.id);
-          break;
-        }
-        case "editComment":
-          setCommentEditingId(action.id);
-          break;
-        case "removeComment":
-          if (window.confirm("Delete this comment?"))
-            removeActiveCommentRef.current(action.id);
-          break;
-        case "removeCommentReply":
-          if (window.confirm("Delete this reply?"))
-            removeActiveCommentReplyRef.current(action.parentId, action.id);
-          break;
-        case "changeStatus":
-          changeStatus(action.id, action.status);
-          break;
-        case "moveCard":
-          moveCard(action.id, action.status, action.before, action.after);
-          break;
-        case "toggleDone":
-          toggleDone(action.id);
-          break;
-        case "toggleStar":
-          toggleStar(action.id);
-          break;
-        case "openDetail":
-          openDetail(action.id);
-          break;
-        case "deleteItem": {
-          const it = itemsRef.current.find((x) => x.id === action.id);
-          if (it && window.confirm(`Delete "${it.title}"?`))
-            deleteItem(action.id);
-          break;
-        }
-        case "openMenu":
-          openCursorMenu(action.kind);
-          break;
-        case "editItem":
-          setEditingItemId(action.id);
-          break;
-        case "toggleExpand":
-          toggleExpand(action.id);
-          break;
-      }
-      // Anything but `none` consumed the key, so the hook should preventDefault.
-      return action.type !== "none";
-    },
-    [
-      toggleExpand,
-      toggleDone,
-      toggleStar,
-      openDetail,
-      deleteItem,
-      openCursorMenu,
-      changeStatus,
-      moveCard,
-      removeNote,
-      removeNoteReply,
-      openMeeting,
-      toggleMeetingDone,
-      deleteMeeting,
-      boardVisible,
-      timelineVisible,
-      meetingsRegionVisible,
-      mainOverlayVisible,
-      commentsVisible,
-      crossPane,
-    ],
-  );
-
-  useKeybindings({
-    onAction: runShortcut,
-    onBack: handleBack,
-    onItemKey: handleItemKey,
-    onPaneSwitch: cyclePane,
-  });
-
-  // Map a `data-pane` logical name (set on each pane container) to the keyboard
-  // region it owns, route-aware: the Main pane is `board` on the Todo route but
-  // `main` on an overlay route, and the Sub pane is `timeline` vs `comments` the
-  // same way. The board's own rows route through `cursorToBoard` (which also
-  // seeds the cursor), so `data-pane="main"` is only consulted on overlay routes.
-  const paneToRegion = useCallback((pane: string | null): Region | null => {
-    switch (pane) {
-      case "main":
-        return overlayRouteRef.current ? "main" : "board";
-      case "sub":
-        return overlayRouteRef.current ? "comments" : "timeline";
-      case "composer":
-        return "composer";
-      case "meeting":
-        return "meeting";
-      default:
-        return null;
-    }
-  }, []);
-
-  // Focusing any native control inside a pane (Tab into it, or click), or just
-  // clicking anywhere in a pane, makes that pane the active region (requirements
-  // 3 & 4). One window-level `focusin` + one capture `mousedown` map the event
-  // target up to its nearest `[data-pane]` container. `mousedown` (not click)
-  // fires before focus churn and catches clicks on non-focusable pane whitespace.
-  useEffect(() => {
-    const toPane = (target: EventTarget | null): string | null => {
-      const el = target as HTMLElement | null;
-      return el?.closest?.("[data-pane]")?.getAttribute("data-pane") ?? null;
-    };
-    const onFocusIn = (e: FocusEvent) => {
-      const r = paneToRegion(toPane(e.target));
-      if (r) {
-        enterPane(r);
-        setCursorVisible(false); // focus the pane; arm the ring only on ↑/↓
-      }
-    };
-    const onMouseDown = (e: MouseEvent) => {
-      const r = paneToRegion(toPane(e.target));
-      if (r) {
-        enterPane(r);
-        setCursorVisible(false);
-      }
-    };
-    window.addEventListener("focusin", onFocusIn);
-    window.addEventListener("mousedown", onMouseDown, true);
-    return () => {
-      window.removeEventListener("focusin", onFocusIn);
-      window.removeEventListener("mousedown", onMouseDown, true);
-    };
-  }, [paneToRegion, enterPane]);
-
-  // Board data ---------------------------------------------------------------
-  // Mirror the derived board orders into the refs the keydown dispatcher reads
-  // (assigned in render so a keystroke between render and effect sees fresh data).
-  boardOrderRef.current = boardOrder;
-  kanbanGridIdsRef.current = kanbanGridIds;
-  boardCursorOrderRef.current = boardCursorOrder;
-
-  // Keep the board cursor valid as the visible board changes (toggle done,
-  // filter, delete, list↔kanban): keep it if it still exists, else fall back to
-  // the entry now in its old slot — so it never points at a vanished card/row.
-  useEffect(() => {
-    setCursorId((cur) =>
-      resolveCursor(boardCursorOrder, prevBoardOrderRef.current, cur),
-    );
-    prevBoardOrderRef.current = boardCursorOrder;
-  }, [boardCursorOrder]);
-
-  // Keep the Timeline / Meetings cursors valid as their lists change (sends,
-  // edits, end-of-day clears) — same neighbor-fallback as the board cursor.
-  useEffect(() => {
-    setTimelineCursorId((cur) =>
-      resolveCursor(timelineOrder, prevTimelineOrderRef.current, cur),
-    );
-    prevTimelineOrderRef.current = timelineOrder;
-  }, [timelineOrder]);
-  useEffect(() => {
-    setMeetingCursorId((cur) =>
-      resolveCursor(meetingOrder, prevMeetingOrderRef.current, cur),
-    );
-    prevMeetingOrderRef.current = meetingOrder;
-  }, [meetingOrder]);
-
-  // Scroll the cursored board entry into view after an arrow move (no-op when
-  // already visible, e.g. the cursor following the pointer on hover). Covers
-  // both List rows (`data-cursor-id`) and Kanban cards (`data-card-cursor-id`).
-  useEffect(() => {
-    if (cursorId == null) return;
-    document
-      .querySelector(
-        `[data-cursor-id="${cursorId}"],[data-card-cursor-id="${cursorId}"]`,
-      )
-      ?.scrollIntoView({ block: "nearest" });
-  }, [cursorId]);
-  useEffect(() => {
-    if (timelineCursorId == null) return;
-    document
-      .querySelector(`[data-log-cursor-id="${timelineCursorId}"]`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [timelineCursorId]);
-  useEffect(() => {
-    if (meetingCursorId == null) return;
-    document
-      .querySelector(`[data-meeting-cursor-id="${meetingCursorId}"]`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [meetingCursorId]);
-
-  // Comments keyboard region (PLAN-COMMENT-CURSOR): the active overlay route's
-  // comment list + a route-aware remove handler, mirrored into refs the
-  // dispatcher reads. Reusing the existing per-surface remove paths keeps App the
-  // only mutation owner. An archived item's detail is read-only, so its comments
-  // can't be deleted (mirrors CommentLine hiding the button there).
-  commentsRef.current = activeComments;
-  commentSurfaceRef.current = !!(
-    (detailId && detailItem) ||
-    (meetingId && meetingItem) ||
-    wikiName
-  );
-  commentsReadOnlyRef.current = !!(
-    detailId &&
-    detailItem &&
-    detailItem.horizon === "archived"
-  );
-  overlayRouteRef.current = !!(
-    detailId ||
-    wikiName ||
-    meetingId ||
-    tagName ||
-    settingsOpen
-  );
-  removeActiveCommentRef.current = (commentId: string) => {
+  // Route-aware comment removers for the keyboard Comments region: reuse the
+  // existing per-surface remove paths so App stays the only mutation owner.
+  // Built fresh each render (cheap; the keyboard hook mirrors them into refs).
+  const removeActiveComment = (commentId: string) => {
     if (detailId && detailItem) removeComment(detailItem.id, commentId);
     else if (meetingId && meetingItem)
       removeMeetingComment(meetingItem.id, commentId);
@@ -1658,10 +755,7 @@ export function App() {
         comments: wikiPage.comments.filter((c) => c.id !== commentId),
       });
   };
-  removeActiveCommentReplyRef.current = (
-    commentId: string,
-    replyId: string,
-  ) => {
+  const removeActiveCommentReply = (commentId: string, replyId: string) => {
     if (detailId && detailItem)
       removeCommentReply(detailItem.id, commentId, replyId);
     else if (meetingId && meetingItem)
@@ -1673,38 +767,103 @@ export function App() {
       });
   };
 
-  // Settle the active region on a route change: a comment-bearing overlay route
-  // (item detail / meeting / wiki) lands on the Comments pane (its action surface,
-  // Tab can still reach Main / Composer / Meeting); the comment-less Tag page
-  // lands on its Main pane; leaving every overlay restores the board. The cursor
-  // starts unset so the ring appears only once an arrow lands. Un-blur too, so a
-  // freshly opened page never shows pre-dimmed (Esc-blurred) focus cues.
-  useEffect(() => {
-    if (detailId || meetingId || wikiName) setRegion("comments");
-    else if (tagName) setRegion("main");
-    else setRegion((r) => (r === "comments" || r === "main" ? "board" : r));
-    setCommentCursorId(null);
-    setCommentEditingId(null);
-    setPaneFocusHidden(false);
-  }, [detailId, meetingId, wikiName, tagName]);
-
-  // Keep the comment cursor valid as the active list changes (add / remove) —
-  // same neighbor-fallback as the board / timeline / meeting cursors.
-  useEffect(() => {
-    setCommentCursorId((cur) =>
-      resolveCursor(commentOrder, prevCommentOrderRef.current, cur),
-    );
-    prevCommentOrderRef.current = commentOrder;
-  }, [commentOrder]);
-
-  // Scroll the cursored comment into view after an arrow move (mirrors the board
-  // / timeline / meeting scroll effects).
-  useEffect(() => {
-    if (commentCursorId == null) return;
-    document
-      .querySelector(`[data-comment-cursor-id="${commentCursorId}"]`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [commentCursorId]);
+  // The full keyboard-navigation state machine (region / cursor state, the
+  // Layer-1 + Layer-2 dispatchers, pane cycling / crossing, and every cursor
+  // re-resolve / scroll / focus-tracking / route-settle effect) lives in this
+  // hook. App passes the live derived orders, the data-hook mirrors, the route /
+  // layout flags, and the action callbacks it owns (App stays the sole mutation
+  // owner — the hook only calls the passed-in mutators).
+  const {
+    region,
+    activeRegion,
+    cursorRegion,
+    timelineCursorId,
+    meetingCursorId,
+    commentCursorId,
+    commentEditingId,
+    setCommentEditingId,
+    editingLogId,
+    setEditingLogId,
+    menuSignal,
+    cursorToBoard,
+    composerArrowUp,
+    composerFocused,
+  } = useKeyboardNavigation({
+    boardOrder,
+    boardCursorOrder,
+    kanbanGridIds,
+    visibleTimeline,
+    timelineOrder,
+    meetingOrder,
+    commentOrder,
+    activeComments,
+    itemsRef,
+    meetingsRef,
+    cursorId,
+    setCursorId,
+    railMode,
+    view,
+    archived,
+    boardCollapsed,
+    subPaneCollapsed,
+    meetingsVisible,
+    settingsOpen,
+    showHelp,
+    overlayRoute: !!(
+      detailId ||
+      wikiName ||
+      meetingId ||
+      tagName ||
+      settingsOpen
+    ),
+    commentSurface: !!(
+      (detailId && detailItem) ||
+      (meetingId && meetingItem) ||
+      wikiName
+    ),
+    commentsReadOnly: !!(
+      detailId &&
+      detailItem &&
+      detailItem.horizon === "archived"
+    ),
+    detailId,
+    meetingId,
+    wikiName,
+    tagName,
+    removeActiveComment,
+    removeActiveCommentReply,
+    changeStatus,
+    moveCard,
+    toggleDone,
+    toggleStar,
+    openDetail,
+    deleteItem,
+    toggleExpand,
+    removeNote,
+    removeNoteReply,
+    openMeeting,
+    toggleMeetingDone,
+    deleteMeeting,
+    selectMode,
+    changeView,
+    cycleHorizon,
+    toggleBottom,
+    toggleMeetings,
+    focusComposer,
+    quickAdd,
+    newMeeting,
+    newWikiPage,
+    openSettings,
+    endOfDay,
+    backToBoard,
+    setEditingItemId,
+    setShowHelp,
+    setSettingsOpen,
+    setBoardCollapsed,
+    setArchived,
+    setFilters,
+    lastBoardView,
+  });
 
   // The working-day greeting (PLAN-WORKDAY §6), shown in the empty activity log
   // only in the morning (no session yet) or just after EOD (undo still offered).
