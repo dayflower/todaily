@@ -5,11 +5,9 @@ import {
   ChevronRight,
   RotateCcw,
   Star,
-  Trash2,
   X,
 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
-import type { CommentEntry } from "../domain/types";
 import {
   HORIZON_LABEL,
   HORIZON_ORDER,
@@ -27,6 +25,7 @@ import {
   SIZE_LABEL,
   STATUS_STYLE,
 } from "../lib/visuals";
+import { CommentLine } from "./CommentLine";
 import { CommentsPane } from "./CommentsPane";
 import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
@@ -64,13 +63,30 @@ interface Props {
   onChangeNotes: (id: string, md: string) => void;
   onAddComment: (id: string, body: string) => void;
   onRemoveComment: (id: string, commentId: string) => void;
+  onEditComment: (id: string, commentId: string, body: string) => void;
+  onAddCommentReply: (id: string, commentId: string, body: string) => void;
+  onEditCommentReply: (
+    id: string,
+    commentId: string,
+    replyId: string,
+    body: string,
+  ) => void;
+  onRemoveCommentReply: (
+    id: string,
+    commentId: string,
+    replyId: string,
+  ) => void;
   // Restore brings an archived item back to the active board (PLAN-FILE-STORAGE
   // Phase 6). There is no per-item archive — archiving is end-of-day only.
   onRestore: (id: string) => void;
   /** Archived items render read-only — view notes without un-archiving. */
   readOnly?: boolean;
-  /** The keyboard-cursored comment id, or null (App owns the comments region). */
+  /** The keyboard-cursored comment/reply id, or null (App owns the comments region). */
   commentCursorId?: string | null;
+  /** The `e`-key edit target (a comment or reply), or null. */
+  commentEditingId?: string | null;
+  /** Clear the keyboard edit target once a comment/reply editor closes. */
+  onCommentEditingDone?: () => void;
   /** Whether the comments region is active — underlines the Comments header. */
   commentsActive?: boolean;
   /** ↑ at the comment composer's first line — jump the cursor to the newest comment. */
@@ -113,9 +129,15 @@ export function DetailPage({
   onChangeNotes,
   onAddComment,
   onRemoveComment,
+  onEditComment,
+  onAddCommentReply,
+  onEditCommentReply,
+  onRemoveCommentReply,
   onRestore,
   readOnly = false,
   commentCursorId = null,
+  commentEditingId = null,
+  onCommentEditingDone,
   commentsActive = false,
   onComposerArrowUp,
   onComposerFocus,
@@ -558,8 +580,9 @@ export function DetailPage({
           </div>
         ) : (
           // Slack-style timeline (like the activity log): a fixed time gutter,
-          // the comment body as borderless read-only Markdown, and a
-          // hover-revealed delete. Repeated minutes collapse their timestamp.
+          // the comment body as borderless read-only Markdown, and hover-revealed
+          // reply/edit/delete over a one-level reply thread. Repeated minutes
+          // collapse their timestamp.
           <ul className="flex min-h-full flex-col justify-end space-y-0.5">
             {item.comments.map((c, i) => (
               <CommentLine
@@ -571,8 +594,18 @@ export function DetailPage({
                     formatTime(item.comments[i - 1].createdAt)
                 }
                 readOnly={readOnly}
-                isCursor={c.id === commentCursorId}
+                cursorId={commentCursorId}
+                editingId={commentEditingId}
+                onEditingDone={onCommentEditingDone}
+                onEdit={(body) => onEditComment(item.id, c.id, body)}
                 onRemove={() => onRemoveComment(item.id, c.id)}
+                onAddReply={(body) => onAddCommentReply(item.id, c.id, body)}
+                onEditReply={(replyId, body) =>
+                  onEditCommentReply(item.id, c.id, replyId, body)
+                }
+                onRemoveReply={(replyId) =>
+                  onRemoveCommentReply(item.id, c.id, replyId)
+                }
               />
             ))}
           </ul>
@@ -615,67 +648,5 @@ function SubitemAdder({
       placeholder="Add subitem…  (Shift+Enter for a checklist)"
       className="mt-1 w-full resize-none rounded border border-transparent px-2 py-1.5 text-sm text-slate-600 hover:border-slate-200 focus:border-primary-300 focus:outline-none"
     />
-  );
-}
-
-interface CommentLineProps {
-  comment: CommentEntry;
-  /** Hide the timestamp when this comment shares its minute with the one above. */
-  showTime: boolean;
-  readOnly: boolean;
-  /** The keyboard cursor is on this comment (ring + always-on delete). */
-  isCursor: boolean;
-  onRemove: () => void;
-}
-
-// One comment rendered as a dense activity-log line: a fixed time gutter (full
-// date on hover), borderless read-only Markdown, and a delete revealed on hover
-// or when the keyboard cursor lands on the row.
-function CommentLine({
-  comment,
-  showTime,
-  readOnly,
-  isCursor,
-  onRemove,
-}: CommentLineProps) {
-  return (
-    <li
-      data-comment-cursor-id={comment.id}
-      className={`group flex items-baseline gap-2 rounded px-2 py-0.5 ${
-        isCursor
-          ? "ring-1 ring-primary-300 bg-primary-50/40"
-          : "hover:bg-slate-100"
-      }`}
-    >
-      <time
-        className="w-10 shrink-0 text-right text-xs text-slate-400 tabular-nums"
-        title={formatDate(comment.createdAt)}
-      >
-        {showTime ? formatTime(comment.createdAt) : ""}
-      </time>
-      <div className="min-w-0 flex-1">
-        <MarkdownEditor
-          key={`comment-${comment.id}`}
-          value={comment.body}
-          editable={false}
-          bordered={false}
-          minHeight="0"
-          textClassName="text-base text-slate-700"
-        />
-      </div>
-      {!readOnly && (
-        <Tooltip label="Delete comment">
-          <button
-            type="button"
-            onClick={onRemove}
-            className={`shrink-0 cursor-pointer self-start rounded p-0.5 text-slate-400 transition-opacity hover:bg-slate-200 hover:text-red-600 ${
-              isCursor ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-            }`}
-          >
-            <Trash2 size={12} />
-          </button>
-        </Tooltip>
-      )}
-    </li>
   );
 }

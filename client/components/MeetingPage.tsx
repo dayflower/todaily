@@ -1,8 +1,9 @@
-import { ArrowLeft, Trash2, X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
-import type { CommentEntry, MeetingItem } from "../domain/types";
+import type { MeetingItem } from "../domain/types";
 import { isMac } from "../lib/platform";
-import { formatDate, formatTime } from "../lib/visuals";
+import { formatTime } from "../lib/visuals";
+import { CommentLine } from "./CommentLine";
 import { CommentsPane } from "./CommentsPane";
 import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
@@ -21,8 +22,25 @@ interface Props {
   onRemoveTag: (id: string, tag: string) => void;
   onAddComment: (id: string, body: string) => void;
   onRemoveComment: (id: string, commentId: string) => void;
-  /** The keyboard-cursored comment id, or null (App owns the comments region). */
+  onEditComment: (id: string, commentId: string, body: string) => void;
+  onAddCommentReply: (id: string, commentId: string, body: string) => void;
+  onEditCommentReply: (
+    id: string,
+    commentId: string,
+    replyId: string,
+    body: string,
+  ) => void;
+  onRemoveCommentReply: (
+    id: string,
+    commentId: string,
+    replyId: string,
+  ) => void;
+  /** The keyboard-cursored comment/reply id, or null (App owns the comments region). */
   commentCursorId?: string | null;
+  /** The `e`-key edit target (a comment or reply), or null. */
+  commentEditingId?: string | null;
+  /** Clear the keyboard edit target once a comment/reply editor closes. */
+  onCommentEditingDone?: () => void;
   /** Whether the comments region is active — underlines the Comments header. */
   commentsActive?: boolean;
   /** ↑ at the comment composer's first line — jump the cursor to the newest comment. */
@@ -89,7 +107,13 @@ export function MeetingPage({
   onRemoveTag,
   onAddComment,
   onRemoveComment,
+  onEditComment,
+  onAddCommentReply,
+  onEditCommentReply,
+  onRemoveCommentReply,
   commentCursorId = null,
+  commentEditingId = null,
+  onCommentEditingDone,
   commentsActive = false,
   onComposerArrowUp,
   onComposerFocus,
@@ -234,71 +258,23 @@ export function MeetingPage({
                   formatTime(c.createdAt) !==
                     formatTime(meeting.comments[i - 1].createdAt)
                 }
-                isCursor={c.id === commentCursorId}
+                cursorId={commentCursorId}
+                editingId={commentEditingId}
+                onEditingDone={onCommentEditingDone}
+                onEdit={(body) => onEditComment(meeting.id, c.id, body)}
                 onRemove={() => onRemoveComment(meeting.id, c.id)}
+                onAddReply={(body) => onAddCommentReply(meeting.id, c.id, body)}
+                onEditReply={(replyId, body) =>
+                  onEditCommentReply(meeting.id, c.id, replyId, body)
+                }
+                onRemoveReply={(replyId) =>
+                  onRemoveCommentReply(meeting.id, c.id, replyId)
+                }
               />
             ))}
           </ul>
         )}
       </CommentsPane>
     </div>
-  );
-}
-
-interface CommentLineProps {
-  comment: CommentEntry;
-  /** Hide the timestamp when this comment shares its minute with the one above. */
-  showTime: boolean;
-  /** The keyboard cursor is on this comment (ring + always-on delete). */
-  isCursor: boolean;
-  onRemove: () => void;
-}
-
-// One comment as a dense activity-log line: a fixed time gutter (full date on
-// hover), borderless read-only Markdown, and a delete revealed on hover or when
-// the keyboard cursor lands on the row.
-function CommentLine({
-  comment,
-  showTime,
-  isCursor,
-  onRemove,
-}: CommentLineProps) {
-  return (
-    <li
-      data-comment-cursor-id={comment.id}
-      className={`group flex items-baseline gap-2 rounded px-2 py-0.5 ${
-        isCursor
-          ? "ring-1 ring-primary-300 bg-primary-50/40"
-          : "hover:bg-slate-100"
-      }`}
-    >
-      <time
-        className="w-10 shrink-0 text-right text-xs text-slate-400 tabular-nums"
-        title={formatDate(comment.createdAt)}
-      >
-        {showTime ? formatTime(comment.createdAt) : ""}
-      </time>
-      <div className="min-w-0 flex-1">
-        <MarkdownEditor
-          key={`comment-${comment.id}`}
-          value={comment.body}
-          editable={false}
-          bordered={false}
-          minHeight="0"
-          textClassName="text-base text-slate-700"
-        />
-      </div>
-      <Tooltip label="Delete comment">
-        <button
-          type="button"
-          onClick={onRemove}
-          className={`shrink-0 cursor-pointer self-start rounded p-0.5 text-slate-400 transition-opacity hover:bg-slate-200 hover:text-red-600 ${
-            isCursor ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-          }`}
-        >
-          <Trash2 size={12} />
-        </button>
-      </Tooltip>
-    </li>
   );
 }

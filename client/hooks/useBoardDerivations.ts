@@ -1,6 +1,10 @@
 import { useMemo } from "react";
 import type { BoardSummary } from "../components/BoardPane";
-import { flattenListOrder, flattenTimelineOrder } from "../domain/navigation";
+import {
+  flattenCommentOrder,
+  flattenListOrder,
+  flattenTimelineOrder,
+} from "../domain/navigation";
 import {
   applyFilters,
   type BoardNode,
@@ -245,10 +249,10 @@ export function useBoardDerivations({
           : [];
 
   const commentOrder = useMemo(
-    () => activeComments.map((c) => c.id),
-    // `activeComments` is recomputed each render; keying on the ids keeps the
-    // order stable as long as the set is unchanged (matches the prior inline memo
-    // which keyed on the same recomputed array).
+    // Comments + their replies, flattened so each reply is its own cursor stop
+    // (mirrors timelineOrder). `activeComments` is recomputed each render; keying
+    // on it keeps the order stable as long as the set is unchanged.
+    () => flattenCommentOrder(activeComments),
     [activeComments],
   );
 

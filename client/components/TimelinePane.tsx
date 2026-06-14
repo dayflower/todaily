@@ -4,7 +4,7 @@ import {
   Check,
   ChevronDown,
   Copy,
-  MessageSquare,
+  MessageCircleReply,
   Pencil,
   Trash2,
   X,
@@ -641,7 +641,7 @@ function LogBubble({
             onClick={() => setReplying(true)}
             className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
           >
-            <MessageSquare size={12} />
+            <MessageCircleReply size={12} />
           </button>
         </Tooltip>
         <Tooltip label="Copy note">

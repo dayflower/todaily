@@ -27,6 +27,13 @@ export interface CommentEntry {
   id: string;
   body: string; // Markdown
   createdAt: string; // ISO
+  editedAt?: string | null; // set when edited; absent/null if never edited
+  // One-level thread of replies hung off a top-level comment (Slack-style),
+  // mirroring ActivityLogEntry.replies. Replies themselves never carry
+  // sub-replies. Absent on blobs written before this field — readers default a
+  // missing value to []. Comments are stored opaquely (the store treats the
+  // array as a value), so this needs no schema migration.
+  replies?: CommentEntry[];
 }
 
 export interface TaskItem {

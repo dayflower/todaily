@@ -23,7 +23,14 @@ import { TitleBar } from "./components/TitleBar";
 import { WikiListPage } from "./components/WikiListPage";
 import { WikiPage } from "./components/WikiPage";
 import {
+  withCommentEdited,
+  withReplyAppended,
+  withReplyEdited,
+  withReplyRemoved,
+} from "./domain/comments";
+import {
   findKanbanPos,
+  flattenCommentOrder,
   flattenTimelineOrder,
   kanbanMove,
   nextCursor,
@@ -220,6 +227,10 @@ export function App() {
   // first arrow press lands it — so the cursor ring + always-on delete button
   // appear only once the keyboard is actually driving the list.
   const [commentCursorId, setCommentCursorId] = useState<string | null>(null);
+  // The comment / reply the `e` key opened for inline edit (mirrors editingLogId
+  // for the timeline). The active page's CommentLine enters edit mode when an id
+  // matches and clears this on commit / cancel via onCommentEditingDone.
+  const [commentEditingId, setCommentEditingId] = useState<string | null>(null);
   // The timeline entry the `e` key opened for inline edit (user entries only),
   // mirroring the board's `editingItemId`. TimelinePane enters edit mode when an
   // entry id matches and clears this on commit / cancel.
@@ -289,6 +300,10 @@ export function App() {
     changeNotes,
     addComment,
     removeComment,
+    editComment,
+    addCommentReply,
+    editCommentReply,
+    removeCommentReply,
     toggleStar,
     toggleDone,
     renameItem,
@@ -311,6 +326,10 @@ export function App() {
     removeMeetingTag,
     addMeetingComment,
     removeMeetingComment,
+    editMeetingComment,
+    addMeetingCommentReply,
+    editMeetingCommentReply,
+    removeMeetingCommentReply,
     toggleMeetingDone,
     renameMeeting,
     deleteMeeting,
@@ -466,6 +485,9 @@ export function App() {
   // dispatcher / visibility helpers can read them via a stable ref.
   const commentsRef = useRef<CommentEntry[]>([]);
   const removeActiveCommentRef = useRef<(id: string) => void>(() => {});
+  const removeActiveCommentReplyRef = useRef<
+    (commentId: string, replyId: string) => void
+  >(() => {});
   const commentsReadOnlyRef = useRef(false);
   // Whether the active route is a comment-bearing surface (item detail / meeting /
   // wiki) — drives `commentsVisible()` and the region auto-switch effect.
@@ -1182,7 +1204,7 @@ export function App() {
       const id = pick(meetingsRef.current.map((m) => m.id));
       if (id) setMeetingCursorId(id);
     } else if (r === "comments") {
-      const id = pick(commentsRef.current.map((c) => c.id));
+      const id = pick(flattenCommentOrder(commentsRef.current));
       if (id) setCommentCursorId(id);
     }
   }, []);
@@ -1518,7 +1540,9 @@ export function App() {
       if (regionRef.current === "comments") {
         if (!commentsVisible()) return false;
         const cs = commentsRef.current;
-        const ids = cs.map((c) => c.id);
+        // Comments + their replies, flattened so each reply is its own cursor
+        // stop (mirrors the timeline region).
+        const ids = flattenCommentOrder(cs);
         const cur = commentCursorIdRef.current;
         if (key === "ArrowDown" || key === "ArrowUp") {
           const dir = key === "ArrowDown" ? 1 : -1;
@@ -1538,16 +1562,40 @@ export function App() {
           return true;
         }
         if (!cur) return false;
-        // Comments expose only a delete (no inline edit); read-only routes
-        // (archived item) consume the key but no-op.
+        // Read-only routes (archived item) consume edit/delete but no-op.
+        if (commentsReadOnlyRef.current)
+          return key === "e" || key === "#" || key === "Delete";
+        // A top-level comment is focused — `e` opens its inline editor, delete
+        // removes it (ids are unique across comments and replies, so the same
+        // `commentEditingId` drives whichever line matches).
+        if (cs.some((c) => c.id === cur)) {
+          switch (key) {
+            case "e":
+              setCommentEditingId(cur);
+              return true;
+            case "#":
+            case "Delete":
+              if (window.confirm("Delete this comment?"))
+                removeActiveCommentRef.current(cur);
+              return true;
+            default:
+              return false;
+          }
+        }
+        // Otherwise the cursor is on a reply — find the comment that owns it and
+        // act on that reply (`e` edits inline, delete removes it).
+        const parent = cs.find((c) =>
+          (c.replies ?? []).some((r) => r.id === cur),
+        );
+        if (!parent) return false;
         switch (key) {
+          case "e":
+            setCommentEditingId(cur);
+            return true;
           case "#":
           case "Delete":
-            if (
-              !commentsReadOnlyRef.current &&
-              window.confirm("Delete this comment?")
-            )
-              removeActiveCommentRef.current(cur);
+            if (window.confirm("Delete this reply?"))
+              removeActiveCommentReplyRef.current(parent.id, cur);
             return true;
           default:
             return false;
@@ -1856,6 +1904,20 @@ export function App() {
         comments: wikiPage.comments.filter((c) => c.id !== commentId),
       });
   };
+  removeActiveCommentReplyRef.current = (
+    commentId: string,
+    replyId: string,
+  ) => {
+    if (detailId && detailItem)
+      removeCommentReply(detailItem.id, commentId, replyId);
+    else if (meetingId && meetingItem)
+      removeMeetingCommentReply(meetingItem.id, commentId, replyId);
+    else if (wikiName && wikiPage)
+      persistWiki({
+        ...wikiPage,
+        comments: withReplyRemoved(wikiPage.comments, commentId, replyId),
+      });
+  };
 
   // Settle the active region on a route change: a comment-bearing overlay route
   // (item detail / meeting / wiki) lands on the Comments pane (its action surface,
@@ -1868,6 +1930,7 @@ export function App() {
     else if (tagName) setRegion("main");
     else setRegion((r) => (r === "comments" || r === "main" ? "board" : r));
     setCommentCursorId(null);
+    setCommentEditingId(null);
     setPaneFocusHidden(false);
   }, [detailId, meetingId, wikiName, tagName]);
 
@@ -2130,9 +2193,15 @@ export function App() {
                     onChangeNotes={changeNotes}
                     onAddComment={addComment}
                     onRemoveComment={removeComment}
+                    onEditComment={editComment}
+                    onAddCommentReply={addCommentReply}
+                    onEditCommentReply={editCommentReply}
+                    onRemoveCommentReply={removeCommentReply}
                     commentCursorId={
                       cursorRegion === "comments" ? commentCursorId : null
                     }
+                    commentEditingId={commentEditingId}
+                    onCommentEditingDone={() => setCommentEditingId(null)}
                     commentsActive={activeRegion === "comments"}
                     onComposerArrowUp={composerArrowUp}
                     onComposerFocus={composerFocused}
@@ -2201,9 +2270,58 @@ export function App() {
                             ),
                           })
                         }
+                        onEditComment={(commentId, body) =>
+                          persistWiki({
+                            ...base,
+                            comments: withCommentEdited(
+                              base.comments,
+                              commentId,
+                              body,
+                              new Date().toISOString(),
+                            ),
+                          })
+                        }
+                        onAddCommentReply={(commentId, body) =>
+                          persistWiki({
+                            ...base,
+                            comments: withReplyAppended(
+                              base.comments,
+                              commentId,
+                              {
+                                id: newString(),
+                                body,
+                                createdAt: new Date().toISOString(),
+                              },
+                            ),
+                          })
+                        }
+                        onEditCommentReply={(commentId, replyId, body) =>
+                          persistWiki({
+                            ...base,
+                            comments: withReplyEdited(
+                              base.comments,
+                              commentId,
+                              replyId,
+                              body,
+                              new Date().toISOString(),
+                            ),
+                          })
+                        }
+                        onRemoveCommentReply={(commentId, replyId) =>
+                          persistWiki({
+                            ...base,
+                            comments: withReplyRemoved(
+                              base.comments,
+                              commentId,
+                              replyId,
+                            ),
+                          })
+                        }
                         commentCursorId={
                           cursorRegion === "comments" ? commentCursorId : null
                         }
+                        commentEditingId={commentEditingId}
+                        onCommentEditingDone={() => setCommentEditingId(null)}
                         commentsActive={activeRegion === "comments"}
                         onComposerArrowUp={composerArrowUp}
                         onComposerFocus={composerFocused}
@@ -2227,9 +2345,15 @@ export function App() {
                     onRemoveTag={removeMeetingTag}
                     onAddComment={addMeetingComment}
                     onRemoveComment={removeMeetingComment}
+                    onEditComment={editMeetingComment}
+                    onAddCommentReply={addMeetingCommentReply}
+                    onEditCommentReply={editMeetingCommentReply}
+                    onRemoveCommentReply={removeMeetingCommentReply}
                     commentCursorId={
                       cursorRegion === "comments" ? commentCursorId : null
                     }
+                    commentEditingId={commentEditingId}
+                    onCommentEditingDone={() => setCommentEditingId(null)}
                     commentsActive={activeRegion === "comments"}
                     onComposerArrowUp={composerArrowUp}
                     onComposerFocus={composerFocused}

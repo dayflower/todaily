@@ -9,6 +9,12 @@ import {
   useState,
 } from "react";
 import type { ComposerHandle } from "../components/Composer";
+import {
+  withCommentEdited,
+  withReplyAppended,
+  withReplyEdited,
+  withReplyRemoved,
+} from "../domain/comments";
 import { parseMessage } from "../domain/parseMessage";
 import { moveTopLevel } from "../domain/selectors";
 import { subitemDrafts } from "../domain/subitems";
@@ -91,6 +97,15 @@ export interface TodaylyData {
   changeNotes: (id: string, notes: string) => void;
   addComment: (id: string, body: string) => void;
   removeComment: (id: string, commentId: string) => void;
+  editComment: (id: string, commentId: string, body: string) => void;
+  addCommentReply: (id: string, commentId: string, body: string) => void;
+  editCommentReply: (
+    id: string,
+    commentId: string,
+    replyId: string,
+    body: string,
+  ) => void;
+  removeCommentReply: (id: string, commentId: string, replyId: string) => void;
   toggleStar: (id: string) => void;
   toggleDone: (id: string) => void;
   renameItem: (id: string, title: string) => void;
@@ -133,6 +148,19 @@ export interface TodaylyData {
   removeMeetingTag: (id: string, tag: string) => void;
   addMeetingComment: (id: string, body: string) => void;
   removeMeetingComment: (id: string, commentId: string) => void;
+  editMeetingComment: (id: string, commentId: string, body: string) => void;
+  addMeetingCommentReply: (id: string, commentId: string, body: string) => void;
+  editMeetingCommentReply: (
+    id: string,
+    commentId: string,
+    replyId: string,
+    body: string,
+  ) => void;
+  removeMeetingCommentReply: (
+    id: string,
+    commentId: string,
+    replyId: string,
+  ) => void;
   toggleMeetingDone: (id: string) => void;
   renameMeeting: (id: string, title: string) => void;
   deleteMeeting: (id: string) => void;
@@ -386,6 +414,68 @@ export function useTodaylyData({
       const it = items.find((x) => x.id === id);
       if (it)
         patch(id, { comments: it.comments.filter((c) => c.id !== commentId) });
+    },
+    [items, patch],
+  );
+
+  const editComment = useCallback(
+    (id: string, commentId: string, body: string) => {
+      const it = items.find((x) => x.id === id);
+      if (it)
+        patch(id, {
+          comments: withCommentEdited(
+            it.comments,
+            commentId,
+            body,
+            new Date().toISOString(),
+          ),
+        });
+    },
+    [items, patch],
+  );
+
+  const addCommentReply = useCallback(
+    (id: string, commentId: string, body: string) => {
+      const it = items.find((x) => x.id === id);
+      if (!it) return;
+      // The renderer mints the reply id + timestamp (the store stores the
+      // comments array opaquely), matching addComment.
+      const reply = {
+        id: newString(),
+        body,
+        createdAt: new Date().toISOString(),
+      };
+      patch(id, {
+        comments: withReplyAppended(it.comments, commentId, reply),
+      });
+    },
+    [items, patch],
+  );
+
+  const editCommentReply = useCallback(
+    (id: string, commentId: string, replyId: string, body: string) => {
+      const it = items.find((x) => x.id === id);
+      if (it)
+        patch(id, {
+          comments: withReplyEdited(
+            it.comments,
+            commentId,
+            replyId,
+            body,
+            new Date().toISOString(),
+          ),
+        });
+    },
+    [items, patch],
+  );
+
+  const removeCommentReply = useCallback(
+    (id: string, commentId: string, replyId: string) => {
+      const it = items.find((x) => x.id === id);
+      if (it)
+        patch(id, {
+          comments: withReplyRemoved(it.comments, commentId, replyId),
+        });
     },
     [items, patch],
   );
@@ -887,6 +977,66 @@ export function useTodaylyData({
     [patchMeeting],
   );
 
+  const editMeetingComment = useCallback(
+    (id: string, commentId: string, body: string) => {
+      const m = meetingsRef.current.find((x) => x.id === id);
+      if (m)
+        patchMeeting(id, {
+          comments: withCommentEdited(
+            m.comments,
+            commentId,
+            body,
+            new Date().toISOString(),
+          ),
+        });
+    },
+    [patchMeeting],
+  );
+
+  const addMeetingCommentReply = useCallback(
+    (id: string, commentId: string, body: string) => {
+      const m = meetingsRef.current.find((x) => x.id === id);
+      if (!m) return;
+      const reply = {
+        id: newString(),
+        body,
+        createdAt: new Date().toISOString(),
+      };
+      patchMeeting(id, {
+        comments: withReplyAppended(m.comments, commentId, reply),
+      });
+    },
+    [patchMeeting],
+  );
+
+  const editMeetingCommentReply = useCallback(
+    (id: string, commentId: string, replyId: string, body: string) => {
+      const m = meetingsRef.current.find((x) => x.id === id);
+      if (m)
+        patchMeeting(id, {
+          comments: withReplyEdited(
+            m.comments,
+            commentId,
+            replyId,
+            body,
+            new Date().toISOString(),
+          ),
+        });
+    },
+    [patchMeeting],
+  );
+
+  const removeMeetingCommentReply = useCallback(
+    (id: string, commentId: string, replyId: string) => {
+      const m = meetingsRef.current.find((x) => x.id === id);
+      if (m)
+        patchMeeting(id, {
+          comments: withReplyRemoved(m.comments, commentId, replyId),
+        });
+    },
+    [patchMeeting],
+  );
+
   const toggleMeetingDone = useCallback(
     (id: string) => {
       const m = meetingsRef.current.find((x) => x.id === id);
@@ -938,6 +1088,10 @@ export function useTodaylyData({
     changeNotes,
     addComment,
     removeComment,
+    editComment,
+    addCommentReply,
+    editCommentReply,
+    removeCommentReply,
     toggleStar,
     toggleDone,
     renameItem,
@@ -962,6 +1116,10 @@ export function useTodaylyData({
     removeMeetingTag,
     addMeetingComment,
     removeMeetingComment,
+    editMeetingComment,
+    addMeetingCommentReply,
+    editMeetingCommentReply,
+    removeMeetingCommentReply,
     toggleMeetingDone,
     renameMeeting,
     deleteMeeting,

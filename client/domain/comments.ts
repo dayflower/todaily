@@ -1,0 +1,66 @@
+// Pure array transforms for the threaded comment surface (item / meeting / wiki
+// Comments panes). Comments are embedded objects the store treats opaquely, so
+// every edit / reply mutation is just a fresh `comments[]` handed to the store's
+// generic patch. Keeping the transforms here (no React, no id/clock) lets the
+// item hook, the meeting hook, and App's wiki path all reuse one implementation
+// and keeps them unit-testable. Callers mint the new `id` / timestamps.
+
+import type { CommentEntry } from "./types";
+
+// Replace one top-level comment's body (and stamp `editedAt`). Unknown id is a
+// no-op (returns a new array all the same — callers don't depend on identity).
+export function withCommentEdited(
+  comments: CommentEntry[],
+  commentId: string,
+  body: string,
+  editedAt: string,
+): CommentEntry[] {
+  return comments.map((c) =>
+    c.id === commentId ? { ...c, body, editedAt } : c,
+  );
+}
+
+// Append a reply to one comment's one-level thread (creating the array if the
+// comment predates the `replies` field).
+export function withReplyAppended(
+  comments: CommentEntry[],
+  commentId: string,
+  reply: CommentEntry,
+): CommentEntry[] {
+  return comments.map((c) =>
+    c.id === commentId ? { ...c, replies: [...(c.replies ?? []), reply] } : c,
+  );
+}
+
+// Replace one reply's body (and stamp `editedAt`) within a comment's thread.
+export function withReplyEdited(
+  comments: CommentEntry[],
+  commentId: string,
+  replyId: string,
+  body: string,
+  editedAt: string,
+): CommentEntry[] {
+  return comments.map((c) =>
+    c.id === commentId
+      ? {
+          ...c,
+          replies: (c.replies ?? []).map((r) =>
+            r.id === replyId ? { ...r, body, editedAt } : r,
+          ),
+        }
+      : c,
+  );
+}
+
+// Drop one reply from a comment's thread.
+export function withReplyRemoved(
+  comments: CommentEntry[],
+  commentId: string,
+  replyId: string,
+): CommentEntry[] {
+  return comments.map((c) =>
+    c.id === commentId
+      ? { ...c, replies: (c.replies ?? []).filter((r) => r.id !== replyId) }
+      : c,
+  );
+}

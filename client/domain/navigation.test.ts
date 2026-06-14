@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   findKanbanPos,
+  flattenCommentOrder,
   flattenListOrder,
   flattenTimelineOrder,
   kanbanMove,
@@ -113,6 +114,33 @@ describe("flattenTimelineOrder", () => {
   it("includes system lines (which never carry replies) as their own stop", () => {
     const entries = [note("a", ["a1"]), systemLine("s"), note("b")];
     expect(flattenTimelineOrder(entries)).toEqual(["a", "a1", "s", "b"]);
+  });
+});
+
+function comment(id: string, replyIds: string[] = []): CommentEntry {
+  return { id, body: id, createdAt: "", replies: replyIds.map(reply) };
+}
+
+describe("flattenCommentOrder", () => {
+  it("follows each comment with its reply ids so every reply is its own stop", () => {
+    const comments = [
+      comment("a", ["a1", "a2"]),
+      comment("b"),
+      comment("c", ["c1"]),
+    ];
+    expect(flattenCommentOrder(comments)).toEqual([
+      "a",
+      "a1",
+      "a2",
+      "b",
+      "c",
+      "c1",
+    ]);
+  });
+
+  it("treats a comment with no replies field as its own single stop", () => {
+    const comments: CommentEntry[] = [{ id: "a", body: "a", createdAt: "" }];
+    expect(flattenCommentOrder(comments)).toEqual(["a"]);
   });
 });
 

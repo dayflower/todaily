@@ -6,7 +6,7 @@
 // changes (toggle done, filter, delete).
 
 import type { BoardNode } from "./selectors";
-import type { LogEntry } from "./types";
+import type { CommentEntry, LogEntry } from "./types";
 
 // The visual DOM order of List row ids (PLAN-KEYBOARD Phase A), matching exactly
 // how `ListView` renders: each node's own row, then — for an expanded top-level
@@ -40,6 +40,18 @@ export function flattenTimelineOrder(entries: LogEntry[]): string[] {
     if (en.kind === "activity") {
       for (const reply of en.replies ?? []) order.push(reply.id);
     }
+  }
+  return order;
+}
+
+// The keyboard cursor order for a Comments pane: each comment's own id,
+// followed by its reply ids — so every reply is its own focus stop, matching the
+// indented thread rendered under the comment (mirrors flattenTimelineOrder).
+export function flattenCommentOrder(comments: CommentEntry[]): string[] {
+  const order: string[] = [];
+  for (const c of comments) {
+    order.push(c.id);
+    for (const reply of c.replies ?? []) order.push(reply.id);
   }
   return order;
 }
