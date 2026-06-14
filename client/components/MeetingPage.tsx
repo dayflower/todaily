@@ -1,5 +1,6 @@
 import { ArrowLeft } from "lucide-react";
 import type { PointerEvent as ReactPointerEvent } from "react";
+import type { CommentOps } from "../domain/comments";
 import type { MeetingItem } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
@@ -20,21 +21,8 @@ interface Props {
   onChangeNotes: (id: string, md: string) => void;
   onAddTag: (id: string, tag: string) => void;
   onRemoveTag: (id: string, tag: string) => void;
-  onAddComment: (id: string, body: string) => void;
-  onRemoveComment: (id: string, commentId: string) => void;
-  onEditComment: (id: string, commentId: string, body: string) => void;
-  onAddCommentReply: (id: string, commentId: string, body: string) => void;
-  onEditCommentReply: (
-    id: string,
-    commentId: string,
-    replyId: string,
-    body: string,
-  ) => void;
-  onRemoveCommentReply: (
-    id: string,
-    commentId: string,
-    replyId: string,
-  ) => void;
+  /** The Comments-pane callback bundle, pre-bound to this meeting by App. */
+  commentOps: CommentOps;
   /** The keyboard-cursored comment/reply id, or null (App owns the comments region). */
   commentCursorId?: string | null;
   /** The `e`-key edit target (a comment or reply), or null. */
@@ -105,12 +93,7 @@ export function MeetingPage({
   onChangeNotes,
   onAddTag,
   onRemoveTag,
-  onAddComment,
-  onRemoveComment,
-  onEditComment,
-  onAddCommentReply,
-  onEditCommentReply,
-  onRemoveCommentReply,
+  commentOps,
   commentCursorId = null,
   commentEditingId = null,
   onCommentEditingDone,
@@ -212,7 +195,7 @@ export function MeetingPage({
         composer={
           <Composer
             key={`meeting-comment-composer-${meeting.id}`}
-            onSend={(md) => onAddComment(meeting.id, md)}
+            onSend={commentOps.onAddComment}
             onArrowUpAtTop={onComposerArrowUp}
             onFocus={onComposerFocus}
             placeholder="Add a comment…  (Enter to send)"
@@ -237,14 +220,14 @@ export function MeetingPage({
                 cursorId={commentCursorId}
                 editingId={commentEditingId}
                 onEditingDone={onCommentEditingDone}
-                onEdit={(body) => onEditComment(meeting.id, c.id, body)}
-                onRemove={() => onRemoveComment(meeting.id, c.id)}
-                onAddReply={(body) => onAddCommentReply(meeting.id, c.id, body)}
+                onEdit={(body) => commentOps.onEditComment(c.id, body)}
+                onRemove={() => commentOps.onRemoveComment(c.id)}
+                onAddReply={(body) => commentOps.onAddCommentReply(c.id, body)}
                 onEditReply={(replyId, body) =>
-                  onEditCommentReply(meeting.id, c.id, replyId, body)
+                  commentOps.onEditCommentReply(c.id, replyId, body)
                 }
                 onRemoveReply={(replyId) =>
-                  onRemoveCommentReply(meeting.id, c.id, replyId)
+                  commentOps.onRemoveCommentReply(c.id, replyId)
                 }
               />
             ))}

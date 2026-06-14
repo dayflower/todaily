@@ -64,3 +64,20 @@ export function withReplyRemoved(
       : c,
   );
 }
+
+// The callback bundle a Comments pane needs from its host. Identity-free (the
+// host has already bound the owning item / meeting / wiki page), so the same
+// shape serves all three surfaces — App builds one per entity and hands it down
+// as a single prop instead of six.
+export interface CommentOps {
+  onAddComment: (body: string) => void;
+  onRemoveComment: (commentId: string) => void;
+  onEditComment: (commentId: string, body: string) => void;
+  onAddCommentReply: (commentId: string, body: string) => void;
+  onEditCommentReply: (
+    commentId: string,
+    replyId: string,
+    body: string,
+  ) => void;
+  onRemoveCommentReply: (commentId: string, replyId: string) => void;
+}

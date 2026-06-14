@@ -8,6 +8,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
+import type { CommentOps } from "../domain/comments";
 import {
   HORIZON_LABEL,
   HORIZON_ORDER,
@@ -62,21 +63,8 @@ interface Props {
   onRemoveTag: (id: string, tag: string) => void;
   onChangeDescription: (id: string, md: string) => void;
   onChangeNotes: (id: string, md: string) => void;
-  onAddComment: (id: string, body: string) => void;
-  onRemoveComment: (id: string, commentId: string) => void;
-  onEditComment: (id: string, commentId: string, body: string) => void;
-  onAddCommentReply: (id: string, commentId: string, body: string) => void;
-  onEditCommentReply: (
-    id: string,
-    commentId: string,
-    replyId: string,
-    body: string,
-  ) => void;
-  onRemoveCommentReply: (
-    id: string,
-    commentId: string,
-    replyId: string,
-  ) => void;
+  /** The Comments-pane callback bundle, pre-bound to this item by App. */
+  commentOps: CommentOps;
   // Restore brings an archived item back to the active board (PLAN-FILE-STORAGE
   // Phase 6). There is no per-item archive — archiving is end-of-day only.
   onRestore: (id: string) => void;
@@ -128,12 +116,7 @@ export function DetailPage({
   onRemoveTag,
   onChangeDescription,
   onChangeNotes,
-  onAddComment,
-  onRemoveComment,
-  onEditComment,
-  onAddCommentReply,
-  onEditCommentReply,
-  onRemoveCommentReply,
+  commentOps,
   onRestore,
   readOnly = false,
   commentCursorId = null,
@@ -551,7 +534,7 @@ export function DetailPage({
           readOnly ? undefined : (
             <Composer
               key={`comment-composer-${item.id}`}
-              onSend={(md) => onAddComment(item.id, md)}
+              onSend={commentOps.onAddComment}
               onArrowUpAtTop={onComposerArrowUp}
               onFocus={onComposerFocus}
               placeholder="Add a comment…  (Enter to send)"
@@ -582,14 +565,14 @@ export function DetailPage({
                 cursorId={commentCursorId}
                 editingId={commentEditingId}
                 onEditingDone={onCommentEditingDone}
-                onEdit={(body) => onEditComment(item.id, c.id, body)}
-                onRemove={() => onRemoveComment(item.id, c.id)}
-                onAddReply={(body) => onAddCommentReply(item.id, c.id, body)}
+                onEdit={(body) => commentOps.onEditComment(c.id, body)}
+                onRemove={() => commentOps.onRemoveComment(c.id)}
+                onAddReply={(body) => commentOps.onAddCommentReply(c.id, body)}
                 onEditReply={(replyId, body) =>
-                  onEditCommentReply(item.id, c.id, replyId, body)
+                  commentOps.onEditCommentReply(c.id, replyId, body)
                 }
                 onRemoveReply={(replyId) =>
-                  onRemoveCommentReply(item.id, c.id, replyId)
+                  commentOps.onRemoveCommentReply(c.id, replyId)
                 }
               />
             ))}

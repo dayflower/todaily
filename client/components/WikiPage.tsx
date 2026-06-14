@@ -1,5 +1,6 @@
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
+import type { CommentOps } from "../domain/comments";
 import type { WikiPage as WikiPageModel } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
@@ -28,16 +29,8 @@ interface Props {
   onChangeBody: (body: string) => void;
   onAddTag: (tag: string) => void;
   onRemoveTag: (tag: string) => void;
-  onAddComment: (body: string) => void;
-  onRemoveComment: (commentId: string) => void;
-  onEditComment: (commentId: string, body: string) => void;
-  onAddCommentReply: (commentId: string, body: string) => void;
-  onEditCommentReply: (
-    commentId: string,
-    replyId: string,
-    body: string,
-  ) => void;
-  onRemoveCommentReply: (commentId: string, replyId: string) => void;
+  /** The Comments-pane callback bundle (add / edit / remove, comment + reply). */
+  commentOps: CommentOps;
   /** The keyboard-cursored comment/reply id, or null (App owns the comments region). */
   commentCursorId?: string | null;
   /** The `e`-key edit target (a comment or reply), or null. */
@@ -113,12 +106,7 @@ export function WikiPage({
   onChangeBody,
   onAddTag,
   onRemoveTag,
-  onAddComment,
-  onRemoveComment,
-  onEditComment,
-  onAddCommentReply,
-  onEditCommentReply,
-  onRemoveCommentReply,
+  commentOps,
   commentCursorId = null,
   commentEditingId = null,
   onCommentEditingDone,
@@ -262,7 +250,7 @@ export function WikiPage({
         composer={
           <Composer
             key={`wiki-comment-composer-${name}`}
-            onSend={onAddComment}
+            onSend={commentOps.onAddComment}
             onArrowUpAtTop={onComposerArrowUp}
             onFocus={onComposerFocus}
             placeholder="Add a comment…  (Enter to send)"
@@ -287,13 +275,15 @@ export function WikiPage({
                 cursorId={commentCursorId}
                 editingId={commentEditingId}
                 onEditingDone={onCommentEditingDone}
-                onEdit={(body) => onEditComment(c.id, body)}
-                onRemove={() => onRemoveComment(c.id)}
-                onAddReply={(body) => onAddCommentReply(c.id, body)}
+                onEdit={(body) => commentOps.onEditComment(c.id, body)}
+                onRemove={() => commentOps.onRemoveComment(c.id)}
+                onAddReply={(body) => commentOps.onAddCommentReply(c.id, body)}
                 onEditReply={(replyId, body) =>
-                  onEditCommentReply(c.id, replyId, body)
+                  commentOps.onEditCommentReply(c.id, replyId, body)
                 }
-                onRemoveReply={(replyId) => onRemoveCommentReply(c.id, replyId)}
+                onRemoveReply={(replyId) =>
+                  commentOps.onRemoveCommentReply(c.id, replyId)
+                }
               />
             ))}
           </ul>

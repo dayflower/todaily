@@ -1099,12 +1099,19 @@ export function App() {
                     onRemoveTag={removeTag}
                     onChangeDescription={changeDescription}
                     onChangeNotes={changeNotes}
-                    onAddComment={addComment}
-                    onRemoveComment={removeComment}
-                    onEditComment={editComment}
-                    onAddCommentReply={addCommentReply}
-                    onEditCommentReply={editCommentReply}
-                    onRemoveCommentReply={removeCommentReply}
+                    commentOps={{
+                      onAddComment: (body) => addComment(detailItem.id, body),
+                      onRemoveComment: (cid) =>
+                        removeComment(detailItem.id, cid),
+                      onEditComment: (cid, body) =>
+                        editComment(detailItem.id, cid, body),
+                      onAddCommentReply: (cid, body) =>
+                        addCommentReply(detailItem.id, cid, body),
+                      onEditCommentReply: (cid, rid, body) =>
+                        editCommentReply(detailItem.id, cid, rid, body),
+                      onRemoveCommentReply: (cid, rid) =>
+                        removeCommentReply(detailItem.id, cid, rid),
+                    }}
                     commentCursorId={
                       cursorRegion === "comments" ? commentCursorId : null
                     }
@@ -1157,74 +1164,70 @@ export function App() {
                             tags: base.tags.filter((t) => t !== tag),
                           })
                         }
-                        onAddComment={(body) =>
-                          persistWiki({
-                            ...base,
-                            comments: [
-                              ...base.comments,
-                              {
-                                id: newString(),
+                        commentOps={{
+                          onAddComment: (body) =>
+                            persistWiki({
+                              ...base,
+                              comments: [
+                                ...base.comments,
+                                {
+                                  id: newString(),
+                                  body,
+                                  createdAt: new Date().toISOString(),
+                                },
+                              ],
+                            }),
+                          onRemoveComment: (commentId) =>
+                            persistWiki({
+                              ...base,
+                              comments: base.comments.filter(
+                                (c) => c.id !== commentId,
+                              ),
+                            }),
+                          onEditComment: (commentId, body) =>
+                            persistWiki({
+                              ...base,
+                              comments: withCommentEdited(
+                                base.comments,
+                                commentId,
                                 body,
-                                createdAt: new Date().toISOString(),
-                              },
-                            ],
-                          })
-                        }
-                        onRemoveComment={(commentId) =>
-                          persistWiki({
-                            ...base,
-                            comments: base.comments.filter(
-                              (c) => c.id !== commentId,
-                            ),
-                          })
-                        }
-                        onEditComment={(commentId, body) =>
-                          persistWiki({
-                            ...base,
-                            comments: withCommentEdited(
-                              base.comments,
-                              commentId,
-                              body,
-                              new Date().toISOString(),
-                            ),
-                          })
-                        }
-                        onAddCommentReply={(commentId, body) =>
-                          persistWiki({
-                            ...base,
-                            comments: withReplyAppended(
-                              base.comments,
-                              commentId,
-                              {
-                                id: newString(),
+                                new Date().toISOString(),
+                              ),
+                            }),
+                          onAddCommentReply: (commentId, body) =>
+                            persistWiki({
+                              ...base,
+                              comments: withReplyAppended(
+                                base.comments,
+                                commentId,
+                                {
+                                  id: newString(),
+                                  body,
+                                  createdAt: new Date().toISOString(),
+                                },
+                              ),
+                            }),
+                          onEditCommentReply: (commentId, replyId, body) =>
+                            persistWiki({
+                              ...base,
+                              comments: withReplyEdited(
+                                base.comments,
+                                commentId,
+                                replyId,
                                 body,
-                                createdAt: new Date().toISOString(),
-                              },
-                            ),
-                          })
-                        }
-                        onEditCommentReply={(commentId, replyId, body) =>
-                          persistWiki({
-                            ...base,
-                            comments: withReplyEdited(
-                              base.comments,
-                              commentId,
-                              replyId,
-                              body,
-                              new Date().toISOString(),
-                            ),
-                          })
-                        }
-                        onRemoveCommentReply={(commentId, replyId) =>
-                          persistWiki({
-                            ...base,
-                            comments: withReplyRemoved(
-                              base.comments,
-                              commentId,
-                              replyId,
-                            ),
-                          })
-                        }
+                                new Date().toISOString(),
+                              ),
+                            }),
+                          onRemoveCommentReply: (commentId, replyId) =>
+                            persistWiki({
+                              ...base,
+                              comments: withReplyRemoved(
+                                base.comments,
+                                commentId,
+                                replyId,
+                              ),
+                            }),
+                        }}
                         commentCursorId={
                           cursorRegion === "comments" ? commentCursorId : null
                         }
@@ -1251,12 +1254,25 @@ export function App() {
                     onChangeNotes={changeMeetingNotes}
                     onAddTag={addMeetingTag}
                     onRemoveTag={removeMeetingTag}
-                    onAddComment={addMeetingComment}
-                    onRemoveComment={removeMeetingComment}
-                    onEditComment={editMeetingComment}
-                    onAddCommentReply={addMeetingCommentReply}
-                    onEditCommentReply={editMeetingCommentReply}
-                    onRemoveCommentReply={removeMeetingCommentReply}
+                    commentOps={{
+                      onAddComment: (body) =>
+                        meetingItem && addMeetingComment(meetingItem.id, body),
+                      onRemoveComment: (cid) =>
+                        meetingItem &&
+                        removeMeetingComment(meetingItem.id, cid),
+                      onEditComment: (cid, body) =>
+                        meetingItem &&
+                        editMeetingComment(meetingItem.id, cid, body),
+                      onAddCommentReply: (cid, body) =>
+                        meetingItem &&
+                        addMeetingCommentReply(meetingItem.id, cid, body),
+                      onEditCommentReply: (cid, rid, body) =>
+                        meetingItem &&
+                        editMeetingCommentReply(meetingItem.id, cid, rid, body),
+                      onRemoveCommentReply: (cid, rid) =>
+                        meetingItem &&
+                        removeMeetingCommentReply(meetingItem.id, cid, rid),
+                    }}
                     commentCursorId={
                       cursorRegion === "comments" ? commentCursorId : null
                     }
