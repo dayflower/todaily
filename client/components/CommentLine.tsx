@@ -6,9 +6,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { CommentEntry } from "../domain/types";
 import { useCopyFeedback } from "../hooks/useCopyFeedback";
+import { useEditMode } from "../hooks/useEditMode";
 import { formatTime } from "../lib/visuals";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { TimeGutter } from "./TimeGutter";
@@ -55,12 +56,16 @@ export function CommentLine({
 }: CommentLineProps) {
   const isCursor = comment.id === cursorId;
   const forceEditing = editingId === comment.id;
-  const [editing, setEditing] = useState(false);
   const [replying, setReplying] = useState(false);
   const { copied, copy } = useCopyFeedback();
   // Latest edited Markdown (kept in a ref so Save reads it without a stale
   // closure). Seeded from the comment body each time editing starts.
   const draftRef = useRef(comment.body);
+  // Enter edit mode when `forceEditing` flips false→true on a mounted line — the
+  // `e` keyboard edit path (seeds the draft from the latest body).
+  const { editing, setEditing } = useEditMode(forceEditing, () => {
+    draftRef.current = comment.body;
+  });
 
   const replies = comment.replies ?? [];
 
@@ -74,18 +79,6 @@ export function CommentLine({
     setEditing(false);
     onEditingDone?.();
   };
-
-  // Enter edit mode when `forceEditing` flips false→true on a mounted line — the
-  // `e` keyboard edit path. The ref guards re-runs from unrelated prop changes
-  // (e.g. a reconciled body).
-  const wasForceEditing = useRef(forceEditing);
-  useEffect(() => {
-    if (forceEditing && !wasForceEditing.current) {
-      draftRef.current = comment.body;
-      setEditing(true);
-    }
-    wasForceEditing.current = forceEditing;
-  }, [forceEditing, comment.body]);
 
   const save = () => {
     const body = draftRef.current.trim();
@@ -265,9 +258,11 @@ function ReplyLine({
   onEdit,
   onRemove,
 }: ReplyLineProps) {
-  const [editing, setEditing] = useState(false);
   const { copied, copy } = useCopyFeedback();
   const draftRef = useRef(reply.body);
+  const { editing, setEditing } = useEditMode(forceEditing, () => {
+    draftRef.current = reply.body;
+  });
 
   const startEdit = () => {
     draftRef.current = reply.body;
@@ -277,15 +272,6 @@ function ReplyLine({
     setEditing(false);
     onEditingDone?.();
   };
-
-  const wasForceEditing = useRef(forceEditing);
-  useEffect(() => {
-    if (forceEditing && !wasForceEditing.current) {
-      draftRef.current = reply.body;
-      setEditing(true);
-    }
-    wasForceEditing.current = forceEditing;
-  }, [forceEditing, reply.body]);
 
   const save = () => {
     const body = draftRef.current.trim();

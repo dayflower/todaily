@@ -19,6 +19,7 @@ import {
 } from "react";
 import type { ActivityLogEntry, CommentEntry, LogEntry } from "../domain/types";
 import { useCopyFeedback } from "../hooks/useCopyFeedback";
+import { useEditMode } from "../hooks/useEditMode";
 import { formatTime } from "../lib/visuals";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -493,12 +494,16 @@ function LogBubble({
 }: LogBubbleProps) {
   const isCursor = entry.id === cursorId;
   const forceEditing = editingId === entry.id;
-  const [editing, setEditing] = useState(false);
   const [replying, setReplying] = useState(false);
   const { copied, copy } = useCopyFeedback();
   // Latest edited Markdown (kept in a ref so Save reads it without a stale
   // closure). Seeded from the entry body each time editing starts.
   const draftRef = useRef(entry.body);
+  // Enter edit mode when `forceEditing` flips false→true on a mounted bubble —
+  // the `e` keyboard rename path (seeds the draft from the latest body).
+  const { editing, setEditing } = useEditMode(forceEditing, () => {
+    draftRef.current = entry.body;
+  });
 
   const replies = entry.replies ?? [];
 
@@ -512,18 +517,6 @@ function LogBubble({
     setEditing(false);
     onForceEditDone?.();
   };
-
-  // Enter edit mode when `forceEditing` flips false→true on a mounted bubble —
-  // the `e` keyboard rename path (mirrors ItemRow). The ref guards re-runs from
-  // unrelated prop changes (e.g. a reconciled body).
-  const wasForceEditing = useRef(forceEditing ?? false);
-  useEffect(() => {
-    if (forceEditing && !wasForceEditing.current) {
-      draftRef.current = entry.body;
-      setEditing(true);
-    }
-    wasForceEditing.current = forceEditing ?? false;
-  }, [forceEditing, entry.body]);
 
   const save = () => {
     const body = draftRef.current.trim();
@@ -705,9 +698,13 @@ function ReplyLine({
   forceEditing,
   onForceEditDone,
 }: ReplyLineProps) {
-  const [editing, setEditing] = useState(false);
   const { copied, copy } = useCopyFeedback();
   const draftRef = useRef(reply.body);
+  // Enter edit mode when `forceEditing` flips false→true on a mounted reply —
+  // the `e` keyboard edit path (seeds the draft from the latest body).
+  const { editing, setEditing } = useEditMode(forceEditing, () => {
+    draftRef.current = reply.body;
+  });
 
   const startEdit = () => {
     draftRef.current = reply.body;
@@ -719,18 +716,6 @@ function ReplyLine({
     setEditing(false);
     onForceEditDone?.();
   };
-
-  // Enter edit mode when `forceEditing` flips false→true on a mounted reply —
-  // the `e` keyboard edit path (mirrors LogBubble). The ref guards re-runs from
-  // unrelated prop changes.
-  const wasForceEditing = useRef(forceEditing ?? false);
-  useEffect(() => {
-    if (forceEditing && !wasForceEditing.current) {
-      draftRef.current = reply.body;
-      setEditing(true);
-    }
-    wasForceEditing.current = forceEditing ?? false;
-  }, [forceEditing, reply.body]);
 
   const save = () => {
     const body = draftRef.current.trim();

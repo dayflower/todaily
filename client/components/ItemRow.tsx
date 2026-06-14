@@ -17,7 +17,7 @@ import {
   ListTree,
   Trash2,
 } from "lucide-react";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useState } from "react";
 import type { SubStat } from "../domain/selectors";
 import {
   HORIZON_LABEL,
@@ -27,6 +27,7 @@ import {
   type Status,
   type TaskItem,
 } from "../domain/types";
+import { useEditMode } from "../hooks/useEditMode";
 import { ageLabel, daysSince, formatDate } from "../lib/visuals";
 import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
 import { KebabMenu } from "./KebabMenu";
@@ -138,21 +139,15 @@ export function ItemRow({
       : 0;
   const hasDetail = item.description.trim() !== "";
 
-  const [editing, setEditing] = useState(initialEditing ?? false);
   const [draft, setDraft] = useState(item.title);
-
   // Enter edit mode when `initialEditing` flips false→true on an already-mounted
-  // row — the `Enter`/`e` keyboard rename path (PLAN-KEYBOARD Phase A). The mount
-  // case is covered by `useState` above; the ref guards against re-entering when
-  // an unrelated prop (e.g. a reconciled `item.title`) re-runs this effect.
-  const wasInitialEditing = useRef(initialEditing ?? false);
-  useEffect(() => {
-    if (initialEditing && !wasInitialEditing.current) {
-      setDraft(item.title);
-      setEditing(true);
-    }
-    wasInitialEditing.current = initialEditing ?? false;
-  }, [initialEditing, item.title]);
+  // row, or starts the freshly created row in edit mode (`editOnMount`) — the
+  // `Enter`/`e` keyboard rename path (PLAN-KEYBOARD Phase A).
+  const { editing, setEditing } = useEditMode(
+    initialEditing,
+    () => setDraft(item.title),
+    { editOnMount: true },
+  );
 
   const titleHover = useHoverPopover(item.title, { whenTruncated: true });
   const detailHover = useHoverPopover(
