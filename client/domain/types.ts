@@ -87,6 +87,33 @@ export interface WikiPage {
 // `id` (via hqid7's newString) and stamps `createdAt`/`updatedAt` (SPEC §4.1).
 export type NewTaskItem = Omit<TaskItem, "id" | "createdAt" | "updatedAt">;
 
+// The item-mutation callback bundle a Task surface (DetailPage, and the rows it
+// renders) needs from its host. Like `CommentOps`, App builds one bundle and
+// passes it as a single prop instead of nine — but these stay id-taking (not
+// pre-bound) since the same bundle drives both the page's own item and its
+// subitem rows. Field/structure callbacks (`onAddSubitem`, `onPromote`,
+// `onOpen`, `onRestore`) stay separate — they're navigation/structure, not
+// field edits.
+export interface ItemOps {
+  onChangeStatus: (id: string, s: Status) => void;
+  onChangeHorizon: (id: string, h: Horizon) => void;
+  onChangeSize: (id: string, s: Size) => void;
+  onToggleStar: (id: string) => void;
+  onRename: (id: string, title: string) => void;
+  onToggleDone: (id: string) => void;
+  onDelete: (id: string) => void;
+  onAddTag: (id: string, tag: string) => void;
+  onRemoveTag: (id: string, tag: string) => void;
+}
+
+// The note-editing callbacks for a Task surface — the description (supplementary
+// line under the title) and the long-form notes body. Bundled alongside
+// `ItemOps` so App hands DetailPage one note prop instead of two.
+export interface NoteOps {
+  onChangeDescription: (id: string, md: string) => void;
+  onChangeNotes: (id: string, md: string) => void;
+}
+
 // A meeting in the day-scoped right-pane list. Each line of the registration
 // popover (markers like `- ` / `- [ ] ` stripped) becomes one MeetingItem; the title
 // links to its notes page (long-form `notes` Markdown + threaded `comments`,

@@ -24,7 +24,7 @@ import { WikiListPage } from "./components/WikiListPage";
 import { WikiPage } from "./components/WikiPage";
 import { PaneLayoutProvider } from "./contexts/PaneLayoutContext";
 import type { Filters } from "./domain/selectors";
-import type { Horizon, MainMode, View } from "./domain/types";
+import type { Horizon, ItemOps, MainMode, NoteOps, View } from "./domain/types";
 import { useBoardDerivations } from "./hooks/useBoardDerivations";
 import { useKeyboardNavigation } from "./hooks/useKeyboardNavigation";
 import { useLazyRouteData } from "./hooks/useLazyRouteData";
@@ -345,6 +345,42 @@ export function App() {
     archivedDetail,
     wikiPage,
   });
+
+  // The id-taking item-mutation callbacks, bundled so the Task DetailPage takes
+  // one `itemOps` prop instead of nine (mirrors the `commentOps` bundle). The
+  // sources are stable `useCallback`s from the data hook, so the memo is stable.
+  const itemOps = useMemo<ItemOps>(
+    () => ({
+      onChangeStatus: changeStatus,
+      onChangeHorizon: changeHorizon,
+      onChangeSize: changeSize,
+      onToggleStar: toggleStar,
+      onRename: renameItem,
+      onToggleDone: toggleDone,
+      onDelete: deleteItem,
+      onAddTag: addTag,
+      onRemoveTag: removeTag,
+    }),
+    [
+      changeStatus,
+      changeHorizon,
+      changeSize,
+      toggleStar,
+      renameItem,
+      toggleDone,
+      deleteItem,
+      addTag,
+      removeTag,
+    ],
+  );
+  // The description + notes change callbacks, bundled into one `noteOps` prop.
+  const noteOps = useMemo<NoteOps>(
+    () => ({
+      onChangeDescription: changeDescription,
+      onChangeNotes: changeNotes,
+    }),
+    [changeDescription, changeNotes],
+  );
 
   // Persist a whole Wiki page (SPEC §6.7). Optimistic like `patch`: apply the
   // next page locally, write it through the store (which owns the file), then
@@ -993,17 +1029,8 @@ export function App() {
                       onPromote={promoteItem}
                       onBack={backToBoard}
                       onOpen={openDetail}
-                      onChangeStatus={changeStatus}
-                      onChangeHorizon={changeHorizon}
-                      onChangeSize={changeSize}
-                      onToggleStar={toggleStar}
-                      onRename={renameItem}
-                      onToggleDone={toggleDone}
-                      onDelete={deleteItem}
-                      onAddTag={addTag}
-                      onRemoveTag={removeTag}
-                      onChangeDescription={changeDescription}
-                      onChangeNotes={changeNotes}
+                      itemOps={itemOps}
+                      noteOps={noteOps}
                       commentOps={commentOpsForItem(detailItem.id)}
                       commentCursorId={
                         cursorRegion === "comments" ? commentCursorId : null

@@ -13,10 +13,9 @@ import type { CommentOps } from "../domain/comments";
 import {
   HORIZON_LABEL,
   HORIZON_ORDER,
-  type Horizon,
-  type Size,
+  type ItemOps,
+  type NoteOps,
   STATUS_LABEL,
-  type Status,
   type TaskItem,
 } from "../domain/types";
 import { isMac } from "../lib/platform";
@@ -53,17 +52,12 @@ interface Props {
   onPromote: (id: string) => void;
   onBack: () => void;
   onOpen: (id: string) => void;
-  onChangeStatus: (id: string, s: Status) => void;
-  onChangeHorizon: (id: string, h: Horizon) => void;
-  onChangeSize: (id: string, s: Size) => void;
-  onToggleStar: (id: string) => void;
-  onRename: (id: string, title: string) => void;
-  onToggleDone: (id: string) => void;
-  onDelete: (id: string) => void;
-  onAddTag: (id: string, tag: string) => void;
-  onRemoveTag: (id: string, tag: string) => void;
-  onChangeDescription: (id: string, md: string) => void;
-  onChangeNotes: (id: string, md: string) => void;
+  /** The id-taking item-mutation callbacks (status/horizon/size/star/rename/
+   *  done/delete/tags), bundled by App. Drives both this item and its subitem
+   *  rows, so the callbacks stay id-taking rather than pre-bound. */
+  itemOps: ItemOps;
+  /** The description + notes editors' change callbacks, bundled by App. */
+  noteOps: NoteOps;
   /** The Comments-pane callback bundle, pre-bound to this item by App. */
   commentOps: CommentOps;
   // Restore brings an archived item back to the active board (PLAN-FILE-STORAGE
@@ -100,17 +94,8 @@ export function DetailPage({
   onPromote,
   onBack,
   onOpen,
-  onChangeStatus,
-  onChangeHorizon,
-  onChangeSize,
-  onToggleStar,
-  onRename,
-  onToggleDone,
-  onDelete,
-  onAddTag,
-  onRemoveTag,
-  onChangeDescription,
-  onChangeNotes,
+  itemOps,
+  noteOps,
   commentOps,
   onRestore,
   readOnly = false,
@@ -138,7 +123,7 @@ export function DetailPage({
   };
   const commitTitle = () => {
     const t = titleDraft.trim();
-    if (t && t !== item.title) onRename(item.id, t);
+    if (t && t !== item.title) itemOps.onRename(item.id, t);
     setEditingTitle(false);
   };
 
@@ -243,7 +228,7 @@ export function DetailPage({
             ) : (
               <StarButton
                 on={item.starred}
-                onToggle={() => onToggleStar(item.id)}
+                onToggle={() => itemOps.onToggleStar(item.id)}
               />
             )}
             {editingTitle && !readOnly ? (
@@ -282,7 +267,7 @@ export function DetailPage({
                   type="button"
                   onClick={() => {
                     if (window.confirm(`Delete "${item.title}"?`)) {
-                      onDelete(item.id);
+                      itemOps.onDelete(item.id);
                       onBack();
                     }
                   }}
@@ -302,8 +287,8 @@ export function DetailPage({
         {/* tags */}
         <TagInput
           tags={item.tags}
-          onAdd={(t) => onAddTag(item.id, t)}
-          onRemove={(t) => onRemoveTag(item.id, t)}
+          onAdd={(t) => itemOps.onAddTag(item.id, t)}
+          onRemove={(t) => itemOps.onRemoveTag(item.id, t)}
           readOnly={readOnly}
           size="sm"
           className="flex flex-wrap items-center gap-2"
@@ -325,7 +310,7 @@ export function DetailPage({
             ) : (
               <StatusPill
                 status={item.status}
-                onChange={(s) => onChangeStatus(item.id, s)}
+                onChange={(s) => itemOps.onChangeStatus(item.id, s)}
               />
             )}
           </div>
@@ -342,7 +327,7 @@ export function DetailPage({
                   <button
                     key={h}
                     type="button"
-                    onClick={() => onChangeHorizon(item.id, h)}
+                    onClick={() => itemOps.onChangeHorizon(item.id, h)}
                     className={[
                       "cursor-pointer rounded-md px-2 py-0.5",
                       item.horizon === h
@@ -366,7 +351,7 @@ export function DetailPage({
             ) : (
               <SizePill
                 size={item.size}
-                onChange={(s) => onChangeSize(item.id, s)}
+                onChange={(s) => itemOps.onChangeSize(item.id, s)}
               />
             )}
           </div>
@@ -380,7 +365,7 @@ export function DetailPage({
           key={`description-${item.id}`}
           value={item.description}
           editable={!readOnly}
-          onChange={(md) => onChangeDescription(item.id, md)}
+          onChange={(md) => noteOps.onChangeDescription(item.id, md)}
           placeholder="Add a description…"
           minHeight="1.75rem"
           maxHeight="4.5rem"
@@ -461,13 +446,13 @@ export function DetailPage({
                   // parent (SPEC §3.4), matching the board's nested-child pill.
                   showHorizonPill={c.horizon !== item.horizon}
                   onOpen={onOpen}
-                  onRename={onRename}
-                  onToggleDone={onToggleDone}
-                  onChangeStatus={onChangeStatus}
-                  onChangeHorizon={onChangeHorizon}
-                  onChangeSize={onChangeSize}
-                  onToggleStar={onToggleStar}
-                  onDelete={onDelete}
+                  onRename={itemOps.onRename}
+                  onToggleDone={itemOps.onToggleDone}
+                  onChangeStatus={itemOps.onChangeStatus}
+                  onChangeHorizon={itemOps.onChangeHorizon}
+                  onChangeSize={itemOps.onChangeSize}
+                  onToggleStar={itemOps.onToggleStar}
+                  onDelete={itemOps.onDelete}
                   onPromote={onPromote}
                 />
               ))}
@@ -497,7 +482,7 @@ export function DetailPage({
             key={`notes-${item.id}`}
             value={item.notes}
             editable={!readOnly}
-            onChange={(md) => onChangeNotes(item.id, md)}
+            onChange={(md) => noteOps.onChangeNotes(item.id, md)}
             placeholder="Write notes…"
             minHeight="8rem"
             bordered={false}
