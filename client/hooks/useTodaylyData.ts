@@ -5,6 +5,7 @@ import {
   type SetStateAction,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -331,10 +332,32 @@ export function useTodaylyData({
     [notify, refreshTimeline],
   );
 
-  const changeStatus = useCallback(
-    (id: string, status: Status) => patch(id, { status }),
+  // Two factories cover the bulk of the item mutators, which are all variations
+  // on the optimistic `patch` above (the special cases below — cascade, delete,
+  // reposition, reorder, create — keep their own bodies):
+  //   `fieldMutator` — set one scalar field to its argument.
+  //   `itemMutator`  — derive the change from the current record; return null to
+  //                    no-op (target missing, or nothing actually changed).
+  const fieldMutator = useCallback(
+    <K extends keyof TaskItem>(field: K) =>
+      (id: string, value: TaskItem[K]) =>
+        patch(id, { [field]: value } as Partial<TaskItem>),
     [patch],
   );
+  const itemMutator = useCallback(
+    <A extends unknown[]>(
+      build: (item: TaskItem, ...args: A) => Partial<TaskItem> | null,
+    ) =>
+      (id: string, ...args: A) => {
+        const it = itemsRef.current.find((x) => x.id === id);
+        if (!it) return;
+        const change = build(it, ...args);
+        if (change) patch(id, change);
+      },
+    [patch],
+  );
+
+  const changeStatus = useMemo(() => fieldMutator("status"), [fieldMutator]);
 
   const changeHorizon = useCallback(
     (id: string, h: Horizon) => {
@@ -357,149 +380,120 @@ export function useTodaylyData({
   // Promote a subtask to a top-level item (SPEC §3.4): clear its `parentId`.
   // status/horizon are already independent of the parent, so detaching is all
   // it takes; the store logs an `item.promoted` milestone (events.ts).
-  const promoteItem = useCallback(
-    (id: string) => patch(id, { parentId: null }),
-    [patch],
+  const promoteItem = useMemo(
+    () => itemMutator(() => ({ parentId: null })),
+    [itemMutator],
   );
 
-  const changeSize = useCallback(
-    (id: string, size: Size) => patch(id, { size }),
-    [patch],
+  const changeSize = useMemo(() => fieldMutator("size"), [fieldMutator]);
+
+  const addTag = useMemo(
+    () =>
+      itemMutator((it, tag: string) =>
+        it.tags.includes(tag) ? null : { tags: [...it.tags, tag] },
+      ),
+    [itemMutator],
   );
 
-  const addTag = useCallback(
-    (id: string, tag: string) => {
-      const it = items.find((x) => x.id === id);
-      if (it && !it.tags.includes(tag)) patch(id, { tags: [...it.tags, tag] });
-    },
-    [items, patch],
+  const removeTag = useMemo(
+    () =>
+      itemMutator((it, tag: string) => ({
+        tags: it.tags.filter((t) => t !== tag),
+      })),
+    [itemMutator],
   );
 
-  const removeTag = useCallback(
-    (id: string, tag: string) => {
-      const it = items.find((x) => x.id === id);
-      if (it) patch(id, { tags: it.tags.filter((t) => t !== tag) });
-    },
-    [items, patch],
+  const changeDescription = useMemo(
+    () => fieldMutator("description"),
+    [fieldMutator],
   );
 
-  const changeDescription = useCallback(
-    (id: string, description: string) => patch(id, { description }),
-    [patch],
+  const changeNotes = useMemo(() => fieldMutator("notes"), [fieldMutator]);
+
+  const addComment = useMemo(
+    () =>
+      itemMutator((it, body: string) => ({
+        // Comments are embedded objects the store treats opaquely (its diff only
+        // tracks scalar item fields), so the renderer mints their id + timestamp.
+        comments: [
+          ...it.comments,
+          { id: newString(), body, createdAt: new Date().toISOString() },
+        ],
+      })),
+    [itemMutator],
   );
 
-  const changeNotes = useCallback(
-    (id: string, notes: string) => patch(id, { notes }),
-    [patch],
+  const removeComment = useMemo(
+    () =>
+      itemMutator((it, commentId: string) => ({
+        comments: it.comments.filter((c) => c.id !== commentId),
+      })),
+    [itemMutator],
   );
 
-  const addComment = useCallback(
-    (id: string, body: string) => {
-      const it = items.find((x) => x.id === id);
-      if (!it) return;
-      // Comments are embedded objects the store treats opaquely (its diff only
-      // tracks scalar item fields), so the renderer mints their id + timestamp.
-      const comment = {
-        id: newString(),
-        body,
-        createdAt: new Date().toISOString(),
-      };
-      patch(id, { comments: [...it.comments, comment] });
-    },
-    [items, patch],
+  const editComment = useMemo(
+    () =>
+      itemMutator((it, commentId: string, body: string) => ({
+        comments: withCommentEdited(
+          it.comments,
+          commentId,
+          body,
+          new Date().toISOString(),
+        ),
+      })),
+    [itemMutator],
   );
 
-  const removeComment = useCallback(
-    (id: string, commentId: string) => {
-      const it = items.find((x) => x.id === id);
-      if (it)
-        patch(id, { comments: it.comments.filter((c) => c.id !== commentId) });
-    },
-    [items, patch],
+  const addCommentReply = useMemo(
+    () =>
+      itemMutator((it, commentId: string, body: string) => ({
+        // The renderer mints the reply id + timestamp (the store stores the
+        // comments array opaquely), matching addComment.
+        comments: withReplyAppended(it.comments, commentId, {
+          id: newString(),
+          body,
+          createdAt: new Date().toISOString(),
+        }),
+      })),
+    [itemMutator],
   );
 
-  const editComment = useCallback(
-    (id: string, commentId: string, body: string) => {
-      const it = items.find((x) => x.id === id);
-      if (it)
-        patch(id, {
-          comments: withCommentEdited(
-            it.comments,
-            commentId,
-            body,
-            new Date().toISOString(),
-          ),
-        });
-    },
-    [items, patch],
+  const editCommentReply = useMemo(
+    () =>
+      itemMutator((it, commentId: string, replyId: string, body: string) => ({
+        comments: withReplyEdited(
+          it.comments,
+          commentId,
+          replyId,
+          body,
+          new Date().toISOString(),
+        ),
+      })),
+    [itemMutator],
   );
 
-  const addCommentReply = useCallback(
-    (id: string, commentId: string, body: string) => {
-      const it = items.find((x) => x.id === id);
-      if (!it) return;
-      // The renderer mints the reply id + timestamp (the store stores the
-      // comments array opaquely), matching addComment.
-      const reply = {
-        id: newString(),
-        body,
-        createdAt: new Date().toISOString(),
-      };
-      patch(id, {
-        comments: withReplyAppended(it.comments, commentId, reply),
-      });
-    },
-    [items, patch],
+  const removeCommentReply = useMemo(
+    () =>
+      itemMutator((it, commentId: string, replyId: string) => ({
+        comments: withReplyRemoved(it.comments, commentId, replyId),
+      })),
+    [itemMutator],
   );
 
-  const editCommentReply = useCallback(
-    (id: string, commentId: string, replyId: string, body: string) => {
-      const it = items.find((x) => x.id === id);
-      if (it)
-        patch(id, {
-          comments: withReplyEdited(
-            it.comments,
-            commentId,
-            replyId,
-            body,
-            new Date().toISOString(),
-          ),
-        });
-    },
-    [items, patch],
+  const toggleStar = useMemo(
+    () => itemMutator((it) => ({ starred: !it.starred })),
+    [itemMutator],
   );
 
-  const removeCommentReply = useCallback(
-    (id: string, commentId: string, replyId: string) => {
-      const it = items.find((x) => x.id === id);
-      if (it)
-        patch(id, {
-          comments: withReplyRemoved(it.comments, commentId, replyId),
-        });
-    },
-    [items, patch],
+  const toggleDone = useMemo(
+    () =>
+      itemMutator((it) => ({
+        status: it.status === "done" ? "inbox" : "done",
+      })),
+    [itemMutator],
   );
 
-  const toggleStar = useCallback(
-    (id: string) => {
-      const it = items.find((x) => x.id === id);
-      if (it) patch(id, { starred: !it.starred });
-    },
-    [items, patch],
-  );
-
-  const toggleDone = useCallback(
-    (id: string) => {
-      const it = items.find((x) => x.id === id);
-      if (it) patch(id, { status: it.status === "done" ? "inbox" : "done" });
-    },
-    [items, patch],
-  );
-
-  const renameItem = useCallback(
-    (id: string, title: string) => patch(id, { title }),
-    [patch],
-  );
+  const renameItem = useMemo(() => fieldMutator("title"), [fieldMutator]);
 
   // Remove an item and any of its sub-todos.
   const deleteItem = useCallback(
@@ -927,128 +921,123 @@ export function useTodaylyData({
     [notify, refreshTimeline],
   );
 
-  const changeMeetingNotes = useCallback(
-    (id: string, notes: string) => patchMeeting(id, { notes }),
+  // Meeting mutators mirror the item ones: `meetingField` sets one scalar,
+  // `meetingMutator` derives the change from the current record (null = no-op).
+  const meetingField = useCallback(
+    <K extends keyof MeetingItem>(field: K) =>
+      (id: string, value: MeetingItem[K]) =>
+        patchMeeting(id, { [field]: value } as Partial<MeetingItem>),
+    [patchMeeting],
+  );
+  const meetingMutator = useCallback(
+    <A extends unknown[]>(
+      build: (m: MeetingItem, ...args: A) => Partial<MeetingItem> | null,
+    ) =>
+      (id: string, ...args: A) => {
+        const m = meetingsRef.current.find((x) => x.id === id);
+        if (!m) return;
+        const change = build(m, ...args);
+        if (change) patchMeeting(id, change);
+      },
     [patchMeeting],
   );
 
-  const addMeetingTag = useCallback(
-    (id: string, tag: string) => {
-      const m = meetingsRef.current.find((x) => x.id === id);
-      const tags = m?.tags ?? [];
-      if (m && !tags.includes(tag)) patchMeeting(id, { tags: [...tags, tag] });
-    },
-    [patchMeeting],
+  const changeMeetingNotes = useMemo(
+    () => meetingField("notes"),
+    [meetingField],
   );
 
-  const removeMeetingTag = useCallback(
-    (id: string, tag: string) => {
-      const m = meetingsRef.current.find((x) => x.id === id);
-      if (m)
-        patchMeeting(id, { tags: (m.tags ?? []).filter((t) => t !== tag) });
-    },
-    [patchMeeting],
+  const addMeetingTag = useMemo(
+    () =>
+      meetingMutator((m, tag: string) => {
+        const tags = m.tags ?? [];
+        return tags.includes(tag) ? null : { tags: [...tags, tag] };
+      }),
+    [meetingMutator],
   );
 
-  const addMeetingComment = useCallback(
-    (id: string, body: string) => {
-      const m = meetingsRef.current.find((x) => x.id === id);
-      if (!m) return;
-      // Comments are embedded objects (the store mints item ids; meetings reuse
-      // the shape), so the renderer mints their id + timestamp like item comments.
-      const comment = {
-        id: newString(),
-        body,
-        createdAt: new Date().toISOString(),
-      };
-      patchMeeting(id, { comments: [...m.comments, comment] });
-    },
-    [patchMeeting],
+  const removeMeetingTag = useMemo(
+    () =>
+      meetingMutator((m, tag: string) => ({
+        tags: (m.tags ?? []).filter((t) => t !== tag),
+      })),
+    [meetingMutator],
   );
 
-  const removeMeetingComment = useCallback(
-    (id: string, commentId: string) => {
-      const m = meetingsRef.current.find((x) => x.id === id);
-      if (m)
-        patchMeeting(id, {
-          comments: m.comments.filter((c) => c.id !== commentId),
-        });
-    },
-    [patchMeeting],
+  const addMeetingComment = useMemo(
+    () =>
+      meetingMutator((m, body: string) => ({
+        // Comments are embedded objects (the store mints item ids; meetings reuse
+        // the shape), so the renderer mints their id + timestamp like item comments.
+        comments: [
+          ...m.comments,
+          { id: newString(), body, createdAt: new Date().toISOString() },
+        ],
+      })),
+    [meetingMutator],
   );
 
-  const editMeetingComment = useCallback(
-    (id: string, commentId: string, body: string) => {
-      const m = meetingsRef.current.find((x) => x.id === id);
-      if (m)
-        patchMeeting(id, {
-          comments: withCommentEdited(
-            m.comments,
-            commentId,
-            body,
-            new Date().toISOString(),
-          ),
-        });
-    },
-    [patchMeeting],
+  const removeMeetingComment = useMemo(
+    () =>
+      meetingMutator((m, commentId: string) => ({
+        comments: m.comments.filter((c) => c.id !== commentId),
+      })),
+    [meetingMutator],
   );
 
-  const addMeetingCommentReply = useCallback(
-    (id: string, commentId: string, body: string) => {
-      const m = meetingsRef.current.find((x) => x.id === id);
-      if (!m) return;
-      const reply = {
-        id: newString(),
-        body,
-        createdAt: new Date().toISOString(),
-      };
-      patchMeeting(id, {
-        comments: withReplyAppended(m.comments, commentId, reply),
-      });
-    },
-    [patchMeeting],
+  const editMeetingComment = useMemo(
+    () =>
+      meetingMutator((m, commentId: string, body: string) => ({
+        comments: withCommentEdited(
+          m.comments,
+          commentId,
+          body,
+          new Date().toISOString(),
+        ),
+      })),
+    [meetingMutator],
   );
 
-  const editMeetingCommentReply = useCallback(
-    (id: string, commentId: string, replyId: string, body: string) => {
-      const m = meetingsRef.current.find((x) => x.id === id);
-      if (m)
-        patchMeeting(id, {
-          comments: withReplyEdited(
-            m.comments,
-            commentId,
-            replyId,
-            body,
-            new Date().toISOString(),
-          ),
-        });
-    },
-    [patchMeeting],
+  const addMeetingCommentReply = useMemo(
+    () =>
+      meetingMutator((m, commentId: string, body: string) => ({
+        comments: withReplyAppended(m.comments, commentId, {
+          id: newString(),
+          body,
+          createdAt: new Date().toISOString(),
+        }),
+      })),
+    [meetingMutator],
   );
 
-  const removeMeetingCommentReply = useCallback(
-    (id: string, commentId: string, replyId: string) => {
-      const m = meetingsRef.current.find((x) => x.id === id);
-      if (m)
-        patchMeeting(id, {
-          comments: withReplyRemoved(m.comments, commentId, replyId),
-        });
-    },
-    [patchMeeting],
+  const editMeetingCommentReply = useMemo(
+    () =>
+      meetingMutator((m, commentId: string, replyId: string, body: string) => ({
+        comments: withReplyEdited(
+          m.comments,
+          commentId,
+          replyId,
+          body,
+          new Date().toISOString(),
+        ),
+      })),
+    [meetingMutator],
   );
 
-  const toggleMeetingDone = useCallback(
-    (id: string) => {
-      const m = meetingsRef.current.find((x) => x.id === id);
-      if (m) patchMeeting(id, { done: !m.done });
-    },
-    [patchMeeting],
+  const removeMeetingCommentReply = useMemo(
+    () =>
+      meetingMutator((m, commentId: string, replyId: string) => ({
+        comments: withReplyRemoved(m.comments, commentId, replyId),
+      })),
+    [meetingMutator],
   );
 
-  const renameMeeting = useCallback(
-    (id: string, title: string) => patchMeeting(id, { title }),
-    [patchMeeting],
+  const toggleMeetingDone = useMemo(
+    () => meetingMutator((m) => ({ done: !m.done })),
+    [meetingMutator],
   );
+
+  const renameMeeting = useMemo(() => meetingField("title"), [meetingField]);
 
   // Delete a meeting (optimistic, like `deleteItem`): drop it locally, remove it
   // through the store, roll back on failure. If we were viewing its notes page,
