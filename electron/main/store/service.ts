@@ -48,6 +48,12 @@ import type { FileStore, PersistedBlob } from "./fileStore";
 import { statIfExists } from "./fsHelpers";
 import { readItemFileByPath, writeItemFile } from "./itemFiles";
 import { writeMeetingFile } from "./meetingFiles";
+import {
+  makePersist,
+  makeStoreState,
+  type Persist,
+  type StoreState,
+} from "./storeState";
 import type { Vault } from "./vault";
 import {
   collectWikiTags,
@@ -71,38 +77,11 @@ function toArchivedRef(vault: Vault, item: TaskItem): ArchivedRef {
 }
 
 export class TodoService implements TodoStore {
-  private items: TaskItem[];
-  // The unified, day-scoped activity log (schema 5, PLAN-UNIFIED-LOG): one
-  // append-ordered array holding both `user` notes and `system` milestone lines.
-  // Mirrored to the daily file and cleared at end-of-day.
-  private logs: LogEntry[];
-  // The day-scoped Meetings list (schema 4). Mirrored to `meeting/YYYYMM/` files
-  // and cleared at end-of-day, like `logs`.
-  private meetings: MeetingItem[];
-  // The day's free-form Markdown document (PLAN-DAILY-NOTES). Exported as lede
-  // prose into the daily file and cleared at end-of-day, like `logs`.
-  private notes: string;
-  // When the current working-day session started (PLAN-WORKDAY): the working day
-  // is derived from this (not `new Date()`), so end-of-day targets the session's
-  // day even across midnight. Persisted (defended with `?? null`); set by the
-  // first day-scoped mutation (`ensureSession`) or explicit `startDay`, cleared at
-  // end-of-day.
-  private sessionStartedAt: string | null;
-  // The local `YYYY-MM-DD` finalized by the most recent end-of-day (in-memory
-  // only — lost on relaunch, by design): used to disable a same-day `Start day`
-  // until the working day has rolled over (PLAN-WORKDAY §4.1 / §9).
-  private lastSessionDay: string | null = null;
-  // Undo-end-of-day snapshot (session-only, in-memory): the day-scoped streams
-  // (`logs` / `meetings` / `notes`) captured just before the most recent
-  // `endOfDay` cleared them, so `undoEndOfDay` can put them back. NOT persisted
-  // — it lives only for this process, holds only the last EOD, and is dropped
-  // once consumed. Archived items are intentionally NOT snapshotted (undo never
-  // un-archives — by design).
-  private undoSnapshot: {
-    logs: LogEntry[];
-    meetings: MeetingItem[];
-    notes: string;
-  } | null = null;
+  // The day's working set, shared by reference with the sub-services (see
+  // storeState.ts). The constructor below builds it and the matching `persist`.
+  private readonly state: StoreState;
+  // The single persist definition (captures `file` + `state`).
+  private readonly persist: Persist;
 
   private constructor(
     private readonly file: FileStore,
@@ -112,12 +91,8 @@ export class TodoService implements TodoStore {
     // EOD file mirroring is skipped.
     private readonly vault: Vault | null = null,
   ) {
-    this.items = blob.items;
-    this.logs = blob.logs;
-    this.meetings = blob.meetings;
-    this.notes = blob.notes;
-    // Defend a blob written before `sessionStartedAt` existed (no migration).
-    this.sessionStartedAt = blob.sessionStartedAt ?? null;
+    this.state = makeStoreState(blob);
+    this.persist = makePersist(file, this.state);
   }
 
   // Load the persisted blob into a fresh service. The unified `logs[]` orders by
@@ -128,22 +103,11 @@ export class TodoService implements TodoStore {
     return new TodoService(file, blob, vault ?? null);
   }
 
-  // Schedule a debounced, atomic write-through of the current state.
-  private persist(): void {
-    this.file.save({
-      items: this.items,
-      logs: this.logs,
-      meetings: this.meetings,
-      notes: this.notes,
-      sessionStartedAt: this.sessionStartedAt,
-    });
-  }
-
   // Lazily start the working-day session on the first day-scoped mutation
   // (PLAN-WORKDAY §2): so a user never has to press `Start day`. Piggybacks on
   // the caller's own `persist()` (it doesn't write on its own).
   private ensureSession(at: string): void {
-    if (this.sessionStartedAt === null) this.sessionStartedAt = at;
+    if (this.state.sessionStartedAt === null) this.state.sessionStartedAt = at;
   }
 
   // Reject a parent reference that would break the single-level rule (SPEC §3.4):
@@ -154,7 +118,7 @@ export class TodoService implements TodoStore {
     if (parentId === childId) {
       throw new Error("TodoService: an item cannot be its own parent");
     }
-    const parent = this.items.find((x) => x.id === parentId);
+    const parent = this.state.items.find((x) => x.id === parentId);
     if (!parent) {
       throw new Error(`TodoService: unknown parent ${parentId}`);
     }
@@ -163,7 +127,7 @@ export class TodoService implements TodoStore {
         "TodoService: sub-todos are single-level (parent is a child)",
       );
     }
-    if (childId && this.items.some((x) => x.parentId === childId)) {
+    if (childId && this.state.items.some((x) => x.parentId === childId)) {
       throw new Error("TodoService: cannot nest an item that has children");
     }
   }
@@ -176,11 +140,11 @@ export class TodoService implements TodoStore {
   // the target is already gone, so a double-delete (e.g. a keyboard delete racing
   // a re-sync) is harmless and `persist()` is skipped when nothing changed.
   async list(): Promise<TaskItem[]> {
-    return clone(this.items);
+    return clone(this.state.items);
   }
 
   async get(id: string): Promise<TaskItem | null> {
-    const it = this.items.find((x) => x.id === id);
+    const it = this.state.items.find((x) => x.id === id);
     return it ? clone(it) : null;
   }
 
@@ -196,16 +160,16 @@ export class TodoService implements TodoStore {
     // A task born in `waiting` starts its waiting clock now (mirrors `update`).
     if (item.status === "waiting" && !item.waitingSince) item.waitingSince = at;
     this.guardParent(item.id, item.parentId);
-    this.items.push(item);
-    this.logs.push(...curatedSystemEntries(null, item, at));
+    this.state.items.push(item);
+    this.state.logs.push(...curatedSystemEntries(null, item, at));
     this.persist();
     return clone(item);
   }
 
   async update(id: string, patch: Partial<TaskItem>): Promise<TaskItem> {
-    const idx = this.items.findIndex((x) => x.id === id);
+    const idx = this.state.items.findIndex((x) => x.id === id);
     if (idx < 0) throw new Error(`TodoService.update: unknown item ${id}`);
-    const prev = this.items[idx];
+    const prev = this.state.items[idx];
     const at = now();
     this.ensureSession(at);
     // id/createdAt are store-owned and never patched; updatedAt is stamped here.
@@ -234,8 +198,8 @@ export class TodoService implements TodoStore {
       else if (next.status !== "waiting" && prev.status === "waiting")
         next.waitingSince = null;
     }
-    this.items[idx] = next;
-    this.logs.push(...curatedSystemEntries(prev, next, at));
+    this.state.items[idx] = next;
+    this.state.logs.push(...curatedSystemEntries(prev, next, at));
     this.persist();
     return clone(next);
   }
@@ -243,12 +207,16 @@ export class TodoService implements TodoStore {
   // Cascades to sub-todos (single-level), logging a `deleted` entry for each.
   async remove(id: string): Promise<void> {
     const at = now();
-    const removed = this.items.filter((x) => x.id === id || x.parentId === id);
+    const removed = this.state.items.filter(
+      (x) => x.id === id || x.parentId === id,
+    );
     if (removed.length === 0) return;
     this.ensureSession(at);
-    this.items = this.items.filter((x) => x.id !== id && x.parentId !== id);
+    this.state.items = this.state.items.filter(
+      (x) => x.id !== id && x.parentId !== id,
+    );
     for (const it of removed)
-      this.logs.push(...curatedSystemEntries(it, null, at));
+      this.state.logs.push(...curatedSystemEntries(it, null, at));
     this.persist();
   }
 
@@ -258,13 +226,13 @@ export class TodoService implements TodoStore {
   async reorder(orderedIds: string[]): Promise<void> {
     const rank = new Map(orderedIds.map((id, i) => [id, i]));
     const children = new Map<string, TaskItem[]>();
-    for (const it of this.items) {
+    for (const it of this.state.items) {
       if (!it.parentId) continue;
       const arr = children.get(it.parentId) ?? [];
       arr.push(it);
       children.set(it.parentId, arr);
     }
-    const top = this.items
+    const top = this.state.items
       .filter((it) => !it.parentId)
       .sort(
         (a, b) =>
@@ -276,8 +244,8 @@ export class TodoService implements TodoStore {
       out.push(parent);
       for (const c of children.get(parent.id) ?? []) out.push(c);
     }
-    for (const it of this.items) if (!out.includes(it)) out.push(it);
-    this.items = out;
+    for (const it of this.state.items) if (!out.includes(it)) out.push(it);
+    this.state.items = out;
     this.persist();
   }
 
@@ -293,7 +261,7 @@ export class TodoService implements TodoStore {
   // live in one array, so `buildTimeline` only day-scopes + sorts (the shared
   // pure fn, so `local`/memory agree).
   async timeline(): Promise<LogEntry[]> {
-    return buildTimeline(this.logs);
+    return buildTimeline(this.state.logs);
   }
 
   async appendLog(body: string): Promise<LogEntry> {
@@ -308,7 +276,7 @@ export class TodoService implements TodoStore {
       deletedAt: null,
       replies: [],
     };
-    this.logs.push(entry);
+    this.state.logs.push(entry);
     this.persist();
     return clone(entry);
   }
@@ -316,7 +284,7 @@ export class TodoService implements TodoStore {
   // Edit a user note. System entries are immutable — an id that resolves to a
   // non-`user` entry (or no entry) is rejected.
   async editLog(id: string, body: string): Promise<LogEntry> {
-    const entry = this.logs.find((l) => l.id === id);
+    const entry = this.state.logs.find((l) => l.id === id);
     if (entry?.kind !== "activity")
       throw new Error(`TodoService.editLog: unknown user log ${id}`);
     entry.body = body;
@@ -329,18 +297,18 @@ export class TodoService implements TodoStore {
   // System entries are immutable — only `user` entries are removable.
   // `deletedAt` stays reserved on the type for a later logical-delete switch.
   async removeLog(id: string): Promise<void> {
-    const before = this.logs.length;
-    this.logs = this.logs.filter(
+    const before = this.state.logs.length;
+    this.state.logs = this.state.logs.filter(
       (l) => !(l.id === id && l.kind === "activity"),
     );
-    if (this.logs.length !== before) this.persist();
+    if (this.state.logs.length !== before) this.persist();
   }
 
   // Resolve a user note by id for reply mutations, defaulting its `replies` for
   // entries written before the field existed. Rejects a system / missing id —
   // replies hang only off user notes (SPEC §3.7).
   private userNote(id: string): ActivityLogEntry {
-    const entry = this.logs.find((l) => l.id === id);
+    const entry = this.state.logs.find((l) => l.id === id);
     if (entry?.kind !== "activity")
       throw new Error(`TodoService: unknown user log ${id}`);
     if (!entry.replies) entry.replies = [];
@@ -386,11 +354,11 @@ export class TodoService implements TodoStore {
   // `meeting.done` system entry to the unified `logs[]` (append-once, §5.2).
 
   async listMeetings(): Promise<MeetingItem[]> {
-    return clone(this.meetings);
+    return clone(this.state.meetings);
   }
 
   async getMeeting(id: string): Promise<MeetingItem | null> {
-    const m = this.meetings.find((x) => x.id === id);
+    const m = this.state.meetings.find((x) => x.id === id);
     return m ? clone(m) : null;
   }
 
@@ -401,7 +369,7 @@ export class TodoService implements TodoStore {
     const at = now();
     if (titles.length > 0) this.ensureSession(at);
     for (const title of titles) {
-      this.meetings.push({
+      this.state.meetings.push({
         id: newString(),
         title,
         done: false,
@@ -414,7 +382,7 @@ export class TodoService implements TodoStore {
       });
     }
     if (titles.length > 0) this.persist();
-    return clone(this.meetings);
+    return clone(this.state.meetings);
   }
 
   // Patch a meeting's editable fields (`title` / `done` / `notes` / `tags` /
@@ -424,10 +392,10 @@ export class TodoService implements TodoStore {
     id: string,
     patch: Partial<MeetingItem>,
   ): Promise<MeetingItem> {
-    const idx = this.meetings.findIndex((x) => x.id === id);
+    const idx = this.state.meetings.findIndex((x) => x.id === id);
     if (idx < 0)
       throw new Error(`TodoService.updateMeeting: unknown meeting ${id}`);
-    const prev = this.meetings[idx];
+    const prev = this.state.meetings[idx];
     const at = now();
     this.ensureSession(at);
     const next: MeetingItem = {
@@ -444,9 +412,9 @@ export class TodoService implements TodoStore {
     // neither it nor the log, so the milestone is recorded exactly once.
     if (next.done && !prev.done && next.completedAt == null) {
       next.completedAt = at;
-      this.logs.push(meetingDoneEntry(next, at));
+      this.state.logs.push(meetingDoneEntry(next, at));
     }
-    this.meetings[idx] = next;
+    this.state.meetings[idx] = next;
     this.persist();
     return clone(next);
   }
@@ -459,9 +427,9 @@ export class TodoService implements TodoStore {
   // `meeting/YYYYMM/*.md` is a finalized artifact and is intentionally left in
   // place (cleanup of finalized files is out of scope; see notes/IDEA.ja.md).
   async removeMeeting(id: string): Promise<void> {
-    const before = this.meetings.length;
-    this.meetings = this.meetings.filter((m) => m.id !== id);
-    if (this.meetings.length !== before) this.persist();
+    const before = this.state.meetings.length;
+    this.state.meetings = this.state.meetings.filter((m) => m.id !== id);
+    if (this.state.meetings.length !== before) this.persist();
   }
 
   // --- Working-day session (PLAN-WORKDAY) ----------------------------------
@@ -474,11 +442,11 @@ export class TodoService implements TodoStore {
   // Explicitly open the session if not already started (the empty-state `Start
   // day` button). A no-op while a session is running. Returns the current value.
   async startDay(): Promise<string | null> {
-    if (this.sessionStartedAt === null) {
-      this.sessionStartedAt = now();
+    if (this.state.sessionStartedAt === null) {
+      this.state.sessionStartedAt = now();
       this.persist();
     }
-    return this.sessionStartedAt;
+    return this.state.sessionStartedAt;
   }
 
   // The renderer's view of the session (empty-state greeting, §6): when it
@@ -486,9 +454,9 @@ export class TodoService implements TodoStore {
   // finalized (to disable a same-day `Start day`).
   async getSessionState(): Promise<SessionState> {
     return {
-      startedAt: this.sessionStartedAt,
-      canUndoEndOfDay: this.undoSnapshot !== null,
-      lastSessionDay: this.lastSessionDay,
+      startedAt: this.state.sessionStartedAt,
+      canUndoEndOfDay: this.state.undoSnapshot !== null,
+      lastSessionDay: this.state.lastSessionDay,
     };
   }
 
@@ -527,9 +495,9 @@ export class TodoService implements TodoStore {
     // The working day is the session's start day (PLAN-WORKDAY §2), not "now" —
     // so an EOD pressed past midnight still targets the day the work happened on.
     // Falls back to now for a session-less (Start-day-skipped, zero-activity) EOD.
-    const startedAt = this.sessionStartedAt;
+    const startedAt = this.state.sessionStartedAt;
     const day = startedAt ? new Date(startedAt) : new Date();
-    this.lastSessionDay = localDayKey(day);
+    this.state.lastSessionDay = localDayKey(day);
     const workedMinutes = startedAt
       ? Math.round((Date.now() - new Date(startedAt).getTime()) / 60000)
       : null;
@@ -546,7 +514,7 @@ export class TodoService implements TodoStore {
     // together with all its children, retiring the record with its context once
     // the whole tree completes.
     const doneParentIds = new Set(
-      this.items
+      this.state.items
         .filter(
           (it) =>
             it.parentId === null &&
@@ -555,7 +523,7 @@ export class TodoService implements TodoStore {
         )
         .map((it) => it.id),
     );
-    const doneToArchive = this.items.filter(
+    const doneToArchive = this.state.items.filter(
       (it) =>
         it.horizon !== "archived" &&
         (doneParentIds.has(it.id) ||
@@ -565,7 +533,7 @@ export class TodoService implements TodoStore {
     // Items referenced by a today system log entry (created/done/archived/…) —
     // their `link.id` flags "touched today" for the mirror step.
     const touchedToday = new Set(
-      this.logs.flatMap((e) =>
+      this.state.logs.flatMap((e) =>
         e.kind === "system" && e.link?.kind === "item" ? [e.link.id] : [],
       ),
     );
@@ -573,7 +541,7 @@ export class TodoService implements TodoStore {
     // Step 1 — mirror items changed today that are NOT about to be archived
     // (the archived ones get their final file in step 3).
     let itemFileCount = 0;
-    for (const it of this.items) {
+    for (const it of this.state.items) {
       if (doneIds.has(it.id)) continue;
       // Session-based "changed" test (PLAN-WORKDAY §4.1): an item edited since the
       // session started, OR referenced by a system log entry this session. ISO
@@ -594,10 +562,10 @@ export class TodoService implements TodoStore {
 
     // Step 2 — daily activity log.
     const itemCount = await exportDailyLog(
-      this.logs,
-      this.items,
-      this.meetings,
-      this.notes,
+      this.state.logs,
+      this.state.items,
+      this.state.meetings,
+      this.state.notes,
       vault.dailyPath(day),
       (it) => vault.itemLinkTarget(it),
       (m) => vault.meetingLinkTarget(m),
@@ -616,13 +584,13 @@ export class TodoService implements TodoStore {
       await appendArchived(vault, toArchivedRef(vault, archived));
       itemFileCount += 1;
     }
-    this.items = this.items.filter((it) => !doneIds.has(it.id));
+    this.state.items = this.state.items.filter((it) => !doneIds.has(it.id));
 
     // Step 3.5 — mirror the day's meetings to `meeting/YYYYMM/` files (their
     // notes survive the day; the list itself is cleared in step 4). Skip
     // meetings with no notes/comments — a bare title + done isn't worth a file.
     let meetingCount = 0;
-    for (const meeting of this.meetings) {
+    for (const meeting of this.state.meetings) {
       if (!meetingHasContent(meeting)) continue;
       await writeMeetingFile(vault, meeting);
       meetingCount += 1;
@@ -648,18 +616,18 @@ export class TodoService implements TodoStore {
   // without a vault, and so the no-filesystem EOD path reuses it.
   clearDay(): void {
     if (
-      this.logs.length === 0 &&
-      this.meetings.length === 0 &&
-      this.notes === "" &&
-      this.sessionStartedAt === null
+      this.state.logs.length === 0 &&
+      this.state.meetings.length === 0 &&
+      this.state.notes === "" &&
+      this.state.sessionStartedAt === null
     )
       return;
-    this.logs = [];
-    this.meetings = [];
-    this.notes = "";
+    this.state.logs = [];
+    this.state.meetings = [];
+    this.state.notes = "";
     // Tear the session down too (PLAN-WORKDAY §4.1): the next day-scoped mutation
     // (or `startDay`) opens a fresh session.
-    this.sessionStartedAt = null;
+    this.state.sessionStartedAt = null;
     this.persist();
   }
 
@@ -675,24 +643,24 @@ export class TodoService implements TodoStore {
   // Capture the day's streams unless the day was empty (nothing to undo).
   private captureUndoSnapshot(): void {
     if (
-      this.logs.length === 0 &&
-      this.meetings.length === 0 &&
-      this.notes === ""
+      this.state.logs.length === 0 &&
+      this.state.meetings.length === 0 &&
+      this.state.notes === ""
     ) {
-      this.undoSnapshot = null;
+      this.state.undoSnapshot = null;
       return;
     }
-    this.undoSnapshot = {
-      logs: clone(this.logs),
-      meetings: clone(this.meetings),
-      notes: this.notes,
+    this.state.undoSnapshot = {
+      logs: clone(this.state.logs),
+      meetings: clone(this.state.meetings),
+      notes: this.state.notes,
     };
   }
 
   // True while the last EOD can still be undone (the renderer uses this to show
   // the undo affordance after a relaunch / re-sync).
   canUndoEndOfDay(): boolean {
-    return this.undoSnapshot !== null;
+    return this.state.undoSnapshot !== null;
   }
 
   // Restore the snapshotted streams. To stay safe against anything appended
@@ -701,23 +669,23 @@ export class TodoService implements TodoStore {
   // non-empty. Returns false when there is nothing to undo. The snapshot is
   // consumed on success.
   async undoEndOfDay(): Promise<boolean> {
-    const snap = this.undoSnapshot;
+    const snap = this.state.undoSnapshot;
     if (!snap) return false;
     const seenLogs = new Set(snap.logs.map((l) => l.id));
-    this.logs = [
+    this.state.logs = [
       ...clone(snap.logs),
-      ...this.logs.filter((l) => !seenLogs.has(l.id)),
+      ...this.state.logs.filter((l) => !seenLogs.has(l.id)),
     ];
     const seenMeetings = new Set(snap.meetings.map((m) => m.id));
-    this.meetings = [
+    this.state.meetings = [
       ...clone(snap.meetings),
-      ...this.meetings.filter((m) => !seenMeetings.has(m.id)),
+      ...this.state.meetings.filter((m) => !seenMeetings.has(m.id)),
     ];
-    this.notes =
-      this.notes && snap.notes
-        ? `${snap.notes}\n\n${this.notes}`
-        : this.notes || snap.notes;
-    this.undoSnapshot = null;
+    this.state.notes =
+      this.state.notes && snap.notes
+        ? `${snap.notes}\n\n${this.state.notes}`
+        : this.state.notes || snap.notes;
+    this.state.undoSnapshot = null;
     this.persist();
     return true;
   }
@@ -761,10 +729,10 @@ export class TodoService implements TodoStore {
     };
     await removeArchived(this.vault, id);
     await writeItemFile(this.vault, restored); // keep the mirror current
-    this.items.push(restored);
+    this.state.items.push(restored);
     // Surface the restore as a curated milestone (the file read above carries the
     // pre-restore `horizon: "archived"`, so this emits `item.restored`).
-    this.logs.push(...curatedSystemEntries(item, restored, at));
+    this.state.logs.push(...curatedSystemEntries(item, restored, at));
     this.persist();
     return clone(restored);
   }
@@ -776,14 +744,14 @@ export class TodoService implements TodoStore {
   // into the daily file and cleared at end-of-day (via `clearDay`).
 
   async getDailyNotes(): Promise<string> {
-    return this.notes;
+    return this.state.notes;
   }
 
   async saveDailyNotes(body: string): Promise<string> {
     this.ensureSession(now());
-    this.notes = body;
+    this.state.notes = body;
     this.persist();
-    return this.notes;
+    return this.state.notes;
   }
 
   // --- Standalone Wiki pages, backed by the file tree (SPEC §6.7) -----------
@@ -839,7 +807,7 @@ export class TodoService implements TodoStore {
     if (!existed) {
       const at = now();
       this.ensureSession(at);
-      this.logs.push(wikiCreatedEntry(page.name, at));
+      this.state.logs.push(wikiCreatedEntry(page.name, at));
       this.persist();
     }
     // Echo the saved page back with fresh stat timestamps so the renderer's
@@ -863,9 +831,11 @@ export class TodoService implements TodoStore {
     const want = tag.toLowerCase();
     const hasTag = (tags: string[]) =>
       tags.some((t) => t.toLowerCase() === want);
-    const items = this.items.filter((it) => hasTag(it.tags)).map(clone);
-    const meetings = this.meetings.filter((m) => hasTag(m.tags)).map(clone);
-    const notes = this.logs
+    const items = this.state.items.filter((it) => hasTag(it.tags)).map(clone);
+    const meetings = this.state.meetings
+      .filter((m) => hasTag(m.tags))
+      .map(clone);
+    const notes = this.state.logs
       .filter(
         (l): l is ActivityLogEntry =>
           l.kind === "activity" && bodyHasTag(l.body, tag),
@@ -891,9 +861,10 @@ export class TodoService implements TodoStore {
         else counts.set(key, { tag: t, count: 1 });
       }
     };
-    for (const it of this.items) add(it.tags);
-    for (const m of this.meetings) add(m.tags);
-    for (const l of this.logs) if (l.kind === "activity") add(bodyTags(l.body));
+    for (const it of this.state.items) add(it.tags);
+    for (const m of this.state.meetings) add(m.tags);
+    for (const l of this.state.logs)
+      if (l.kind === "activity") add(bodyTags(l.body));
     if (this.vault)
       for (const tags of await collectWikiTags(this.vault)) add(tags);
     return [...counts.values()].sort((a, b) => a.tag.localeCompare(b.tag));
@@ -919,7 +890,7 @@ export class TodoService implements TodoStore {
     if (existed) {
       const at = now();
       this.ensureSession(at);
-      this.logs.push(wikiDeletedEntry(name, at));
+      this.state.logs.push(wikiDeletedEntry(name, at));
       this.persist();
     }
   }
