@@ -20,6 +20,7 @@ import {
 import type { ActivityLogEntry, CommentEntry, LogEntry } from "../domain/types";
 import { useCopyFeedback } from "../hooks/useCopyFeedback";
 import { useEditMode } from "../hooks/useEditMode";
+import { useSaveEditor } from "../hooks/useSaveEditor";
 import { formatTime } from "../lib/visuals";
 import { Composer, type ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -518,13 +519,13 @@ function LogBubble({
     onForceEditDone?.();
   };
 
-  const save = () => {
-    const body = draftRef.current.trim();
-    // Empty edit deletes the note (Slack-style); otherwise persist the change.
-    if (body === "") onRemove(entry.id);
-    else if (body !== entry.body) onEdit(entry.id, body);
-    finishEdit();
-  };
+  // Empty edit deletes the note (Slack-style); otherwise persist the change.
+  const { save } = useSaveEditor({
+    original: entry.body,
+    onSave: (body) => onEdit(entry.id, body),
+    onDelete: () => onRemove(entry.id),
+    onFinish: finishEdit,
+  });
 
   // The note row — the editor when editing, else the read-only line with its
   // hover actions. Wrapped (with the thread below) in one `<li>` per entry.
@@ -549,7 +550,7 @@ function LogBubble({
         <div className="flex gap-1.5 text-xs">
           <button
             type="button"
-            onClick={save}
+            onClick={() => save(draftRef.current)}
             className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-white hover:bg-primary-700"
           >
             <Check size={13} /> Save
@@ -717,12 +718,12 @@ function ReplyLine({
     onForceEditDone?.();
   };
 
-  const save = () => {
-    const body = draftRef.current.trim();
-    if (body === "") onRemove();
-    else if (body !== reply.body) onEdit(body);
-    finishEdit();
-  };
+  const { save } = useSaveEditor({
+    original: reply.body,
+    onSave: onEdit,
+    onDelete: onRemove,
+    onFinish: finishEdit,
+  });
 
   if (editing) {
     return (
@@ -749,7 +750,7 @@ function ReplyLine({
           <div className="flex gap-1.5 text-xs">
             <button
               type="button"
-              onClick={save}
+              onClick={() => save(draftRef.current)}
               className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-white hover:bg-primary-700"
             >
               <Check size={13} /> Save

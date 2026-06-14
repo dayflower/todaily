@@ -10,6 +10,7 @@ import { useRef, useState } from "react";
 import type { CommentEntry } from "../domain/types";
 import { useCopyFeedback } from "../hooks/useCopyFeedback";
 import { useEditMode } from "../hooks/useEditMode";
+import { useSaveEditor } from "../hooks/useSaveEditor";
 import { formatTime } from "../lib/visuals";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { TimeGutter } from "./TimeGutter";
@@ -80,13 +81,13 @@ export function CommentLine({
     onEditingDone?.();
   };
 
-  const save = () => {
-    const body = draftRef.current.trim();
-    // Empty edit deletes the comment (Slack-style); otherwise persist the change.
-    if (body === "") onRemove();
-    else if (body !== comment.body) onEdit(body);
-    finishEdit();
-  };
+  // Empty edit deletes the comment (Slack-style); otherwise persist the change.
+  const { save } = useSaveEditor({
+    original: comment.body,
+    onSave: onEdit,
+    onDelete: onRemove,
+    onFinish: finishEdit,
+  });
 
   // The comment row — the editor when editing, else the read-only line with its
   // hover actions. Wrapped (with the thread below) in one `<li>` per comment.
@@ -109,7 +110,7 @@ export function CommentLine({
         <div className="flex gap-1.5 text-xs">
           <button
             type="button"
-            onClick={save}
+            onClick={() => save(draftRef.current)}
             className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-white hover:bg-primary-700"
           >
             <Check size={13} /> Save
@@ -273,12 +274,12 @@ function ReplyLine({
     onEditingDone?.();
   };
 
-  const save = () => {
-    const body = draftRef.current.trim();
-    if (body === "") onRemove();
-    else if (body !== reply.body) onEdit(body);
-    finishEdit();
-  };
+  const { save } = useSaveEditor({
+    original: reply.body,
+    onSave: onEdit,
+    onDelete: onRemove,
+    onFinish: finishEdit,
+  });
 
   if (editing) {
     return (
@@ -303,7 +304,7 @@ function ReplyLine({
           <div className="flex gap-1.5 text-xs">
             <button
               type="button"
-              onClick={save}
+              onClick={() => save(draftRef.current)}
               className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-white hover:bg-primary-700"
             >
               <Check size={13} /> Save
