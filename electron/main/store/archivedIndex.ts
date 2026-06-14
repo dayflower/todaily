@@ -8,9 +8,9 @@
 //
 // Row grammar: `- <archivedAt> [<title>](<relative-path>) <!-- <id> -->`
 
-import { readFile } from "node:fs/promises";
 import type { ArchivedRef } from "../../../client/store/types";
 import { atomicWrite } from "./atomicWrite";
+import { readIfExists } from "./fsHelpers";
 import type { Vault } from "./vault";
 
 const HEADER = "# Archived";
@@ -35,13 +35,8 @@ function parseRow(line: string): ArchivedRef | null {
 }
 
 export async function readArchivedIndex(vault: Vault): Promise<ArchivedRef[]> {
-  let raw: string;
-  try {
-    raw = await readFile(vault.archivedIndexPath(), "utf8");
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw err;
-  }
+  const raw = await readIfExists(vault.archivedIndexPath());
+  if (raw === null) return [];
   const refs: ArchivedRef[] = [];
   for (const line of raw.split("\n")) {
     const ref = parseRow(line);

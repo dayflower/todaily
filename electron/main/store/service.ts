@@ -9,7 +9,7 @@
 // §3.4), the end-of-day file-tree pipeline, and the archived-item read/restore
 // path (PLAN-FILE-STORAGE).
 
-import { access, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import {
   curatedSystemEntries,
   meetingDoneEntry,
@@ -45,6 +45,7 @@ import {
   removeArchived,
 } from "./archivedIndex";
 import type { FileStore, PersistedBlob } from "./fileStore";
+import { statIfExists } from "./fsHelpers";
 import { readItemFileByPath, writeItemFile } from "./itemFiles";
 import { writeMeetingFile } from "./meetingFiles";
 import type { Vault } from "./vault";
@@ -490,12 +491,7 @@ export class TodoService implements TodoStore {
   // no vault.
   async dailyLogExists(): Promise<boolean> {
     if (!this.vault) return false;
-    try {
-      await access(this.vault.dailyPath(new Date()));
-      return true;
-    } catch {
-      return false;
-    }
+    return (await statIfExists(this.vault.dailyPath(new Date()))) !== null;
   }
 
   // Single end-of-day pipeline (PLAN-FILE-STORAGE Phase 5.2), collapsing the old
@@ -830,12 +826,8 @@ export class TodoService implements TodoStore {
     // Detect a first creation (no file yet) so a `wiki.created` milestone is
     // logged exactly once — later edits overwrite the file silently. The check
     // is a cheap `access`; the write follows regardless.
-    let existed = true;
-    try {
-      await access(this.vault.wikiPath(page.name));
-    } catch {
-      existed = false;
-    }
+    const existed =
+      (await statIfExists(this.vault.wikiPath(page.name))) !== null;
     await writeWikiFile(this.vault, page);
     if (!existed) {
       const at = now();
@@ -915,12 +907,7 @@ export class TodoService implements TodoStore {
   // page deletes silently (matching removeWikiFile's no-op).
   async removeWiki(name: string): Promise<void> {
     if (!this.vault) return;
-    let existed = true;
-    try {
-      await access(this.vault.wikiPath(name));
-    } catch {
-      existed = false;
-    }
+    const existed = (await statIfExists(this.vault.wikiPath(name))) !== null;
     await removeWikiFile(this.vault, name);
     if (existed) {
       const at = now();

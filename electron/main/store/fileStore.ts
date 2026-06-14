@@ -14,13 +14,13 @@
 //
 // Pure Node (fs only); shares the blob shape with the future `local` demo (§6.4).
 
-import { readFile } from "node:fs/promises";
 import type {
   LogEntry,
   MeetingItem,
   TaskItem,
 } from "../../../client/domain/types";
 import { atomicWrite } from "./atomicWrite";
+import { readIfExists } from "./fsHelpers";
 
 // The on-disk shape (SPEC §6.2). `logs` is the unified activity-log union (user
 // + system entries) and `meetings` is the day-scoped right-pane list — both
@@ -72,13 +72,8 @@ export class FileStore {
   // Load the blob, or start empty if the file does not exist yet. A malformed
   // file is a hard error — better to surface it than silently discard data.
   async load(): Promise<PersistedBlob> {
-    let raw: string;
-    try {
-      raw = await readFile(this.path, "utf8");
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "ENOENT") return emptyBlob();
-      throw err;
-    }
+    const raw = await readIfExists(this.path);
+    if (raw === null) return emptyBlob();
     return JSON.parse(raw) as PersistedBlob;
   }
 

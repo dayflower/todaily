@@ -6,11 +6,12 @@
 // change the old slug file is removed before the new one is written (best
 // effort), and a lookup can always recover a file by scanning for its id.
 
-import { readdir, readFile, unlink } from "node:fs/promises";
+import { readFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { parseItem, serializeItem } from "../../../client/domain/itemMarkdown";
 import type { TaskItem } from "../../../client/domain/types";
 import { atomicWrite } from "./atomicWrite";
+import { readdirIfExists, readIfExists } from "./fsHelpers";
 import type { Vault } from "./vault";
 
 // Read the `id:` line out of a file's frontmatter without a full parse — cheap
@@ -31,14 +32,8 @@ async function frontmatterId(absPath: string): Promise<string | null> {
 // or not a directory (e.g. the `todo/archived.md` file sitting beside the month
 // folders, which the flat-tree scan in `findItemFileById` walks past).
 async function listMarkdown(dir: string): Promise<string[]> {
-  try {
-    const names = await readdir(dir);
-    return names.filter((n) => n.endsWith(".md")).map((n) => join(dir, n));
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === "ENOENT" || code === "ENOTDIR") return [];
-    throw err;
-  }
+  const names = await readdirIfExists(dir);
+  return names.filter((n) => n.endsWith(".md")).map((n) => join(dir, n));
 }
 
 // Write (or refresh) an item's Markdown file. mkdir is handled by atomicWrite.
@@ -70,13 +65,8 @@ export async function readItemFileByPath(
   vault: Vault,
   relPath: string,
 ): Promise<TaskItem | null> {
-  try {
-    const raw = await readFile(vault.resolve(relPath), "utf8");
-    return parseItem(raw);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw err;
-  }
+  const raw = await readIfExists(vault.resolve(relPath));
+  return raw === null ? null : parseItem(raw);
 }
 
 // Find a per-item file anywhere under `todo/` by its frontmatter id, returning
@@ -87,12 +77,7 @@ export async function findItemFileById(
   id: string,
 ): Promise<string | null> {
   const todoRoot = join(vault.root, "todo");
-  let months: string[];
-  try {
-    months = await readdir(todoRoot);
-  } catch {
-    return null;
-  }
+  const months = await readdirIfExists(todoRoot);
   for (const month of months) {
     for (const file of await listMarkdown(join(todoRoot, month))) {
       if ((await frontmatterId(file)) === id) return file;

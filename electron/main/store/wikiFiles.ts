@@ -9,12 +9,13 @@
 // carries (e.g. authored in Obsidian) is preserved — Todaily only ever manages
 // the `tags:` line and the comments section.
 
-import { access, readdir, readFile, stat, unlink } from "node:fs/promises";
+import { readFile, stat, unlink } from "node:fs/promises";
 import { join, sep } from "node:path";
 import type { WikiPage } from "../../../client/domain/types";
 import { parseWiki, serializeWiki } from "../../../client/domain/wikiMarkdown";
 import type { WikiRef } from "../../../client/store/types";
 import { atomicWrite } from "./atomicWrite";
+import { readdirIfExists, readIfExists, statIfExists } from "./fsHelpers";
 import type { Vault } from "./vault";
 
 // Write (or overwrite) a wiki page's file. mkdir (incl. any nested subdirs from a
@@ -34,13 +35,8 @@ export async function readWikiByName(
   vault: Vault,
   name: string,
 ): Promise<WikiPage | null> {
-  try {
-    const raw = await readFile(vault.wikiPath(name), "utf8");
-    return parseWiki(name, raw);
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw err;
-  }
+  const raw = await readIfExists(vault.wikiPath(name));
+  return raw === null ? null : parseWiki(name, raw);
 }
 
 // Derive a page name from a wiki file's path relative to `wiki/`: drop the
@@ -58,16 +54,8 @@ function nameFromRelPath(rel: string): string {
 // unsorted (the renderer orders by recent / name).
 export async function listWikiFiles(vault: Vault): Promise<WikiRef[]> {
   const dir = vault.wikiDir();
-  let entries: string[];
-  try {
-    entries = await readdir(dir, { recursive: true });
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === "ENOENT" || code === "ENOTDIR") return [];
-    throw err;
-  }
   const refs: WikiRef[] = [];
-  for (const rel of entries) {
+  for (const rel of await readdirIfExists(dir, { recursive: true })) {
     if (!rel.endsWith(".md")) continue;
     try {
       const s = await stat(join(dir, rel));
@@ -83,28 +71,18 @@ export async function listWikiFiles(vault: Vault): Promise<WikiRef[]> {
   return refs;
 }
 
-// Cross-cutting tag search over the wiki (SPEC §6.8): a recursive `wiki/**/*.md`
-// scan that reads each page and keeps those whose `tags:` frontmatter includes
-// `tag` (case-insensitive). Unlike `listWikiFiles` this must read every file (a
-// page's tags live in its content, not its path/mtime), so it is the heavier of
-// the two — acceptable for a personal vault. Returns the same lightweight
-// `WikiRef`s (name + mtime) the index uses, so the renderer reuses its row UI.
-export async function searchWikiFilesByTag(
+// Read every wiki page under `wiki/**/*.md`, parsing each file's body. Shared by
+// the two content-reading scans below (tag search + tag collection); unlike
+// `listWikiFiles` they need each page's content — its tags live in the body, not
+// the path/mtime — so this is the heavier scan (one read per file), acceptable
+// for a personal vault. Files that raced with a delete or are unreadable are
+// skipped rather than failing the whole scan. Empty when `wiki/` is absent.
+async function scanWikiFiles(
   vault: Vault,
-  tag: string,
-): Promise<WikiRef[]> {
-  const want = tag.toLowerCase();
+): Promise<{ name: string; mtime: Date; page: WikiPage }[]> {
   const dir = vault.wikiDir();
-  let entries: string[];
-  try {
-    entries = await readdir(dir, { recursive: true });
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === "ENOENT" || code === "ENOTDIR") return [];
-    throw err;
-  }
-  const refs: WikiRef[] = [];
-  for (const rel of entries) {
+  const out: { name: string; mtime: Date; page: WikiPage }[] = [];
+  for (const rel of await readdirIfExists(dir, { recursive: true })) {
     if (!rel.endsWith(".md")) continue;
     const abs = join(dir, rel);
     try {
@@ -112,44 +90,33 @@ export async function searchWikiFilesByTag(
       if (!s.isFile()) continue;
       const name = nameFromRelPath(rel);
       const page = parseWiki(name, await readFile(abs, "utf8"));
-      if (page.tags.some((t) => t.toLowerCase() === want)) {
-        refs.push({ name, updatedAt: s.mtime.toISOString() });
-      }
-    } catch {
-      // Raced with a delete, or unreadable — skip rather than fail the search.
-    }
-  }
-  return refs;
-}
-
-// Collect every wiki page's tags for the Tags index (SPEC §6.8): a recursive
-// `wiki/**/*.md` scan returning one `string[]` per page (its `tags:` frontmatter,
-// possibly empty). Like `searchWikiFilesByTag` this reads every file; the caller
-// aggregates the counts. Empty when `wiki/` is absent.
-export async function collectWikiTags(vault: Vault): Promise<string[][]> {
-  const dir = vault.wikiDir();
-  let entries: string[];
-  try {
-    entries = await readdir(dir, { recursive: true });
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === "ENOENT" || code === "ENOTDIR") return [];
-    throw err;
-  }
-  const out: string[][] = [];
-  for (const rel of entries) {
-    if (!rel.endsWith(".md")) continue;
-    const abs = join(dir, rel);
-    try {
-      const s = await stat(abs);
-      if (!s.isFile()) continue;
-      const page = parseWiki(nameFromRelPath(rel), await readFile(abs, "utf8"));
-      out.push(page.tags);
+      out.push({ name, mtime: s.mtime, page });
     } catch {
       // Raced with a delete, or unreadable — skip rather than fail the scan.
     }
   }
   return out;
+}
+
+// Cross-cutting tag search over the wiki (SPEC §6.8): keep the pages whose
+// `tags:` frontmatter includes `tag` (case-insensitive). Returns the same
+// lightweight `WikiRef`s (name + mtime) the index uses, so the renderer reuses
+// its row UI.
+export async function searchWikiFilesByTag(
+  vault: Vault,
+  tag: string,
+): Promise<WikiRef[]> {
+  const want = tag.toLowerCase();
+  return (await scanWikiFiles(vault))
+    .filter(({ page }) => page.tags.some((t) => t.toLowerCase() === want))
+    .map(({ name, mtime }) => ({ name, updatedAt: mtime.toISOString() }));
+}
+
+// Collect every wiki page's tags for the Tags index (SPEC §6.8): one `string[]`
+// per page (its `tags:` frontmatter, possibly empty); the caller aggregates the
+// counts. Empty when `wiki/` is absent.
+export async function collectWikiTags(vault: Vault): Promise<string[][]> {
+  return (await scanWikiFiles(vault)).map(({ page }) => page.tags);
 }
 
 // Rename `from` → `page.name`, writing `page` at the new slug. The slug is the
@@ -170,12 +137,7 @@ export async function renameWikiFile(
     await writeWikiFile(vault, page);
     return;
   }
-  try {
-    await access(dest);
-    throw new Error("wiki-rename-conflict");
-  } catch (err) {
-    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err;
-  }
+  if (await statIfExists(dest)) throw new Error("wiki-rename-conflict");
   await writeWikiFile(vault, page);
   try {
     await unlink(src);
