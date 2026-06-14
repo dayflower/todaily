@@ -56,7 +56,7 @@ export class ItemService {
     if (this.state.sessionStartedAt === null) this.state.sessionStartedAt = at;
   }
 
-  // Reject a parent reference that would break the single-level rule (SPEC §3.4):
+  // Reject a parent reference that would break the single-level rule (SPEC#sub-todos):
   // the target must exist, must not itself be a child, and `childId` (if it has
   // children of its own) must not become a child. `null` clears the parent.
   private guardParent(childId: string | null, parentId: string | null): void {
@@ -121,7 +121,7 @@ export class ItemService {
     };
     if ("parentId" in patch) this.guardParent(next.id, next.parentId);
     // Stamp/clear `archivedAt` on horizon transitions into/out of `archived`,
-    // unless the caller set it explicitly (SPEC §3.3) — mirrors MemoryStore.
+    // unless the caller set it explicitly (SPEC#status-and-horizon) — mirrors MemoryStore.
     if (!("archivedAt" in patch)) {
       if (next.horizon === "archived" && prev.horizon !== "archived")
         next.archivedAt = at;
@@ -188,7 +188,7 @@ export class ItemService {
     this.persist();
   }
 
-  // --- Activity log (SPEC §3.7 / §5.10) -----------------------------------
+  // --- Activity log (SPEC#timeline / SPEC#timeline) -----------------------------------
   //
   // One unified `logs[]` holds both kinds. `user` notes are appended/edited/
   // removed here; `system` milestone lines are appended by the mutation methods
@@ -232,7 +232,7 @@ export class ItemService {
     return clone(entry);
   }
 
-  // Physical delete for the first cut (SPEC §8): drop the entry from `logs[]`.
+  // Physical delete for the first cut (SPEC#non-goals): drop the entry from `logs[]`.
   // System entries are immutable — only `user` entries are removable.
   // `deletedAt` stays reserved on the type for a later logical-delete switch.
   async removeLog(id: string): Promise<void> {
@@ -245,7 +245,7 @@ export class ItemService {
 
   // Resolve a user note by id for reply mutations, defaulting its `replies` for
   // entries written before the field existed. Rejects a system / missing id —
-  // replies hang only off user notes (SPEC §3.7).
+  // replies hang only off user notes (SPEC#timeline).
   private userNote(id: string): ActivityLogEntry {
     const entry = this.state.logs.find((l) => l.id === id);
     if (entry?.kind !== "activity")
@@ -290,7 +290,7 @@ export class ItemService {
   // set of titles (from the registration popover); `updateMeeting` edits a
   // meeting's `notes` / `comments`. The EOD pipeline mirrors each to a file and
   // clears the list. A first completion appends one immutable `meeting.done`
-  // system entry to the unified `logs[]` (append-once, §5.2).
+  // system entry to the unified `logs[]` (append-once, SPEC#layout).
 
   async listMeetings(): Promise<MeetingItem[]> {
     return clone(this.state.meetings);
@@ -388,7 +388,7 @@ export class ItemService {
     return this.state.sessionStartedAt;
   }
 
-  // The renderer's view of the session (empty-state greeting, §6): when it
+  // The renderer's view of the session (empty-state greeting, SPEC#persistence): when it
   // started, whether the last EOD can still be undone, and the day the last EOD
   // finalized (to disable a same-day `Start day`).
   async getSessionState(): Promise<SessionState> {
@@ -401,7 +401,7 @@ export class ItemService {
 
   // Clear the day's activity log (user + system entries), meetings, AND the
   // daily-notes document (all day-scoped — the blob only holds the current
-  // day's, §3.7 / Phase 5). Kept separate so tests can exercise the mutation
+  // day's, SPEC#timeline / Phase 5). Kept separate so tests can exercise the mutation
   // without a vault, and so the no-filesystem EOD path reuses it.
   clearDay(): void {
     if (
@@ -420,7 +420,7 @@ export class ItemService {
     this.persist();
   }
 
-  // --- Undo end-of-day (session-only, SPEC §5.10) --------------------------
+  // --- Undo end-of-day (session-only, SPEC#timeline) --------------------------
   //
   // EOD clears the day's streams (`logs` / `meetings` / `notes`); undo puts them
   // back from a single in-memory snapshot taken just before the clear. It does
@@ -497,7 +497,7 @@ export class ItemService {
     return this.state.notes;
   }
 
-  // --- Tags, in-memory sources (SPEC §6.8) ---------------------------------
+  // --- Tags, in-memory sources (SPEC#tags) ---------------------------------
   //
   // The active items, the day's meetings, and the day's log notes. Wiki hits are
   // a file scan owned by FileTreeService; TodoService passes them in so the

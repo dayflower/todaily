@@ -62,7 +62,7 @@ function Header({
   );
 }
 
-// Cross-cutting tag search results (SPEC §6.8), reached by clicking a `#foo`
+// Cross-cutting tag search results (SPEC#tags), reached by clicking a `#foo`
 // token in any editor (`#/tag/:name`). Lists everything carrying the tag —
 // active tasks, wiki pages, the day's meetings, and the day's log notes —
 // grouped into labelled sections, each row linking to its own page. Tasks /

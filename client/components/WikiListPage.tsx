@@ -57,7 +57,7 @@ function Header({
   );
 }
 
-// The standalone Wiki index (SPEC §6.7): a full-page list of every wiki page in
+// The standalone Wiki index (SPEC#wiki): a full-page list of every wiki page in
 // the vault, reached from the Rail's Wiki icon. A fixed title row hosts the New
 // button, a recent/name sort toggle, and a filter box; the list below scrolls.
 // Each row opens its page; a hover trash deletes it. Creating is Obsidian-style

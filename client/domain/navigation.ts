@@ -94,7 +94,7 @@ export function resolveCursor(
   return nextOrder[Math.min(prevIndex, nextOrder.length - 1)];
 }
 
-// --- Kanban 2-D grid navigation (design §8) ----------
+// --- Kanban 2-D grid navigation (design SPEC#non-goals) ----------
 // The Kanban cursor walks a grid: `grid[col]` is one status column's vertical
 // list of card ids (columns in `STATUS_ORDER`). Like the List cursor, App holds
 // the cursor id (not a position) plus a remembered vertical index so horizontal

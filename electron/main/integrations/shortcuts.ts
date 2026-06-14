@@ -1,4 +1,4 @@
-// Global hotkey quick-capture (SPEC §6.3).
+// Global hotkey quick-capture (SPEC#storage).
 //
 // Registers a system-wide accelerator. On press the caller brings the window
 // forward and tells the renderer to focus its quick-capture input (the

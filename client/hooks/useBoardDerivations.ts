@@ -133,7 +133,7 @@ export function useBoardDerivations({
     [items, horizon, filters, view, showHorizonSubtasks],
   );
 
-  // List view rows (SPEC §3.4): top-level items carrying ALL children, plus
+  // List view rows (SPEC#sub-todos): top-level items carrying ALL children, plus
   // detached rows for cross-horizon subtasks (a Today subtask of a Someday
   // project shows on the Today tab with a breadcrumb). `byHorizon` alone would
   // float those as bare orphans.
@@ -205,7 +205,7 @@ export function useBoardDerivations({
     return m;
   }, [items]);
 
-  // One-line board summary shown on the collapse handle (SPEC §5.10), scoped to
+  // One-line board summary shown on the collapse handle (SPEC#timeline), scoped to
   // the currently selected lens: `{Horizon} ({done}/{all})` for a horizon board,
   // a bare `Horizon` label (no count) for the all-horizons Horizon view, and
   // `Archived (N)` (no done count) when the Archived lens is active.

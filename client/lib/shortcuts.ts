@@ -80,7 +80,7 @@ export interface ShortcutDef {
    */
   region?: HintRegion;
   /**
-   * Layer-2 only: show this binding in the always-on context hint bar (§5.2).
+   * Layer-2 only: show this binding in the always-on context hint bar (SPEC#layout).
    * The help sheet lists every binding; the hint bar shows just this curated
    * subset for the focused region, so it stays a single readable line.
    */

@@ -4,7 +4,7 @@
 // `curatedSystemEntries` on every write, and resolves immediately. This lets
 // App.tsx move onto the async TodoStore interface before any of Electron exists,
 // so the renderer is Electron-ready: swapping this for IpcStore in selectStore()
-// is the only renderer-facing change left (SPEC §4.4). Becomes test-only later.
+// is the only renderer-facing change left (SPEC#storage). Becomes test-only later.
 
 import {
   curatedSystemEntries,
@@ -55,7 +55,7 @@ export class MemoryStore implements TodoClient {
     meetings: MeetingItem[];
     notes: string;
   } | null = null;
-  // Standalone Wiki pages, keyed by name (SPEC §6.7). In-memory only — no vault,
+  // Standalone Wiki pages, keyed by name (SPEC#wiki). In-memory only — no vault,
   // so no file; the filename-is-identity model still holds in spirit.
   private wikis = new Map<string, WikiPage>();
   // Per-page last-write time (the file-backed store reads mtime; in memory there
@@ -112,7 +112,7 @@ export class MemoryStore implements TodoClient {
       updatedAt: at,
     };
     // Stamp/clear `archivedAt` on horizon transitions into/out of `archived`,
-    // unless the caller set it explicitly (SPEC §3.3). The Phase 4 main service
+    // unless the caller set it explicitly (SPEC#status-and-horizon). The Phase 4 main service
     // mirrors this so behavior matches across modes.
     if (!("archivedAt" in patch)) {
       if (next.horizon === "archived" && prev.horizon !== "archived")
@@ -174,7 +174,7 @@ export class MemoryStore implements TodoClient {
     this.items = out;
   }
 
-  // --- Activity log (SPEC §3.7 / §5.10) — parity with
+  // --- Activity log (SPEC#timeline / SPEC#timeline) — parity with
   // TodoService. One unified `logs[]`: `user` notes here, `system` milestone
   // lines appended by the mutation methods; system entries are immutable.
 
@@ -208,7 +208,7 @@ export class MemoryStore implements TodoClient {
     return clone(entry);
   }
 
-  // Physical delete for the first cut (SPEC §8); only `user` entries removable.
+  // Physical delete for the first cut (SPEC#non-goals); only `user` entries removable.
   async removeLog(id: string): Promise<void> {
     this.logs = this.logs.filter(
       (l) => !(l.id === id && l.kind === "activity"),
@@ -339,7 +339,7 @@ export class MemoryStore implements TodoClient {
     return { ...this.settings };
   }
 
-  // Standalone Wiki pages (SPEC §6.7) — kept in memory (no vault), mirroring the
+  // Standalone Wiki pages (SPEC#wiki) — kept in memory (no vault), mirroring the
   // file-backed TodoService (body + tags + comments).
   async getWiki(name: string): Promise<WikiPage | null> {
     const page = this.wikis.get(name);
@@ -464,7 +464,7 @@ export class MemoryStore implements TodoClient {
   // Clear the day's activity log (user + system entries) AND meetings (both
   // day-scoped — the blob only holds the current day's). No filesystem to
   // export to, so the daily-Markdown file is skipped and
-  // this resolves to `null` (SPEC §6.4) — but the day's streams are still cleared.
+  // this resolves to `null` (SPEC#storage) — but the day's streams are still cleared.
   async endOfDay(): Promise<ExportSummary | null> {
     // Snapshot the day's streams before clearing, so `undoEndOfDay` can restore
     // them (session-only, mirroring TodoService). Skip the snapshot for an empty

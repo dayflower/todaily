@@ -16,7 +16,7 @@ export function byHorizon(items: TaskItem[], horizon: Horizon): TaskItem[] {
   return items.filter((it) => it.horizon === horizon);
 }
 
-// Per-horizon occupancy for the selector-button indicator (SPEC §5.10):
+// Per-horizon occupancy for the selector-button indicator (SPEC#timeline):
 // "empty" — no items on the horizon; "done" — items exist but all are done;
 // "open" — at least one item is still unfinished; "starred" — at least one of
 // those unfinished items is starred (the strongest cue, rendered red). Computed
@@ -68,7 +68,7 @@ export interface BoardNode {
   parent: TaskItem | null;
 }
 
-// Rows for a List horizon tab (SPEC §3.4). A top-level item shows on its own
+// Rows for a List horizon tab (SPEC#sub-todos). A top-level item shows on its own
 // horizon, carrying ALL its children regardless of the children's horizon (the
 // renderer tags a child whose horizon differs with a horizon pill). A child
 // whose own horizon is this tab but whose parent lives elsewhere shows as its

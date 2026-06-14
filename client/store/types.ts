@@ -1,6 +1,6 @@
-// The storage seam (SPEC §4.1). One interface, swappable implementations chosen
+// The storage seam (SPEC#storage). One interface, swappable implementations chosen
 // at build time (memory now; `ipc` / `local` later). The renderer talks ONLY to
-// this — never to fetch / localStorage / ipcRenderer directly (SPEC §4.4).
+// this — never to fetch / localStorage / ipcRenderer directly (SPEC#storage).
 
 import type {
   ActivityLogEntry,
@@ -37,11 +37,11 @@ export interface TodoStore {
   update(id: string, patch: Partial<TaskItem>): Promise<TaskItem>;
   remove(id: string): Promise<void>;
 
-  // Reorder top-level siblings; pass the full top-level id order (SPEC §5.3 —
+  // Reorder top-level siblings; pass the full top-level id order (SPEC#layout —
   // a full rewrite per drop is fine for a single user).
   reorder(orderedIds: string[]): Promise<void>;
 
-  // Activity log (SPEC §3.7 / §5.10). One unified `logs[]` stream holds both
+  // Activity log (SPEC#timeline / SPEC#timeline). One unified `logs[]` stream holds both
   // user notes (`ActivityLogEntry`) and curated system lines (`SystemLogEntry`,
   // appended by the writes above); `appendLog`/`editLog`/`removeLog` only touch
   // user entries (system lines are immutable).
@@ -52,10 +52,10 @@ export interface TodoStore {
   // Append a user note; the store mints the id / `createdAt`.
   appendLog(body: string): Promise<LogEntry>;
   editLog(id: string, body: string): Promise<LogEntry>;
-  // Physical delete for the first cut (SPEC §8).
+  // Physical delete for the first cut (SPEC#non-goals).
   removeLog(id: string): Promise<void>;
 
-  // One-level thread replies on a user note (SPEC §3.7). Replies hang only off
+  // One-level thread replies on a user note (SPEC#timeline). Replies hang only off
   // user entries (system lines are immutable); each call returns the updated
   // parent entry so the renderer can re-render the thread. The store mints the
   // reply's id / `createdAt`.
@@ -86,7 +86,7 @@ export interface TodoStore {
   getDailyNotes(): Promise<string>;
   saveDailyNotes(body: string): Promise<string>;
 
-  // Cross-cutting tag search (SPEC §6.8): given a tag name (without `#`), collect
+  // Cross-cutting tag search (SPEC#tags): given a tag name (without `#`), collect
   // everything carrying it across the app — clicking a `#foo` token anywhere
   // routes here. Matching is case-insensitive. For tasks / wiki / meetings the
   // structured `tags[]` is matched; activity-log notes have no structured field,
@@ -96,7 +96,7 @@ export interface TodoStore {
   // searched (a documented first-cut limitation).
   searchTag(tag: string): Promise<TagSearchResult>;
 
-  // Every distinct tag in the current working set with its count (SPEC §6.8) —
+  // Every distinct tag in the current working set with its count (SPEC#tags) —
   // backs the Tags index (the Rail's fourth mode). Aggregated over the same
   // sources as `searchTag` (active items, all wiki pages, the day's meetings +
   // log notes), counting each entity once per tag. Tags are merged
@@ -105,13 +105,13 @@ export interface TodoStore {
   listTags(): Promise<TagCount[]>;
 }
 
-// One row of the Tags index (SPEC §6.8): a tag and how many things carry it.
+// One row of the Tags index (SPEC#tags): a tag and how many things carry it.
 export interface TagCount {
   tag: string;
   count: number;
 }
 
-// The result of a cross-cutting tag search (SPEC §6.8), grouped by kind so the
+// The result of a cross-cutting tag search (SPEC#tags), grouped by kind so the
 // renderer can render labelled sections, each row linking to its own page. Wiki
 // hits are the lightweight `WikiRef` (name + mtime); the rest carry the full
 // record the list rows need.
@@ -124,7 +124,7 @@ export interface TagSearchResult {
 
 // A lightweight reference to an archived item, read from `todo/archived.md`
 // Archived items leave the working-set JSON, so the
-// Archived view (§5.9) lists these index rows instead of full `TaskItem`s; the full
+// Archived view (SPEC#persistence) lists these index rows instead of full `TaskItem`s; the full
 // content is fetched on demand from the per-item file (`getArchived`). Frozen
 // `status` / `size` / `tags` are intentionally NOT carried here (memo §3
 // decision 1) — they are retired meta, openable in the file but not listed.
@@ -136,7 +136,7 @@ export interface ArchivedRef {
 }
 
 // A lightweight reference to a standalone Wiki page, for the Wiki index view
-// (SPEC §6.7). Produced by a cheap recursive scan of `wiki/**/*.md` — only the
+// (SPEC#wiki). Produced by a cheap recursive scan of `wiki/**/*.md` — only the
 // page `name` (derived from the file path, so it round-trips back to the file
 // via `vault.wikiPath`) and `updatedAt` (file mtime); the body is NOT read. The
 // full page is fetched on demand via `getWiki(name)` when one is opened.
@@ -150,7 +150,7 @@ export interface WikiRef {
 // move existing files and takes effect on the next launch (documented first-cut
 // limitation). `null` in modes without a filesystem (memory / `local`).
 //
-// `enterToSend` picks the Composer's send/newline key assignment (SPEC §5.10):
+// `enterToSend` picks the Composer's send/newline key assignment (SPEC#timeline):
 // `true` (default) = Enter sends, Shift+Enter inserts a newline; `false` = the
 // inverse. Unlike `vaultRoot` this applies immediately (it's a renderer UI
 // preference, just persisted alongside the rest).
@@ -163,7 +163,7 @@ export interface AppSettings {
   hintBar?: boolean;
 }
 
-// Summary returned by the end-of-day daily-log export (SPEC §3.7 / §5.10).
+// Summary returned by the end-of-day daily-log export (SPEC#timeline / SPEC#timeline).
 // `null` from `TodoClient.endOfDay` means "no filesystem in this mode" (the
 // `local` demo and the in-memory store have nowhere to write the daily file).
 export interface ExportSummary {
@@ -192,10 +192,10 @@ export interface SessionState {
 }
 
 // What `App.tsx` actually talks to: the storage interface (above) plus the two
-// main-initiated toolbar actions (SPEC §5.1 / §8) and a change subscription, so
-// the renderer never reaches for `window.todaily` directly (SPEC §4.4).
+// main-initiated toolbar actions (SPEC#layout / SPEC#non-goals) and a change subscription, so
+// the renderer never reaches for `window.todaily` directly (SPEC#storage).
 export interface TodoClient extends TodoStore {
-  // Single end-of-day pipeline (SPEC §3.7 / §5.10 / §5.1): mirror today's items
+  // Single end-of-day pipeline (SPEC#timeline / SPEC#timeline / SPEC#layout): mirror today's items
   // to per-item files, export the day's unified `logs` (notes + curated system
   // lines) to a daily Markdown file, archive done items into the file tree, then
   // clear the day's `logs` and `meetings`. Main-initiated (touches the filesystem); resolves to
@@ -203,7 +203,7 @@ export interface TodoClient extends TodoStore {
   // standalone Archive-done action folded in here.
   endOfDay(): Promise<ExportSummary | null>;
 
-  // Undo the most recent end-of-day (SPEC §5.10): restore the day's streams
+  // Undo the most recent end-of-day (SPEC#timeline): restore the day's streams
   // (logs / meetings / notes) from a session-only, in-memory snapshot taken just
   // before EOD cleared them. Main-initiated (re-syncs via store-changed).
   // Resolves to `false` when there is nothing to undo (e.g. no EOD yet, an empty
@@ -211,7 +211,7 @@ export interface TodoClient extends TodoStore {
   // daily/meeting files EOD wrote (by design).
   undoEndOfDay(): Promise<boolean>;
 
-  // Archived items live in the Markdown file tree, not in `items` (SPEC §5.9).
+  // Archived items live in the Markdown file tree, not in `items` (SPEC#persistence).
   // `archivedRefs` lists the `archived.md` index;
   // `getArchived` reads one full item from its file (read-only DetailPage);
   // `restore` removes its index row, reads it back, and pushes it into the active
@@ -230,7 +230,7 @@ export interface TodoClient extends TodoStore {
   setVaultRoot(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
 
-  // Standalone Wiki pages (SPEC §6.7). Addressed by `name` (the `[[Name]]`
+  // Standalone Wiki pages (SPEC#wiki). Addressed by `name` (the `[[Name]]`
   // wikilink target) and backed by `wiki/<slug>.md` in the vault. `getWiki`
   // returns null for a page that doesn't exist yet (the renderer opens an empty
   // editor); `saveWiki` creates or overwrites the file (created on first save,
@@ -240,7 +240,7 @@ export interface TodoClient extends TodoStore {
   // null / a transient page.
   getWiki(name: string): Promise<WikiPage | null>;
   saveWiki(page: WikiPage): Promise<WikiPage>;
-  // List every wiki page (the Wiki index view, SPEC §6.7): a cheap recursive
+  // List every wiki page (the Wiki index view, SPEC#wiki): a cheap recursive
   // `wiki/**/*.md` scan returning names + mtime only (no body read), left
   // unsorted/unfiltered for the renderer to order. In modes without a filesystem
   // the in-memory store still lists the pages it holds; `local` resolves to `[]`.
@@ -265,11 +265,11 @@ export interface TodoClient extends TodoStore {
   dailyLogExists(): Promise<boolean>;
 
   // Subscribe to main-initiated mutations (end-of-day, future import): the
-  // callback fires after main pushes `todaily:store-changed` (SPEC §4.4). Returns
+  // callback fires after main pushes `todaily:store-changed` (SPEC#storage). Returns
   // an unsubscribe fn. A no-op (returns a noop unsubscribe) where main can't push.
   subscribe(onChange: () => void): () => void;
 
-  // Subscribe to the global quick-capture hotkey (SPEC §6.3 `todaily:focus-capture`):
+  // Subscribe to the global quick-capture hotkey (SPEC#storage `todaily:focus-capture`):
   // the callback fires when main brings the window forward, so the renderer can
   // focus its quick-capture input. Returns an unsubscribe fn. A no-op where there
   // is no global hotkey (the in-memory store, the `local` demo).

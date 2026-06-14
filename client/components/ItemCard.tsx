@@ -31,7 +31,7 @@ interface Props {
   subItems?: TaskItem[];
   drag?: CardDragProps;
   // Parent context for a subtask card — a breadcrumb back to its project, since
-  // the Kanban is flat and the parent may live on another horizon (SPEC §3.4).
+  // the Kanban is flat and the parent may live on another horizon (SPEC#sub-todos).
   parentCrumb?: { id: string; title: string } | null;
   // Keyboard cursor: `isCursor` draws the focus ring;
   // `onCursorTo` reports a click on this card so the cursor moves there.

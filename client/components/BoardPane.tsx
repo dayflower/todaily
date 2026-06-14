@@ -32,7 +32,7 @@ function withKey(label: string, id: string): string {
   return key ? `${label} · ${key}` : label;
 }
 
-// One-line summary shown on the collapse handle (SPEC §5.10), scoped to the
+// One-line summary shown on the collapse handle (SPEC#timeline), scoped to the
 // currently selected lens. `done` is null for the Archived lens (count only);
 // `all` is null for the Horizon view (label only, no count).
 export interface BoardSummary {
@@ -72,7 +72,7 @@ interface Props {
   quickAdding?: boolean;
 }
 
-// The TODO board pane (SPEC §5.10): the upper, flex-1 region of the Main pane
+// The TODO board pane (SPEC#timeline): the upper, flex-1 region of the Main pane
 // — it fills the space above the activity log, which sits below it as a
 // fixed-height pane (in-flow, not floating — so its scroll container can't crop
 // the board's menus). The board-specific controls (horizon nav + horizon board,

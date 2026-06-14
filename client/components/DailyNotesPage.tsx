@@ -33,7 +33,7 @@ interface Props {
   onRemoveReply: (parentId: string, replyId: string) => void;
   /** Forwarded to the embedded TimelinePane's empty state. */
   emptyState?: ReactNode;
-  /** Composer send/newline key assignment (settings, SPEC §5.10). */
+  /** Composer send/newline key assignment (settings, SPEC#timeline). */
   enterToSend?: boolean;
   /** Height (px) of the Timeline pane, set by the draggable boundary. */
   subPaneHeight: number;
@@ -66,7 +66,7 @@ function todayLabel(): string {
 // composer pinned at the bottom. Shown in place of the bare activity log while
 // Notes mode is selected on the Rail (the Rail toggle is the switcher, so no
 // Back button). The composer ref is forwarded so the global quick-capture hotkey
-// (SPEC §6.3) keeps focusing it in Notes mode too.
+// (SPEC#storage) keeps focusing it in Notes mode too.
 export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
   function DailyNotesPage(
     {

@@ -1,6 +1,6 @@
-// The authoritative, persisted TodoStore for `ipc` mode (SPEC §6). It runs in
+// The authoritative, persisted TodoStore for `ipc` mode (SPEC#persistence). It runs in
 // the Electron main process and is the single source of
-// truth (SPEC §4.4): the renderer's IpcStore (Phase 5) round-trips here.
+// truth (SPEC#storage): the renderer's IpcStore (Phase 5) round-trips here.
 //
 // This class is a thin **facade** (Phase 4 #6): it owns the shared `StoreState`
 // and `persist`, and composes three services over them —
@@ -238,14 +238,14 @@ export class TodoService implements TodoStore {
     return this.fileTree ? this.fileTree.listWiki() : [];
   }
 
-  // Cross-cutting tag search (SPEC §6.8): in-memory matches (active items, the
+  // Cross-cutting tag search (SPEC#tags): in-memory matches (active items, the
   // day's meetings + logs) merged with the wiki file scan.
   async searchTag(tag: string): Promise<TagSearchResult> {
     const wiki = this.fileTree ? await this.fileTree.searchWikiByTag(tag) : [];
     return this.items.searchTag(tag, wiki);
   }
 
-  // Every distinct tag with its count (SPEC §6.8), backing the Tags index. Same
+  // Every distinct tag with its count (SPEC#tags), backing the Tags index. Same
   // sources as `searchTag`, with the wiki tag lists folded into the aggregation.
   async listTags(): Promise<TagCount[]> {
     const extra = this.fileTree ? await this.fileTree.collectWikiTags() : [];

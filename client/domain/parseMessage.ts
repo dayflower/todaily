@@ -1,4 +1,4 @@
-// Send-time note-vs-task split for the activity-log composer (SPEC §5.10).
+// Send-time note-vs-task split for the activity-log composer (SPEC#timeline).
 //
 // Operates on **serialized Markdown**, never raw keystrokes: the Lexical editor
 // turns `- [ ]` into a checklist node and emits Markdown, so we parse that. Pure
@@ -8,7 +8,7 @@
 
 import type { Status } from "./types";
 
-// Bracket token → status (case-insensitive, exact tokens only — SPEC §5.10).
+// Bracket token → status (case-insensitive, exact tokens only — SPEC#timeline).
 // Empty / whitespace (`[ ]`, `[]`) is `inbox`. Anything not listed here (e.g.
 // `[foo]`, `[wait]`) is NOT a task — the line stays prose.
 //
@@ -30,7 +30,7 @@ export interface ParsedChild {
   title: string;
   status: Status;
   tags: string[]; // `#tag` tokens lifted out of the title
-  description: string; // Markdown; deeper-than-one-level lines flattened here (§3.4)
+  description: string; // Markdown; deeper-than-one-level lines flattened here (SPEC#sub-todos)
 }
 
 export interface ParsedItem {
@@ -199,7 +199,7 @@ export function parseMessage(
   let currentItem: ItemBuilder | null = null;
   let currentChild: ChildBuilder | null = null;
   // The indent of the first nested line under the current item — its "level 1".
-  // Lines indented deeper than this are flattened into the current child (§3.4).
+  // Lines indented deeper than this are flattened into the current child (SPEC#sub-todos).
   let level1Indent: number | null = null;
 
   for (const line of markdown.split("\n")) {
@@ -245,7 +245,7 @@ export function parseMessage(
     }
 
     // A deeper task, or any non-checkbox nested line. Deeper-than-level-1 lines
-    // flatten into the current sub-item's description (§3.4); level-1 non-checkbox
+    // flatten into the current sub-item's description (SPEC#sub-todos); level-1 non-checkbox
     // prose goes to the item's notes.
     if (currentChild && tok.indent > level1Indent) {
       currentChild.description.push(text);

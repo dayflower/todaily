@@ -1,4 +1,4 @@
-// Tray integration (SPEC §7).
+// Tray integration (SPEC#storage).
 //
 // A menu-bar / system-tray icon that re-surfaces the window after it's been
 // hidden or closed, plus a launch-at-login toggle (Phase 6 task 4 — "behind a

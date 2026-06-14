@@ -22,7 +22,7 @@ import { Tooltip } from "./Tooltip";
 // Timeline pane's user notes (LogBubble). One top-level entry rendered as a
 // dense activity-log line — a fixed time gutter (full date on hover), borderless
 // read-only Markdown, and hover-revealed reply / copy / edit / delete — over a
-// one-level reply thread (SPEC §3.7). Keyboard cursor / edit-target ids drive
+// one-level reply thread (SPEC#timeline). Keyboard cursor / edit-target ids drive
 // the ring and the `e`-key editor; the host sets `cursorAttr` so its keyboard
 // region (`[data-comment-cursor-id]` / `[data-log-cursor-id]`) can target lines.
 

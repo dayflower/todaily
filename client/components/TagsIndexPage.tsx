@@ -42,7 +42,7 @@ function Header({
   );
 }
 
-// The cross-cutting Tags index (SPEC §6.8): a full-page list of every tag across
+// The cross-cutting Tags index (SPEC#tags): a full-page list of every tag across
 // the working set (active tasks, wiki pages, the day's meetings + log notes),
 // reached from the Rail's Tags icon — a peer of the Todo / Notes / Wiki views. A
 // fixed title row hosts a count/name sort toggle and a filter box; the list

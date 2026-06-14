@@ -14,7 +14,7 @@ import { Vault } from "./store/vault";
 // Electron shell. Creates one BrowserWindow and loads the renderer — the Vite
 // dev server in development, the built index.html otherwise.
 //
-// The renderer talks to the authoritative, persisted TodoService over IPC. `registerIpc` wires `ipcMain.handle` channels (SPEC §6.3)
+// The renderer talks to the authoritative, persisted TodoService over IPC. `registerIpc` wires `ipcMain.handle` channels (SPEC#storage)
 // that delegate to the service; the preload bridge exposes them as
 // `window.todaily`, which the renderer's IpcStore consumes.
 //
@@ -23,7 +23,7 @@ import { Vault } from "./store/vault";
 // quick-capture hotkey that brings the app forward and focuses the renderer's
 // quick-capture input (`todaily:focus-capture`).
 //
-// Security baseline (SPEC §7, cross-cutting §8): contextIsolation on,
+// Security baseline (SPEC#storage, cross-cutting SPEC#non-goals): contextIsolation on,
 // nodeIntegration off, sandbox on. The preload is the only renderer↔main seam.
 
 // The persisted store, initialized on app ready (see whenReady). `registerIpc`
@@ -139,7 +139,7 @@ function toggleWindow(): void {
   else showWindow();
 }
 
-// Single-instance lock (SPEC §7): only one Todaily runs at a time. A second
+// Single-instance lock (SPEC#storage): only one Todaily runs at a time. A second
 // launch fails to get the lock, so it quits — and the primary instance focuses
 // its window via `second-instance`.
 const gotLock = app.requestSingleInstanceLock();
@@ -150,7 +150,7 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     // Boot the persisted store before opening the window. `data.json` lives in
-    // the OS app-data dir; absent on first run, the service starts empty (§6.2).
+    // the OS app-data dir; absent on first run, the service starts empty (SPEC#persistence).
     const userData = app.getPath("userData");
     const dataPath = join(userData, "data.json");
 
@@ -172,16 +172,16 @@ if (!gotLock) {
     );
 
     // Bind the IPC channels before opening the window so the renderer's first
-    // `store.list()` invoke has a handler to hit (SPEC §6.3).
+    // `store.list()` invoke has a handler to hit (SPEC#storage).
     registerIpc(service, settings);
 
     createWindow();
 
-    // Tray: re-surface / hide / quit (SPEC §7). Held in `tray` against GC.
+    // Tray: re-surface / hide / quit (SPEC#storage). Held in `tray` against GC.
     tray = createTray({ show: showWindow, toggle: toggleWindow });
 
     // Global quick-capture hotkey: bring the app forward and ask the renderer to
-    // focus its quick-capture input (SPEC §6.3 `todaily:focus-capture`).
+    // focus its quick-capture input (SPEC#storage `todaily:focus-capture`).
     registerQuickCapture(() => {
       showWindow();
       mainWindow?.webContents.send("todaily:focus-capture");

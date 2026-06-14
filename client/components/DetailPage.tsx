@@ -48,7 +48,7 @@ interface Props {
   onAddSubitem: (parentId: string, text: string) => void;
   // Promote a subtask to a top-level item (clears `parentId`). Offered on a
   // subitem's own page (the breadcrumb row) and per-row in a parent's Subitems
-  // list (SPEC §3.4).
+  // list (SPEC#sub-todos).
   onPromote: (id: string) => void;
   onBack: () => void;
   onOpen: (id: string) => void;
@@ -200,7 +200,7 @@ export function DetailPage({
             </button>
             <ChevronRight size={14} className="shrink-0" />
             <span className="truncate text-slate-400">{item.title}</span>
-            {/* Detach this subtask into a top-level item (SPEC §3.4). */}
+            {/* Detach this subtask into a top-level item (SPEC#sub-todos). */}
             {!readOnly && (
               <button
                 type="button"
@@ -443,7 +443,7 @@ export function DetailPage({
                   expanded={false}
                   onToggleExpand={() => {}}
                   // Flag a subitem scheduled on a different horizon than its
-                  // parent (SPEC §3.4), matching the board's nested-child pill.
+                  // parent (SPEC#sub-todos), matching the board's nested-child pill.
                   showHorizonPill={c.horizon !== item.horizon}
                   onOpen={onOpen}
                   onRename={itemOps.onRename}
@@ -459,7 +459,7 @@ export function DetailPage({
             </div>
           )}
           {/* Inline add field — top-level items only: a subitem cannot have its
-              own subitems (SPEC §3.4), and archived items are read-only. */}
+              own subitems (SPEC#sub-todos), and archived items are read-only. */}
           {!subitemsCollapsed && !readOnly && item.parentId == null && (
             <SubitemAdder parentId={item.id} onAdd={onAddSubitem} />
           )}

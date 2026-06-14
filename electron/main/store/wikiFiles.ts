@@ -1,4 +1,4 @@
-// Standalone Wiki page file IO (SPEC §6.7).
+// Standalone Wiki page file IO (SPEC#wiki).
 //
 // A wiki page is a Markdown file at `wiki/<slug(name)>.md` (a `/` in the name
 // nests — see `vault.wikiPath`). The on-disk format is owned by
@@ -47,7 +47,7 @@ function nameFromRelPath(rel: string): string {
   return rel.replace(/\.md$/i, "").split(sep).join("/");
 }
 
-// List every wiki page in the vault (SPEC §6.7 Wiki index): a recursive scan of
+// List every wiki page in the vault (SPEC#wiki Wiki index): a recursive scan of
 // `wiki/**/*.md` returning each page's name (from its path) and `updatedAt` (file
 // mtime). The body is NOT read — only the directory listing + a `stat` per file —
 // so the scan stays cheap for a large vault. Empty when `wiki/` is absent. Left
@@ -98,7 +98,7 @@ async function scanWikiFiles(
   return out;
 }
 
-// Cross-cutting tag search over the wiki (SPEC §6.8): keep the pages whose
+// Cross-cutting tag search over the wiki (SPEC#tags): keep the pages whose
 // `tags:` frontmatter includes `tag` (case-insensitive). Returns the same
 // lightweight `WikiRef`s (name + mtime) the index uses, so the renderer reuses
 // its row UI.
@@ -112,7 +112,7 @@ export async function searchWikiFilesByTag(
     .map(({ name, mtime }) => ({ name, updatedAt: mtime.toISOString() }));
 }
 
-// Collect every wiki page's tags for the Tags index (SPEC §6.8): one `string[]`
+// Collect every wiki page's tags for the Tags index (SPEC#tags): one `string[]`
 // per page (its `tags:` frontmatter, possibly empty); the caller aggregates the
 // counts. Empty when `wiki/` is absent.
 export async function collectWikiTags(vault: Vault): Promise<string[][]> {

@@ -58,7 +58,7 @@ export interface LazyRouteData {
 }
 
 // All the on-demand store reads that hang off a route or a mode's visibility
-// (SPEC §6.7 / §6.8): the archived index
+// (SPEC#wiki / SPEC#tags): the archived index
 // + an archived item's detail, the standalone Wiki page, the tag-search results,
 // the Tags / Wiki indexes, and the Settings contents. This hook owns the state
 // and the loaders; the optimistic write mutators (which call `store.save*` and
@@ -128,7 +128,7 @@ export function useLazyRouteData({
   }, [detailId, items]);
 
   // Load the standalone Wiki page for the active `#/wiki/:name` route (SPEC
-  // §6.7). A page that doesn't exist yet resolves to `null` — the editor opens
+  // SPEC#wiki). A page that doesn't exist yet resolves to `null` — the editor opens
   // empty and `saveWiki` creates it on first edit (Obsidian-style).
   useEffect(() => {
     if (!wikiName) {
@@ -157,7 +157,7 @@ export function useLazyRouteData({
   }, [wikiName, notify]);
 
   // Load cross-cutting tag-search results for the active `#/tag/:name` route
-  // (SPEC §6.8). Re-runs whenever the tag changes; cleared when the route leaves
+  // (SPEC#tags). Re-runs whenever the tag changes; cleared when the route leaves
   // so a stale result never flashes on the next open.
   useEffect(() => {
     if (!tagName) {
@@ -185,7 +185,7 @@ export function useLazyRouteData({
     };
   }, [tagName, notify]);
 
-  // Load the Tags index when its mode becomes visible (SPEC §6.8). Re-runs when
+  // Load the Tags index when its mode becomes visible (SPEC#tags). Re-runs when
   // returning from a tag search page, so newly-added tags show up.
   useEffect(() => {
     if (!tagsIndexVisible) return;
@@ -220,7 +220,7 @@ export function useLazyRouteData({
     [],
   );
 
-  // Load the Wiki index when its mode becomes visible (SPEC §6.7). Re-runs when
+  // Load the Wiki index when its mode becomes visible (SPEC#wiki). Re-runs when
   // returning from a wiki page (so a just-created page shows up); create/delete
   // also refresh the rows alongside their action.
   useEffect(() => {

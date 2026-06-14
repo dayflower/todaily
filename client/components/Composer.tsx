@@ -11,12 +11,12 @@ import { MarkdownEditor } from "./MarkdownEditor";
 import { Tooltip } from "./Tooltip";
 
 export interface ComposerHandle {
-  /** Focus the editor (driven by the global quick-capture hotkey, SPEC §6.3). */
+  /** Focus the editor (driven by the global quick-capture hotkey, SPEC#storage). */
   focus: () => void;
 }
 
 interface Props {
-  /** Send the current Markdown draft (the send-time parse runs in App, §5.10). */
+  /** Send the current Markdown draft (the send-time parse runs in App, SPEC#timeline). */
   onSend: (markdown: string) => void;
   /**
    * Enable the TODO-capture toggle (Todo board only). When the toggle is on,
@@ -33,7 +33,7 @@ interface Props {
   /** Editor placeholder. Defaults to the activity-log note/task prompt. */
   placeholder?: string;
   /**
-   * The configured send/newline key assignment (settings, SPEC §5.10): `true`
+   * The configured send/newline key assignment (settings, SPEC#timeline): `true`
    * (default) = plain Enter sends and Shift+Enter inserts a newline; `false` =
    * the inverse (Enter newline, Shift+Enter sends). The ephemeral "Enter inserts
    * a newline" toggle is only meaningful — and only shown — when this is `true`.
@@ -99,7 +99,7 @@ function caretAtFirstLine(root: HTMLElement): boolean {
 }
 
 // The Slack-style composer pinned at the bottom of the Timeline pane (SPEC
-// §5.10). The base send/newline assignment comes from settings (`enterToSend`):
+// SPEC#timeline). The base send/newline assignment comes from settings (`enterToSend`):
 // Enter sends + Shift+Enter newline by default, or the inverse. When Enter sends,
 // an ephemeral per-draft toggle flips to "Enter inserts a newline" (Shift+Enter
 // sends) for multi-line input, and sending resets it to off. The send-time
@@ -147,7 +147,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   // toggle is hidden, so this stays false (plain Enter newline, Shift+Enter sends).
   const plainEnterSends = captureOn ? true : enterToSend && !invert;
   // Bumped to remount the editor empty after a send (the established
-  // remount-to-clear pattern, SPEC §5.5).
+  // remount-to-clear pattern, SPEC#layout).
   const [editorKey, setEditorKey] = useState(0);
 
   const focusEditor = useCallback(() => {

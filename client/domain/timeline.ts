@@ -15,7 +15,7 @@ import type { LogEntry } from "./types";
 // one append-ordered array, no numeric ordinal is needed for determinism.
 //
 // No day-scoping: the blob holds exactly one session's `logs` (cleared on
-// end-of-day, §3.7), so a session crossing midnight stays whole.
+// end-of-day, SPEC#timeline), so a session crossing midnight stays whole.
 export function buildTimeline(logs: LogEntry[]): LogEntry[] {
   return [...logs].sort((a, b) =>
     a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0,

@@ -1,4 +1,4 @@
-// The `window.todaily` surface (SPEC §6.3) — the single, typed, whitelisted seam
+// The `window.todaily` surface (SPEC#storage) — the single, typed, whitelisted seam
 // the preload exposes via contextBridge. Defined here as pure TS (no electron,
 // no DOM) so BOTH sides share one contract: the preload (electron/preload) types
 // its bridge object against it, and the renderer's IpcStore consumes it. If the
@@ -31,7 +31,7 @@ export interface TodaiilyBridge {
   remove(id: string): Promise<void>;
   reorder(orderedIds: string[]): Promise<void>;
 
-  // Activity log (SPEC §3.7 / §5.10).
+  // Activity log (SPEC#timeline / SPEC#timeline).
   timeline(): Promise<LogEntry[]>;
   appendLog(body: string): Promise<LogEntry>;
   editLog(id: string, body: string): Promise<LogEntry>;
@@ -53,7 +53,7 @@ export interface TodaiilyBridge {
   updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem>;
   removeMeeting(id: string): Promise<void>;
 
-  // Daily notes (SPEC §3.7).
+  // Daily notes (SPEC#timeline).
   getDailyNotes(): Promise<string>;
   saveDailyNotes(body: string): Promise<string>;
 
@@ -68,7 +68,7 @@ export interface TodaiilyBridge {
   setVaultRoot(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
 
-  // Standalone Wiki pages (SPEC §6.7).
+  // Standalone Wiki pages (SPEC#wiki).
   getWiki(name: string): Promise<WikiPage | null>;
   saveWiki(page: WikiPage): Promise<WikiPage>;
   listWiki(): Promise<WikiRef[]>;

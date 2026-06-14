@@ -45,12 +45,12 @@ export class FileTreeService {
 
   // Whether a daily-log file already exists for the current calendar day — so
   // `Start day` can warn before a new session would overwrite it at the next EOD
-  // (§2). Uses `new Date()` (the picker's "today"), not the session day.
+  // (SPEC#model). Uses `new Date()` (the picker's "today"), not the session day.
   async dailyLogExists(): Promise<boolean> {
     return (await statIfExists(this.vault.dailyPath(new Date()))) !== null;
   }
 
-  // --- Standalone Wiki pages, backed by the file tree (SPEC §6.7) -----------
+  // --- Standalone Wiki pages, backed by the file tree (SPEC#wiki) -----------
   //
   // Wiki pages live ONLY as `wiki/<slug>.md` files (the filename is the identity)
   // — never in `data.json` — so they need no schema change and are not day-scoped
@@ -101,19 +101,19 @@ export class FileTreeService {
     return { existed, saved };
   }
 
-  // List every wiki page (the Wiki index, SPEC §6.7): a cheap recursive scan of
+  // List every wiki page (the Wiki index, SPEC#wiki): a cheap recursive scan of
   // `wiki/**/*.md` (names + mtime only, no body read).
   async listWiki(): Promise<WikiRef[]> {
     return listWikiFiles(this.vault);
   }
 
-  // Wiki hits for the cross-cutting tag search (SPEC §6.8): the pages whose
+  // Wiki hits for the cross-cutting tag search (SPEC#tags): the pages whose
   // `tags:` frontmatter includes `tag` (case-insensitive), as `WikiRef`s.
   async searchWikiByTag(tag: string): Promise<WikiRef[]> {
     return searchWikiFilesByTag(this.vault, tag);
   }
 
-  // Every wiki page's tag list, for the Tags index aggregation (SPEC §6.8).
+  // Every wiki page's tag list, for the Tags index aggregation (SPEC#tags).
   async collectWikiTags(): Promise<string[][]> {
     return collectWikiTags(this.vault);
   }

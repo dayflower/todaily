@@ -103,7 +103,7 @@ export class Vault {
     );
   }
 
-  // The standalone Wiki directory (SPEC §6.7).
+  // The standalone Wiki directory (SPEC#wiki).
   wikiDir(): string {
     return join(this.root, "wiki");
   }

@@ -16,13 +16,13 @@ import { Tooltip } from "./Tooltip";
 
 interface Props {
   timeline: LogEntry[];
-  /** Open an item's detail page (system lines link to the item, SPEC §5.10). */
+  /** Open an item's detail page (system lines link to the item, SPEC#timeline). */
   onOpenItem: (id: string) => void;
   /** Open a meeting's notes page (a meeting-completion system line links here). */
   onOpenMeeting: (id: string) => void;
-  /** Open a wiki page by name (a `wiki.created` system line links here, §6.7). */
+  /** Open a wiki page by name (a `wiki.created` system line links here, SPEC#wiki). */
   onOpenWiki: (name: string) => void;
-  /** Send a composer draft (App runs the note-vs-task parse, §5.10). */
+  /** Send a composer draft (App runs the note-vs-task parse, SPEC#timeline). */
   onSend: (markdown: string) => void;
   /**
    * Create TODO item(s) from the composer draft (capture-mode toggle). When
@@ -41,7 +41,7 @@ interface Props {
   /** Delete a note reply (`store.removeLogReply`). */
   onRemoveReply: (parentId: string, replyId: string) => void;
   /**
-   * The TODO board pane (SPEC §5.10), stacked in-flow above the log. The pinned
+   * The TODO board pane (SPEC#timeline), stacked in-flow above the log. The pinned
    * composer below stays exposed in every state. The board owns its own
    * height/scroll; TimelinePane just stacks it over the log scroll region.
    */
@@ -72,7 +72,7 @@ interface Props {
    * when the session is fresh or just after EOD.
    */
   emptyState?: ReactNode;
-  /** Composer send/newline key assignment (settings, SPEC §5.10). */
+  /** Composer send/newline key assignment (settings, SPEC#timeline). */
   enterToSend?: boolean;
   /**
    * Collapse the activity region (timeline + composer) to just its "Activity"
@@ -118,13 +118,13 @@ interface Props {
   active?: boolean;
 }
 
-// The Timeline pane (SPEC §3.7 / §5.10): a flat, chronological timeline
+// The Timeline pane (SPEC#timeline / SPEC#timeline): a flat, chronological timeline
 // (newest at the bottom, auto-scrolled) over one unified `LogEntry[]` —
 // user notes interleaved with system "milestone" lines,
 // with the composer pinned at the bottom. User entries are editable/deletable
 // bubbles; system entries are read-only and link (per `entry.link.kind`) to
 // their item / meeting. The composer's `focus()` is forwarded (App wires the
-// global quick-capture hotkey to it, SPEC §6.3).
+// global quick-capture hotkey to it, SPEC#storage).
 export const TimelinePane = forwardRef<ComposerHandle, Props>(
   function TimelinePane(
     {
@@ -462,7 +462,7 @@ interface LogBubbleProps {
 }
 
 // A user note in the Timeline pane — a thin wrapper over the shared <ThreadLine>
-// (the dense Slack-style line + one-level reply thread, SPEC §3.7), keyed on
+// (the dense Slack-style line + one-level reply thread, SPEC#timeline), keyed on
 // `data-log-cursor-id` so App's timeline keyboard region drives it. The host's
 // id-first callbacks are bound to this entry's id here, so ThreadLine stays
 // id-agnostic. Its sibling CommentLine wraps the same ThreadLine for Comments

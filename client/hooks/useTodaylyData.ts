@@ -228,7 +228,7 @@ export function useTodaylyData({
 
   // Pull the full dataset (items + timeline) from the store into state — used
   // for the initial load and to re-sync after a main-initiated mutation (SPEC
-  // §4.4). The timeline is folded in here so end-of-day / restore broadcasts
+  // SPEC#storage). The timeline is folded in here so end-of-day / restore broadcasts
   // refresh it too.
   const refresh = useCallback(
     () =>
@@ -265,9 +265,9 @@ export function useTodaylyData({
     [],
   );
 
-  // Load everything from the store on mount (SPEC §4.4), and subscribe to
+  // Load everything from the store on mount (SPEC#storage), and subscribe to
   // main-initiated changes (end-of-day, restore, future import) so the board
-  // re-syncs when main mutates the data itself (SPEC §4.4 / §6.3), plus the global
+  // re-syncs when main mutates the data itself (SPEC#storage / SPEC#storage), plus the global
   // quick-capture hotkey. With the in-memory store these subscriptions are
   // no-ops; with IpcStore they listen on store-changed / focus-capture.
   useEffect(() => {
@@ -322,7 +322,7 @@ export function useTodaylyData({
   );
 
   // Mutators -----------------------------------------------------------------
-  // Optimistic write (SPEC §4.4): apply to local state immediately, send the
+  // Optimistic write (SPEC#storage): apply to local state immediately, send the
   // change to the store, then reconcile with the authoritative TaskItem it returns
   // (the store owns timestamps). Roll the one record back if the write fails.
   const patch = useCallback(
@@ -339,7 +339,7 @@ export function useTodaylyData({
             prev.map((it) => (it.id === id ? authoritative : it)),
           );
           // A status→done or horizon→archived change surfaces as a curated
-          // system message, so re-sync the timeline (SPEC §3.5 / §5.10).
+          // system message, so re-sync the timeline (SPEC#timeline / SPEC#timeline).
           void refreshTimeline();
         })
         .catch((err) => {
@@ -372,7 +372,7 @@ export function useTodaylyData({
       patch(id, { horizon: h });
       // A parent's horizon change carries along any sub-items that shared its
       // old horizon, so a project and its same-scheduled subtasks stay together
-      // (SPEC §3.4). Subtasks deliberately placed on a different horizon stay put.
+      // (SPEC#sub-todos). Subtasks deliberately placed on a different horizon stay put.
       if (item) {
         for (const child of itemsRef.current) {
           if (child.parentId === id && child.horizon === item.horizon) {
@@ -384,7 +384,7 @@ export function useTodaylyData({
     [patch],
   );
 
-  // Promote a subtask to a top-level item (SPEC §3.4): clear its `parentId`.
+  // Promote a subtask to a top-level item (SPEC#sub-todos): clear its `parentId`.
   // status/horizon are already independent of the parent, so detaching is all
   // it takes; the store logs an `item.promoted` milestone (events.ts).
   const promoteItem = useMemo(
@@ -446,7 +446,7 @@ export function useTodaylyData({
       // The store cascades to sub-todos; the snapshot restores all of them.
       store
         .remove(id)
-        // A delete surfaces as a curated `deleted` system message (§3.5).
+        // A delete surfaces as a curated `deleted` system message (SPEC#timeline).
         .then(() => refreshTimeline())
         .catch((err) => {
           console.error("Todaily: remove failed — rolling back", err);
@@ -472,7 +472,7 @@ export function useTodaylyData({
       const moved = { ...dragged, ...change };
       // A parent's horizon move on the board carries along any sub-items that
       // shared its old horizon, so a project and its same-scheduled subtasks
-      // stay together (SPEC §3.4). Status drags (no horizon change) leave
+      // stay together (SPEC#sub-todos). Status drags (no horizon change) leave
       // children be, as do subtasks deliberately placed on another horizon.
       const cascadeHorizon =
         change.horizon !== undefined && change.horizon !== dragged.horizon
@@ -504,7 +504,7 @@ export function useTodaylyData({
 
       // Persist as the field change (store.update) plus the new top-level order
       // (store.reorder); reconcile the moved item, roll everything back on
-      // failure. A full id-order rewrite per drop is fine for one user (§5.3).
+      // failure. A full id-order rewrite per drop is fine for one user (SPEC#layout).
       const orderedIds = rest.filter((it) => !it.parentId).map((it) => it.id);
       const writes: Promise<unknown>[] = [store.reorder(orderedIds)];
       if (Object.keys(change).length > 0) {
@@ -531,7 +531,7 @@ export function useTodaylyData({
       }
       Promise.all(writes)
         // A drop into the `done` status or the `archived` horizon surfaces as a
-        // curated system message (§3.5).
+        // curated system message (SPEC#timeline).
         .then(() => refreshTimeline())
         .catch((err) => {
           console.error("Todaily: move failed — rolling back", err);
@@ -580,12 +580,12 @@ export function useTodaylyData({
     [notify],
   );
 
-  // Composer send pipeline (SPEC §5.10): parse the Markdown draft into TODO
+  // Composer send pipeline (SPEC#timeline): parse the Markdown draft into TODO
   // item(s) and/or a note, then dispatch — `store.create` per parsed item (and
   // its sub-items, fixed to the Today horizon) and `store.appendLog` for the
-  // top-level note. The store mints ids / timestamps (SPEC §4.1). A full refresh
+  // top-level note. The store mints ids / timestamps (SPEC#storage). A full refresh
   // afterward picks up the new items and the `created` system messages; the
-  // consumed checkbox lines are *not* shown as note bubbles (§5.10).
+  // consumed checkbox lines are *not* shown as note bubbles (SPEC#timeline).
   const onSend = useCallback(
     async (markdown: string) => {
       const parsed = parseMessage(markdown);
@@ -692,7 +692,7 @@ export function useTodaylyData({
     }
   }, [horizon, refresh, notify, setEditingItemId, setCursorId]);
 
-  // Add subitem(s) from the DetailPage (SPEC §3.4). The field reuses
+  // Add subitem(s) from the DetailPage (SPEC#sub-todos). The field reuses
   // `subitemDrafts` — a bare line is one inbox subitem, a `- [ ]` checklist is
   // bulk-added and flattened to one level. New subitems inherit the parent's
   // horizon (they belong to it, unlike Composer items which land on `today`).
@@ -718,7 +718,7 @@ export function useTodaylyData({
     [items, refresh, notify],
   );
 
-  // Quick-add a subitem from a top-level row's overflow menu (SPEC §3.4):
+  // Quick-add a subitem from a top-level row's overflow menu (SPEC#sub-todos):
   // mirror `quickAdd` — create one empty inbox subitem (inheriting the parent's
   // horizon), expand the parent so it shows, and start it in inline edit mode.
   const quickAddSubitem = useCallback(
@@ -746,7 +746,7 @@ export function useTodaylyData({
     [items, refresh, notify, setExpanded, setEditingItemId, setCursorId],
   );
 
-  // Activity-log note edits (SPEC §5.10). `editLog`/`removeLog` only touch user
+  // Activity-log note edits (SPEC#timeline). `editLog`/`removeLog` only touch user
   // entries in the unified log, so only the timeline needs re-syncing.
   const editNote = useCallback(
     (id: string, body: string) => {
@@ -779,7 +779,7 @@ export function useTodaylyData({
     [refreshTimeline, notify],
   );
 
-  // One-level thread replies on an activity-log note (SPEC §3.7). Each touches
+  // One-level thread replies on an activity-log note (SPEC#timeline). Each touches
   // only the parent user entry's `replies`, so only the timeline needs re-syncing.
   const addNoteReply = useCallback(
     (parentId: string, body: string) => {

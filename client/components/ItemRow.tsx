@@ -61,18 +61,18 @@ interface Props {
   onToggleStar: (id: string) => void;
   onDelete: (id: string) => void;
   onArchive?: (id: string) => void;
-  // Quick-add an empty subitem from the overflow menu (SPEC §3.4). Offered only
+  // Quick-add an empty subitem from the overflow menu (SPEC#sub-todos). Offered only
   // for a top-level item, since sub-todos are single-level (a child can't nest).
   onAddSubitem?: (id: string) => void;
   // Promote a subtask to a top-level item (clears `parentId`). Offered in the
-  // overflow menu only for an item that has a parent (SPEC §3.4).
+  // overflow menu only for an item that has a parent (SPEC#sub-todos).
   onPromote?: (id: string) => void;
   subStats?: SubStat;
   subItems?: TaskItem[];
   drag?: DragProps;
   // Show the item's own horizon as an inline pill — set on a nested child whose
   // horizon differs from its parent's, so a Today subtask stands out under a
-  // Someday project (SPEC §3.4).
+  // Someday project (SPEC#sub-todos).
   showHorizonPill?: boolean;
   // Parent context for a cross-horizon child shown on its own horizon tab (or a
   // Kanban child card): a breadcrumb back to the project. `null`/absent = none.
@@ -379,7 +379,7 @@ export function ItemRow({
             icon: ArrowUpRight,
             onSelect: () => onOpen(item.id),
           },
-          // Add subitem is offered only for a top-level item (SPEC §3.4):
+          // Add subitem is offered only for a top-level item (SPEC#sub-todos):
           // sub-todos are single-level, so a child can't gain children.
           ...(onAddSubitem && item.parentId == null
             ? [
@@ -391,7 +391,7 @@ export function ItemRow({
                 },
               ]
             : []),
-          // Promote is offered only for a subtask (SPEC §3.4): detaches it into
+          // Promote is offered only for a subtask (SPEC#sub-todos): detaches it into
           // a top-level item by clearing its parent.
           ...(onPromote && item.parentId != null
             ? [
@@ -403,7 +403,7 @@ export function ItemRow({
                 },
               ]
             : []),
-          // Archive is only offered for completed items (SPEC §3.3).
+          // Archive is only offered for completed items (SPEC#status-and-horizon).
           ...(onArchive && done
             ? [
                 {

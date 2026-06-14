@@ -234,7 +234,7 @@ export function ListView({
                           expanded={false}
                           onToggleExpand={() => {}}
                           // A child on another horizon than its project is
-                          // flagged with a horizon pill (SPEC §3.4).
+                          // flagged with a horizon pill (SPEC#sub-todos).
                           showHorizonPill={c.horizon !== node.item.horizon}
                           // A freshly quick-added subitem starts in edit mode.
                           initialEditing={c.id === editingItemId}

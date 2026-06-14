@@ -14,7 +14,7 @@ import type { WikiRef } from "../store/types";
 interface Params {
   /** The page name from the `#/wiki/:name` route, or null off that route. */
   name: string | null;
-  /** The loaded page, or null while loading / before it exists (SPEC §6.7). */
+  /** The loaded page, or null while loading / before it exists (SPEC#wiki). */
   page: WikiPageModel | null;
   /** Reconcile the optimistic page write (owned by the route data layer). */
   setWikiPage: Dispatch<SetStateAction<WikiPageModel | null>>;
@@ -44,7 +44,7 @@ export interface WikiPageOps {
   deleteWikiFromList: (name: string) => void;
 }
 
-// The Wiki-page mutation owner (SPEC §6.7), lifted out of App so the renderer's
+// The Wiki-page mutation owner (SPEC#wiki), lifted out of App so the renderer's
 // "App owns mutations and talks only to the store" rule holds for Wiki too. All
 // the current-page edits funnel through one optimistic `persistWiki` (mirrors
 // the item `patch`): apply locally, save through the store, reconcile / notify.
@@ -74,7 +74,7 @@ export function useWikiPage({
         .then((saved) => {
           setWikiPage(saved);
           // The first save of a new page emits a `wiki.created` system message
-          // into the day-scoped log (SPEC §6.7), so re-sync the timeline (cheap;
+          // into the day-scoped log (SPEC#wiki), so re-sync the timeline (cheap;
           // mirrors the item `patch` path). Later edits emit nothing.
           void refreshTimeline();
         })
@@ -114,7 +114,7 @@ export function useWikiPage({
     [persistWiki, base],
   );
 
-  // Rename the current page (SPEC §6.7). A never-saved page (no file yet) is
+  // Rename the current page (SPEC#wiki). A never-saved page (no file yet) is
   // just a route move — the first edit creates it under the new name. An existing
   // page is moved through the store (which unlinks the old file), then navigated
   // to; the route change reloads it at its new name. References elsewhere are left
@@ -145,7 +145,7 @@ export function useWikiPage({
     [notify, name, page],
   );
 
-  // Delete the current page (SPEC §6.7) and return to the board. References
+  // Delete the current page (SPEC#wiki) and return to the board. References
   // elsewhere become unresolved links (Obsidian-style; no vault-wide rewrite).
   const onDelete = useCallback(() => {
     if (name == null) return;
@@ -153,7 +153,7 @@ export function useWikiPage({
       .removeWiki(name)
       .then(() => {
         // Deleting an existing page emits a `wiki.deleted` system message into
-        // the day-scoped log (SPEC §6.7); re-sync the timeline before returning
+        // the day-scoped log (SPEC#wiki); re-sync the timeline before returning
         // to the board so it shows.
         void refreshTimeline();
         navigate("#/");

@@ -1,4 +1,4 @@
-// Build-time store selection (SPEC §4.3). A `define`d constant picks the impl;
+// Build-time store selection (SPEC#storage). A `define`d constant picks the impl;
 // no runtime branching cost. The Electron build bakes in `ipc` (the real,
 // persisted store behind the preload bridge); `local` is the spec'd-out
 // localStorage demo, and `memory` is the in-memory store used by tests/dev and

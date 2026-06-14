@@ -1,4 +1,4 @@
-// IPC layer (SPEC §6.3).
+// IPC layer (SPEC#storage).
 //
 // Registers one `ipcMain.handle` per invoke channel, each delegating to the
 // authoritative TodoService. Handlers stay thin — marshalling only;
@@ -22,8 +22,8 @@ import { notify } from "./integrations/notifications";
 import type { SettingsStore } from "./settings";
 import type { TodoService } from "./store/service";
 
-// Tell every renderer to re-sync after main mutated the data itself (SPEC §4.4 /
-// §6.3) — the renderer re-runs `store.list()` on this. Broadcast to all windows
+// Tell every renderer to re-sync after main mutated the data itself (SPEC#storage /
+// SPEC#storage) — the renderer re-runs `store.list()` on this. Broadcast to all windows
 // (including the sender) so the single-window case and any future multi-window
 // case behave the same.
 function broadcastStoreChanged(): void {
@@ -68,7 +68,7 @@ export function registerIpc(
     service.reorder(orderedIds),
   );
 
-  // --- Activity log (SPEC §3.7 / §5.10) ----------------------------------
+  // --- Activity log (SPEC#timeline / SPEC#timeline) ----------------------------------
   // Thin pass-throughs to the service, like the item channels above. `logs` are
   // their own stream — append/edit/remove do NOT emit ItemEvents (service docs).
 
@@ -82,7 +82,7 @@ export function registerIpc(
   ipcMain.handle("todaily:log-remove", (_e, id: string) =>
     service.removeLog(id),
   );
-  // One-level note replies (SPEC §3.7) — renderer-driven like the log channels,
+  // One-level note replies (SPEC#timeline) — renderer-driven like the log channels,
   // so no store-changed broadcast (the renderer re-reads the timeline itself).
   ipcMain.handle(
     "todaily:log-reply-append",
@@ -120,7 +120,7 @@ export function registerIpc(
     service.removeMeeting(id),
   );
 
-  // --- Daily notes (SPEC §3.7) -------------------------------------------
+  // --- Daily notes (SPEC#timeline) -------------------------------------------
   // Day-scoped, renderer-driven (like the log/meeting channels) — autosaved on
   // edit, no store-changed broadcast. The EOD pipeline exports + clears it (and
   // already broadcasts).
@@ -129,7 +129,7 @@ export function registerIpc(
     service.saveDailyNotes(body),
   );
 
-  // End-of-day (SPEC §3.7 / §5.10) — the single
+  // End-of-day (SPEC#timeline / SPEC#timeline) — the single
   // pipeline: mirror today's items to files, write the daily log under the vault,
   // archive done items into the file tree, then clear the day's logs + events. A
   // main-initiated mutation (it drops items + the day's streams), so broadcast a
@@ -146,7 +146,7 @@ export function registerIpc(
     return summary;
   });
 
-  // Undo end-of-day (SPEC §5.10): restore the day's streams (logs / meetings /
+  // Undo end-of-day (SPEC#timeline): restore the day's streams (logs / meetings /
   // notes) from the session-only snapshot EOD took before clearing them. A
   // main-initiated mutation, so broadcast store-changed when something was
   // restored. Returns false when there is nothing to undo. Does NOT un-archive
@@ -193,7 +193,7 @@ export function registerIpc(
     settings.update(patch),
   );
 
-  // --- Standalone Wiki pages, backed by the file tree (SPEC §6.7) ---------
+  // --- Standalone Wiki pages, backed by the file tree (SPEC#wiki) ---------
   // Thin pass-throughs; the service reads/writes `wiki/<slug>.md` (no data.json
   // mutation), so no store-changed broadcast is needed.
   ipcMain.handle("todaily:wiki-get", (_e, name: string) =>

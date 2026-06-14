@@ -1,4 +1,4 @@
-// Daily activity-log export (SPEC §3.7 / §5.10 / §8; rewired onto the unified
+// Daily activity-log export (SPEC#timeline / SPEC#timeline / SPEC#non-goals; rewired onto the unified
 // `logs[]`).
 //
 // On end-of-day, render the day's record to a single Obsidian daily-note-style
@@ -21,7 +21,7 @@
 // when the item is gone — created and deleted the same day). The Activity section
 // keeps the whole session timeline (`buildTimeline`), so a Created/Done line
 // appears both in its section and inline. Meetings link the per-meeting files the
-// EOD pipeline mirrors alongside this log. One-way (SPEC §1) — reading back is a
+// EOD pipeline mirrors alongside this log. One-way (SPEC#non-goals) — reading back is a
 // non-goal.
 //
 // `logs` holds exactly one session (cleared every end-of-day),

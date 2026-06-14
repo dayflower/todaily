@@ -170,7 +170,7 @@ export function curatedSystemEntries(
   return entries;
 }
 
-// The system entry for a standalone Wiki page's creation (SPEC §6.7). Appended
+// The system entry for a standalone Wiki page's creation (SPEC#wiki). Appended
 // once, the first time a page is saved (the store guards on the file not yet
 // existing). A wiki page is addressed by name, so the link carries the `name`
 // (the `[[Name]]` target / `#/wiki/:name` route) in `id`.
@@ -186,7 +186,7 @@ export function wikiCreatedEntry(name: string, at: string): SystemLogEntry {
   };
 }
 
-// The system entry for a standalone Wiki page's deletion (SPEC §6.7). Appended
+// The system entry for a standalone Wiki page's deletion (SPEC#wiki). Appended
 // when a page that existed is removed (the store guards on the file existing).
 // Unlike `item.deleted`, the link is null: a wiki page is addressed by name, so
 // navigating to its name would just open a blank new page (the create-on-edit

@@ -8,7 +8,7 @@ export type Status = "inbox" | "ongoing" | "doing" | "waiting" | "done";
 // `archived` is a terminal, mutually-exclusive horizon (an archived item has no
 // active horizon). It is NOT part of HORIZON_ORDER below — the board tabs,
 // kanban columns, and horizon pills only ever offer the three active horizons;
-// archived items live in their own read-only view (see SPEC §3.3 / §5.9).
+// archived items live in their own read-only view (see SPEC#status-and-horizon / SPEC#persistence).
 export type Horizon = "today" | "week" | "someday" | "archived";
 // The horizons that appear on the boards (tabs, columns, pickers). `archived`
 // is excluded — archived items live only in the read-only Archived view.
@@ -19,7 +19,7 @@ export type View = "list" | "kanban" | "horizon";
 // The Main pane view, picked by the Rail's toggle group: `todo` shows the
 // TODO board over the activity log,
 // `notes` the day-scoped daily-notes document, `wiki` the standalone Wiki index
-// (SPEC §6.7), `tags` the cross-cutting tag index (SPEC §6.8). Renderer-only
+// (SPEC#wiki), `tags` the cross-cutting tag index (SPEC#tags). Renderer-only
 // state — not persisted.
 export type MainMode = "todo" | "notes" | "wiki" | "tags";
 
@@ -57,7 +57,7 @@ export interface TaskItem {
   updatedAt: string; // ISO
 }
 
-// A standalone Wiki page (SPEC §6.7). Named long-form notes, addressed by
+// A standalone Wiki page (SPEC#wiki). Named long-form notes, addressed by
 // `name` (the `[[Name]]` wikilink target) and backed by a single Markdown file
 // in the vault (`wiki/<slug(name)>.md`). The page mirrors the Meeting notes
 // surface: a long-form `body` plus free-form `tags` and threaded `comments`
@@ -73,7 +73,7 @@ export interface TaskItem {
 export interface WikiPage {
   name: string; // the page name (wikilink target); == the file's slug on disk
   body: string; // the file's Markdown content (Lexical-edited)
-  tags: string[]; // free-form labels, same shape as an item/meeting's `tags` (§3.6)
+  tags: string[]; // free-form labels, same shape as an item/meeting's `tags` (SPEC#model)
   comments: CommentEntry[]; // threaded comments, same shape as item/meeting comments
   // Filesystem-derived timestamps from the page's `wiki/<slug>.md` file, attached
   // by the store on read (birthtime / mtime). A wiki page has no Todaily
@@ -84,7 +84,7 @@ export interface WikiPage {
 }
 
 // A new item before the store assigns the server-owned fields. The store mints
-// `id` (via hqid7's newString) and stamps `createdAt`/`updatedAt` (SPEC §4.1).
+// `id` (via hqid7's newString) and stamps `createdAt`/`updatedAt` (SPEC#storage).
 export type NewTaskItem = Omit<TaskItem, "id" | "createdAt" | "updatedAt">;
 
 // The item-mutation callback bundle a Task surface (DetailPage, and the rows it
@@ -133,7 +133,7 @@ export interface MeetingItem {
   // Unchecking and re-checking never re-fires the entry.
   completedAt: string | null;
   notes: string; // Markdown notes body (Lexical-edited)
-  tags: string[]; // free-form labels, same shape as an item's `tags` (§3.6)
+  tags: string[]; // free-form labels, same shape as an item's `tags` (SPEC#model)
   comments: CommentEntry[];
   createdAt: string; // ISO
   updatedAt: string; // ISO
@@ -149,7 +149,7 @@ export type NewMeetingItem = Omit<
 // `logs[]` holds both **Activity log** entries (typed, editable) and **System
 // log** entries (generated, immutable). They live and sort the same way; only
 // presentation and editability differ. Day-scoped — the end-of-day export
-// removes the day's entries from the blob (SPEC §5.10).
+// removes the day's entries from the blob (SPEC#timeline).
 
 // A click target for a system line — feature-agnostic (resolved by `kind`).
 export interface LogLink {
@@ -175,7 +175,7 @@ export type LogType =
   | "wiki.created"
   | "wiki.deleted";
 
-// An Activity log entry (SPEC §3.7) — a human-authored, free, global, editable
+// An Activity log entry (SPEC#timeline) — a human-authored, free, global, editable
 // line in the Timeline pane. Distinct from a per-item `CommentEntry` (scoped to
 // one item).
 export interface ActivityLogEntry {
@@ -184,7 +184,7 @@ export interface ActivityLogEntry {
   createdAt: string; // ISO 8601
   body: string; // Markdown (Lexical-edited)
   editedAt: string | null; // set when edited; null if never edited
-  // Reserved for a later logical-delete switch (SPEC §8). The first cut deletes
+  // Reserved for a later logical-delete switch (SPEC#non-goals). The first cut deletes
   // physically (drop from logs[]), so this stays null in practice for now.
   deletedAt: string | null;
   // One-level thread of sub-comments hung off this entry (Slack-style replies).

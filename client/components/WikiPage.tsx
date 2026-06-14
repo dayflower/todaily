@@ -18,7 +18,7 @@ import { Tooltip } from "./Tooltip";
 interface Props {
   /** The page name from the `#/wiki/:name` route (the wikilink target). */
   name: string;
-  /** The loaded page, or null while loading / before it exists (SPEC §6.7). */
+  /** The loaded page, or null while loading / before it exists (SPEC#wiki). */
   page: WikiPageModel | null;
   loading: boolean;
   onBack: () => void;
@@ -86,7 +86,7 @@ function Header({
   );
 }
 
-// Full-page standalone Wiki view (SPEC §6.7), structured like the Meeting notes
+// Full-page standalone Wiki view (SPEC#wiki), structured like the Meeting notes
 // view: a fixed "Wiki" header, a fixed page title + tags row, a borderless
 // long-form Markdown body (the only scrolling pane), and a Slack-style comment
 // pane pinned at the bottom. Opened from any `[[Name]]` wikilink. A page that

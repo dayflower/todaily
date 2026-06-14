@@ -35,7 +35,7 @@ function groupBy(
 // "Task item / cursor (single key)" by layer and grouped by
 // section within each, so it can never drift from the keys the app binds.
 // Dismissed by Escape (App's global back), a backdrop click, or the close
-// button. Tab is trapped within (§5.4); focus returns to the opener on close.
+// button. Tab is trapped within (SPEC#layout); focus returns to the opener on close.
 export function ShortcutHelp({ onClose }: Props) {
   const isMac = isMacPlatform();
   const dialogRef = useRef<HTMLDivElement>(null);

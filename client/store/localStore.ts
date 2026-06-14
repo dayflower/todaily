@@ -1,4 +1,4 @@
-// LocalStore — localStorage-backed demo store (SPEC §6.4).
+// LocalStore — localStorage-backed demo store (SPEC#storage).
 //
 // **Currently spec'd out**: the GitHub Pages demo
 // is not built yet, so this is a compile-only stub that marks the seam. When the
@@ -23,7 +23,7 @@ import type {
 } from "./types";
 
 const SPEC_OUT =
-  "LocalStore is spec'd out (SPEC §6.4) — the localStorage demo is not built yet.";
+  "LocalStore is spec'd out (SPEC#storage) — the localStorage demo is not built yet.";
 
 export class LocalStore implements TodoClient {
   list(): Promise<TaskItem[]> {
@@ -63,7 +63,7 @@ export class LocalStore implements TodoClient {
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
     return Promise.resolve({ vaultRoot: null, enterToSend: true, ...patch });
   }
-  // Standalone Wiki pages (SPEC §6.7) — spec'd out with the rest of the demo.
+  // Standalone Wiki pages (SPEC#wiki) — spec'd out with the rest of the demo.
   getWiki(_name: string): Promise<WikiPage | null> {
     return Promise.reject(new Error(SPEC_OUT));
   }
@@ -85,7 +85,7 @@ export class LocalStore implements TodoClient {
   removeWiki(_name: string): Promise<void> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  // Activity log (SPEC §3.7 / §5.10) — spec'd out with the rest of the demo.
+  // Activity log (SPEC#timeline / SPEC#timeline) — spec'd out with the rest of the demo.
   timeline(): Promise<LogEntry[]> {
     return Promise.reject(new Error(SPEC_OUT));
   }
@@ -137,7 +137,7 @@ export class LocalStore implements TodoClient {
   saveDailyNotes(_body: string): Promise<string> {
     return Promise.reject(new Error(SPEC_OUT));
   }
-  // No filesystem in the demo — clears nothing, returns null (SPEC §6.4).
+  // No filesystem in the demo — clears nothing, returns null (SPEC#storage).
   endOfDay(): Promise<ExportSummary | null> {
     return Promise.resolve(null);
   }

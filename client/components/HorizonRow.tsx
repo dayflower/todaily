@@ -38,7 +38,7 @@ interface Props {
   subItems?: TaskItem[];
   drag?: RowDragProps;
   // Parent context for a subtask row — a breadcrumb back to its project, shown
-  // when the horizon board includes subtasks (SPEC §3.4). `null`/absent = none.
+  // when the horizon board includes subtasks (SPEC#sub-todos). `null`/absent = none.
   parentCrumb?: { id: string; title: string } | null;
 }
 

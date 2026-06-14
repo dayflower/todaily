@@ -44,7 +44,7 @@ export function useRoute(mode: MainMode, settingsOpen: boolean): Route {
   const detailId = hash.startsWith("#/item/")
     ? hash.slice("#/item/".length)
     : null;
-  // Standalone Wiki page route (SPEC §6.7): `#/wiki/<name>`, name URL-encoded so
+  // Standalone Wiki page route (SPEC#wiki): `#/wiki/<name>`, name URL-encoded so
   // it survives spaces / punctuation in the hash. The Wiki *index* is not a route
   // — it is the `wiki` main-column mode (the Rail toggle), shown below when no
   // page/detail/meeting route is active.
@@ -55,7 +55,7 @@ export function useRoute(mode: MainMode, settingsOpen: boolean): Route {
   const meetingId = hash.startsWith("#/meeting/")
     ? hash.slice("#/meeting/".length)
     : null;
-  // Cross-cutting tag search route (SPEC §6.8): `#/tag/<name>`, name URL-encoded
+  // Cross-cutting tag search route (SPEC#tags): `#/tag/<name>`, name URL-encoded
   // (clicking a `#foo` token in any editor routes here, MarkdownEditor default).
   const tagName = hash.startsWith("#/tag/")
     ? decodeURIComponent(hash.slice("#/tag/".length)) || null

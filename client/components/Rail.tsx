@@ -21,7 +21,7 @@ function withKey(label: string, id: string, isMac: boolean): string {
 
 interface Props {
   /**
-   * End-of-day (SPEC §5.10 / §5.1): export the day's activity log, clear it, and
+   * End-of-day (SPEC#timeline / SPEC#layout): export the day's activity log, clear it, and
    * archive all done items (moved here from the old toolbar).
    */
   onEndOfDay: () => void;
@@ -30,7 +30,7 @@ interface Props {
   /**
    * The mode whose main view is currently on screen (including the Wiki
    * index): `todo` floats the TODO board over the log, `notes` the
-   * daily-notes document, `wiki` the standalone Wiki index (SPEC §6.7). `null`
+   * daily-notes document, `wiki` the standalone Wiki index (SPEC#wiki). `null`
    * when an overlaying page (item / wiki / meeting detail) or Settings is up —
    * none of the three toggles are highlighted (the "no mode" shadow state).
    */
@@ -56,7 +56,7 @@ interface Props {
   onToggleFocus: () => void;
 }
 
-// The thin left icon rail (SPEC §5.10): always present — including loading and
+// The thin left icon rail (SPEC#timeline): always present — including loading and
 // detail routes. App mark on top (static brand, not a control); a Todo/Notes/Wiki
 // view toggle in the middle; settings + End of day on the bottom. Icons are
 // placeholders; no text labels — icon + tooltip only.
@@ -92,7 +92,7 @@ export function Rail({
         </div>
         {/* View toggle (including the Wiki index): pick the main
             column view — the TODO board, the daily-notes document, or the
-            standalone Wiki index (SPEC §6.7). The selected one gets a soft primary
+            standalone Wiki index (SPEC#wiki). The selected one gets a soft primary
             tint (distinct from the saturated brand badge above). Todo/Notes keep
             the log + composer; Wiki is a standalone index. */}
         <div className="flex flex-col items-center gap-1">
@@ -176,7 +176,7 @@ export function Rail({
               </Tooltip>
             </div>
           </div>
-          {/* Tags index (SPEC §6.8): the cross-cutting tag list — a peer view of
+          {/* Tags index (SPEC#tags): the cross-cutting tag list — a peer view of
               Todo / Notes / Wiki. Opening a tag routes to its `#/tag/:name`
               search page. Like Wiki, it hosts no composer. */}
           <Tooltip label={withKey("Tags", ShortcutId.ModeTags, isMac)}>

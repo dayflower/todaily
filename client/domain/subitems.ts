@@ -2,7 +2,7 @@
 //
 // Reuses parseMessage (status brackets, `#tag` extraction, nested checklists),
 // then FLATTENS every task line — top-level and nested alike — into a single
-// level: the single-level rule (SPEC §3.4) forbids grandchildren, and the
+// level: the single-level rule (SPEC#sub-todos) forbids grandchildren, and the
 // store's `guardParent` is the final authority. Pure and unit-tested; the
 // renderer maps the drafts onto `store.create` with `parentId` filled in.
 

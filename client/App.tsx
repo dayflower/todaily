@@ -40,7 +40,7 @@ import { store } from "./store";
 import type { AppSettings } from "./store/types";
 
 export function App() {
-  // Collapse the TODO board so the activity log gets full height (SPEC §5.10).
+  // Collapse the TODO board so the activity log gets full height (SPEC#timeline).
   const [boardCollapsed, setBoardCollapsed] = useState(false);
   // Collapse the Sub pane to just its header bar — ONE shared flag for both
   // the activity log (timeline + composer, Todo/Notes) and the document-page
@@ -100,13 +100,13 @@ export function App() {
   const [lastWorkedMinutes, setLastWorkedMinutes] = useState<number | null>(
     null,
   );
-  // The composer is the single capture surface (SPEC §5.10); the global hotkey
-  // focuses it (SPEC §6.3). `pendingCapture` defers the focus until the board
+  // The composer is the single capture surface (SPEC#timeline); the global hotkey
+  // focuses it (SPEC#storage). `pendingCapture` defers the focus until the board
   // (and thus the composer) is rendered after the hotkey navigates back from a
   // detail page or the loading state.
   const composerRef = useRef<ComposerHandle>(null);
   const [pendingCapture, setPendingCapture] = useState(false);
-  // Keyboard shortcuts (SPEC §6.x): `showHelp` drives the ⌘? cheat-sheet overlay;
+  // Keyboard shortcuts (SPEC#persistence.x): `showHelp` drives the ⌘? cheat-sheet overlay;
   // `meetingRegisterSignal` is bumped by ⌘⇧M to pop the Meetings-pane register
   // popover (which owns its own open/close state); `pendingComposerFocus` defers
   // the ⌘↩ "focus the composer" until the Sub pane has expanded and rendered.
@@ -119,11 +119,11 @@ export function App() {
 
   // Pull the full dataset (items + timeline) from the store into state — used
   // for the initial load and to re-sync after a main-initiated mutation (SPEC
-  // §4.4). The timeline is folded in here so end-of-day / restore broadcasts
+  // SPEC#storage). The timeline is folded in here so end-of-day / restore broadcasts
   // refresh it too.
-  // Respond to the global quick-capture hotkey (SPEC §6.3): show the active
+  // Respond to the global quick-capture hotkey (SPEC#storage): show the active
   // board (leaving the detail page / Archived view) and flag the composer — the
-  // single capture surface (SPEC §5.10) — to be focused once it has rendered.
+  // single capture surface (SPEC#timeline) — to be focused once it has rendered.
   // Passed into `useTodaylyData`, which subscribes it alongside the store.
   const focusCapture = useCallback(() => {
     navigate("#/");
@@ -144,7 +144,7 @@ export function App() {
   const [horizon, setHorizon] = useState<Horizon>("today");
   // Whether the all-horizons board also shows subtasks (each in its own horizon
   // column, with a breadcrumb back to its project). Off by default — the board
-  // stays a top-level planning overview unless the user opts in (SPEC §3.4).
+  // stays a top-level planning overview unless the user opts in (SPEC#sub-todos).
   const [showHorizonSubtasks, setShowHorizonSubtasks] = useState(false);
   const [filters, setFilters] = useState<Filters>({
     starredOnly: false,
@@ -382,12 +382,12 @@ export function App() {
     [changeDescription, changeNotes],
   );
 
-  // Persist a whole Wiki page (SPEC §6.7). Optimistic like `patch`: apply the
+  // Persist a whole Wiki page (SPEC#wiki). Optimistic like `patch`: apply the
   // next page locally, write it through the store (which owns the file), then
   // reconcile with the authoritative page it returns. The Wiki view edits body /
   // tags / comments through the derived callbacks below, each of which builds the
   // next full page (the store has no in-memory page state to read-modify-write).
-  // Wiki-page mutations (SPEC §6.7) live in their own hook so App stays the
+  // Wiki-page mutations (SPEC#wiki) live in their own hook so App stays the
   // mutation owner that talks only to the store. It owns the optimistic page
   // write + body / tag / comment edits (bound to the current route page) plus the
   // index-level new / delete.
@@ -416,7 +416,7 @@ export function App() {
 
   // Once the board is showing (not loading, not on a detail page), honor a
   // pending quick-capture focus request from the global hotkey by focusing the
-  // composer (SPEC §6.3 / §5.10).
+  // composer (SPEC#storage / SPEC#timeline).
   useEffect(() => {
     if (!pendingCapture || loading || detailId) return;
     composerRef.current?.focus();
@@ -440,10 +440,10 @@ export function App() {
   // Workday + restore flows (App-owned: they touch the archived index + UI
   // choreography alongside the data layer's `refresh`). -----------------------
   // Restore an archived item from the file tree back onto the board (lands on
-  // Someday, §6.2). The store removes its `archived.md` row and pushes it into
+  // Someday, SPEC#persistence). The store removes its `archived.md` row and pushes it into
   // `items`; we drop its index row locally and refresh the board + timeline. If
   // we were viewing its (read-only) detail, leave the detail route — it's now an
-  // active item. Archiving is end-of-day only (no per-item archive, §6).
+  // active item. Archiving is end-of-day only (no per-item archive, SPEC#persistence).
   const restoreItem = useCallback(
     (id: string) => {
       setArchivedRefs((prev) => prev.filter((r) => r.id !== id));
@@ -462,7 +462,7 @@ export function App() {
     [detailId, refresh, notify, refreshArchived, setArchivedRefs],
   );
 
-  // Manual end-of-day (SPEC §3.7 / §5.10 / §5.1): one
+  // Manual end-of-day (SPEC#timeline / SPEC#timeline / SPEC#layout): one
   // call mirrors today's items to per-item files, exports the day's notes +
   // curated events to the daily Markdown file, archives all done items into the
   // file tree, and clears the day's logs + events. Main also broadcasts
@@ -506,7 +506,7 @@ export function App() {
     setSubPaneCollapsed,
   ]);
 
-  // Undo the most recent end-of-day (SPEC §5.10): main restores the day's
+  // Undo the most recent end-of-day (SPEC#timeline): main restores the day's
   // streams (logs / meetings / notes) from its session-only snapshot and
   // broadcasts store-changed; the refresh here re-syncs them. Archived items are
   // left archived (by design). Resolves to `false` when there is nothing to undo.
@@ -815,11 +815,11 @@ export function App() {
   ) : null;
 
   // The board body (List / Kanban / Horizon / Archived), hosted inside the
-  // floating overlay (SPEC §5.10). Built every render but only mounted when the
+  // floating overlay (SPEC#timeline). Built every render but only mounted when the
   // board+log composite is shown (not loading, not on a detail page).
   const boardBody =
     !archived && items.length === 0 ? (
-      // Empty store (a fresh `ipc` install starts with no items) — SPEC §8.
+      // Empty store (a fresh `ipc` install starts with no items) — SPEC#non-goals.
       <div className="grid place-items-center py-16 text-slate-400">
         <p className="text-sm">No tasks yet.</p>
       </div>
@@ -950,7 +950,7 @@ export function App() {
     [subPaneCollapsed, toggleBottom, meetingsVisible, toggleMeetings],
   );
 
-  // Persistent two-column shell (SPEC §5.10): the icon rail is always present
+  // Persistent two-column shell (SPEC#timeline): the icon rail is always present
   // (loading, detail, and board states alike); only the Main pane swaps. The
   // board+log composite stacks the TODO board pane over the activity log
   // in-flow (a maximized lens takes the whole column and hides the log); the
@@ -1012,7 +1012,7 @@ export function App() {
                 }`}
               >
                 {loading ? (
-                  // Initial load (SPEC §8) — the `ipc` store starts empty and
+                  // Initial load (SPEC#non-goals) — the `ipc` store starts empty and
                   // round-trips to main, so show a spinner until list() resolves.
                   <div className="grid h-full place-items-center text-slate-400">
                     <span className="text-sm">Loading…</span>
@@ -1107,7 +1107,7 @@ export function App() {
                     />
                   </div>
                 ) : mode === "wiki" ? (
-                  // Wiki mode (SPEC §6.7): the standalone Wiki index takes over the
+                  // Wiki mode (SPEC#wiki): the standalone Wiki index takes over the
                   // whole column (a peer of the Todo / Daily-notes views, picked from
                   // the Rail toggle). Unlike those, it hosts no composer — it is a
                   // navigation surface; opening a row routes to its `#/wiki/:name`
@@ -1124,7 +1124,7 @@ export function App() {
                     />
                   </div>
                 ) : mode === "tags" ? (
-                  // Tags mode (SPEC §6.8): the cross-cutting tag index takes over
+                  // Tags mode (SPEC#tags): the cross-cutting tag index takes over
                   // the column (a peer of Todo / Notes / Wiki, picked from the
                   // Rail). Like Wiki it hosts no composer; opening a row routes to
                   // that tag's `#/tag/:name` search page.
@@ -1280,7 +1280,7 @@ export function App() {
             </>
           )}
         </div>
-        {/* Context hint bar (§5.2): a thin footer of the focused pane's pressable
+        {/* Context hint bar (SPEC#layout): a thin footer of the focused pane's pressable
           keys, spanning the full width below the rail + main + meetings. */}
         {hintBarVisible && <HintBar region={hintRegion} />}
         {/* Keyboard-shortcut cheat sheet (⌘?), a `fixed` overlay above everything. */}

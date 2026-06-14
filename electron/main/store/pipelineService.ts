@@ -52,7 +52,7 @@ export class PipelineService {
   //   2. Write daily/YYYYMM/YYYYMMDD.md from the day's timeline.
   //   3. Archive done items: write the final archived file + an archived.md row,
   //      then drop them from `items` (archive is index-only — no horizon mutation
-  //      entry; `archivedAt` is stamped on the written file/row, §3.3).
+  //      entry; `archivedAt` is stamped on the written file/row, SPEC#status-and-horizon).
   //   4. Clear the day's `logs` AND `meetings`; persist.
   //
   // Ordering matters for crash-safety (cross-cutting "Partial-failure"): all
@@ -83,7 +83,7 @@ export class PipelineService {
 
     // Archive top-level done items, cascading to their children. A done CHILD is
     // never archived on its own — its accomplishment stays visible under the
-    // parent (SPEC §3.3) — but when a top-level parent is done it is archived
+    // parent (SPEC#status-and-horizon) — but when a top-level parent is done it is archived
     // together with all its children, retiring the record with its context once
     // the whole tree completes.
     const doneParentIds = new Set(

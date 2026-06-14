@@ -1,10 +1,10 @@
-// Preload bridge (SPEC §6.3).
+// Preload bridge (SPEC#storage).
 //
 // contextIsolation + sandbox are on (electron/main/index.ts), so this is the only
 // place a renderer-reachable surface can be exposed. It exposes exactly the typed
 // `window.todaily` API and nothing else — every channel name is hard-coded here
 // (a whitelist), and raw `ipcRenderer` is never handed to the renderer (security
-// baseline, SPEC §6.1). The shape is checked against the shared `TodaiilyBridge`
+// baseline, SPEC#persistence). The shape is checked against the shared `TodaiilyBridge`
 // contract so the preload and the renderer's IpcStore can't drift.
 
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
@@ -19,7 +19,7 @@ import type { AppSettings } from "../../client/store/types";
 
 // Subscribe to a main→renderer `send` channel, returning an unsubscribe fn so
 // React effects clean up without leaking listeners. The event payload is dropped
-// — these are bare "something changed" pings (SPEC §6.3).
+// — these are bare "something changed" pings (SPEC#storage).
 function subscribe(channel: string, cb: () => void): () => void {
   const listener = (_e: IpcRendererEvent) => cb();
   ipcRenderer.on(channel, listener);
@@ -35,7 +35,7 @@ const bridge: TodaiilyBridge = {
   remove: (id: string) => ipcRenderer.invoke("todaily:remove", id),
   reorder: (orderedIds: string[]) =>
     ipcRenderer.invoke("todaily:reorder", orderedIds),
-  // Activity log (SPEC §3.7 / §5.10).
+  // Activity log (SPEC#timeline / SPEC#timeline).
   timeline: () => ipcRenderer.invoke("todaily:timeline"),
   appendLog: (body: string) => ipcRenderer.invoke("todaily:log-append", body),
   editLog: (id: string, body: string) =>
@@ -58,7 +58,7 @@ const bridge: TodaiilyBridge = {
     ipcRenderer.invoke("todaily:meeting-update", id, patch),
   removeMeeting: (id: string) =>
     ipcRenderer.invoke("todaily:meeting-remove", id),
-  // Daily notes (SPEC §3.7).
+  // Daily notes (SPEC#timeline).
   getDailyNotes: () => ipcRenderer.invoke("todaily:daily-notes-get"),
   saveDailyNotes: (body: string) =>
     ipcRenderer.invoke("todaily:daily-notes-save", body),
@@ -70,14 +70,14 @@ const bridge: TodaiilyBridge = {
   setVaultRoot: () => ipcRenderer.invoke("todaily:set-vault-root"),
   updateSettings: (patch: Partial<AppSettings>) =>
     ipcRenderer.invoke("todaily:update-settings", patch),
-  // Standalone Wiki pages (SPEC §6.7).
+  // Standalone Wiki pages (SPEC#wiki).
   getWiki: (name: string) => ipcRenderer.invoke("todaily:wiki-get", name),
   saveWiki: (page: WikiPage) => ipcRenderer.invoke("todaily:wiki-save", page),
   listWiki: () => ipcRenderer.invoke("todaily:wiki-list"),
   renameWiki: (from: string, page: WikiPage) =>
     ipcRenderer.invoke("todaily:wiki-rename", from, page),
   removeWiki: (name: string) => ipcRenderer.invoke("todaily:wiki-remove", name),
-  // Cross-cutting tag search + index (SPEC §6.8).
+  // Cross-cutting tag search + index (SPEC#tags).
   searchTag: (tag: string) => ipcRenderer.invoke("todaily:search-tag", tag),
   listTags: () => ipcRenderer.invoke("todaily:list-tags"),
   // Working-day session.

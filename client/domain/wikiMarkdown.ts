@@ -1,4 +1,4 @@
-// WikiPage ↔ Markdown (standalone Wiki, SPEC §6.7).
+// WikiPage ↔ Markdown (standalone Wiki, SPEC#wiki).
 //
 // A pure-TS serializer/parser for the per-page Markdown files that back the
 // standalone Wiki (`wiki/<slug>.md`). No Node / DOM imports, so it is unit-tested

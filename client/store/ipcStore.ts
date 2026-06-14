@@ -1,10 +1,10 @@
 // IpcStore — the renderer's TodoClient for `ipc` mode.
 //
-// Each method is a one-liner over `window.todaily.*` (the preload bridge, §6.3);
+// Each method is a one-liner over `window.todaily.*` (the preload bridge, SPEC#storage);
 // the Electron main process owns persistence, diffing, events, and atomic writes
 // (the authoritative TodoService, Phase 4). This is the seam from Phase 2 finally
 // connected to main — swapping MemoryStore for this in selectStore() is the only
-// renderer-facing change (SPEC §4.4).
+// renderer-facing change (SPEC#storage).
 
 import type {
   LogEntry,
@@ -26,7 +26,7 @@ import type {
 } from "./types";
 
 // The preload exposes exactly this surface; nothing else from main is reachable
-// (no raw ipcRenderer — security baseline, §6.1). Optional so a non-Electron host
+// (no raw ipcRenderer — security baseline, SPEC#persistence). Optional so a non-Electron host
 // (a stray browser build) fails loudly rather than at type-check time.
 declare global {
   interface Window {
@@ -67,7 +67,7 @@ export class IpcStore implements TodoClient {
   reorder(orderedIds: string[]): Promise<void> {
     return bridge().reorder(orderedIds);
   }
-  // Activity log (SPEC §3.7 / §5.10) — pass-throughs over the
+  // Activity log (SPEC#timeline / SPEC#timeline) — pass-throughs over the
   // bridge.
   timeline(): Promise<LogEntry[]> {
     return bridge().timeline();
@@ -116,7 +116,7 @@ export class IpcStore implements TodoClient {
   removeMeeting(id: string): Promise<void> {
     return bridge().removeMeeting(id);
   }
-  // Daily notes (SPEC §3.7) — pass-throughs over the bridge.
+  // Daily notes (SPEC#timeline) — pass-throughs over the bridge.
   getDailyNotes(): Promise<string> {
     return bridge().getDailyNotes();
   }
@@ -143,7 +143,7 @@ export class IpcStore implements TodoClient {
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
     return bridge().updateSettings(patch);
   }
-  // Standalone Wiki pages (SPEC §6.7).
+  // Standalone Wiki pages (SPEC#wiki).
   getWiki(name: string): Promise<WikiPage | null> {
     return bridge().getWiki(name);
   }
@@ -175,11 +175,11 @@ export class IpcStore implements TodoClient {
   dailyLogExists(): Promise<boolean> {
     return bridge().dailyLogExists();
   }
-  // Re-sync trigger for main-initiated mutations (SPEC §4.4).
+  // Re-sync trigger for main-initiated mutations (SPEC#storage).
   subscribe(onChange: () => void): () => void {
     return bridge().onStoreChanged(onChange);
   }
-  // Global quick-capture hotkey ping (SPEC §6.3).
+  // Global quick-capture hotkey ping (SPEC#storage).
   onFocusCapture(onCapture: () => void): () => void {
     return bridge().onFocusCapture(onCapture);
   }

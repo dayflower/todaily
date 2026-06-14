@@ -1,4 +1,4 @@
-// JSON persistence for the `ipc` mode (SPEC §6.2).
+// JSON persistence for the `ipc` mode (SPEC#persistence).
 //
 // One namespaced blob (`{ items, logs, meetings, notes }`) lives in a single
 // file. The store loads it on start, the service mutates it in memory, and this
@@ -12,7 +12,7 @@
 // A breaking change means recreating the data, not migrating it — so `load`
 // trusts whatever it parses and a corrupt file is a hard error.
 //
-// Pure Node (fs only); shares the blob shape with the future `local` demo (§6.4).
+// Pure Node (fs only); shares the blob shape with the future `local` demo (SPEC#storage).
 
 import type {
   LogEntry,
@@ -22,7 +22,7 @@ import type {
 import { atomicWrite } from "./atomicWrite";
 import { readIfExists } from "./fsHelpers";
 
-// The on-disk shape (SPEC §6.2). `logs` is the unified activity-log union (user
+// The on-disk shape (SPEC#persistence). `logs` is the unified activity-log union (user
 // + system entries) and `meetings` is the day-scoped right-pane list — both
 // day-scoped, mirrored to the file tree and cleared by the EOD pipeline.
 // Archived items live in the file tree, not in `items` (which is active only).
@@ -30,7 +30,7 @@ export interface PersistedBlob {
   items: TaskItem[];
   logs: LogEntry[];
   meetings: MeetingItem[];
-  // The day's free-form Markdown document (SPEC §3.7).
+  // The day's free-form Markdown document (SPEC#timeline).
   // Day-scoped like `logs` / `meetings`: exported to the daily file and cleared
   // to "" at end-of-day.
   notes: string;
