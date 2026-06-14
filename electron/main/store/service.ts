@@ -168,6 +168,13 @@ export class TodoService implements TodoStore {
     }
   }
 
+  // Absence policy for the mutators below (items / logs / meetings):
+  // **updates throw, deletes are idempotent no-ops**. `update` / `updateMeeting`
+  // (and the reply edits via `userNote`) reject an unknown id — patching
+  // something that isn't there is a caller bug worth surfacing. `remove` /
+  // `removeLog` / `removeMeeting` / `removeLogReply` instead return quietly when
+  // the target is already gone, so a double-delete (e.g. a keyboard delete racing
+  // a re-sync) is harmless and `persist()` is skipped when nothing changed.
   async list(): Promise<TaskItem[]> {
     return clone(this.items);
   }
