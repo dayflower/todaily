@@ -1,7 +1,7 @@
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
-import type { CommentOps } from "../domain/comments";
+import { type CommentOps, isCommentEntry } from "../domain/comments";
 import type { WikiPage as WikiPageModel } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
@@ -12,6 +12,7 @@ import { CopyButton } from "./CopyButton";
 import { CopyTextButton } from "./CopyTextButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
+import { SystemLine } from "./SystemLine";
 import { TagInput } from "./TagInput";
 import { Tooltip } from "./Tooltip";
 
@@ -116,7 +117,7 @@ export function WikiPage({
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(name);
 
-  const comments = page?.comments ?? [];
+  const logs = page?.logs ?? [];
 
   const startEditName = () => {
     setNameDraft(name);
@@ -233,7 +234,7 @@ export function WikiPage({
           region with the composer pinned at its bottom (mirrors MeetingPage /
           the item DetailPage). */}
       <CommentsPane
-        count={comments.length}
+        count={logs.filter(isCommentEntry).length}
         resetKey={name}
         subPaneHeight={subPaneHeight}
         onResizeSubPane={onResizeSubPane}
@@ -250,35 +251,49 @@ export function WikiPage({
           />
         }
       >
-        {comments.length === 0 ? (
+        {logs.length === 0 ? (
           <div className="grid h-full place-items-center text-slate-400">
             <p className="text-sm">No comments yet.</p>
           </div>
         ) : (
           <ul className="flex min-h-full flex-col justify-end space-y-0.5">
-            {comments.map((c, i) => (
-              <CommentLine
-                key={c.id}
-                comment={c}
-                showTime={
-                  i === 0 ||
-                  formatTime(c.createdAt) !==
-                    formatTime(comments[i - 1].createdAt)
-                }
-                cursorId={commentCursorId}
-                editingId={commentEditingId}
-                onEditingDone={onCommentEditingDone}
-                onEdit={(body) => commentOps.onEditComment(c.id, body)}
-                onRemove={() => commentOps.onRemoveComment(c.id)}
-                onAddReply={(body) => commentOps.onAddCommentReply(c.id, body)}
-                onEditReply={(replyId, body) =>
-                  commentOps.onEditCommentReply(c.id, replyId, body)
-                }
-                onRemoveReply={(replyId) =>
-                  commentOps.onRemoveCommentReply(c.id, replyId)
-                }
-              />
-            ))}
+            {logs.map((entry, i) => {
+              const showTime =
+                i === 0 ||
+                formatTime(entry.createdAt) !==
+                  formatTime(logs[i - 1].createdAt);
+              if (entry.kind === "system") {
+                return (
+                  <SystemLine
+                    key={entry.id}
+                    entry={entry}
+                    showTime={showTime}
+                    mergeDown={logs[i + 1]?.kind === "system"}
+                  />
+                );
+              }
+              return (
+                <CommentLine
+                  key={entry.id}
+                  comment={entry}
+                  showTime={showTime}
+                  cursorId={commentCursorId}
+                  editingId={commentEditingId}
+                  onEditingDone={onCommentEditingDone}
+                  onEdit={(body) => commentOps.onEditComment(entry.id, body)}
+                  onRemove={() => commentOps.onRemoveComment(entry.id)}
+                  onAddReply={(body) =>
+                    commentOps.onAddCommentReply(entry.id, body)
+                  }
+                  onEditReply={(replyId, body) =>
+                    commentOps.onEditCommentReply(entry.id, replyId, body)
+                  }
+                  onRemoveReply={(replyId) =>
+                    commentOps.onRemoveCommentReply(entry.id, replyId)
+                  }
+                />
+              );
+            })}
           </ul>
         )}
       </CommentsPane>

@@ -7,7 +7,7 @@ function item(over: Partial<TaskItem> & { id: string }): TaskItem {
     title: over.id,
     description: "",
     notes: "",
-    comments: [],
+    logs: [],
     status: "inbox",
     horizon: "today",
     archivedAt: null,

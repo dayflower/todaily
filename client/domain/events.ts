@@ -12,11 +12,41 @@
 import { newString } from "../lib/hqid7";
 import {
   HORIZON_LABEL,
+  type ItemSystemEntry,
   type MeetingItem,
   STATUS_LABEL,
   type SystemLogEntry,
   type TaskItem,
 } from "./types";
+
+// Project a Timeline `SystemLogEntry` to the lighter `ItemSystemEntry` stored on
+// the subject's own `logs[]` (the dual-write twin — SPEC#timeline). Keeps the
+// pre-rendered `message` (and `link`, useful for the live session) and drops
+// `type` / `subjectTitle` (the Timeline copy stays the machine-readable record).
+export function toItemSystemEntry(e: SystemLogEntry): ItemSystemEntry {
+  return {
+    kind: "system",
+    id: e.id,
+    createdAt: e.createdAt,
+    message: e.message,
+    link: e.link,
+  };
+}
+
+// Order-insensitive tag-set equality — a reorder is not a milestone.
+function sameTags(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  const set = new Set(a);
+  return b.every((t) => set.has(t));
+}
+
+// The human tail for a tag-change message: the new tags as `#a #b`, or a
+// "cleared" phrasing when the new set is empty.
+function tagsPhrase(tags: string[]): string {
+  return tags.length === 0
+    ? "cleared"
+    : `to ${tags.map((t) => `#${t}`).join(" ")}`;
+}
 
 // The `item.created` milestone for `item`, stamped `at`. Factored out because
 // it is minted either at creation (titled up front, e.g. from the Composer) or
@@ -167,6 +197,20 @@ export function curatedSystemEntries(
     });
   }
 
+  // A change to the tag set (add / remove / clear; a pure reorder is not a
+  // milestone). Skipped while untitled, like create/delete above.
+  if (next.title.trim() !== "" && !sameTags(prev.tags, next.tags)) {
+    entries.push({
+      kind: "system",
+      id: newString(),
+      createdAt: at,
+      type: "item.tags",
+      message: `Changed tags of task '${next.title}' ${tagsPhrase(next.tags)}`,
+      link: { kind: "item", id: next.id },
+      subjectTitle: next.title,
+    });
+  }
+
   return entries;
 }
 
@@ -219,4 +263,49 @@ export function meetingDoneEntry(
     link: { kind: "meeting", id: meeting.id },
     subjectTitle: meeting.title,
   };
+}
+
+// The system entry for a meeting's tag-set change (add / remove / clear). The
+// store diffs `prev.tags` vs `next.tags` on `updateMeeting` and emits one only
+// when the set actually changed (a reorder is not a milestone).
+export function meetingTagsEntry(
+  meeting: MeetingItem,
+  tags: string[],
+  at: string,
+): SystemLogEntry {
+  return {
+    kind: "system",
+    id: newString(),
+    createdAt: at,
+    type: "meeting.tags",
+    message: `Changed tags of meeting '${meeting.title}' ${tagsPhrase(tags)}`,
+    link: { kind: "meeting", id: meeting.id },
+    subjectTitle: meeting.title,
+  };
+}
+
+// The system entry for a wiki page's tag-set change (add / remove / clear). The
+// store diffs the saved page's `tags` against the page on disk and emits one only
+// when the set actually changed. A wiki page is addressed by name (see
+// `wikiCreatedEntry`), so the link carries the `name` in `id`.
+export function wikiTagsEntry(
+  name: string,
+  tags: string[],
+  at: string,
+): SystemLogEntry {
+  return {
+    kind: "system",
+    id: newString(),
+    createdAt: at,
+    type: "wiki.tags",
+    message: `Changed tags of wiki page '${name}' ${tagsPhrase(tags)}`,
+    link: { kind: "wiki", id: name },
+    subjectTitle: name,
+  };
+}
+
+// Whether two tag sets differ (order-insensitive). Exposed so stores can guard
+// their `*.tags` emit the same way `curatedSystemEntries` does for items.
+export function tagsChanged(prev: string[], next: string[]): boolean {
+  return !sameTags(prev, next);
 }

@@ -20,6 +20,9 @@
 import {
   curatedSystemEntries,
   meetingDoneEntry,
+  meetingTagsEntry,
+  tagsChanged,
+  toItemSystemEntry,
   wikiCreatedEntry,
   wikiDeletedEntry,
 } from "../../../client/domain/events";
@@ -30,6 +33,7 @@ import type {
   LogEntry,
   MeetingItem,
   NewTaskItem,
+  SystemLogEntry,
   TaskItem,
 } from "../../../client/domain/types";
 import { clone, now } from "../../../client/domain/util";
@@ -100,7 +104,12 @@ export class ItemService {
     if (item.status === "waiting" && !item.waitingSince) item.waitingSince = at;
     this.guardParent(item.id, item.parentId);
     this.state.items.push(item);
-    this.state.logs.push(...curatedSystemEntries(null, item, at));
+    // Dual-write the curated milestones: the full entries to the day-scoped
+    // Timeline, and their lighter twins to the item's own durable `logs[]`
+    // (SPEC#timeline).
+    const sys = curatedSystemEntries(null, item, at);
+    this.state.logs.push(...sys);
+    item.logs.push(...sys.map(toItemSystemEntry));
     this.persist();
     return clone(item);
   }
@@ -138,7 +147,12 @@ export class ItemService {
         next.waitingSince = null;
     }
     this.state.items[idx] = next;
-    this.state.logs.push(...curatedSystemEntries(prev, next, at));
+    // Dual-write (see `create`): full entries to the Timeline, lighter twins to
+    // the item's durable `logs[]`. `next.logs` already carries `prev`'s entries
+    // (or the patch's, when the renderer sent a comment edit), so append in place.
+    const sys = curatedSystemEntries(prev, next, at);
+    this.state.logs.push(...sys);
+    next.logs.push(...sys.map(toItemSystemEntry));
     this.persist();
     return clone(next);
   }
@@ -315,7 +329,7 @@ export class ItemService {
         completedAt: null,
         notes: "",
         tags: [],
-        comments: [],
+        logs: [],
         createdAt: at,
         updatedAt: at,
       });
@@ -351,7 +365,16 @@ export class ItemService {
     // neither it nor the log, so the milestone is recorded exactly once.
     if (next.done && !prev.done && next.completedAt == null) {
       next.completedAt = at;
-      this.state.logs.push(meetingDoneEntry(next, at));
+      const done = meetingDoneEntry(next, at);
+      this.state.logs.push(done);
+      next.logs.push(toItemSystemEntry(done));
+    }
+    // A tag-set change is a milestone too (mirrors `item.tags` in
+    // `curatedSystemEntries`): dual-write it to the Timeline and the meeting's log.
+    if (tagsChanged(prev.tags, next.tags)) {
+      const tags = meetingTagsEntry(next, next.tags, at);
+      this.state.logs.push(tags);
+      next.logs.push(toItemSystemEntry(tags));
     }
     this.state.meetings[idx] = next;
     this.persist();
@@ -558,6 +581,16 @@ export class ItemService {
     const at = now();
     this.ensureSession(at);
     this.state.logs.push(wikiCreatedEntry(name, at));
+    this.persist();
+  }
+
+  // Push a pre-built system entry to the day-scoped Timeline (the facade mints it
+  // when it needs the same entry in two places — e.g. a wiki tag change, whose
+  // lighter twin is also embedded in the page file). Opens the session like the
+  // other milestone emitters.
+  pushSystemLog(entry: SystemLogEntry): void {
+    this.ensureSession(entry.createdAt);
+    this.state.logs.push(entry);
     this.persist();
   }
 

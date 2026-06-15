@@ -16,13 +16,20 @@
 // shared `curatedSystemEntries` (client/domain/events.ts), so "same behavior in
 // every mode" holds.
 
+import {
+  tagsChanged,
+  toItemSystemEntry,
+  wikiTagsEntry,
+} from "../../../client/domain/events";
 import type {
   LogEntry,
   MeetingItem,
   NewTaskItem,
+  SystemLogEntry,
   TaskItem,
   WikiPage,
 } from "../../../client/domain/types";
+import { now } from "../../../client/domain/util";
 import type {
   ArchivedRef,
   ExportSummary,
@@ -229,8 +236,20 @@ export class TodoService implements TodoStore {
 
   async saveWiki(page: WikiPage): Promise<WikiPage> {
     if (!this.fileTree) throw new Error("TodoService.saveWiki: no vault");
-    const { existed, saved } = await this.fileTree.writeWiki(page);
+    // Diff tags against the page on disk so a tag change dual-writes a milestone:
+    // the lighter twin is embedded in the page's own `logs[]` before the file is
+    // written (durable), and the full entry is pushed to the Timeline after
+    // (SPEC#timeline). A brand-new page logs only `wiki.created`, below.
+    const prev = await this.fileTree.getWiki(page.name);
+    let toWrite = page;
+    let tagEntry: SystemLogEntry | null = null;
+    if (prev && tagsChanged(prev.tags, page.tags)) {
+      tagEntry = wikiTagsEntry(page.name, page.tags, now());
+      toWrite = { ...page, logs: [...page.logs, toItemSystemEntry(tagEntry)] };
+    }
+    const { existed, saved } = await this.fileTree.writeWiki(toWrite);
     if (!existed) this.items.logWikiCreated(page.name);
+    else if (tagEntry) this.items.pushSystemLog(tagEntry);
     return saved;
   }
 

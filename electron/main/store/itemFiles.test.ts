@@ -20,7 +20,7 @@ const item = (over: Partial<TaskItem> = {}): TaskItem => ({
   title: "Do the hard work",
   description: "detail body",
   notes: "",
-  comments: [],
+  logs: [],
   status: "doing",
   horizon: "today",
   archivedAt: null,

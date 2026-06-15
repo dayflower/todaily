@@ -27,7 +27,7 @@ const page = (over: Partial<WikiPage> = {}): WikiPage => ({
   name: "Project Ideas",
   body: "Some notes\n\n- one\n- two",
   tags: [],
-  comments: [],
+  logs: [],
   ...over,
 });
 
@@ -52,7 +52,7 @@ describe("wikiFiles", () => {
       name: "Tagged",
       body: "hello",
       tags: ["a", "b"],
-      comments: [{ id: "c1", body: "hi", createdAt: "2026-06-05T10:00:00Z" }],
+      logs: [{ id: "c1", body: "hi", createdAt: "2026-06-05T10:00:00Z" }],
     });
     await writeWikiFile(vault, p);
     const onDisk = await readFile(vault.wikiPath(p.name), "utf8");
@@ -61,7 +61,8 @@ describe("wikiFiles", () => {
     const read = await readWikiByName(vault, p.name);
     expect(read?.tags).toEqual(["a", "b"]);
     expect(read?.body).toBe("hello");
-    expect(read?.comments[0]?.body).toBe("hi");
+    const first = read?.logs[0];
+    expect(first && "body" in first && first.body).toBe("hi");
   });
 
   test("a note authored with its own frontmatter is preserved verbatim", async () => {

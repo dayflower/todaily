@@ -6,7 +6,10 @@
 // `vault` is nullable: a no-vault EOD (memory/test fallback) still snapshots and
 // clears the day, it just skips the file mirroring and returns null.
 
-import { curatedSystemEntries } from "../../../client/domain/events";
+import {
+  curatedSystemEntries,
+  toItemSystemEntry,
+} from "../../../client/domain/events";
 import { meetingHasContent } from "../../../client/domain/meetingMarkdown";
 import type { TaskItem } from "../../../client/domain/types";
 import { clone, localDayKey, now } from "../../../client/domain/util";
@@ -204,12 +207,16 @@ export class PipelineService {
       archivedAt: null,
       updatedAt: at,
     };
+    // Surface the restore as a curated milestone (the file read above carries the
+    // pre-restore `horizon: "archived"`, so this emits `item.restored`). Dual-write
+    // it: the lighter twin into the item's durable `logs[]` (embedded before the
+    // file is written) and the full entry into the day-scoped Timeline.
+    const sys = curatedSystemEntries(item, restored, at);
+    restored.logs.push(...sys.map(toItemSystemEntry));
     await removeArchived(this.vault, id);
     await writeItemFile(this.vault, restored); // keep the mirror current
     this.state.items.push(restored);
-    // Surface the restore as a curated milestone (the file read above carries the
-    // pre-restore `horizon: "archived"`, so this emits `item.restored`).
-    this.state.logs.push(...curatedSystemEntries(item, restored, at));
+    this.state.logs.push(...sys);
     this.persist();
     return clone(restored);
   }

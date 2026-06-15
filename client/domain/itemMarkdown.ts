@@ -8,16 +8,18 @@
 // pure-TS discipline). `id` is the authoritative identity — the filename is only
 // a human convenience (vault.ts).
 //
-// Round-trip contract: `parseItem(serializeItem(item))` is `item`, **modulo
-// comment ids** — comment `id`s are not serialized (they are opaque and rarely
-// cross-referenced), so `parseItem` mints fresh ones. `createdAt` / `updatedAt`
-// / `archivedAt` are kept as their stored ISO strings verbatim (no reformatting).
+// Round-trip contract: `parseItem(serializeItem(item))` is `item`, **modulo log
+// ids and lossy system entries** — entry `id`s are not serialized (opaque, rarely
+// cross-referenced), so `parseItem` mints fresh ones, and a system log entry keeps
+// only its `message` (its `type` / `link` are dropped — SPEC#persistence; the
+// Timeline copy is the machine-readable record). `createdAt` / `updatedAt` /
+// `archivedAt` are kept as their stored ISO strings verbatim (no reformatting).
 
 import {
-  commentToMarkdown,
   emitString,
   emitTags,
-  parseComments,
+  entryToMarkdown,
+  parseLogs,
   parseTags,
 } from "./markdownCodec";
 import type { Horizon, Size, Status, TaskItem } from "./types";
@@ -64,7 +66,7 @@ export function serializeItem(item: TaskItem): string {
     "---",
   ].join("\n");
 
-  const comments = item.comments.map(commentToMarkdown).join("\n");
+  const logs = item.logs.map(entryToMarkdown).join("\n");
 
   return [
     frontmatter,
@@ -79,7 +81,7 @@ export function serializeItem(item: TaskItem): string {
     "",
     "## Comments",
     "",
-    comments,
+    logs,
     "",
   ].join("\n");
 }
@@ -135,7 +137,7 @@ export function parseItem(md: string): TaskItem {
     title: decodeString(need("title")),
     description: trimSection(sections.Description ?? sections.Detail ?? ""),
     notes: trimSection(sections.Notes ?? sections.Wiki ?? ""),
-    comments: parseComments(trimSection(sections.Comments ?? "")),
+    logs: parseLogs(trimSection(sections.Comments ?? "")),
     status: decodeString(need("status")) as Status,
     horizon: decodeString(need("horizon")) as Horizon,
     archivedAt: decodeNullable(need("archivedAt")),

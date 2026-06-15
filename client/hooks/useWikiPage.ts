@@ -62,7 +62,7 @@ export function useWikiPage({
   // The page to edit from: the loaded one, or a fresh empty page the first edit
   // will create (Obsidian-style). Each callback builds the next full page off it.
   const base = useMemo<WikiPageModel>(
-    () => page ?? { name: name ?? "", body: "", tags: [], comments: [] },
+    () => page ?? { name: name ?? "", body: "", tags: [], logs: [] },
     [page, name],
   );
 
@@ -106,8 +106,8 @@ export function useWikiPage({
   const commentOps = useMemo<CommentOps>(
     () =>
       makeCommentOps({
-        getComments: () => base.comments,
-        apply: (comments) => persistWiki({ ...base, comments }),
+        getLogs: () => base.logs,
+        apply: (logs) => persistWiki({ ...base, logs }),
         newId: newString,
         now: () => new Date().toISOString(),
       }),

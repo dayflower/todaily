@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
-  commentToMarkdown,
   emitString,
   emitTag,
   emitTags,
+  entryToMarkdown,
   needsQuote,
-  parseComments,
+  parseLogs,
   parseTags,
 } from "./markdownCodec";
 
@@ -79,9 +79,9 @@ describe("parseTags", () => {
   });
 });
 
-describe("commentToMarkdown / parseComments", () => {
+describe("entryToMarkdown / parseLogs", () => {
   test("single-line comment", () => {
-    const md = commentToMarkdown({
+    const md = entryToMarkdown({
       id: "c1",
       body: "A comment",
       createdAt: "2026-06-05T10:00:00Z",
@@ -90,7 +90,7 @@ describe("commentToMarkdown / parseComments", () => {
   });
 
   test("multi-line body is indented two spaces", () => {
-    const md = commentToMarkdown({
+    const md = entryToMarkdown({
       id: "c1",
       body: "first line\nsecond line",
       createdAt: "2026-06-05T10:00:00Z",
@@ -98,20 +98,30 @@ describe("commentToMarkdown / parseComments", () => {
     expect(md).toBe("- 2026-06-05T10:00:00Z first line\n  second line");
   });
 
-  test("round-trips body and createdAt (ids minted fresh)", () => {
+  test("a system entry gets the ℹ️ marker", () => {
+    const md = entryToMarkdown({
+      kind: "system",
+      id: "s1",
+      createdAt: "2026-06-05T10:00:00Z",
+      message: "Moved task 'X' to Week",
+    });
+    expect(md).toBe("- 2026-06-05T10:00:00Z ℹ️ Moved task 'X' to Week");
+  });
+
+  test("round-trips comments and createdAt (ids minted fresh)", () => {
     const md = [
-      commentToMarkdown({
+      entryToMarkdown({
         id: "c1",
         body: "first line\nsecond line",
         createdAt: "2026-06-05T10:00:00Z",
       }),
-      commentToMarkdown({
+      entryToMarkdown({
         id: "c2",
         body: "another",
         createdAt: "2026-06-05T11:00:00Z",
       }),
     ].join("\n");
-    const parsed = parseComments(md);
+    const parsed = parseLogs(md);
     expect(parsed).toEqual([
       expect.objectContaining({
         body: "first line\nsecond line",
@@ -125,7 +135,17 @@ describe("commentToMarkdown / parseComments", () => {
     expect(parsed[0].id).toBeTruthy();
   });
 
-  test("empty section parses to no comments", () => {
-    expect(parseComments("")).toEqual([]);
+  test("a ℹ️ line parses back to a system entry (message only)", () => {
+    const parsed = parseLogs("- 2026-06-05T10:00:00Z ℹ️ Moved task 'X' to Week");
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]).toMatchObject({
+      kind: "system",
+      createdAt: "2026-06-05T10:00:00Z",
+      message: "Moved task 'X' to Week",
+    });
+  });
+
+  test("empty section parses to no entries", () => {
+    expect(parseLogs("")).toEqual([]);
   });
 });

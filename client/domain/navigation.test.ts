@@ -19,7 +19,7 @@ function item(id: string): TaskItem {
     title: id,
     description: "",
     notes: "",
-    comments: [],
+    logs: [],
     status: "inbox",
     horizon: "today",
     archivedAt: null,

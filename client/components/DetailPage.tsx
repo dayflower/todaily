@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
-import type { CommentOps } from "../domain/comments";
+import { type CommentOps, isCommentEntry } from "../domain/comments";
 import {
   HORIZON_LABEL,
   HORIZON_PICK_ORDER,
@@ -36,6 +36,7 @@ import { MeetingsToggle } from "./MeetingsToggle";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
+import { SystemLine } from "./SystemLine";
 import { TagInput } from "./TagInput";
 import { Tooltip } from "./Tooltip";
 
@@ -497,7 +498,7 @@ export function DetailPage({
           bottom-aligned (newest near the composer) and auto-scrolled, mirroring
           the activity log. */}
       <CommentsPane
-        count={item.comments.length}
+        count={item.logs.filter(isCommentEntry).length}
         resetKey={item.id}
         subPaneHeight={subPaneHeight}
         onResizeSubPane={onResizeSubPane}
@@ -520,40 +521,55 @@ export function DetailPage({
           )
         }
       >
-        {item.comments.length === 0 ? (
+        {item.logs.length === 0 ? (
           <div className="grid h-full place-items-center text-slate-400">
             <p className="text-sm">No comments yet.</p>
           </div>
         ) : (
           // Slack-style timeline (like the activity log): a fixed time gutter,
-          // the comment body as borderless read-only Markdown, and hover-revealed
-          // reply/edit/delete over a one-level reply thread. Repeated minutes
-          // collapse their timestamp.
+          // user comments as borderless read-only Markdown with hover-revealed
+          // reply/edit/delete over a one-level reply thread, interleaved with
+          // read-only system milestones (SPEC#timeline). Repeated minutes collapse
+          // their timestamp.
           <ul className="flex min-h-full flex-col justify-end space-y-0.5">
-            {item.comments.map((c, i) => (
-              <CommentLine
-                key={c.id}
-                comment={c}
-                showTime={
-                  i === 0 ||
-                  formatTime(c.createdAt) !==
-                    formatTime(item.comments[i - 1].createdAt)
-                }
-                readOnly={readOnly}
-                cursorId={commentCursorId}
-                editingId={commentEditingId}
-                onEditingDone={onCommentEditingDone}
-                onEdit={(body) => commentOps.onEditComment(c.id, body)}
-                onRemove={() => commentOps.onRemoveComment(c.id)}
-                onAddReply={(body) => commentOps.onAddCommentReply(c.id, body)}
-                onEditReply={(replyId, body) =>
-                  commentOps.onEditCommentReply(c.id, replyId, body)
-                }
-                onRemoveReply={(replyId) =>
-                  commentOps.onRemoveCommentReply(c.id, replyId)
-                }
-              />
-            ))}
+            {item.logs.map((entry, i) => {
+              const showTime =
+                i === 0 ||
+                formatTime(entry.createdAt) !==
+                  formatTime(item.logs[i - 1].createdAt);
+              if (entry.kind === "system") {
+                return (
+                  <SystemLine
+                    key={entry.id}
+                    entry={entry}
+                    showTime={showTime}
+                    mergeDown={item.logs[i + 1]?.kind === "system"}
+                  />
+                );
+              }
+              return (
+                <CommentLine
+                  key={entry.id}
+                  comment={entry}
+                  showTime={showTime}
+                  readOnly={readOnly}
+                  cursorId={commentCursorId}
+                  editingId={commentEditingId}
+                  onEditingDone={onCommentEditingDone}
+                  onEdit={(body) => commentOps.onEditComment(entry.id, body)}
+                  onRemove={() => commentOps.onRemoveComment(entry.id)}
+                  onAddReply={(body) =>
+                    commentOps.onAddCommentReply(entry.id, body)
+                  }
+                  onEditReply={(replyId, body) =>
+                    commentOps.onEditCommentReply(entry.id, replyId, body)
+                  }
+                  onRemoveReply={(replyId) =>
+                    commentOps.onRemoveCommentReply(entry.id, replyId)
+                  }
+                />
+              );
+            })}
           </ul>
         )}
       </CommentsPane>

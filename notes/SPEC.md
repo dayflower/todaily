@@ -157,6 +157,20 @@ different axes (a clock day vs an intent bucket).
 Comment entries (append / edit / delete, with one-level reply threads) share one
 `CommentEntry` shape across items, meetings, wiki pages, and activity-log entries.
 
+**Per-entity log (`logs[]`).** Each Task item / Meeting / Wiki page carries one
+ordered `logs[]` — its Comments pane's backing list — holding human `CommentEntry`s
+interleaved with read-only `ItemSystemEntry` milestones (`CommentEntry |
+ItemSystemEntry`, discriminated by `kind`; the entity-side twin of the Timeline's
+`logs[]`). A curated mutation **dual-writes**: the full `SystemLogEntry` lands in
+the day-scoped Timeline (the machine-filterable, clickable record), and a lighter
+twin lands on the subject's own durable `logs[]` as history that survives the day.
+The two have different lifetimes — the Timeline copy is day-scoped, the entity copy
+is durable (it persists in the item / wiki file). The entity copy is **lossy on
+disk** (see [Persistence](#persistence)): only its `message` round-trips. Tag-set
+changes are milestones too (`item.tags` / `meeting.tags` / `wiki.tags`); a pure
+reorder is not. System entries are never edited / deleted / replied-to and are not
+keyboard cursor stops — the comment subset drives navigation.
+
 ---
 
 ## Storage
@@ -252,8 +266,13 @@ Invariants:
 
 Item Markdown carries frontmatter (`id` = source of truth) plus
 `## Description` / `## Notes` / `## Comments` sections (`itemFiles.ts` /
-`itemMarkdown.ts`). The single-level sub-todo rule is enforced here in the main
-service. Wiki file format is deliberately minimal — see [Wiki](#wiki).
+`itemMarkdown.ts`). The `## Comments` section serializes the entity's whole
+`logs[]`: a comment is `- <ISO> <body>`, a system milestone is `- <ISO> ℹ️
+<message>` (the same ℹ️ marker as the daily-log export). The system form is
+**lossy by design** — only `message` round-trips back into an `ItemSystemEntry`;
+its `type` / `link` are dropped (the day-scoped Timeline copy stays the
+machine-readable record). The single-level sub-todo rule is enforced here in the
+main service. Wiki file format is deliberately minimal — see [Wiki](#wiki).
 
 Security: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`;
 the preload exposes only a typed, whitelisted API, never raw `ipcRenderer`.

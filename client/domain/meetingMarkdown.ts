@@ -7,18 +7,21 @@
 // day-scoped list (cleared at EOD), so there is no `parseMeeting`. `id` is the
 // canonical identity; the filename is a human convenience (vault.ts).
 
-import { commentToMarkdown, emitString, emitTags } from "./markdownCodec";
+import { emitString, emitTags, entryToMarkdown } from "./markdownCodec";
 import type { MeetingItem } from "./types";
 
-// True when a meeting carries durable content worth recording — a non-blank
-// `notes` body or at least one comment (`tags` / `done` alone don't count). The
-// end-of-day mirror skips writing a file for meetings that fail this (a bare
-// title isn't worth a file), and the Meetings list uses it to flag rows that
-// have notes/comments.
+// True when a meeting carries durable **human** content worth recording — a
+// non-blank `notes` body or at least one comment (`tags` / `done` alone don't
+// count, and neither do the auto system milestones now interleaved in `logs[]`:
+// a meeting merely checked off shouldn't spawn a file just for its "Completed
+// meeting" line). The end-of-day mirror skips writing a file for meetings that
+// fail this, and the Meetings list uses it to flag rows that have notes/comments.
 export function meetingHasContent(
-  meeting: Pick<MeetingItem, "notes" | "comments">,
+  meeting: Pick<MeetingItem, "notes" | "logs">,
 ): boolean {
-  return meeting.notes.trim() !== "" || meeting.comments.length > 0;
+  return (
+    meeting.notes.trim() !== "" || meeting.logs.some((e) => e.kind !== "system")
+  );
 }
 
 export function serializeMeeting(meeting: MeetingItem): string {
@@ -34,7 +37,7 @@ export function serializeMeeting(meeting: MeetingItem): string {
     "---",
   ].join("\n");
 
-  const comments = meeting.comments.map(commentToMarkdown).join("\n");
+  const logs = meeting.logs.map(entryToMarkdown).join("\n");
 
   return [
     frontmatter,
@@ -45,7 +48,7 @@ export function serializeMeeting(meeting: MeetingItem): string {
     "",
     "## Comments",
     "",
-    comments,
+    logs,
     "",
   ].join("\n");
 }

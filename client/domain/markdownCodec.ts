@@ -8,7 +8,7 @@
 // timeline.ts.
 
 import { newString } from "../lib/hqid7";
-import type { CommentEntry } from "./types";
+import type { EntryLog } from "./types";
 
 // --- Frontmatter scalar encoding -------------------------------------------
 
@@ -80,30 +80,53 @@ export function parseTags(raw: string): string[] {
   return out;
 }
 
-// --- Comments round-trip ----------------------------------------------------
+// --- Per-entity log round-trip ----------------------------------------------
 //
-// `- <ISO createdAt> <body>` with multi-line bodies indented two spaces under
-// the bullet (same continuation rule as export/dailyLog.ts). CommentEntry `id` is
-// intentionally not serialized — parsers mint fresh ids (documented lossiness). A
-// new comment is a line starting with `- ` at column 0; any other (indented or
-// blank) line is a continuation of the current comment's body.
-export function commentToMarkdown(c: CommentEntry): string {
-  const [first = "", ...rest] = c.body.split("\n");
-  const head = `- ${c.createdAt} ${first}`;
+// An entity's `logs[]` (comments interleaved with read-only system milestones —
+// SPEC#timeline) serializes one bullet per entry:
+//   - comment: `- <ISO createdAt> <body>`, multi-line bodies indented two spaces
+//     under the bullet (same continuation rule as export/dailyLog.ts).
+//   - system:  `- <ISO createdAt> ℹ️ <message>` (same ℹ️ marker as the daily-log
+//     timeline export). Lossy by design (SPEC#persistence): only `message`
+//     round-trips — `type` / `link` are dropped, recovered nowhere (the Timeline
+//     copy keeps them). A comment body that itself begins with `ℹ️ ` would parse
+//     back as a system line (accepted edge-case lossiness).
+// Entry `id`s are intentionally not serialized — parsers mint fresh ones
+// (documented lossiness). A new entry is a line starting with `- ` at column 0;
+// any other (indented or blank) line is a continuation of the current body.
+
+// The `ℹ️ ` prefix that marks a serialized system entry's body.
+const SYSTEM_MARKER = "ℹ️ ";
+
+export function entryToMarkdown(entry: EntryLog): string {
+  if (entry.kind === "system") {
+    return `- ${entry.createdAt} ${SYSTEM_MARKER}${entry.message}`;
+  }
+  const [first = "", ...rest] = entry.body.split("\n");
+  const head = `- ${entry.createdAt} ${first}`;
   if (rest.length === 0) return head;
   return [head, ...rest.map((l) => `  ${l}`)].join("\n");
 }
 
-export function parseComments(section: string): CommentEntry[] {
-  const out: CommentEntry[] = [];
+export function parseLogs(section: string): EntryLog[] {
+  const out: EntryLog[] = [];
   let current: { createdAt: string; lines: string[] } | null = null;
   const flush = () => {
     if (!current) return;
-    out.push({
-      id: newString(),
-      createdAt: current.createdAt,
-      body: current.lines.join("\n"),
-    });
+    const body = current.lines.join("\n");
+    if (body.startsWith(SYSTEM_MARKER)) {
+      out.push({
+        kind: "system",
+        id: newString(),
+        createdAt: current.createdAt,
+        message: body.slice(SYSTEM_MARKER.length),
+      });
+    } else {
+      // Comments omit the `kind` discriminator on disk (absent ⇒ comment), so a
+      // parsed comment stays `{ id, createdAt, body }` — keeping the round-trip
+      // identity the entity codecs assert.
+      out.push({ id: newString(), createdAt: current.createdAt, body });
+    }
     current = null;
   };
   for (const line of section.split("\n")) {

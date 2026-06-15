@@ -17,7 +17,7 @@ const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
   title: "New",
   description: "",
   notes: "",
-  comments: [],
+  logs: [],
   status: "inbox",
   horizon: "today",
   archivedAt: null,
@@ -56,11 +56,10 @@ describe("TodoService", () => {
   test("only milestone changes surface as curated system entries", async () => {
     const { service } = await openService();
     const created = await service.create(newItem({ title: "Task" }));
-    // Pure non-milestone edits (rename, star, tags) surface nothing new…
+    // Pure non-milestone edits (rename, star) surface nothing new…
     await service.update(created.id, {
       title: "Renamed",
       starred: true,
-      tags: ["x"],
     });
     let tl = await service.timeline();
     expect(tl.filter((e) => e.kind === "system")).toHaveLength(1); // just `created`

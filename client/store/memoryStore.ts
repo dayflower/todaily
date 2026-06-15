@@ -9,8 +9,12 @@
 import {
   curatedSystemEntries,
   meetingDoneEntry,
+  meetingTagsEntry,
+  tagsChanged,
+  toItemSystemEntry,
   wikiCreatedEntry,
   wikiDeletedEntry,
+  wikiTagsEntry,
 } from "../domain/events";
 import { bodyHasTag, bodyTags } from "../domain/parseMessage";
 import { buildTimeline } from "../domain/timeline";
@@ -93,7 +97,11 @@ export class MemoryStore implements TodoClient {
     // A task born in `waiting` starts its waiting clock now (mirrors `update`).
     if (item.status === "waiting" && !item.waitingSince) item.waitingSince = at;
     this.items.push(item);
-    this.logs.push(...curatedSystemEntries(null, item, at));
+    // Dual-write the curated milestones (mirrors the main service — SPEC#timeline):
+    // full entries to the Timeline, lighter twins to the item's durable `logs[]`.
+    const sys = curatedSystemEntries(null, item, at);
+    this.logs.push(...sys);
+    item.logs.push(...sys.map(toItemSystemEntry));
     return clone(item);
   }
 
@@ -130,7 +138,9 @@ export class MemoryStore implements TodoClient {
         next.waitingSince = null;
     }
     this.items[idx] = next;
-    this.logs.push(...curatedSystemEntries(prev, next, at));
+    const sys = curatedSystemEntries(prev, next, at);
+    this.logs.push(...sys);
+    next.logs.push(...sys.map(toItemSystemEntry));
     return clone(next);
   }
 
@@ -273,7 +283,7 @@ export class MemoryStore implements TodoClient {
         completedAt: null,
         notes: "",
         tags: [],
-        comments: [],
+        logs: [],
         createdAt: at,
         updatedAt: at,
       });
@@ -303,7 +313,15 @@ export class MemoryStore implements TodoClient {
     // re-fired by unchecking/re-checking.
     if (next.done && !prev.done && next.completedAt == null) {
       next.completedAt = at;
-      this.logs.push(meetingDoneEntry(next, at));
+      const done = meetingDoneEntry(next, at);
+      this.logs.push(done);
+      next.logs.push(toItemSystemEntry(done));
+    }
+    // A tag-set change is a milestone too (parity with TodoService): dual-write it.
+    if (tagsChanged(prev.tags, next.tags)) {
+      const tags = meetingTagsEntry(next, next.tags, at);
+      this.logs.push(tags);
+      next.logs.push(toItemSystemEntry(tags));
     }
     this.meetings[idx] = next;
     return clone(next);
@@ -347,16 +365,27 @@ export class MemoryStore implements TodoClient {
   }
   async saveWiki(page: WikiPage): Promise<WikiPage> {
     // Log a `wiki.created` milestone the first time a page is saved (parity with
-    // TodoService, which guards on the file not yet existing).
-    const existed = this.wikis.has(page.name);
-    this.wikis.set(page.name, clone(page));
+    // TodoService, which guards on the file not yet existing). On a later save,
+    // a tag-set change dual-writes a `wiki.tags` milestone: the lighter twin is
+    // embedded in the page's own `logs[]`, the full entry goes to the Timeline.
+    const prev = this.wikis.get(page.name);
+    const existed = prev !== undefined;
+    let toStore = page;
+    if (existed && tagsChanged(prev.tags, page.tags)) {
+      const at = now();
+      this.ensureSession(at);
+      const tagEntry = wikiTagsEntry(page.name, page.tags, at);
+      this.logs.push(tagEntry);
+      toStore = { ...page, logs: [...page.logs, toItemSystemEntry(tagEntry)] };
+    }
+    this.wikis.set(page.name, clone(toStore));
     this.wikiUpdatedAt.set(page.name, now());
     if (!existed) {
       const at = now();
       this.ensureSession(at);
       this.logs.push(wikiCreatedEntry(page.name, at));
     }
-    return clone(page);
+    return clone(toStore);
   }
   async listWiki(): Promise<WikiRef[]> {
     return [...this.wikis.keys()].map((name) => ({

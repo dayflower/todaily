@@ -11,17 +11,19 @@
 // authored or edited in Obsidian. So the format is deliberately minimal and
 // preserves whatever the file already holds:
 //
-//   - When `tags` AND `comments` are both empty, the file is `body` **verbatim**
+//   - When `tags` AND `logs` are both empty, the file is `body` **verbatim**
 //     (no Todaily frontmatter). Plain pages stay pristine and Obsidian-clean, and
 //     any frontmatter the user wrote lives untouched inside `body`.
 //   - Otherwise Todaily manages exactly two things: a single `tags:` line in the
-//     leading frontmatter, and a trailing `## Comments` section. Everything else
-//     in the file (including foreign frontmatter keys with arbitrary YAML values)
-//     is carried through line-for-line — Todaily only ever rewrites the `tags:`
-//     line, never other frontmatter.
+//     leading frontmatter, and a trailing `## Comments` section (which holds the
+//     page's `logs[]` — comments plus read-only system milestones). Everything
+//     else in the file (including foreign frontmatter keys with arbitrary YAML
+//     values) is carried through line-for-line — Todaily only ever rewrites the
+//     `tags:` line, never other frontmatter.
 //
 // Round-trip contract: `parseWiki(name, serializeWiki(page))` is `page`, **modulo
-// comment ids** (not serialized — `parseWiki` mints fresh ones, like itemMarkdown).
+// log ids and lossy system entries** (entry ids are not serialized — `parseWiki`
+// mints fresh ones; system entries keep only `message` — like itemMarkdown).
 //
 // Documented lossiness (same spirit as itemMarkdown / meetingMarkdown): a `body`
 // whose own content ends with a `## Comments` heading collides with the managed
@@ -29,12 +31,12 @@
 // existing frontmatter block (frontmatter key order is otherwise preserved).
 
 import {
-  commentToMarkdown,
   emitTags,
-  parseComments,
+  entryToMarkdown,
+  parseLogs,
   parseTags,
 } from "./markdownCodec";
-import type { CommentEntry, WikiPage } from "./types";
+import type { EntryLog, WikiPage } from "./types";
 
 // --- Frontmatter `tags:` management ----------------------------------------
 //
@@ -84,27 +86,27 @@ function extractTags(text: string): { tags: string[]; body: string } {
 
 export function serializeWiki(page: WikiPage): string {
   const hasTags = page.tags.length > 0;
-  const hasComments = page.comments.length > 0;
+  const hasLogs = page.logs.length > 0;
   // Clean passthrough: no Todaily frontmatter / section for a plain page.
-  if (!hasTags && !hasComments) return page.body;
+  if (!hasTags && !hasLogs) return page.body;
 
   const head = hasTags ? withTags(page.body, page.tags) : page.body;
-  if (!hasComments) return head;
+  if (!hasLogs) return head;
 
-  const comments = page.comments.map(commentToMarkdown).join("\n");
-  return `${head}\n\n## Comments\n\n${comments}\n`;
+  const logs = page.logs.map(entryToMarkdown).join("\n");
+  return `${head}\n\n## Comments\n\n${logs}\n`;
 }
 
 export function parseWiki(name: string, raw: string): WikiPage {
   // Split off a trailing `## Comments` section (the last such heading at column
   // 0). Everything before it is the body-plus-frontmatter.
   let body = raw;
-  let comments: CommentEntry[] = [];
+  let logs: EntryLog[] = [];
   const lines = raw.split("\n");
   const headerIdx = lines.lastIndexOf("## Comments");
   if (headerIdx >= 0) {
     body = lines.slice(0, headerIdx).join("\n").replace(/\s+$/, "");
-    comments = parseComments(
+    logs = parseLogs(
       lines
         .slice(headerIdx + 1)
         .join("\n")
@@ -114,5 +116,5 @@ export function parseWiki(name: string, raw: string): WikiPage {
   }
 
   const { tags, body: cleanBody } = extractTags(body);
-  return { name, body: cleanBody, tags, comments };
+  return { name, body: cleanBody, tags, logs };
 }

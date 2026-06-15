@@ -8,7 +8,7 @@ function makeItem(over: Partial<TaskItem> = {}): TaskItem {
     title: "Do the hard work",
     description: "Some description",
     notes: "Some notes",
-    comments: [],
+    logs: [],
     status: "doing",
     horizon: "today",
     archivedAt: null,
@@ -23,18 +23,18 @@ function makeItem(over: Partial<TaskItem> = {}): TaskItem {
   };
 }
 
-// Round-trip is identity modulo comment ids (not serialized — minted fresh on
-// parse). Compare with comment ids stripped so the contract is precise.
-function stripCommentIds(item: TaskItem): TaskItem {
+// Round-trip is identity modulo log-entry ids (not serialized — minted fresh on
+// parse). Compare with entry ids stripped so the contract is precise.
+function stripLogIds(item: TaskItem): TaskItem {
   return {
     ...item,
-    comments: item.comments.map((c) => ({ ...c, id: "" })),
+    logs: item.logs.map((e) => ({ ...e, id: "" })),
   };
 }
 
 function roundTrips(item: TaskItem): void {
   const parsed = parseItem(serializeItem(item));
-  expect(stripCommentIds(parsed)).toEqual(stripCommentIds(item));
+  expect(stripLogIds(parsed)).toEqual(stripLogIds(item));
 }
 
 describe("serializeItem / parseItem round-trip", () => {
@@ -88,7 +88,7 @@ describe("serializeItem / parseItem round-trip", () => {
   test("single comment", () => {
     roundTrips(
       makeItem({
-        comments: [
+        logs: [
           { id: "c1", body: "A comment", createdAt: "2026-06-05T10:00:00Z" },
         ],
       }),
@@ -98,7 +98,7 @@ describe("serializeItem / parseItem round-trip", () => {
   test("multi-line and multiple comments", () => {
     roundTrips(
       makeItem({
-        comments: [
+        logs: [
           {
             id: "c1",
             body: "first line\nsecond line",
@@ -110,15 +110,36 @@ describe("serializeItem / parseItem round-trip", () => {
     );
   });
 
-  test("comment ids are not preserved (minted fresh)", () => {
+  test("comments interleaved with system entries (system round-trips lossy)", () => {
     const item = makeItem({
-      comments: [
-        { id: "original", body: "x", createdAt: "2026-06-05T10:00:00Z" },
+      logs: [
+        {
+          kind: "system",
+          id: "s1",
+          createdAt: "2026-06-05T09:00:00Z",
+          message: "Moved task 'X' to Week",
+        },
+        { id: "c1", body: "a note", createdAt: "2026-06-05T10:00:00Z" },
       ],
     });
     const parsed = parseItem(serializeItem(item));
-    expect(parsed.comments[0].id).not.toBe("original");
-    expect(parsed.comments[0].id).toBeTruthy();
+    expect(parsed.logs).toHaveLength(2);
+    // The system entry keeps only kind + createdAt + message (no type / link).
+    expect(parsed.logs[0]).toMatchObject({
+      kind: "system",
+      createdAt: "2026-06-05T09:00:00Z",
+      message: "Moved task 'X' to Week",
+    });
+    expect("body" in parsed.logs[1] && parsed.logs[1].body).toBe("a note");
+  });
+
+  test("comment ids are not preserved (minted fresh)", () => {
+    const item = makeItem({
+      logs: [{ id: "original", body: "x", createdAt: "2026-06-05T10:00:00Z" }],
+    });
+    const parsed = parseItem(serializeItem(item));
+    expect(parsed.logs[0].id).not.toBe("original");
+    expect(parsed.logs[0].id).toBeTruthy();
   });
 });
 

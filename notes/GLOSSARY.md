@@ -20,9 +20,10 @@ a **Main pane** (top) over a **Sub pane** (bottom).
 - **Timeline pane** — the Sub pane in Todo / daily-notes modes: a day-scoped
   chronological stream, independent of the Main pane's content. Shows
   **Activity log** and **System log** entries.
-- **Comments pane** — the Sub pane on a detail page: the threaded **Comment
-  entry** section attached to the Main pane's Task item / Wiki page / Meeting
-  item.
+- **Comments pane** — the Sub pane on a detail page: the entity's `logs[]`
+  attached to the Main pane's Task item / Wiki page / Meeting item — threaded
+  **Comment entries** interleaved with read-only **System log** milestones for
+  that entity (SPEC#timeline).
 - **Composer** — the input box pinned at the bottom of the Sub pane. Adds an
   Activity log when the Sub pane is the Timeline pane, or a Comment entry when
   it is the Comments pane.
@@ -36,7 +37,9 @@ a **Main pane** (top) over a **Sub pane** (bottom).
 - **Activity log** — a human-authored entry in the Timeline pane (via the Composer).
 - **System log** — a system-generated entry in the Timeline pane (e.g. item
   created / done, meeting done). Immutable.
-- **Comment entry** — a threaded comment shown in a Comments pane.
+- **Comment entry** — a threaded human comment in a Comments pane. Lives in the
+  entity's `logs[]` alongside read-only system milestones (the entity-side twin
+  of a Timeline System log; dual-written on the same mutation).
 
 ## Lifecycle & interaction
 

@@ -1,15 +1,15 @@
 import type { TaskItem } from "../domain/types";
 
-// Seed rows may omit notes/comments/archivedAt/waitingSince/createdAt; defaults
+// Seed rows may omit notes/logs/archivedAt/waitingSince/createdAt; defaults
 // filled below.
 type Seed = Omit<
   TaskItem,
-  "notes" | "comments" | "archivedAt" | "waitingSince" | "createdAt"
+  "notes" | "logs" | "archivedAt" | "waitingSince" | "createdAt"
 > &
   Partial<
     Pick<
       TaskItem,
-      "notes" | "comments" | "archivedAt" | "waitingSince" | "createdAt"
+      "notes" | "logs" | "archivedAt" | "waitingSince" | "createdAt"
     >
   >;
 
@@ -23,7 +23,7 @@ const raw: Seed[] = [
       "## Done when\n\n- [x] Comments on every chapter\n- [ ] Typo pass\n- [ ] Pinged the author on Slack",
     notes:
       "Notes\n\n- Author prefers inline comments over a summary doc.\n- See the [style guide](https://example.com).",
-    comments: [
+    logs: [
       {
         id: "c1",
         body: "Started on chapter 3 — looks solid so far.",
@@ -206,7 +206,7 @@ const raw: Seed[] = [
 
 export const seedItems: TaskItem[] = raw.map((r) => ({
   notes: "",
-  comments: [],
+  logs: [],
   archivedAt: null,
   waitingSince: null,
   // Default createdAt to updatedAt when a seed doesn't specify one.

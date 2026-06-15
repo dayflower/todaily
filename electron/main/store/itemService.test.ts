@@ -25,7 +25,7 @@ const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
   title: "New",
   description: "",
   notes: "",
-  comments: [],
+  logs: [],
   status: "inbox",
   horizon: "today",
   archivedAt: null,

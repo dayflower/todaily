@@ -7,20 +7,20 @@ function makePage(over: Partial<WikiPage> = {}): WikiPage {
     name: "Project Ideas",
     body: "Some notes\n\n- one\n- two",
     tags: [],
-    comments: [],
+    logs: [],
     ...over,
   };
 }
 
-// Round-trip is identity modulo comment ids (not serialized — minted fresh on
+// Round-trip is identity modulo log-entry ids (not serialized — minted fresh on
 // parse), mirroring itemMarkdown's contract.
-function stripCommentIds(page: WikiPage): WikiPage {
-  return { ...page, comments: page.comments.map((c) => ({ ...c, id: "" })) };
+function stripLogIds(page: WikiPage): WikiPage {
+  return { ...page, logs: page.logs.map((e) => ({ ...e, id: "" })) };
 }
 
 function roundTrips(page: WikiPage): void {
   const parsed = parseWiki(page.name, serializeWiki(page));
-  expect(stripCommentIds(parsed)).toEqual(stripCommentIds(page));
+  expect(stripLogIds(parsed)).toEqual(stripLogIds(page));
 }
 
 describe("serializeWiki / parseWiki round-trip", () => {
@@ -35,18 +35,37 @@ describe("serializeWiki / parseWiki round-trip", () => {
   test("comments only", () => {
     roundTrips(
       makePage({
-        comments: [
-          { id: "c1", body: "first", createdAt: "2026-06-05T10:00:00Z" },
-        ],
+        logs: [{ id: "c1", body: "first", createdAt: "2026-06-05T10:00:00Z" }],
       }),
     );
+  });
+
+  test("comments interleaved with a system entry (lossy)", () => {
+    const page = makePage({
+      tags: ["x"],
+      logs: [
+        {
+          kind: "system",
+          id: "s1",
+          createdAt: "2026-06-05T09:00:00Z",
+          message: "Changed tags of wiki page 'Project Ideas' to #x",
+        },
+        { id: "c1", body: "a note", createdAt: "2026-06-05T10:00:00Z" },
+      ],
+    });
+    const parsed = parseWiki(page.name, serializeWiki(page));
+    expect(parsed.logs[0]).toMatchObject({
+      kind: "system",
+      message: "Changed tags of wiki page 'Project Ideas' to #x",
+    });
+    expect("body" in parsed.logs[1] && parsed.logs[1].body).toBe("a note");
   });
 
   test("tags and multi-line / multiple comments", () => {
     roundTrips(
       makePage({
         tags: ["with space", "a,b", 'q"x'],
-        comments: [
+        logs: [
           {
             id: "c1",
             body: "line one\nline two",
@@ -70,13 +89,11 @@ describe("serializeWiki / parseWiki round-trip", () => {
 
   test("comment ids are not preserved (minted fresh)", () => {
     const page = makePage({
-      comments: [
-        { id: "original", body: "x", createdAt: "2026-06-05T10:00:00Z" },
-      ],
+      logs: [{ id: "original", body: "x", createdAt: "2026-06-05T10:00:00Z" }],
     });
     const parsed = parseWiki(page.name, serializeWiki(page));
-    expect(parsed.comments[0].id).not.toBe("original");
-    expect(parsed.comments[0].id).toBeTruthy();
+    expect(parsed.logs[0].id).not.toBe("original");
+    expect(parsed.logs[0].id).toBeTruthy();
   });
 });
 
@@ -90,7 +107,7 @@ describe("serializeWiki output shape", () => {
       makePage({
         body: "hello",
         tags: ["foo", "bar"],
-        comments: [{ id: "c1", body: "hi", createdAt: "2026-06-05T10:00:00Z" }],
+        logs: [{ id: "c1", body: "hi", createdAt: "2026-06-05T10:00:00Z" }],
       }),
     );
     expect(md).toContain("tags: [foo, bar]");
@@ -114,7 +131,7 @@ describe("parseWiki", () => {
       name: "Foo",
       body: "just a body",
       tags: [],
-      comments: [],
+      logs: [],
     });
   });
 
@@ -124,7 +141,7 @@ describe("parseWiki", () => {
       name: "Obsidian Note",
       body: raw,
       tags: [],
-      comments: [],
+      logs: [],
     });
   });
 });

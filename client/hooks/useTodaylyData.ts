@@ -37,7 +37,7 @@ function draftOf(
   return {
     description: "",
     notes: "",
-    comments: [],
+    logs: [],
     horizon: "today",
     archivedAt: null,
     waitingSince: null,
@@ -407,16 +407,15 @@ export function useTodaylyData({
   const changeNotes = useMemo(() => fieldMutator("notes"), [fieldMutator]);
 
   // The Comments pane needs six threaded-comment mutators bound to one item.
-  // They all read the item's current `comments[]` and hand a fresh array to
-  // `patch` (which stores it opaquely; the renderer mints ids + timestamps), so
-  // `makeCommentOps` implements them once and we bind it per id here. `patch`
-  // guards a missing id, so a stale/unloaded item is a no-op.
+  // They all read the item's current `logs[]` (comments + system milestones) and
+  // hand a fresh array to `patch` (which stores it opaquely; the renderer mints
+  // ids + timestamps), so `makeCommentOps` implements them once and we bind it per
+  // id here. `patch` guards a missing id, so a stale/unloaded item is a no-op.
   const commentOpsForItem = useCallback(
     (id: string): CommentOps =>
       makeCommentOps({
-        getComments: () =>
-          itemsRef.current.find((x) => x.id === id)?.comments ?? [],
-        apply: (comments) => patch(id, { comments }),
+        getLogs: () => itemsRef.current.find((x) => x.id === id)?.logs ?? [],
+        apply: (logs) => patch(id, { logs }),
         newId: newString,
         now: () => new Date().toISOString(),
       }),
@@ -887,9 +886,8 @@ export function useTodaylyData({
   const commentOpsForMeeting = useCallback(
     (id: string): CommentOps =>
       makeCommentOps({
-        getComments: () =>
-          meetingsRef.current.find((m) => m.id === id)?.comments ?? [],
-        apply: (comments) => patchMeeting(id, { comments }),
+        getLogs: () => meetingsRef.current.find((m) => m.id === id)?.logs ?? [],
+        apply: (logs) => patchMeeting(id, { logs }),
         newId: newString,
         now: () => new Date().toISOString(),
       }),

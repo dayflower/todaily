@@ -8,7 +8,7 @@ function makeSeed(): TaskItem[] {
     title: "T",
     description: "",
     notes: "",
-    comments: [],
+    logs: [],
     status: "inbox",
     horizon: "today",
     archivedAt: null,
@@ -33,7 +33,7 @@ const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
   title: "New",
   description: "",
   notes: "",
-  comments: [],
+  logs: [],
   status: "inbox",
   horizon: "today",
   archivedAt: null,
@@ -262,13 +262,13 @@ describe("MemoryStore", () => {
         name: "Foo notes",
         body: "x",
         tags: ["foo"],
-        comments: [],
+        logs: [],
       });
       await store.saveWiki({
         name: "Bar notes",
         body: "x",
         tags: ["bar"],
-        comments: [],
+        logs: [],
       });
       await store.appendLog("working on #foo today");
       await store.appendLog("an untagged note");
@@ -310,7 +310,7 @@ describe("MemoryStore", () => {
         name: "Page",
         body: "x",
         tags: ["bar"],
-        comments: [],
+        logs: [],
       });
       await store.appendLog("ship #foo and #foo again");
 

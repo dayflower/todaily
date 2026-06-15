@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { BoardSummary } from "../components/BoardPane";
+import { isCommentEntry } from "../domain/comments";
 import {
   flattenCommentOrder,
   flattenListOrder,
@@ -19,6 +20,7 @@ import {
 } from "../domain/selectors";
 import {
   type CommentEntry,
+  type EntryLog,
   HORIZON_LABEL,
   type Horizon,
   type LogEntry,
@@ -29,6 +31,10 @@ import {
 } from "../domain/types";
 
 export type { BoardSummary };
+
+// A stable empty `logs` reference for routes with no active entity, so the
+// `activeComments` memo below doesn't recompute on every render.
+const EMPTY_LOGS: EntryLog[] = [];
 
 interface Params {
   items: TaskItem[];
@@ -240,15 +246,24 @@ export function useBoardDerivations({
   // `null` once it has left the list (end-of-day) — MeetingPage shows a notice.
   const meetingItem = meetings.find((m) => m.id === meetingId) ?? null;
 
-  // The active overlay route's comment list (item detail / meeting / wiki).
-  const activeComments: CommentEntry[] =
+  // The active overlay route's log (item detail / meeting / wiki) — comments
+  // interleaved with read-only system milestones (SPEC#timeline).
+  const activeLogs: EntryLog[] =
     detailId && detailItem
-      ? detailItem.comments
+      ? detailItem.logs
       : meetingId && meetingItem
-        ? meetingItem.comments
+        ? meetingItem.logs
         : wikiName && wikiPage
-          ? wikiPage.comments
-          : [];
+          ? wikiPage.logs
+          : EMPTY_LOGS;
+
+  // The comment subset drives keyboard navigation (system entries are display-
+  // only, not cursor stops). Memoized on `activeLogs` so the order stays stable
+  // across renders that don't touch the entity's log.
+  const activeComments = useMemo<CommentEntry[]>(
+    () => activeLogs.filter(isCommentEntry),
+    [activeLogs],
+  );
 
   const commentOrder = useMemo(
     // Comments + their replies, flattened so each reply is its own cursor stop

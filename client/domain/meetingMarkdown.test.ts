@@ -9,7 +9,7 @@ const meeting = (over: Partial<MeetingItem> = {}): MeetingItem => ({
   completedAt: null,
   notes: "Discussed the release.",
   tags: [],
-  comments: [],
+  logs: [],
   createdAt: "2026-06-08T09:00:00.000Z",
   updatedAt: "2026-06-08T09:30:00.000Z",
   ...over,
@@ -42,7 +42,7 @@ describe("serializeMeeting", () => {
   test("renders comments as time-stamped bullets, multi-line indented", () => {
     const md = serializeMeeting(
       meeting({
-        comments: [
+        logs: [
           {
             id: "c1",
             body: "line one\nline two",
@@ -53,5 +53,23 @@ describe("serializeMeeting", () => {
     );
     expect(md).toContain("- 2026-06-08T09:10:00.000Z line one");
     expect(md).toContain("\n  line two");
+  });
+
+  test("renders a system entry with the ℹ️ marker", () => {
+    const md = serializeMeeting(
+      meeting({
+        logs: [
+          {
+            kind: "system",
+            id: "s1",
+            createdAt: "2026-06-08T09:05:00.000Z",
+            message: "Completed meeting 'Standup'",
+          },
+        ],
+      }),
+    );
+    expect(md).toContain(
+      "- 2026-06-08T09:05:00.000Z ℹ️ Completed meeting 'Standup'",
+    );
   });
 });

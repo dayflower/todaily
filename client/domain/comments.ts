@@ -1,67 +1,79 @@
 // Pure array transforms for the threaded comment surface (item / meeting / wiki
-// Comments panes). Comments are embedded objects the store treats opaquely, so
-// every edit / reply mutation is just a fresh `comments[]` handed to the store's
-// generic patch. Keeping the transforms here (no React, no id/clock) lets the
-// item hook, the meeting hook, and App's wiki path all reuse one implementation
-// and keeps them unit-testable. Callers mint the new `id` / timestamps.
+// Comments panes). Comments live in the entity's unified `logs[]` (a
+// `CommentEntry | ItemSystemEntry` union — SPEC#timeline), embedded objects the
+// store treats opaquely, so every edit / reply mutation is just a fresh `logs[]`
+// handed to the store's generic patch. The transforms map over the whole union
+// but only ever touch comment entries (system milestones are read-only and pass
+// through untouched). Keeping them here (no React, no id/clock) lets the item,
+// meeting, and wiki hooks reuse one implementation. Callers mint id / timestamps.
 
-import type { CommentEntry } from "./types";
+import type { CommentEntry, EntryLog } from "./types";
 
-// Replace one top-level comment's body (and stamp `editedAt`). Unknown id is a
-// no-op (returns a new array all the same — callers don't depend on identity).
+// Type guard: a log entry is a human comment (vs a read-only system milestone).
+// CommentEntry.kind is "comment" or absent (older blobs / replies); only system
+// entries carry kind === "system".
+export function isCommentEntry(e: EntryLog): e is CommentEntry {
+  return e.kind !== "system";
+}
+
+// Replace one top-level comment's body (and stamp `editedAt`). Unknown id (or a
+// system entry) is a no-op (returns a new array all the same — callers don't
+// depend on identity).
 export function withCommentEdited(
-  comments: CommentEntry[],
+  logs: EntryLog[],
   commentId: string,
   body: string,
   editedAt: string,
-): CommentEntry[] {
-  return comments.map((c) =>
-    c.id === commentId ? { ...c, body, editedAt } : c,
+): EntryLog[] {
+  return logs.map((e) =>
+    isCommentEntry(e) && e.id === commentId ? { ...e, body, editedAt } : e,
   );
 }
 
 // Append a reply to one comment's one-level thread (creating the array if the
 // comment predates the `replies` field).
 export function withReplyAppended(
-  comments: CommentEntry[],
+  logs: EntryLog[],
   commentId: string,
   reply: CommentEntry,
-): CommentEntry[] {
-  return comments.map((c) =>
-    c.id === commentId ? { ...c, replies: [...(c.replies ?? []), reply] } : c,
+): EntryLog[] {
+  return logs.map((e) =>
+    isCommentEntry(e) && e.id === commentId
+      ? { ...e, replies: [...(e.replies ?? []), reply] }
+      : e,
   );
 }
 
 // Replace one reply's body (and stamp `editedAt`) within a comment's thread.
 export function withReplyEdited(
-  comments: CommentEntry[],
+  logs: EntryLog[],
   commentId: string,
   replyId: string,
   body: string,
   editedAt: string,
-): CommentEntry[] {
-  return comments.map((c) =>
-    c.id === commentId
+): EntryLog[] {
+  return logs.map((e) =>
+    isCommentEntry(e) && e.id === commentId
       ? {
-          ...c,
-          replies: (c.replies ?? []).map((r) =>
+          ...e,
+          replies: (e.replies ?? []).map((r) =>
             r.id === replyId ? { ...r, body, editedAt } : r,
           ),
         }
-      : c,
+      : e,
   );
 }
 
 // Drop one reply from a comment's thread.
 export function withReplyRemoved(
-  comments: CommentEntry[],
+  logs: EntryLog[],
   commentId: string,
   replyId: string,
-): CommentEntry[] {
-  return comments.map((c) =>
-    c.id === commentId
-      ? { ...c, replies: (c.replies ?? []).filter((r) => r.id !== replyId) }
-      : c,
+): EntryLog[] {
+  return logs.map((e) =>
+    isCommentEntry(e) && e.id === commentId
+      ? { ...e, replies: (e.replies ?? []).filter((r) => r.id !== replyId) }
+      : e,
   );
 }
 
@@ -83,36 +95,42 @@ export interface CommentOps {
 }
 
 // Build a `CommentOps` bundle from a host that has bound the owning entity. The
-// six mutations are all "read the current comments, hand a fresh array to the
-// host" — so the item hook, the meeting hook, and the wiki hook share this one
-// implementation instead of three near-copies. `getComments` is read per call
-// (latest snapshot), `apply` performs the host's optimistic write, and
-// `newId` / `now` are injected to keep this React- and clock-free (unit-testable).
+// six mutations are all "read the current logs, hand a fresh array to the host"
+// — so the item hook, the meeting hook, and the wiki hook share this one
+// implementation instead of three near-copies. `getLogs` reads the entity's full
+// `logs[]` (comments interleaved with read-only system entries) per call, `apply`
+// performs the host's optimistic write of the whole array, and `newId` / `now`
+// are injected to keep this React- and clock-free (unit-testable). System entries
+// are preserved untouched: add appends a comment, the rest match by comment id.
 export function makeCommentOps(deps: {
-  getComments: () => CommentEntry[];
-  apply: (comments: CommentEntry[]) => void;
+  getLogs: () => EntryLog[];
+  apply: (logs: EntryLog[]) => void;
   newId: () => string;
   now: () => string;
 }): CommentOps {
-  const { getComments, apply, newId, now } = deps;
+  const { getLogs, apply, newId, now } = deps;
   return {
     onAddComment: (body) =>
-      apply([...getComments(), { id: newId(), body, createdAt: now() }]),
+      apply([
+        ...getLogs(),
+        { kind: "comment", id: newId(), body, createdAt: now() },
+      ]),
     onRemoveComment: (commentId) =>
-      apply(getComments().filter((c) => c.id !== commentId)),
+      apply(getLogs().filter((e) => e.id !== commentId)),
     onEditComment: (commentId, body) =>
-      apply(withCommentEdited(getComments(), commentId, body, now())),
+      apply(withCommentEdited(getLogs(), commentId, body, now())),
     onAddCommentReply: (commentId, body) =>
       apply(
-        withReplyAppended(getComments(), commentId, {
+        withReplyAppended(getLogs(), commentId, {
+          kind: "comment",
           id: newId(),
           body,
           createdAt: now(),
         }),
       ),
     onEditCommentReply: (commentId, replyId, body) =>
-      apply(withReplyEdited(getComments(), commentId, replyId, body, now())),
+      apply(withReplyEdited(getLogs(), commentId, replyId, body, now())),
     onRemoveCommentReply: (commentId, replyId) =>
-      apply(withReplyRemoved(getComments(), commentId, replyId)),
+      apply(withReplyRemoved(getLogs(), commentId, replyId)),
   };
 }

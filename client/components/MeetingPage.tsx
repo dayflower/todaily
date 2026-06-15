@@ -1,7 +1,7 @@
 import { ArrowLeft } from "lucide-react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
-import type { CommentOps } from "../domain/comments";
+import { type CommentOps, isCommentEntry } from "../domain/comments";
 import type { MeetingItem } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
@@ -11,6 +11,7 @@ import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
+import { SystemLine } from "./SystemLine";
 import { TagInput } from "./TagInput";
 
 interface Props {
@@ -176,7 +177,7 @@ export function MeetingPage({
           region with the composer pinned at its bottom (mirrors the item
           DetailPage). */}
       <CommentsPane
-        count={meeting.comments.length}
+        count={meeting.logs.filter(isCommentEntry).length}
         resetKey={meeting.id}
         subPaneHeight={subPaneHeight}
         onResizeSubPane={onResizeSubPane}
@@ -193,35 +194,49 @@ export function MeetingPage({
           />
         }
       >
-        {meeting.comments.length === 0 ? (
+        {meeting.logs.length === 0 ? (
           <div className="grid h-full place-items-center text-slate-400">
             <p className="text-sm">No comments yet.</p>
           </div>
         ) : (
           <ul className="flex min-h-full flex-col justify-end space-y-0.5">
-            {meeting.comments.map((c, i) => (
-              <CommentLine
-                key={c.id}
-                comment={c}
-                showTime={
-                  i === 0 ||
-                  formatTime(c.createdAt) !==
-                    formatTime(meeting.comments[i - 1].createdAt)
-                }
-                cursorId={commentCursorId}
-                editingId={commentEditingId}
-                onEditingDone={onCommentEditingDone}
-                onEdit={(body) => commentOps.onEditComment(c.id, body)}
-                onRemove={() => commentOps.onRemoveComment(c.id)}
-                onAddReply={(body) => commentOps.onAddCommentReply(c.id, body)}
-                onEditReply={(replyId, body) =>
-                  commentOps.onEditCommentReply(c.id, replyId, body)
-                }
-                onRemoveReply={(replyId) =>
-                  commentOps.onRemoveCommentReply(c.id, replyId)
-                }
-              />
-            ))}
+            {meeting.logs.map((entry, i) => {
+              const showTime =
+                i === 0 ||
+                formatTime(entry.createdAt) !==
+                  formatTime(meeting.logs[i - 1].createdAt);
+              if (entry.kind === "system") {
+                return (
+                  <SystemLine
+                    key={entry.id}
+                    entry={entry}
+                    showTime={showTime}
+                    mergeDown={meeting.logs[i + 1]?.kind === "system"}
+                  />
+                );
+              }
+              return (
+                <CommentLine
+                  key={entry.id}
+                  comment={entry}
+                  showTime={showTime}
+                  cursorId={commentCursorId}
+                  editingId={commentEditingId}
+                  onEditingDone={onCommentEditingDone}
+                  onEdit={(body) => commentOps.onEditComment(entry.id, body)}
+                  onRemove={() => commentOps.onRemoveComment(entry.id)}
+                  onAddReply={(body) =>
+                    commentOps.onAddCommentReply(entry.id, body)
+                  }
+                  onEditReply={(replyId, body) =>
+                    commentOps.onEditCommentReply(entry.id, replyId, body)
+                  }
+                  onRemoveReply={(replyId) =>
+                    commentOps.onRemoveCommentReply(entry.id, replyId)
+                  }
+                />
+              );
+            })}
           </ul>
         )}
       </CommentsPane>

@@ -15,7 +15,7 @@ function makeItem(overrides: Partial<TaskItem> = {}): TaskItem {
     title: "Title",
     description: "Detail",
     notes: "",
-    comments: [],
+    logs: [],
     status: "inbox",
     horizon: "today",
     archivedAt: null,
@@ -38,7 +38,7 @@ function makeMeeting(overrides: Partial<MeetingItem> = {}): MeetingItem {
     completedAt: null,
     notes: "",
     tags: [],
-    comments: [],
+    logs: [],
     createdAt: AT,
     updatedAt: AT,
     ...overrides,
@@ -108,13 +108,45 @@ describe("curatedSystemEntries", () => {
       description: "changed",
       starred: true,
       size: "L",
-      tags: ["work", "design"],
       parentId: "p1",
       notes: "changed",
-      comments: [{ id: "c1", body: "x", createdAt: AT }],
+      logs: [{ kind: "comment", id: "c1", body: "x", createdAt: AT }],
       updatedAt: "2026-06-07T00:00:00+09:00",
     });
     expect(curatedSystemEntries(prev, next, AT)).toEqual([]);
+  });
+
+  test("a tag-set change emits an item.tags entry; a reorder does not", () => {
+    const added = curatedSystemEntries(
+      makeItem({ tags: ["work"] }),
+      makeItem({ tags: ["work", "design"] }),
+      AT,
+    );
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({
+      type: "item.tags",
+      message: "Changed tags of task 'Title' to #work #design",
+      link: { kind: "item", id: "i1" },
+    });
+
+    const cleared = curatedSystemEntries(
+      makeItem({ tags: ["work"] }),
+      makeItem({ tags: [] }),
+      AT,
+    );
+    expect(cleared[0]).toMatchObject({
+      type: "item.tags",
+      message: "Changed tags of task 'Title' cleared",
+    });
+
+    // A pure reorder is not a milestone.
+    expect(
+      curatedSystemEntries(
+        makeItem({ tags: ["a", "b"] }),
+        makeItem({ tags: ["b", "a"] }),
+        AT,
+      ),
+    ).toEqual([]);
   });
 
   test("status → done emits a single item.done entry", () => {

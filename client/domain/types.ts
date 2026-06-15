@@ -29,6 +29,11 @@ export type View = "list" | "kanban" | "horizon";
 export type MainMode = "todo" | "notes" | "wiki" | "tags";
 
 export interface CommentEntry {
+  // Discriminator within an entity's unified `logs[]` (a `CommentEntry |
+  // ItemSystemEntry` union). Absent on blobs / replies written before the union —
+  // readers default a missing value to "comment". Replies stay plain comments
+  // (never system), so the field is optional rather than required.
+  kind?: "comment";
   id: string;
   body: string; // Markdown
   createdAt: string; // ISO
@@ -41,12 +46,35 @@ export interface CommentEntry {
   replies?: CommentEntry[];
 }
 
+// A system milestone line shown inline in an entity's `logs[]` (the durable,
+// per-entity twin of a Timeline `SystemLogEntry`). Curated mutations dual-write:
+// the full `SystemLogEntry` lands in the day-scoped Timeline `logs[]` (the
+// machine-filterable, clickable record), and this lighter copy lands on the
+// subject's own `logs[]` as durable history (SPEC#timeline). Lossy on disk by
+// design (SPEC#persistence): only `message` round-trips — `link` is kept for the
+// live session but absent after reload, and `type`/`subjectTitle` are dropped
+// (the Timeline copy keeps them). Read-only, like its Timeline twin.
+export interface ItemSystemEntry {
+  kind: "system";
+  id: string; // hqid7 newString() — minted fresh on parse, like comment ids
+  createdAt: string; // ISO 8601 — when it happened
+  message: string; // pre-rendered human line ("Moved task 'X' to Week")
+  link?: LogLink | null; // live-session navigation target; absent after reload
+}
+
+// An entity's unified per-item log: human comments interleaved with curated
+// system milestones, ordered by `createdAt`. Shared by TaskItem / WikiPage /
+// MeetingItem (the Comments pane's backing list).
+export type EntryLog = CommentEntry | ItemSystemEntry;
+
 export interface TaskItem {
   id: string;
   title: string;
   description: string; // Markdown (Lexical-edited) — supplementary info shown under the title
   notes: string; // Markdown (Lexical-edited) — the item's long-form body
-  comments: CommentEntry[];
+  // Per-item log: comments + curated system milestones, ordered by createdAt
+  // (SPEC#timeline). Was `comments`; now a `CommentEntry | ItemSystemEntry` union.
+  logs: EntryLog[];
   status: Status;
   horizon: Horizon;
   archivedAt: string | null; // ISO, set when horizon === "archived"
@@ -79,7 +107,7 @@ export interface WikiPage {
   name: string; // the page name (wikilink target); == the file's slug on disk
   body: string; // the file's Markdown content (Lexical-edited)
   tags: string[]; // free-form labels, same shape as an item/meeting's `tags` (SPEC#model)
-  comments: CommentEntry[]; // threaded comments, same shape as item/meeting comments
+  logs: EntryLog[]; // per-page log: comments + system milestones (SPEC#timeline)
   // Filesystem-derived timestamps from the page's `wiki/<slug>.md` file, attached
   // by the store on read (birthtime / mtime). A wiki page has no Todaily
   // frontmatter, so the file's stat is the source of truth — there is nothing to
@@ -139,7 +167,7 @@ export interface MeetingItem {
   completedAt: string | null;
   notes: string; // Markdown notes body (Lexical-edited)
   tags: string[]; // free-form labels, same shape as an item's `tags` (SPEC#model)
-  comments: CommentEntry[];
+  logs: EntryLog[]; // per-meeting log: comments + system milestones (SPEC#timeline)
   createdAt: string; // ISO
   updatedAt: string; // ISO
 }
@@ -175,9 +203,12 @@ export type LogType =
   | "item.restored"
   | "item.horizon"
   | "item.promoted"
+  | "item.tags"
   | "item.deleted"
   | "meeting.done"
+  | "meeting.tags"
   | "wiki.created"
+  | "wiki.tags"
   | "wiki.deleted";
 
 // An Activity log entry (SPEC#timeline) — a human-authored, free, global, editable
