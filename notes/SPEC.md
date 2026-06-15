@@ -139,7 +139,9 @@ must not itself have children. The rule is enforced in the main service (reject
 parenting onto an item that already has a parent). Capture flattens anything
 deeper into the sub-item's `description` (see [Capture](#capture)). A child whose
 parent is filtered out of the current view surfaces as a top-level row (orphan
-fallback — `selectors.ts`).
+fallback — `selectors.ts`). The one exception is the **hide-done** filter: a done
+parent takes its whole subtree off the board, so a still-open child is hidden
+rather than orphaned (otherwise finishing a project would scatter its leftovers).
 
 ### Day-scoped vs durable
 

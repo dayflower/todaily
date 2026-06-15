@@ -156,6 +156,7 @@ export function App() {
   const [showHorizonSubtasks, setShowHorizonSubtasks] = useState(false);
   const [filters, setFilters] = useState<Filters>({
     starredOnly: false,
+    hideDone: false,
   });
   // The read-only Archived view is a separate lens, orthogonal to list/kanban.
   // Archived items live in the Markdown file tree, not in `items`;

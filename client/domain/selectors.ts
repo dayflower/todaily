@@ -3,11 +3,30 @@ import { STATUS_ORDER } from "./types";
 
 export interface Filters {
   starredOnly: boolean;
+  // Hide finished work: drops done items AND the (single-level) children of a
+  // done parent, so a completed project takes its whole subtree off the board.
+  hideDone: boolean;
 }
 
-export function applyFilters(items: TaskItem[], f: Filters): TaskItem[] {
+// Ids of every done item, computed from the FULL item set so `applyFilters` can
+// hide the children of a done parent even when the subset it filters (e.g. a
+// horizon-scoped Kanban column) doesn't contain that parent. Sub-todos nest a
+// single level (SPEC#sub-todos), so a direct-parent lookup is enough.
+export function doneItemIds(items: TaskItem[]): Set<string> {
+  return new Set(items.filter((it) => it.status === "done").map((it) => it.id));
+}
+
+export function applyFilters(
+  items: TaskItem[],
+  f: Filters,
+  doneIds?: Set<string>,
+): TaskItem[] {
   return items.filter((it) => {
     if (f.starredOnly && !it.starred) return false;
+    if (f.hideDone) {
+      if (it.status === "done") return false;
+      if (it.parentId && doneIds?.has(it.parentId)) return false;
+    }
     return true;
   });
 }

@@ -9,6 +9,7 @@ import {
   ListTree,
   Plus,
   Refrigerator,
+  ScanEye,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Filters, HorizonOccupancy } from "../domain/selectors";
@@ -388,6 +389,30 @@ export function BoardPane({
                   ].join(" ")}
                 >
                   <Archive size={16} />
+                </button>
+              </Tooltip>
+              <Tooltip
+                label={withKey(
+                  filters.hideDone
+                    ? "Hiding done — click to show all"
+                    : "Hide done",
+                  ShortcutId.HideDoneToggle,
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    onFilters({ ...filters, hideDone: !filters.hideDone })
+                  }
+                  aria-pressed={filters.hideDone}
+                  className={[
+                    "grid size-8 place-items-center rounded-lg transition-colors duration-150 active:scale-95",
+                    filters.hideDone
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "text-slate-400 hover:bg-slate-100",
+                  ].join(" ")}
+                >
+                  <ScanEye size={16} />
                 </button>
               </Tooltip>
               <Tooltip

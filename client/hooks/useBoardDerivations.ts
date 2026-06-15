@@ -13,6 +13,7 @@ import {
   byHorizon,
   childMap,
   childStats,
+  doneItemIds,
   type Filters,
   type HorizonOccupancy,
   horizonOccupancy,
@@ -118,6 +119,10 @@ export function useBoardDerivations({
   archivedDetail,
   wikiPage,
 }: Params): BoardDerivations {
+  // Done-item ids over the full set, so the "hide done" filter can also drop the
+  // children of a done parent even in a horizon-scoped subset (SPEC#sub-todos).
+  const doneIds = useMemo(() => doneItemIds(items), [items]);
+
   // The horizon board spans all horizons (that's the point — it's where you
   // move items between them) and shows only top-level rows. List / Kanban stay
   // scoped to the horizon picked in the toolbar.
@@ -136,9 +141,10 @@ export function useBoardDerivations({
                 (showHorizonSubtasks || !it.parentId),
             ),
             filters,
+            doneIds,
           )
-        : applyFilters(byHorizon(items, horizon), filters),
-    [items, horizon, filters, view, showHorizonSubtasks],
+        : applyFilters(byHorizon(items, horizon), filters, doneIds),
+    [items, horizon, filters, view, showHorizonSubtasks, doneIds],
   );
 
   // List view rows (SPEC#sub-todos): top-level items carrying ALL children, plus
@@ -146,8 +152,8 @@ export function useBoardDerivations({
   // project shows on the Today tab with a breadcrumb). `byHorizon` alone would
   // float those as bare orphans.
   const boardNodes = useMemo(
-    () => boardTree(applyFilters(items, filters), horizon),
-    [items, filters, horizon],
+    () => boardTree(applyFilters(items, filters, doneIds), horizon),
+    [items, filters, horizon, doneIds],
   );
 
   // The List board's visual row order — the sequence the

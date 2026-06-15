@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { boardTree, horizonOccupancy } from "./selectors";
+import {
+  applyFilters,
+  boardTree,
+  doneItemIds,
+  horizonOccupancy,
+} from "./selectors";
 import type { Horizon, TaskItem } from "./types";
 
 function item(over: Partial<TaskItem> & { id: string }): TaskItem {
@@ -89,6 +94,71 @@ describe("boardTree", () => {
       "b",
       "c",
     ]);
+  });
+});
+
+describe("applyFilters", () => {
+  test("starredOnly keeps only starred items", () => {
+    const items = [
+      item({ id: "a", starred: true }),
+      item({ id: "b", starred: false }),
+    ];
+    expect(
+      applyFilters(items, { starredOnly: true, hideDone: false }).map(
+        (it) => it.id,
+      ),
+    ).toEqual(["a"]);
+  });
+
+  test("hideDone drops done items", () => {
+    const items = [
+      item({ id: "a", status: "doing" }),
+      item({ id: "b", status: "done" }),
+    ];
+    expect(
+      applyFilters(items, { starredOnly: false, hideDone: true }).map(
+        (it) => it.id,
+      ),
+    ).toEqual(["a"]);
+  });
+
+  test("hideDone also drops a non-done child of a done parent", () => {
+    const items = [
+      item({ id: "p", status: "done" }),
+      item({ id: "c", parentId: "p", status: "doing" }),
+      item({ id: "lone", status: "doing" }),
+    ];
+    const doneIds = doneItemIds(items);
+    expect(
+      applyFilters(items, { starredOnly: false, hideDone: true }, doneIds).map(
+        (it) => it.id,
+      ),
+    ).toEqual(["lone"]);
+  });
+
+  test("hideDone keeps an open child of a done parent absent from the subset (cross-horizon)", () => {
+    // The done parent lives elsewhere; the child is filtered in isolation but
+    // `doneIds` (computed from the full set) still marks it for hiding.
+    const all = [
+      item({ id: "p", horizon: "someday", status: "done" }),
+      item({ id: "c", parentId: "p", horizon: "today", status: "doing" }),
+    ];
+    const doneIds = doneItemIds(all);
+    const todaySubset = [all[1]];
+    expect(
+      applyFilters(
+        todaySubset,
+        { starredOnly: false, hideDone: true },
+        doneIds,
+      ),
+    ).toEqual([]);
+  });
+
+  test("both filters off is a passthrough", () => {
+    const items = [item({ id: "a", status: "done" }), item({ id: "b" })];
+    expect(
+      applyFilters(items, { starredOnly: false, hideDone: false }),
+    ).toEqual(items);
   });
 });
 

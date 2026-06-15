@@ -106,6 +106,7 @@ export const ShortcutId = {
   WikiNew: "wiki.new",
   ArchivedToggle: "archived.toggle",
   StarToggle: "star.toggle",
+  HideDoneToggle: "hidedone.toggle",
   SettingsOpen: "settings.open",
   EndOfDay: "eod",
   HelpToggle: "help.toggle",
@@ -244,6 +245,12 @@ export const SHORTCUTS: ShortcutDef[] = [
     label: "Toggle the starred-only filter",
     group: "Filters",
     combo: { key: "s", mod: true, shift: true },
+  },
+  {
+    id: ShortcutId.HideDoneToggle,
+    label: "Toggle the hide-done filter",
+    group: "Filters",
+    combo: { key: "d", mod: true, shift: true },
   },
   // App
   {

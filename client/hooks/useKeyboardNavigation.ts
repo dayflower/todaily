@@ -678,6 +678,10 @@ export function useKeyboardNavigation(
           selectMode("todo");
           setFilters((f) => ({ ...f, starredOnly: !f.starredOnly }));
           break;
+        case ShortcutId.HideDoneToggle:
+          selectMode("todo");
+          setFilters((f) => ({ ...f, hideDone: !f.hideDone }));
+          break;
         case ShortcutId.SettingsOpen:
           openSettings();
           break;
