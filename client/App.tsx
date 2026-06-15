@@ -625,6 +625,42 @@ export function App() {
     });
   }, []);
 
+  // Ids of the currently-visible top-level rows that have something to expand
+  // (children or a detail body) — the targets of the bulk expand/collapse
+  // toggle. Mirrors ListView's `expandable` predicate; detached cross-horizon
+  // child rows (`node.parent`) aren't expandable there, so they're excluded.
+  const expandableIds = useMemo(
+    () =>
+      boardNodes
+        .filter(
+          (n) =>
+            n.parent === null &&
+            (n.children.length > 0 || !!n.item.description),
+        )
+        .map((n) => n.item.id),
+    [boardNodes],
+  );
+  // True when every expandable row in the current view is already open — drives
+  // the toggle's icon/label and whether a click expands or collapses.
+  const allExpanded =
+    expandableIds.length > 0 && expandableIds.every((id) => expanded.has(id));
+  // Bulk toggle: collapse all visible rows when they're all open, otherwise
+  // expand them all. Operates only on the visible `expandableIds` so rows
+  // expanded on other horizons keep their state (the Set is global, not
+  // per-horizon).
+  const toggleExpandAll = useCallback(() => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      const allOpen =
+        expandableIds.length > 0 && expandableIds.every((id) => next.has(id));
+      for (const id of expandableIds) {
+        if (allOpen) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  }, [expandableIds]);
+
   const openDetail = useCallback((id: string) => navigate(`#/item/${id}`), []);
   const openMeeting = useCallback(
     (id: string) => navigate(`#/meeting/${id}`),
@@ -1292,6 +1328,14 @@ export function App() {
                           // the all-horizons board).
                           cold={coldView}
                           onSelectCold={() => selectHorizon("cold")}
+                          allExpanded={allExpanded}
+                          // Bulk chevron toggle — only meaningful in list view,
+                          // and only when there's at least one expandable row.
+                          onToggleExpandAll={
+                            expandableIds.length > 0
+                              ? toggleExpandAll
+                              : undefined
+                          }
                           collapsed={boardCollapsed}
                           onToggleCollapsed={() => setBoardCollapsed((c) => !c)}
                           summary={boardSummary}

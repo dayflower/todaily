@@ -3,6 +3,8 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   GalleryHorizontalEnd,
   ListTree,
   Plus,
@@ -62,6 +64,13 @@ interface Props {
   cold: boolean;
   /** Select the Cold view (radio peer of the horizon tabs / Archived). */
   onSelectCold: () => void;
+  /** Whether every expandable list row is open — sets the bulk-toggle icon/label. */
+  allExpanded: boolean;
+  /**
+   * Bulk expand/collapse all list rows. Undefined when nothing is expandable
+   * (no children, no detail bodies) — the control is then hidden. List view only.
+   */
+  onToggleExpandAll?: () => void;
   /** Whether the overlay is collapsed to its handle (board hidden). */
   collapsed: boolean;
   onToggleCollapsed: () => void;
@@ -99,6 +108,8 @@ export function BoardPane({
   onSelectArchived,
   cold,
   onSelectCold,
+  allExpanded,
+  onToggleExpandAll,
   collapsed,
   onToggleCollapsed,
   summary,
@@ -297,6 +308,28 @@ export function BoardPane({
                 </button>
               ))}
             </div>
+
+            {/* bulk expand/collapse — list view only (the only lens with
+                per-row chevrons), and only when something is expandable. One
+                toggle: expand all when any row is closed, collapse all when
+                they're all open. */}
+            {view === "list" && !archived && !cold && onToggleExpandAll && (
+              <Tooltip label={allExpanded ? "Collapse all" : "Expand all"}>
+                <button
+                  type="button"
+                  onClick={onToggleExpandAll}
+                  aria-label={allExpanded ? "Collapse all" : "Expand all"}
+                  aria-pressed={allExpanded}
+                  className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors duration-150 hover:bg-slate-100 active:scale-95"
+                >
+                  {allExpanded ? (
+                    <ChevronsDownUp size={16} />
+                  ) : (
+                    <ChevronsUpDown size={16} />
+                  )}
+                </button>
+              </Tooltip>
+            )}
 
             {/* subtasks toggle — only meaningful on the all-horizons board,
                 where it adds each subtask to its own horizon column (with a
