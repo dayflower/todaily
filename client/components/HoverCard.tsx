@@ -9,6 +9,7 @@ import {
 import { createPortal } from "react-dom";
 import type { TaskItem } from "../domain/types";
 import { detailFirstLine, STATUS_STYLE } from "../lib/visuals";
+import { MarkdownEditor } from "./MarkdownEditor";
 
 // Roughly Tailwind's max-w-xs (20rem) — used to keep the popover on screen.
 const POPOVER_MAX = 320;
@@ -152,10 +153,18 @@ export function SubItemList({ items }: { items: TaskItem[] }) {
 // to keep detail short and move long content to the full detail page.
 export function DetailPreview({ text }: { text: string }) {
   const { firstLine, hasMore } = detailFirstLine(text);
+  // Render the one-line preview as Markdown (read-only), matching the expanded
+  // detail in the list. The trailing "…" hint is appended to the Markdown source
+  // so it stays inline with the rendered first line.
   return (
-    <div className="max-h-48 overflow-hidden whitespace-pre-wrap">
-      {firstLine}
-      {hasMore && <span className="text-slate-400"> …</span>}
+    <div className="max-h-48 overflow-hidden">
+      <MarkdownEditor
+        value={hasMore ? `${firstLine} …` : firstLine}
+        editable={false}
+        bordered={false}
+        minHeight="0"
+        textClassName="text-xs text-slate-600"
+      />
     </div>
   );
 }

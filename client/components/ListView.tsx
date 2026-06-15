@@ -15,6 +15,7 @@ import type { BoardNode, SubStat } from "../domain/selectors";
 import type { Horizon, Size, Status, TaskItem } from "../domain/types";
 import { detailFirstLine } from "../lib/visuals";
 import { ItemRow } from "./ItemRow";
+import { MarkdownEditor } from "./MarkdownEditor";
 
 interface RowHandlers {
   onOpen: (id: string) => void;
@@ -216,13 +217,22 @@ export function ListView({
                           const { firstLine, hasMore } = detailFirstLine(
                             node.item.description,
                           );
+                          // Render the one-line detail preview as Markdown
+                          // (read-only), matching how DetailPage / the timeline
+                          // render bodies. The trailing "…" hint is appended to
+                          // the Markdown source so it stays inline with the
+                          // rendered first line instead of wrapping below it.
                           return (
-                            <p className="ml-[5.5rem] mr-2 mb-1 whitespace-pre-wrap rounded bg-slate-50 px-3 py-2 text-xs text-slate-500">
-                              {firstLine}
-                              {hasMore && (
-                                <span className="text-slate-400"> …</span>
-                              )}
-                            </p>
+                            <div className="ml-[5.5rem] mr-2 mb-1 rounded bg-slate-50 px-3 py-2">
+                              <MarkdownEditor
+                                key={`detail-${node.item.id}`}
+                                value={hasMore ? `${firstLine} …` : firstLine}
+                                editable={false}
+                                bordered={false}
+                                minHeight="0"
+                                textClassName="text-xs text-slate-500"
+                              />
+                            </div>
                           );
                         })()}
                       {node.children.map((c) => (
