@@ -184,10 +184,10 @@ export function HorizonRow({
             e.stopPropagation();
             onOpen(item.id);
           }}
-          title={formatDate(item.updatedAt)}
+          title={formatDate(item.createdAt)}
           className="w-12 cursor-pointer rounded text-right hover:text-slate-600 hover:underline"
         >
-          {ageLabel(item.updatedAt)}
+          {ageLabel(item.createdAt)}
         </button>
       </div>
     </div>

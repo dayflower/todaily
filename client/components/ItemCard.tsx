@@ -152,10 +152,10 @@ export function ItemCard({
             e.stopPropagation();
             onOpen(item.id);
           }}
-          title={formatDate(item.updatedAt)}
+          title={formatDate(item.createdAt)}
           className="ml-auto cursor-pointer rounded hover:text-slate-600 hover:underline"
         >
-          {ageLabel(item.updatedAt)}
+          {ageLabel(item.createdAt)}
         </button>
       </div>
     </div>
