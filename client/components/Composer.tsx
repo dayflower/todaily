@@ -7,6 +7,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { comboOf } from "../lib/composerKeys";
+import type { ComposerKeyPair } from "../store/types";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { Tooltip } from "./Tooltip";
 
@@ -33,12 +35,12 @@ interface Props {
   /** Editor placeholder. Defaults to the activity-log note/task prompt. */
   placeholder?: string;
   /**
-   * The configured send/newline key assignment (settings, SPEC#timeline): `true`
-   * (default) = plain Enter sends and Shift+Enter inserts a newline; `false` =
-   * the inverse (Enter newline, Shift+Enter sends). The ephemeral "Enter inserts
-   * a newline" toggle is only meaningful — and only shown — when this is `true`.
+   * The configured send + newline key assignment (settings, SPEC#timeline): the
+   * `send` combo sends, any other Enter combo inserts a newline. Defaults to
+   * Enter-sends / Shift+Enter-newline. The ephemeral "Enter inserts a newline"
+   * toggle is only meaningful — and only shown — when `send` is plain Enter.
    */
-  enterToSend?: boolean;
+  keys?: ComposerKeyPair;
   /**
    * Focus the editor on mount (in addition to the imperative `focus()` handle).
    * The Todo board passes this so switching to the Todo view lands the cursor in
@@ -99,15 +101,16 @@ function caretAtFirstLine(root: HTMLElement): boolean {
 }
 
 // The Slack-style composer pinned at the bottom of the Timeline pane (SPEC
-// SPEC#timeline). The base send/newline assignment comes from settings (`enterToSend`):
-// Enter sends + Shift+Enter newline by default, or the inverse. When Enter sends,
-// an ephemeral per-draft toggle flips to "Enter inserts a newline" (Shift+Enter
-// sends) for multi-line input, and sending resets it to off. The send-time
-// note-vs-task parse lives in App — this component only collects Markdown.
+// SPEC#timeline). The send/newline keys come from settings (`keys`): the `send`
+// combo sends, any other Enter combo inserts a newline (defaults to Enter-sends /
+// Shift+Enter-newline). When the send key is plain Enter, an ephemeral per-draft
+// toggle flips to "Enter inserts a newline" (the newline key sends) for multi-line
+// input, and sending resets it to off. The send-time note-vs-task parse lives in
+// App — this component only collects Markdown.
 //
 // Enter handling rides the vendored editor's `onEnter` hook:
-// it runs at CRITICAL priority, ahead of the list/markdown behaviors, so a plain
-// Enter never splits the list when it should send. The editor emits Markdown with
+// it runs at CRITICAL priority, ahead of the list/markdown behaviors, so the send
+// combo never splits the list when it should send. The editor emits Markdown with
 // a 0ms debounce so the latest draft is in `draftRef` synchronously when Enter
 // fires.
 export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
@@ -116,7 +119,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     todoCapture = false,
     onAddTodo,
     placeholder,
-    enterToSend = true,
+    keys = { send: ["enter"], newline: ["shift"] },
     autoFocus = false,
     onArrowUpAtTop,
     onFocus,
@@ -133,19 +136,26 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const draftRef = useRef("");
   // `true` while the draft has content — drives the Send button's enabled state.
   const [hasContent, setHasContent] = useState(false);
-  // Ephemeral "Enter inserts a newline" toggle for this draft only (only used
-  // when `enterToSend`); reset to off on send.
+  // Ephemeral "Enter inserts a newline" toggle for this draft only (only offered
+  // when the send key is plain Enter); reset to off on send.
   const [invert, setInvert] = useState(false);
   // TODO-capture mode (Todo board only): each Enter creates a task via
   // `onAddTodo` instead of logging a note. Session-only and persists across
   // sends (the point is rapid entry); only meaningful when `todoCapture` is set.
   const [todoMode, setTodoMode] = useState(false);
   const captureOn = todoCapture && todoMode;
-  // Does a plain (unshifted) Enter send? In capture mode plain Enter always adds
-  // a task (Shift+Enter inserts a newline). Otherwise it's the base assignment
-  // from settings, flipped by the ephemeral toggle: when `enterToSend` is off the
-  // toggle is hidden, so this stays false (plain Enter newline, Shift+Enter sends).
-  const plainEnterSends = captureOn ? true : enterToSend && !invert;
+  // The send set offers the ephemeral toggle only when it includes plain Enter.
+  const sendKeyIsEnter = keys.send.includes("enter");
+  // The effective send set: in capture mode plain Enter always adds a task;
+  // otherwise the configured send set, swapped with the newline set while the
+  // ephemeral "Enter inserts a newline" toggle is on (only reachable when the
+  // send set includes Enter, so this makes Enter a newline and the former newline
+  // keys the senders).
+  const effectiveSendKeys = captureOn
+    ? ["enter" as const]
+    : invert && sendKeyIsEnter
+      ? keys.newline
+      : keys.send;
   // Bumped to remount the editor empty after a send (the established
   // remount-to-clear pattern, SPEC#layout).
   const [editorKey, setEditorKey] = useState(0);
@@ -217,20 +227,20 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     setEditorKey((k) => k + 1); // remount empty
   }, [captureOn, onAddTodo, onSend]);
 
-  // Runs at CRITICAL priority inside the editor. The send key
-  // is the one that does NOT match `plainEnterSends`'s "plain Enter" expectation:
-  // when plain Enter sends, Shift+Enter inserts a newline, and vice versa.
-  // Returning `true` consumes the event (no default newline).
+  // Runs at CRITICAL priority inside the editor. Any configured send combo sends;
+  // every other Enter combo falls through so Lexical inserts a newline.
+  // Returning `true` consumes the event (no default newline). `effectiveSendKeys`
+  // is a fresh array each render, so key the memo off its joined identity.
+  const sendKeysId = effectiveSendKeys.join(",");
   const onEnter = useCallback(
     (event: KeyboardEvent | null) => {
-      const shift = event?.shiftKey ?? false;
-      const shouldSend = shift ? !plainEnterSends : plainEnterSends;
-      if (!shouldSend) return false; // let Lexical insert a newline
+      const sendKeys = sendKeysId.split(",");
+      if (!sendKeys.includes(comboOf(event))) return false; // → newline
       event?.preventDefault();
       send();
       return true;
     },
-    [plainEnterSends, send],
+    [sendKeysId, send],
   );
 
   const resolvedPlaceholder = captureOn
@@ -272,7 +282,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
               disabled but keeps its slot, so the TODO toggle never shifts. Each icon
               highlights when active. */}
           <div className="flex items-center gap-1">
-            {enterToSend && (
+            {sendKeyIsEnter && (
               <Tooltip
                 label={
                   captureOn

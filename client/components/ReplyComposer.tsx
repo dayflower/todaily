@@ -1,9 +1,14 @@
 import { useRef, useState } from "react";
+import { useReplySendKey } from "../contexts/ReplySendKeyContext";
+import { comboOf, composerKeyLabel } from "../lib/composerKeys";
+import { isMac } from "../lib/platform";
 import { MarkdownEditor } from "./MarkdownEditor";
 
 // The inline editor for a new reply, pinned under a thread — chat-style, no
-// buttons: Shift+Enter sends and keeps the thread open (the editor remounts empty
-// for the next reply), while plain Enter inserts a newline so a reply can hold
+// buttons. The send/newline keys come from settings (the reply pair, which
+// matches the composer by default — read via ReplySendKeyContext, SPEC#timeline):
+// the send key keeps the thread open (the editor remounts empty for the next
+// reply) while any other Enter combo inserts a newline so a reply can hold
 // multi-line prose / Markdown lists. Escape exits; losing focus (clicking away)
 // also exits. Auto-focused on open; each send bumps `editorKey` to remount empty,
 // and the new editor's AutoFocus refocuses it — the transient blur during that
@@ -19,6 +24,8 @@ export function ReplyComposer({
   const draftRef = useRef("");
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [editorKey, setEditorKey] = useState(0);
+  // The resolved reply send/newline pair (matches the composer by default).
+  const keys = useReplySendKey();
 
   const send = () => {
     const body = draftRef.current.trim();
@@ -54,16 +61,17 @@ export function ReplyComposer({
           draftRef.current = md;
         }}
         onEnter={(event) => {
-          // Shift+Enter sends; plain Enter inserts a newline (so a reply can
-          // hold multi-line prose / a `- ` list).
-          if (!event?.shiftKey) return false;
+          // Any configured send combo sends; any other Enter combo inserts a
+          // newline (so a reply can hold multi-line prose / a `- ` list).
+          // Mirrors Composer.
+          if (!keys.send.includes(comboOf(event))) return false;
           event?.preventDefault();
           send();
           return true;
         }}
         onChangeDebounceMs={0}
         autoFocus
-        placeholder="Reply…  (Shift+Enter to send, Esc to close)"
+        placeholder={`Reply…  (${keys.send.map((k) => composerKeyLabel(k, isMac)).join(" / ")} to send, Esc to close)`}
         minHeight="2rem"
         textClassName="text-sm text-slate-700"
       />

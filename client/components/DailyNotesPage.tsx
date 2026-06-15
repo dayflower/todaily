@@ -6,6 +6,7 @@ import {
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import type { LogEntry } from "../domain/types";
 import { isMac } from "../lib/platform";
+import type { ComposerKeyPair } from "../store/types";
 import type { ComposerHandle } from "./Composer";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
@@ -34,7 +35,7 @@ interface Props {
   /** Forwarded to the embedded TimelinePane's empty state. */
   emptyState?: ReactNode;
   /** Composer send/newline key assignment (settings, SPEC#timeline). */
-  enterToSend?: boolean;
+  composerKeys?: ComposerKeyPair;
   /** Height (px) of the Timeline pane, set by the draggable boundary. */
   subPaneHeight: number;
   /** Begins a Sub pane drag (from `useDragResize`). */
@@ -85,7 +86,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       onEditReply,
       onRemoveReply,
       emptyState,
-      enterToSend,
+      composerKeys,
       subPaneHeight,
       onResizeSubPane,
       logCursorId,
@@ -167,7 +168,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
           onEditReply={onEditReply}
           onRemoveReply={onRemoveReply}
           emptyState={emptyState}
-          enterToSend={enterToSend}
+          composerKeys={composerKeys}
           collapsed={subPaneCollapsed}
           onToggleCollapsed={onToggleActivity}
           subPaneHeight={subPaneHeight}

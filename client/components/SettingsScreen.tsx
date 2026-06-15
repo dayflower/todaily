@@ -1,7 +1,15 @@
-import { FolderOpen, X } from "lucide-react";
+import { AlertTriangle, FolderOpen, X } from "lucide-react";
 import { useEffect, useRef } from "react";
+import {
+  COMPOSER_KEYS,
+  composerKeyLabel,
+  orderComposerKeys,
+  resolveComposerKeys,
+  resolveReplyKeys,
+} from "../lib/composerKeys";
+import { isMac } from "../lib/platform";
 import { useFocusTrap } from "../lib/useFocusTrap";
-import type { AppSettings } from "../store/types";
+import type { AppSettings, ComposerKey } from "../store/types";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
@@ -13,6 +21,77 @@ interface Props {
   onChangeVault: () => void;
   /** Persist a renderer-owned settings patch (applies immediately). */
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
+}
+
+// A labeled set of toggle chips over the five Enter-family keys (SPEC#timeline):
+// each action (Send / Insert newline) holds any subset. `lockedKey` keeps a chip
+// checked + disabled (used to guarantee at least one Send key).
+function KeyChips({
+  label,
+  selected,
+  onToggle,
+  lockedKey,
+}: {
+  label: string;
+  selected: ComposerKey[];
+  onToggle: (key: ComposerKey) => void;
+  lockedKey?: ComposerKey;
+}) {
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <span className="w-28 shrink-0 text-slate-600">{label}</span>
+      <div className="flex flex-wrap gap-1.5">
+        {COMPOSER_KEYS.map((key) => {
+          const checked = selected.includes(key);
+          const locked = lockedKey === key;
+          return (
+            <label
+              key={key}
+              className={`inline-flex min-w-[3rem] cursor-pointer items-center justify-center rounded-md border px-3 py-1.5 text-lg transition-colors ${
+                checked
+                  ? "border-primary-400 bg-primary-50 text-primary-700"
+                  : "border-slate-200 text-slate-500 hover:bg-slate-50"
+              } ${locked ? "cursor-default opacity-70" : ""}`}
+            >
+              <input
+                type="checkbox"
+                className="sr-only"
+                checked={checked}
+                disabled={locked}
+                onChange={() => onToggle(key)}
+              />
+              {composerKeyLabel(key, isMac)}
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// Shown when a key is in both Send and Insert-newline: the send action wins (the
+// editor's `onEnter` checks the send set first), so that key never inserts a
+// newline. Non-blocking — just a heads-up.
+function SameKeyWarning() {
+  return (
+    <p className="flex items-center gap-1.5 text-xs text-amber-600">
+      <AlertTriangle size={13} className="shrink-0" />A key is assigned to both
+      Send and Insert newline — the send action wins, so that key won't insert a
+      newline.
+    </p>
+  );
+}
+
+// Toggle `key` in/out of a key set, returning the canonically-ordered result, or
+// `null` when the change is rejected (would empty a set that must stay non-empty).
+function toggledSet(
+  set: ComposerKey[],
+  key: ComposerKey,
+  keepNonEmpty: boolean,
+): ComposerKey[] | null {
+  const next = set.includes(key) ? set.filter((k) => k !== key) : [...set, key];
+  if (keepNonEmpty && next.length === 0) return null;
+  return orderComposerKeys(next);
 }
 
 // Full-screen settings. Replaces the old
@@ -29,8 +108,12 @@ export function SettingsScreen({
   onUpdateSettings,
 }: Props) {
   const vaultRoot = settings?.vaultRoot ?? null;
-  const enterToSend = settings?.enterToSend ?? true;
   const hintBar = settings?.hintBar ?? true;
+  // The composer's resolved send/newline pair, and the reply pair (which matches
+  // the composer by default — a two-tier setting below).
+  const composerKeys = resolveComposerKeys(settings);
+  const { pair: replyKeys, matchesComposer: replyMatchesComposer } =
+    resolveReplyKeys(settings, composerKeys);
 
   // Trap Tab within the screen and restore focus to the opener on close;
   // it reads as a modal that took over the column.
@@ -115,44 +198,126 @@ export function SettingsScreen({
                     Composer keys
                   </h2>
                   <p className="mt-1 text-sm text-slate-500">
-                    How Enter and Shift+Enter behave in the activity-log
-                    composer.
+                    Pick which Enter combos send a message and which insert a
+                    newline in the activity-log composer. Each accepts more than
+                    one.
                   </p>
                 </div>
 
                 <div className="space-y-2">
-                  {[
-                    {
-                      value: true,
-                      title: "Enter sends, Shift+Enter inserts a newline",
-                    },
-                    {
-                      value: false,
-                      title: "Enter inserts a newline, Shift+Enter sends",
-                    },
-                  ].map((opt) => (
-                    <label
-                      key={String(opt.value)}
-                      className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-primary-400 has-[:checked]:bg-primary-50"
-                    >
-                      <input
-                        type="radio"
-                        name="enterToSend"
-                        checked={enterToSend === opt.value}
-                        onChange={() =>
-                          onUpdateSettings({ enterToSend: opt.value })
-                        }
-                        className="size-4 cursor-pointer accent-primary-600"
-                      />
-                      <span className="text-slate-700">{opt.title}</span>
-                    </label>
-                  ))}
+                  <KeyChips
+                    label="Send"
+                    selected={composerKeys.send}
+                    lockedKey={
+                      composerKeys.send.length === 1
+                        ? composerKeys.send[0]
+                        : undefined
+                    }
+                    onToggle={(key) => {
+                      const next = toggledSet(composerKeys.send, key, true);
+                      if (next) onUpdateSettings({ sendKeys: next });
+                    }}
+                  />
+                  <KeyChips
+                    label="Insert newline"
+                    selected={composerKeys.newline}
+                    onToggle={(key) => {
+                      const next = toggledSet(composerKeys.newline, key, false);
+                      if (next) onUpdateSettings({ newlineKeys: next });
+                    }}
+                  />
                 </div>
 
+                {composerKeys.send.some((k) =>
+                  composerKeys.newline.includes(k),
+                ) && <SameKeyWarning />}
+
                 <p className="text-xs text-slate-400">
-                  With “Enter sends”, the composer shows a per-message toggle to
-                  temporarily insert newlines with Enter.
+                  When Send includes Enter, the composer shows a per-message
+                  toggle to temporarily insert newlines with Enter.
                 </p>
+              </section>
+
+              <section className="space-y-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-700">
+                    Reply keys
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    The same keys for replying inside a comment or note thread.
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  {/* Tier 1: follow the composer, or pick a reply-only pair. */}
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-primary-400 has-[:checked]:bg-primary-50">
+                    <input
+                      type="radio"
+                      name="replyMode"
+                      checked={replyMatchesComposer}
+                      onChange={() =>
+                        onUpdateSettings({
+                          replySendKeys: null,
+                          replyNewlineKeys: null,
+                        })
+                      }
+                      className="size-4 cursor-pointer accent-primary-600"
+                    />
+                    <span className="text-slate-700">Match the composer</span>
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-primary-400 has-[:checked]:bg-primary-50">
+                    <input
+                      type="radio"
+                      name="replyMode"
+                      checked={!replyMatchesComposer}
+                      // Seed the explicit pair from the composer so flipping to
+                      // "custom" doesn't change behavior until a key is changed.
+                      onChange={() =>
+                        onUpdateSettings({
+                          replySendKeys: composerKeys.send,
+                          replyNewlineKeys: composerKeys.newline,
+                        })
+                      }
+                      className="size-4 cursor-pointer accent-primary-600"
+                    />
+                    <span className="text-slate-700">Use custom keys</span>
+                  </label>
+
+                  {/* Tier 2: the explicit pair, shown only when chosen. */}
+                  {!replyMatchesComposer && (
+                    <div className="ml-6 space-y-2 border-l-2 border-slate-100 pl-3 pt-1">
+                      <KeyChips
+                        label="Send"
+                        selected={replyKeys.send}
+                        lockedKey={
+                          replyKeys.send.length === 1
+                            ? replyKeys.send[0]
+                            : undefined
+                        }
+                        onToggle={(key) => {
+                          const next = toggledSet(replyKeys.send, key, true);
+                          if (next) onUpdateSettings({ replySendKeys: next });
+                        }}
+                      />
+                      <KeyChips
+                        label="Insert newline"
+                        selected={replyKeys.newline}
+                        onToggle={(key) => {
+                          const next = toggledSet(
+                            replyKeys.newline,
+                            key,
+                            false,
+                          );
+                          if (next)
+                            onUpdateSettings({ replyNewlineKeys: next });
+                        }}
+                      />
+                      {replyKeys.send.some((k) =>
+                        replyKeys.newline.includes(k),
+                      ) && <SameKeyWarning />}
+                    </div>
+                  )}
+                </div>
               </section>
 
               <section className="space-y-3">

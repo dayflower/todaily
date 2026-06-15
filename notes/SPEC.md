@@ -327,9 +327,15 @@ checklist node. (`parseMessage.ts`.)
   separate Activity log entry — so one message can yield N items *and* one note.
 - **No checkbox anywhere → the whole message is one Activity log entry.**
 
-Composer send/newline keys are a setting (`enterToSend`); under the default an
-ephemeral per-draft "Enter inserts a newline" toggle is offered. (UI detail:
-`Composer.tsx`.)
+Composer send & newline keys are each a SET drawn from Enter / Shift+Enter /
+Command+Enter / Option+Enter / Control+Enter (`sendKeys` / `newlineKeys`, with the
+legacy `enterToSend` boolean as fallback): any send combo sends and any other
+Enter combo inserts a newline. `sendKeys` always holds at least one key; a key in
+both sets surfaces a warning (send wins). When the send set includes plain Enter
+an ephemeral per-draft "Enter inserts a newline" toggle is offered. The inline
+reply editor has its own pair (`replySendKeys` / `replyNewlineKeys`): it matches
+the composer by default, or takes an explicit reply-only pair. (UI detail:
+`Composer.tsx` / `ReplyComposer.tsx`; key model: `client/lib/composerKeys.ts`.)
 
 ---
 

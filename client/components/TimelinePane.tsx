@@ -8,6 +8,7 @@ import {
 } from "react";
 import type { ActivityLogEntry, LogEntry } from "../domain/types";
 import { formatTime } from "../lib/visuals";
+import type { ComposerKeyPair } from "../store/types";
 import { Composer, type ComposerHandle } from "./Composer";
 import { ResizeHandle } from "./ResizeHandle";
 import { ThreadLine } from "./ThreadLine";
@@ -73,7 +74,7 @@ interface Props {
    */
   emptyState?: ReactNode;
   /** Composer send/newline key assignment (settings, SPEC#timeline). */
-  enterToSend?: boolean;
+  composerKeys?: ComposerKeyPair;
   /**
    * Collapse the activity region (timeline + composer) to just its "Activity"
    * header bar, handing the freed space to whatever is above (the board in Todo
@@ -145,7 +146,7 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
       onResizeSubPane,
       fill = false,
       emptyState,
-      enterToSend,
+      composerKeys,
       collapsed = false,
       onToggleCollapsed,
       showSystemMessages = true,
@@ -430,7 +431,7 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                 onSend={onSend}
                 todoCapture={!!onAddTodo}
                 onAddTodo={onAddTodo}
-                enterToSend={enterToSend}
+                keys={composerKeys}
                 autoFocus={autoFocusComposer}
                 onArrowUpAtTop={onComposerArrowUp}
                 onFocus={onComposerFocus}

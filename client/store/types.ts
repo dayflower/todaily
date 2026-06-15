@@ -145,18 +145,44 @@ export interface WikiRef {
   updatedAt: string; // ISO (file mtime)
 }
 
+// One selectable Enter-family key combo for the composer / reply send & newline
+// assignments (settings, SPEC#timeline). `enter` = plain Enter, `shift` =
+// Shift+Enter, `cmd` = Command/Meta+Enter, `option` = Option/Alt+Enter, `ctrl` =
+// Control+Enter. Runtime helpers (label / event matching / resolution) live in
+// `client/lib/composerKeys.ts`; the type sits here so the main process can read
+// `AppSettings` without pulling a DOM-touching module.
+export type ComposerKey = "enter" | "shift" | "cmd" | "option" | "ctrl";
+
+// Each action (send / newline) accepts a SET of keys: any of `send` sends, any
+// other Enter combo inserts a newline. `send` always holds at least one key.
+export interface ComposerKeyPair {
+  send: ComposerKey[];
+  newline: ComposerKey[];
+}
+
 // User settings persisted outside the data blob.
 // `vaultRoot` is the Markdown file tree's root directory. Changing it does NOT
 // move existing files and takes effect on the next launch (documented first-cut
 // limitation). `null` in modes without a filesystem (memory / `local`).
 //
-// `enterToSend` picks the Composer's send/newline key assignment (SPEC#timeline):
-// `true` (default) = Enter sends, Shift+Enter inserts a newline; `false` = the
-// inverse. Unlike `vaultRoot` this applies immediately (it's a renderer UI
-// preference, just persisted alongside the rest).
+// Send/newline keys (`sendKeys` / `newlineKeys`) are each a SET of `ComposerKey`,
+// chosen independently in settings; a key appearing in both surfaces a warning
+// (send wins). Absent → derived from the legacy boolean `enterToSend` (`true`,
+// the default = Enter sends / Shift+Enter newline; `false` = the inverse), kept
+// only as that fallback. These apply immediately (renderer UI preferences, just
+// persisted alongside the rest).
+//
+// The inline ReplyComposer (comment threads + Timeline note threads) has its own
+// pair (`replySendKeys` / `replyNewlineKeys`): both `null` / absent = "match the
+// composer" (the default), otherwise an explicit reply-only pair. Resolution
+// lives in App + `client/lib/composerKeys.ts`.
 export interface AppSettings {
   vaultRoot: string | null;
-  enterToSend: boolean;
+  enterToSend?: boolean;
+  sendKeys?: ComposerKey[];
+  newlineKeys?: ComposerKey[];
+  replySendKeys?: ComposerKey[] | null;
+  replyNewlineKeys?: ComposerKey[] | null;
   // Show the context hint bar: a one-line footer of the
   // focused pane's pressable keys. Optional so older settings files / the
   // filesystem-less stores fall back to the on-by-default behavior (`?? true`).
