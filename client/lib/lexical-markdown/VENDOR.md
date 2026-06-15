@@ -4,15 +4,22 @@ This directory is a vendored copy of the `src/` of
 [dayflower/etude-lexical-markdown](https://github.com/dayflower/etude-lexical-markdown)
 (MIT — see [LICENSE](./LICENSE)).
 
-- Source commit: `247fd83` (v0.2.1)
+- Source commit: `fef4764` (v0.3.2)
 - Test files (`*.test.ts`, `*.browser.test.tsx`) were omitted.
-- Upstream surface added since v0.1.2 (all byte-for-byte upstream, no local
-  wiring): HTML export — the `editorRef` prop (+ `EditorRefPlugin`) on
-  `LexicalMarkdownEditor`, `exportDOM` / `importDOM` on the link/code-block
-  nodes, and the `getEditorHtml` / `markdownToHtml` helpers (the latter pulls in
+- Upstream surface added since v0.1.2 (all byte-for-byte upstream): HTML export —
+  the `editorRef` prop (+ `EditorRefPlugin`) on `LexicalMarkdownEditor`,
+  `exportDOM` / `importDOM` on the link/code-block nodes, and the
+  `getEditorHtml` / `markdownToHtml` helpers (the latter pulls in
   `@lexical/headless`, added to Todaily's `package.json` dependencies); plus
   escaped-bracket support in Markdown links (`markdownLinkEscape.ts`). Todaily
-  does not yet consume any of this.
+  does not consume the HTML-export surface.
+- Auto-link feature added in v0.3.0 (byte-for-byte upstream): the
+  `autoLink` feature flag (default `true`), `MarkdownAutoLinkNode` +
+  `MarkdownAutoLinkPlugin` (decorate bare `scheme://…` URLs, cmd/ctrl+click to
+  open), and the `autoLink` class slot on `MarkdownClassNames` / `MarkdownTheme`.
+  Todaily DOES consume this: `MarkdownEditor.tsx` maps `autoLink: "md-auto-link"`
+  and `client/index.css` styles `.md-auto-link` (mirrors the `md-link`
+  convention).
 - Local changes (the only ones):
   1. `LexicalMarkdownEditor` / `createInitialConfig` gained an `editable` prop
      for read-only rendering (comments, the Archived view).

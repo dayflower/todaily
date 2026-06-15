@@ -141,6 +141,25 @@
   opacity: 0.5;
 }
 
+/* ---------- markdown auto link (bare URL) ---------- */
+/* etude-lexical-markdown decorates a bare `scheme://…` URL with a span carrying
+ * data-markdown-auto-link + this class. Its child text IS the URL (no collapsed
+ * [label](url) view like md-link), so styling is just the link color; the URL
+ * stays editable and cmd/ctrl+click opens it (MarkdownAutoLinkPlugin). */
+.md-auto-link {
+  color: #2563eb;
+  cursor: text;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Only while a link-activation modifier (Cmd/Ctrl) is held does a click open
+   the URL, so only then hint at it with a pointer cursor. The `mod-key` class
+   is toggled on <html> by useModifierKeyClass. */
+.mod-key .md-auto-link:hover {
+  cursor: pointer;
+}
+
 /* ---------- wikilink ([[Name]] → standalone Wiki page) ---------- */
 /* Todaily wikilink extension (client/lexical-wikilink). The node keeps the
  * literal [[...]] text and only emits the data-wikilink attribute, so styling
