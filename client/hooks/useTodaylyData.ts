@@ -11,7 +11,7 @@ import {
 } from "react";
 import type { ComposerHandle } from "../components/Composer";
 import { type CommentOps, makeCommentOps } from "../domain/comments";
-import { parseMessage } from "../domain/parseMessage";
+import { parseMessage, renameWithTags } from "../domain/parseMessage";
 import { moveTopLevel } from "../domain/selectors";
 import { subitemDrafts } from "../domain/subitems";
 import type {
@@ -435,7 +435,23 @@ export function useTodaylyData({
     [itemMutator],
   );
 
-  const renameItem = useMemo(() => fieldMutator("title"), [fieldMutator]);
+  // Rename lifts inline `#tag` tokens out of the new title into the item's tags,
+  // the same way the composer's send-time parse does (parseMessage `extractTags`),
+  // so a hashtag typed while renaming a task list item becomes a real tag instead
+  // of dead text. With no hashtag this is a plain title set (no whitespace
+  // rewrite); tags merge as a deduped union, and a title that was *only* hashtags
+  // keeps its raw text so the item never loses its title.
+  const renameItem = useMemo(
+    () =>
+      itemMutator((it, rawTitle: string) => {
+        const { title, tags } = renameWithTags(rawTitle, it.tags);
+        const change: Partial<TaskItem> = {};
+        if (title !== it.title) change.title = title;
+        if (tags.length !== it.tags.length) change.tags = tags;
+        return Object.keys(change).length ? change : null;
+      }),
+    [itemMutator],
+  );
 
   // Remove an item and any of its sub-todos.
   const deleteItem = useCallback(

@@ -1,5 +1,42 @@
 import { describe, expect, test } from "vitest";
-import { bodyHasTag, parseMessage } from "./parseMessage";
+import { bodyHasTag, parseMessage, renameWithTags } from "./parseMessage";
+
+describe("renameWithTags", () => {
+  test("lifts an inline #tag out of the title into the tags", () => {
+    expect(renameWithTags("buy milk #errand", [])).toEqual({
+      title: "buy milk",
+      tags: ["errand"],
+    });
+  });
+
+  test("merges lifted tags with existing ones, deduped", () => {
+    expect(renameWithTags("ship it #release #urgent", ["urgent"])).toEqual({
+      title: "ship it",
+      tags: ["urgent", "release"],
+    });
+  });
+
+  test("no hashtag → title verbatim (no whitespace rewrite), tags untouched", () => {
+    const existing = ["keep"];
+    const r = renameWithTags("plan  the  week", existing);
+    expect(r.title).toBe("plan  the  week");
+    expect(r.tags).toBe(existing); // same reference: nothing changed
+  });
+
+  test("Unicode tag, and a `C#`-style suffix is not lifted", () => {
+    expect(renameWithTags("learn C# #日本語", [])).toEqual({
+      title: "learn C#",
+      tags: ["日本語"],
+    });
+  });
+
+  test("a title that is only hashtags keeps its raw text", () => {
+    expect(renameWithTags("#foo", [])).toEqual({
+      title: "#foo",
+      tags: ["foo"],
+    });
+  });
+});
 
 describe("bodyHasTag", () => {
   test("true when the body mentions the tag", () => {

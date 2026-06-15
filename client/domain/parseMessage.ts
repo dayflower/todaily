@@ -67,6 +67,8 @@ function bracketStatus(inner: string): Status | null {
 // Lift `#tag` tokens (preceded by start-of-string or whitespace) out of a task
 // title; the remaining words become the title. Unicode-aware so non-ASCII tags
 // work; `C#`-style suffixes don't match (the `#` must follow whitespace/start).
+// Shared by the send-time parse and `renameWithTags` (inline title rename), so a
+// hashtag is lifted out the same way wherever a task title is authored.
 const TAG_RE = /(?:^|\s)#([\p{L}\p{N}_-]+)/gu;
 function extractTags(text: string): { title: string; tags: string[] } {
   const tags: string[] = [];
@@ -78,6 +80,24 @@ function extractTags(text: string): { title: string; tags: string[] } {
     .replace(/\s+/g, " ")
     .trim();
   return { title, tags: [...new Set(tags)] };
+}
+
+// Apply an inline title rename, lifting any inline `#tag` tokens out of the new
+// title into the tag set, the same way the composer's send-time parse does
+// (`extractTags`). With no hashtag the title is returned verbatim (no whitespace
+// rewrite) and the tags are untouched; otherwise the lifted tags merge into the
+// existing ones as a deduped union, and a title that was *only* hashtags keeps
+// its raw text so the item never loses its title. Pure (no React) so the hook's
+// `renameItem` mutator can delegate here and it stays unit-testable.
+export function renameWithTags(
+  rawTitle: string,
+  existingTags: string[],
+): { title: string; tags: string[] } {
+  const { title, tags } = extractTags(rawTitle);
+  if (tags.length === 0) return { title: rawTitle, tags: existingTags };
+  const merged = [...existingTags];
+  for (const t of tags) if (!merged.includes(t)) merged.push(t);
+  return { title: title || rawTitle, tags: merged };
 }
 
 // Does `text` contain the hashtag `#tag` (case-insensitive)? Reuses the same
