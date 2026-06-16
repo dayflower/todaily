@@ -361,17 +361,34 @@ export function DetailPage({
                 {HORIZON_LABEL[item.horizon]}
               </span>
             ) : (
-              <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs">
+              <div className="relative grid grid-cols-4 rounded-lg bg-slate-100 p-0.5 text-xs">
+                {/* A single white pill that slides between the four equal
+                    columns instead of the bg jumping per-button — mirrors the
+                    list/kanban toggle in BoardPane. Hidden when the item sits
+                    on a horizon outside the picker (e.g. archived). */}
+                {(HORIZON_PICK_ORDER as TaskItem["horizon"][]).indexOf(
+                  item.horizon,
+                ) >= 0 && (
+                  <span
+                    aria-hidden
+                    className="absolute inset-y-0.5 left-0.5 w-[calc(25%-0.0625rem)] rounded-md bg-white shadow transition-transform duration-200 ease-out"
+                    style={{
+                      transform: `translateX(${
+                        (HORIZON_PICK_ORDER as TaskItem["horizon"][]).indexOf(
+                          item.horizon,
+                        ) * 100
+                      }%)`,
+                    }}
+                  />
+                )}
                 {HORIZON_PICK_ORDER.map((h) => (
                   <button
                     key={h}
                     type="button"
                     onClick={() => itemOps.onChangeHorizon(item.id, h)}
                     className={[
-                      "cursor-pointer rounded-md px-2 py-0.5",
-                      item.horizon === h
-                        ? "bg-white shadow text-slate-700"
-                        : "text-slate-500",
+                      "relative z-10 cursor-pointer rounded-md px-2 py-0.5 transition-colors duration-150",
+                      item.horizon === h ? "text-slate-700" : "text-slate-500",
                     ].join(" ")}
                   >
                     {HORIZON_LABEL[h]}
