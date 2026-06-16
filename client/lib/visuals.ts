@@ -111,6 +111,19 @@ export function formatTime(iso: string): string {
   return `${hh}:${mm}`;
 }
 
+// Absolute calendar day with weekday, e.g. "2026-02-23 (Mon)", in local time.
+// The Comments pane prints this as a Slack-style separator at each day boundary,
+// since a comment thread (unlike the day-scoped timeline) spans many days and
+// the per-entry HH:MM gutter alone can't tell them apart.
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export function formatDayLabel(iso: string): string {
+  const d = new Date(iso);
+  const y = d.getFullYear();
+  const mo = `${d.getMonth() + 1}`.padStart(2, "0");
+  const day = `${d.getDate()}`.padStart(2, "0");
+  return `${y}-${mo}-${day} (${WEEKDAYS[d.getDay()]})`;
+}
+
 // First line of a task's detail, plus whether any further non-blank lines
 // follow. List previews surface only this one line (collapsing the rest to an
 // ellipsis), nudging the user to keep detail short and move long content to the

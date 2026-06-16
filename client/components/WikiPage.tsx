@@ -4,15 +4,14 @@ import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import { type CommentOps, isCommentEntry } from "../domain/comments";
 import type { WikiPage as WikiPageModel } from "../domain/types";
 import { isMac } from "../lib/platform";
-import { formatDate, formatTime } from "../lib/visuals";
-import { CommentLine } from "./CommentLine";
+import { formatDate } from "../lib/visuals";
+import { CommentList } from "./CommentList";
 import { CommentsPane } from "./CommentsPane";
 import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
 import { CopyTextButton } from "./CopyTextButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
-import { SystemLine } from "./SystemLine";
 import { TagInput } from "./TagInput";
 import { Tooltip } from "./Tooltip";
 
@@ -257,53 +256,15 @@ export function WikiPage({
           />
         }
       >
-        {logs.length === 0 ? (
-          <div className="grid h-full place-items-center text-slate-400">
-            <p className="text-sm">No comments yet.</p>
-          </div>
-        ) : (
-          <ul className="flex min-h-full flex-col justify-end space-y-0.5">
-            {logs.map((entry, i) => {
-              const showTime =
-                i === 0 ||
-                formatTime(entry.createdAt) !==
-                  formatTime(logs[i - 1].createdAt);
-              if (entry.kind === "system") {
-                return (
-                  <SystemLine
-                    key={entry.id}
-                    entry={entry}
-                    showTime={showTime}
-                    mergeDown={logs[i + 1]?.kind === "system"}
-                  />
-                );
-              }
-              return (
-                <CommentLine
-                  key={entry.id}
-                  comment={entry}
-                  showTime={showTime}
-                  cursorId={commentCursorId}
-                  editingId={commentEditingId}
-                  onEditingDone={onCommentEditingDone}
-                  replyingId={commentReplyingId}
-                  onReplyingDone={onCommentReplyingDone}
-                  onEdit={(body) => commentOps.onEditComment(entry.id, body)}
-                  onRemove={() => commentOps.onRemoveComment(entry.id)}
-                  onAddReply={(body) =>
-                    commentOps.onAddCommentReply(entry.id, body)
-                  }
-                  onEditReply={(replyId, body) =>
-                    commentOps.onEditCommentReply(entry.id, replyId, body)
-                  }
-                  onRemoveReply={(replyId) =>
-                    commentOps.onRemoveCommentReply(entry.id, replyId)
-                  }
-                />
-              );
-            })}
-          </ul>
-        )}
+        <CommentList
+          logs={logs}
+          commentOps={commentOps}
+          commentCursorId={commentCursorId}
+          commentEditingId={commentEditingId}
+          onCommentEditingDone={onCommentEditingDone}
+          commentReplyingId={commentReplyingId}
+          onCommentReplyingDone={onCommentReplyingDone}
+        />
       </CommentsPane>
     </div>
   );

@@ -21,14 +21,8 @@ import {
   type TaskItem,
 } from "../domain/types";
 import { isMac } from "../lib/platform";
-import {
-  ageLabel,
-  formatDate,
-  formatTime,
-  SIZE_LABEL,
-  STATUS_STYLE,
-} from "../lib/visuals";
-import { CommentLine } from "./CommentLine";
+import { ageLabel, formatDate, SIZE_LABEL, STATUS_STYLE } from "../lib/visuals";
+import { CommentList } from "./CommentList";
 import { CommentsPane } from "./CommentsPane";
 import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
@@ -38,7 +32,6 @@ import { MeetingsToggle } from "./MeetingsToggle";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
-import { SystemLine } from "./SystemLine";
 import { TagInput } from "./TagInput";
 import { Tooltip } from "./Tooltip";
 
@@ -584,59 +577,16 @@ export function DetailPage({
           )
         }
       >
-        {item.logs.length === 0 ? (
-          <div className="grid h-full place-items-center text-slate-400">
-            <p className="text-sm">No comments yet.</p>
-          </div>
-        ) : (
-          // Slack-style timeline (like the activity log): a fixed time gutter,
-          // user comments as borderless read-only Markdown with hover-revealed
-          // reply/edit/delete over a one-level reply thread, interleaved with
-          // read-only system milestones (SPEC#timeline). Repeated minutes collapse
-          // their timestamp.
-          <ul className="flex min-h-full flex-col justify-end space-y-0.5">
-            {item.logs.map((entry, i) => {
-              const showTime =
-                i === 0 ||
-                formatTime(entry.createdAt) !==
-                  formatTime(item.logs[i - 1].createdAt);
-              if (entry.kind === "system") {
-                return (
-                  <SystemLine
-                    key={entry.id}
-                    entry={entry}
-                    showTime={showTime}
-                    mergeDown={item.logs[i + 1]?.kind === "system"}
-                  />
-                );
-              }
-              return (
-                <CommentLine
-                  key={entry.id}
-                  comment={entry}
-                  showTime={showTime}
-                  readOnly={readOnly}
-                  cursorId={commentCursorId}
-                  editingId={commentEditingId}
-                  onEditingDone={onCommentEditingDone}
-                  replyingId={commentReplyingId}
-                  onReplyingDone={onCommentReplyingDone}
-                  onEdit={(body) => commentOps.onEditComment(entry.id, body)}
-                  onRemove={() => commentOps.onRemoveComment(entry.id)}
-                  onAddReply={(body) =>
-                    commentOps.onAddCommentReply(entry.id, body)
-                  }
-                  onEditReply={(replyId, body) =>
-                    commentOps.onEditCommentReply(entry.id, replyId, body)
-                  }
-                  onRemoveReply={(replyId) =>
-                    commentOps.onRemoveCommentReply(entry.id, replyId)
-                  }
-                />
-              );
-            })}
-          </ul>
-        )}
+        <CommentList
+          logs={item.logs}
+          commentOps={commentOps}
+          readOnly={readOnly}
+          commentCursorId={commentCursorId}
+          commentEditingId={commentEditingId}
+          onCommentEditingDone={onCommentEditingDone}
+          commentReplyingId={commentReplyingId}
+          onCommentReplyingDone={onCommentReplyingDone}
+        />
       </CommentsPane>
     </div>
   );
