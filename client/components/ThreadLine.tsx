@@ -7,7 +7,7 @@ import {
   X,
 } from "lucide-react";
 import type { ElementType } from "react";
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import type { CommentEntry } from "../domain/types";
 import { useCopyFeedback } from "../hooks/useCopyFeedback";
 import { useEditMode } from "../hooks/useEditMode";
@@ -52,6 +52,10 @@ interface ThreadLineProps {
   editingId?: string | null;
   /** Clear the keyboard edit target once an editor closes (commit / cancel). */
   onEditingDone?: () => void;
+  /** The `r`-key reply target (a top-level entry id); opens that thread's composer. */
+  replyingId?: string | null;
+  /** Clear the keyboard reply target once the composer closes (exit / blur). */
+  onReplyingDone?: () => void;
   onEdit: (body: string) => void;
   onRemove: () => void;
   onAddReply: (body: string) => void;
@@ -68,13 +72,25 @@ export function ThreadLine({
   cursorId = null,
   editingId = null,
   onEditingDone,
+  replyingId = null,
+  onReplyingDone,
   onEdit,
   onRemove,
   onAddReply,
   onEditReply,
   onRemoveReply,
 }: ThreadLineProps) {
-  const [replying, setReplying] = useState(false);
+  // Reply composer open state — a button click opens it directly, or the host's
+  // `r` keyboard target opens it when `replyingId` flips to this entry's id
+  // (mirrors the `e`-key editor via useEditMode's false→true guard).
+  const { editing: replying, setEditing: setReplying } = useEditMode(
+    replyingId === entry.id,
+    () => {},
+  );
+  const closeReply = () => {
+    setReplying(false);
+    onReplyingDone?.();
+  };
   const replies = entry.replies ?? [];
 
   return (
@@ -123,7 +139,7 @@ export function ThreadLine({
           {replying && !readOnly && (
             <ReplyComposer
               onSend={(body) => onAddReply(body)}
-              onExit={() => setReplying(false)}
+              onExit={closeReply}
             />
           )}
         </div>

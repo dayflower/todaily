@@ -235,13 +235,37 @@ describe("decideItemKeyAction — timeline region", () => {
     });
   });
 
-  it("consumes but no-ops edit / delete on a system line", () => {
+  it("opens a reply composer on a note, and on a reply targets its owning note", () => {
+    const onNote = snap({
+      region: "timeline",
+      timeline: tl,
+      timelineCursorId: "n1",
+    });
+    expect(decideItemKeyAction(onNote, press("r")).action).toEqual({
+      type: "openNoteReply",
+      id: "n1",
+    });
+    const onReply = snap({
+      region: "timeline",
+      timeline: tl,
+      timelineCursorId: "r1",
+    });
+    expect(decideItemKeyAction(onReply, press("r")).action).toEqual({
+      type: "openNoteReply",
+      id: "n1",
+    });
+  });
+
+  it("consumes but no-ops edit / reply / delete on a system line", () => {
     const s = snap({
       region: "timeline",
       timeline: tl,
       timelineCursorId: "s1",
     });
     expect(decideItemKeyAction(s, press("e")).action).toEqual({
+      type: "consume",
+    });
+    expect(decideItemKeyAction(s, press("r")).action).toEqual({
       type: "consume",
     });
     expect(decideItemKeyAction(s, press("#")).action).toEqual({
@@ -339,7 +363,28 @@ describe("decideItemKeyAction — comments region", () => {
     });
   });
 
-  it("consumes edit/delete but no-ops on a read-only route", () => {
+  it("opens the reply composer — on a reply, targets the owning comment", () => {
+    const onComment = snap({
+      region: "comments",
+      comments: cs,
+      commentCursorId: "c1",
+    });
+    expect(decideItemKeyAction(onComment, press("r")).action).toEqual({
+      type: "openCommentReply",
+      id: "c1",
+    });
+    const onReply = snap({
+      region: "comments",
+      comments: cs,
+      commentCursorId: "cr1",
+    });
+    expect(decideItemKeyAction(onReply, press("r")).action).toEqual({
+      type: "openCommentReply",
+      id: "c1",
+    });
+  });
+
+  it("consumes edit/reply/delete but no-ops on a read-only route", () => {
     const s = snap({
       region: "comments",
       comments: cs,
@@ -347,6 +392,9 @@ describe("decideItemKeyAction — comments region", () => {
       commentsReadOnly: true,
     });
     expect(decideItemKeyAction(s, press("e")).action).toEqual({
+      type: "consume",
+    });
+    expect(decideItemKeyAction(s, press("r")).action).toEqual({
       type: "consume",
     });
     expect(decideItemKeyAction(s, press("o")).action).toEqual({ type: "none" });

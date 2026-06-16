@@ -108,6 +108,10 @@ interface Props {
   // cursor sets it; the bubble clears it via `onEditingDone` on commit/cancel.
   editingLogId?: string | null;
   onEditingLogDone?: () => void;
+  // Keyboard reply trigger: when this targets a note, its reply composer opens
+  // (`r` on the timeline cursor sets it; the bubble clears it via onReplyingLogDone).
+  replyingLogId?: string | null;
+  onReplyingLogDone?: () => void;
   // Composer ↑-at-first-line exit: forwarded to the
   // Composer so App can move the cursor up to the timeline's last entry.
   onComposerArrowUp?: () => void;
@@ -155,6 +159,8 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
       cursorId,
       editingLogId,
       onEditingLogDone,
+      replyingLogId,
+      onReplyingLogDone,
       onComposerArrowUp,
       onComposerFocus,
       active = false,
@@ -358,6 +364,8 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                                 cursorId={cursorId}
                                 editingId={editingLogId}
                                 onForceEditDone={onEditingLogDone}
+                                replyingId={replyingLogId}
+                                onForceReplyDone={onReplyingLogDone}
                               />
                             );
                           }
@@ -460,6 +468,9 @@ interface LogBubbleProps {
   cursorId?: string | null;
   editingId?: string | null;
   onForceEditDone?: () => void;
+  // The `r`-key reply target (a note id); opens that note's reply composer.
+  replyingId?: string | null;
+  onForceReplyDone?: () => void;
 }
 
 // A user note in the Timeline pane — a thin wrapper over the shared <ThreadLine>
@@ -479,6 +490,8 @@ function LogBubble({
   cursorId,
   editingId,
   onForceEditDone,
+  replyingId,
+  onForceReplyDone,
 }: LogBubbleProps) {
   return (
     <ThreadLine
@@ -489,6 +502,8 @@ function LogBubble({
       cursorId={cursorId}
       editingId={editingId}
       onEditingDone={onForceEditDone}
+      replyingId={replyingId}
+      onReplyingDone={onForceReplyDone}
       onEdit={(body) => onEdit(entry.id, body)}
       onRemove={() => onRemove(entry.id)}
       onAddReply={(body) => onAddReply(entry.id, body)}

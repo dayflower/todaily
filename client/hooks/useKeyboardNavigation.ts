@@ -144,8 +144,12 @@ export interface KeyboardNavigation {
   commentCursorId: string | null;
   commentEditingId: string | null;
   setCommentEditingId: (id: string | null) => void;
+  commentReplyingId: string | null;
+  setCommentReplyingId: (id: string | null) => void;
   editingLogId: string | null;
   setEditingLogId: (id: string | null) => void;
+  replyingLogId: string | null;
+  setReplyingLogId: (id: string | null) => void;
   menuSignal: { id: string; kind: "status" | "horizon"; n: number } | null;
   cursorToBoard: (id: string) => void;
   composerArrowUp: () => void;
@@ -240,9 +244,17 @@ export function useKeyboardNavigation(
   // The comment / reply the `e` key opened for inline edit (mirrors editingLogId
   // for the timeline). The page's CommentLine clears it via onCommentEditingDone.
   const [commentEditingId, setCommentEditingId] = useState<string | null>(null);
+  // The top-level comment whose reply composer the `r` key opened. The page's
+  // CommentLine clears it via onCommentReplyingDone when the composer closes.
+  const [commentReplyingId, setCommentReplyingId] = useState<string | null>(
+    null,
+  );
   // The timeline entry the `e` key opened for inline edit (user entries only),
   // mirroring the board's `editingItemId`.
   const [editingLogId, setEditingLogId] = useState<string | null>(null);
+  // The note whose reply composer the `r` key opened (user entries only),
+  // mirroring commentReplyingId. The LogBubble clears it via onReplyingLogDone.
+  const [replyingLogId, setReplyingLogId] = useState<string | null>(null);
   // Keyboard menu open signal (Phase B): `s` / `v` open the cursor row's status
   // menu / horizon submenu. A monotonic `n` lets the control re-open on a repeat.
   const [menuSignal, setMenuSignal] = useState<{
@@ -842,6 +854,9 @@ export function useKeyboardNavigation(
         case "editLog":
           setEditingLogId(action.id);
           break;
+        case "openNoteReply":
+          setReplyingLogId(action.id);
+          break;
         case "removeNote":
           if (window.confirm("Delete this note?")) removeNote(action.id);
           break;
@@ -863,6 +878,9 @@ export function useKeyboardNavigation(
         }
         case "editComment":
           setCommentEditingId(action.id);
+          break;
+        case "openCommentReply":
+          setCommentReplyingId(action.id);
           break;
         case "removeComment":
           if (window.confirm("Delete this comment?"))
@@ -1031,6 +1049,7 @@ export function useKeyboardNavigation(
     else setRegion((r) => (r === "comments" || r === "main" ? "board" : r));
     setCommentCursorId(null);
     setCommentEditingId(null);
+    setCommentReplyingId(null);
     setPaneFocusHidden(false);
   }, [detailId, meetingId, wikiName, tagName]);
 
@@ -1054,8 +1073,12 @@ export function useKeyboardNavigation(
     commentCursorId,
     commentEditingId,
     setCommentEditingId,
+    commentReplyingId,
+    setCommentReplyingId,
     editingLogId,
     setEditingLogId,
+    replyingLogId,
+    setReplyingLogId,
     menuSignal,
     cursorToBoard,
     composerArrowUp,

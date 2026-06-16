@@ -57,12 +57,14 @@ export type KeyAction =
   | { type: "setMeetingCursor"; id: string }
   | { type: "setCommentCursor"; id: string }
   | { type: "editLog"; id: string }
+  | { type: "openNoteReply"; id: string }
   | { type: "removeNote"; id: string }
   | { type: "removeNoteReply"; parentId: string; id: string }
   | { type: "openMeeting"; id: string }
   | { type: "toggleMeetingDone"; id: string }
   | { type: "deleteMeeting"; id: string }
   | { type: "editComment"; id: string }
+  | { type: "openCommentReply"; id: string }
   | { type: "removeComment"; id: string }
   | { type: "removeCommentReply"; parentId: string; id: string }
   | { type: "changeStatus"; id: string; status: Status }
@@ -219,6 +221,12 @@ export function decideItemKeyAction(
               ? { type: "editLog", id: cur }
               : { type: "consume" },
           );
+        case "r":
+          return out(
+            entry.kind === "activity"
+              ? { type: "openNoteReply", id: cur }
+              : { type: "consume" },
+          );
         case "#":
         case "Delete":
           return out(
@@ -231,7 +239,8 @@ export function decideItemKeyAction(
       }
     }
     // Otherwise the cursor is on a reply — find the note that owns it and act on
-    // that reply (`e` edits inline, delete removes it).
+    // it (`e` edits the reply inline, `r` opens the owning note's composer, delete
+    // removes the reply).
     const parent = tl.find(
       (en) => en.kind === "activity" && en.replies?.some((r) => r.id === cur),
     );
@@ -239,6 +248,8 @@ export function decideItemKeyAction(
     switch (key) {
       case "e":
         return out({ type: "editLog", id: cur });
+      case "r":
+        return out({ type: "openNoteReply", id: parent.id });
       case "#":
       case "Delete":
         return out({ type: "removeNoteReply", parentId: parent.id, id: cur });
@@ -294,19 +305,22 @@ export function decideItemKeyAction(
       );
     }
     if (!cur) return out({ type: "none" });
-    // Read-only routes (archived item) consume edit/delete but no-op.
+    // Read-only routes (archived item) consume edit/reply/delete but no-op.
     if (snap.commentsReadOnly)
       return out(
-        key === "e" || key === "#" || key === "Delete"
+        key === "e" || key === "r" || key === "#" || key === "Delete"
           ? { type: "consume" }
           : { type: "none" },
       );
-    // A top-level comment is focused — `e` opens its inline editor, delete
-    // removes it (ids are unique across comments and replies).
+    // A top-level comment is focused — `e` opens its inline editor, `r` opens
+    // its reply composer, delete removes it (ids are unique across comments and
+    // replies).
     if (cs.some((c) => c.id === cur)) {
       switch (key) {
         case "e":
           return out({ type: "editComment", id: cur });
+        case "r":
+          return out({ type: "openCommentReply", id: cur });
         case "#":
         case "Delete":
           return out({ type: "removeComment", id: cur });
@@ -314,12 +328,15 @@ export function decideItemKeyAction(
           return out({ type: "none" });
       }
     }
-    // Otherwise the cursor is on a reply — find the comment that owns it.
+    // Otherwise the cursor is on a reply — find the comment that owns it. `r`
+    // opens that owning comment's composer (replies are one level deep).
     const parent = cs.find((c) => (c.replies ?? []).some((r) => r.id === cur));
     if (!parent) return out({ type: "none" });
     switch (key) {
       case "e":
         return out({ type: "editComment", id: cur });
+      case "r":
+        return out({ type: "openCommentReply", id: parent.id });
       case "#":
       case "Delete":
         return out({

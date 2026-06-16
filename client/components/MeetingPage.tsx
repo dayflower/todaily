@@ -31,6 +31,10 @@ interface Props {
   commentEditingId?: string | null;
   /** Clear the keyboard edit target once a comment/reply editor closes. */
   onCommentEditingDone?: () => void;
+  /** The `r`-key reply target (a top-level comment id), or null. */
+  commentReplyingId?: string | null;
+  /** Clear the keyboard reply target once the composer closes. */
+  onCommentReplyingDone?: () => void;
   /** Whether the comments region is active — underlines the Comments header. */
   commentsActive?: boolean;
   /** ↑ at the comment composer's first line — jump the cursor to the newest comment. */
@@ -93,6 +97,8 @@ export function MeetingPage({
   commentCursorId = null,
   commentEditingId = null,
   onCommentEditingDone,
+  commentReplyingId = null,
+  onCommentReplyingDone,
   commentsActive = false,
   onComposerArrowUp,
   onComposerFocus,
@@ -224,6 +230,8 @@ export function MeetingPage({
                   cursorId={commentCursorId}
                   editingId={commentEditingId}
                   onEditingDone={onCommentEditingDone}
+                  replyingId={commentReplyingId}
+                  onReplyingDone={onCommentReplyingDone}
                   onEdit={(body) => commentOps.onEditComment(entry.id, body)}
                   onRemove={() => commentOps.onRemoveComment(entry.id)}
                   onAddReply={(body) =>

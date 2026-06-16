@@ -764,8 +764,12 @@ export function App() {
     commentCursorId,
     commentEditingId,
     setCommentEditingId,
+    commentReplyingId,
+    setCommentReplyingId,
     editingLogId,
     setEditingLogId,
+    replyingLogId,
+    setReplyingLogId,
     menuSignal,
     cursorToBoard,
     composerArrowUp,
@@ -1124,6 +1128,8 @@ export function App() {
                         }
                         commentEditingId={commentEditingId}
                         onCommentEditingDone={() => setCommentEditingId(null)}
+                        commentReplyingId={commentReplyingId}
+                        onCommentReplyingDone={() => setCommentReplyingId(null)}
                         commentsActive={activeRegion === "comments"}
                         onComposerArrowUp={composerArrowUp}
                         onComposerFocus={composerFocused}
@@ -1151,6 +1157,8 @@ export function App() {
                         }
                         commentEditingId={commentEditingId}
                         onCommentEditingDone={() => setCommentEditingId(null)}
+                        commentReplyingId={commentReplyingId}
+                        onCommentReplyingDone={() => setCommentReplyingId(null)}
                         commentsActive={activeRegion === "comments"}
                         onComposerArrowUp={composerArrowUp}
                         onComposerFocus={composerFocused}
@@ -1172,6 +1180,8 @@ export function App() {
                         }
                         commentEditingId={commentEditingId}
                         onCommentEditingDone={() => setCommentEditingId(null)}
+                        commentReplyingId={commentReplyingId}
+                        onCommentReplyingDone={() => setCommentReplyingId(null)}
                         commentsActive={activeRegion === "comments"}
                         onComposerArrowUp={composerArrowUp}
                         onComposerFocus={composerFocused}
@@ -1257,6 +1267,8 @@ export function App() {
                         logActive={activeRegion === "timeline"}
                         editingLogId={editingLogId}
                         onEditingLogDone={() => setEditingLogId(null)}
+                        replyingLogId={replyingLogId}
+                        onReplyingLogDone={() => setReplyingLogId(null)}
                         onComposerArrowUp={composerArrowUp}
                         onComposerFocus={composerFocused}
                       />
@@ -1302,6 +1314,8 @@ export function App() {
                       active={activeRegion === "timeline"}
                       editingLogId={editingLogId}
                       onEditingLogDone={() => setEditingLogId(null)}
+                      replyingLogId={replyingLogId}
+                      onReplyingLogDone={() => setReplyingLogId(null)}
                       onComposerArrowUp={composerArrowUp}
                       onComposerFocus={composerFocused}
                       board={

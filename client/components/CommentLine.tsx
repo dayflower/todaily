@@ -18,6 +18,10 @@ interface CommentLineProps {
   editingId?: string | null;
   /** Clear the keyboard edit target once an editor closes (commit / cancel). */
   onEditingDone?: () => void;
+  /** The `r`-key reply target (a top-level comment id); opens its composer. */
+  replyingId?: string | null;
+  /** Clear the keyboard reply target once the composer closes (exit / blur). */
+  onReplyingDone?: () => void;
   onEdit: (body: string) => void;
   onRemove: () => void;
   onAddReply: (body: string) => void;
@@ -32,6 +36,8 @@ export function CommentLine({
   cursorId = null,
   editingId = null,
   onEditingDone,
+  replyingId = null,
+  onReplyingDone,
   onEdit,
   onRemove,
   onAddReply,
@@ -48,6 +54,8 @@ export function CommentLine({
       cursorId={cursorId}
       editingId={editingId}
       onEditingDone={onEditingDone}
+      replyingId={replyingId}
+      onReplyingDone={onReplyingDone}
       onEdit={onEdit}
       onRemove={onRemove}
       onAddReply={onAddReply}

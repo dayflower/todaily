@@ -47,6 +47,8 @@ interface Props {
   logActive?: boolean;
   editingLogId?: string | null;
   onEditingLogDone?: () => void;
+  replyingLogId?: string | null;
+  onReplyingLogDone?: () => void;
   onComposerArrowUp?: () => void;
   onComposerFocus?: () => void;
 }
@@ -93,6 +95,8 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       logActive = false,
       editingLogId,
       onEditingLogDone,
+      replyingLogId,
+      onReplyingLogDone,
       onComposerArrowUp,
       onComposerFocus,
     },
@@ -177,6 +181,8 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
           active={logActive}
           editingLogId={editingLogId}
           onEditingLogDone={onEditingLogDone}
+          replyingLogId={replyingLogId}
+          onReplyingLogDone={onReplyingLogDone}
           onComposerArrowUp={onComposerArrowUp}
           onComposerFocus={onComposerFocus}
         />
