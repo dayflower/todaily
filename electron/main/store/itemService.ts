@@ -406,6 +406,11 @@ export class ItemService {
   async startDay(): Promise<string | null> {
     if (this.state.sessionStartedAt === null) {
       this.state.sessionStartedAt = now();
+      // Opening a fresh day retires the post-EOD undo affordance: undoing the
+      // prior EOD into a just-started day makes no sense, and a lingering
+      // snapshot would keep `canUndoEndOfDay` true so the greeting card never
+      // closes (SPEC#timeline).
+      this.state.undoSnapshot = null;
       this.persist();
     }
     return this.state.sessionStartedAt;

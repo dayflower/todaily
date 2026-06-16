@@ -476,7 +476,13 @@ export class MemoryStore implements TodoClient {
   // Working-day session — parity with TodoService. No filesystem,
   // so `dailyLogExists` is always false and `workedMinutes` stays null.
   async startDay(): Promise<string | null> {
-    if (this.sessionStartedAt === null) this.sessionStartedAt = now();
+    if (this.sessionStartedAt === null) {
+      this.sessionStartedAt = now();
+      // Retire the post-EOD undo affordance on a fresh day (mirrors
+      // TodoService.startDay) so `canUndoEndOfDay` clears and the greeting
+      // card closes.
+      this.undoSnapshot = null;
+    }
     return this.sessionStartedAt;
   }
   async getSessionState(): Promise<SessionState> {
