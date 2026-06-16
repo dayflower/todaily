@@ -1,17 +1,13 @@
-import {
-  Check,
-  Copy,
-  MessageCircleReply,
-  Pencil,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Check, Copy, MessageCircleReply, Pencil, Trash2 } from "lucide-react";
 import type { ElementType } from "react";
-import { useRef } from "react";
+import { useCallback, useRef } from "react";
+import { useReplySendKey } from "../contexts/ReplySendKeyContext";
 import type { CommentEntry } from "../domain/types";
 import { useCopyFeedback } from "../hooks/useCopyFeedback";
 import { useEditMode } from "../hooks/useEditMode";
 import { useSaveEditor } from "../hooks/useSaveEditor";
+import { comboOf, composerKeyLabel } from "../lib/composerKeys";
+import { isMac } from "../lib/platform";
 import { formatTime } from "../lib/visuals";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { ReplyComposer } from "./ReplyComposer";
@@ -215,6 +211,22 @@ function EntryRow({
     onFinish: finishEdit,
   });
 
+  // The edit editor commits on the same key as the inline reply/composer send
+  // (matches the composer by default, SPEC#timeline): the send combo saves, any
+  // other Enter combo inserts a newline. Reads the latest draft from the ref so
+  // the 0ms-debounced editor has the current Markdown when the key fires.
+  const sendKeys = useReplySendKey();
+  const sendKeysId = sendKeys.send.join(",");
+  const onEnter = useCallback(
+    (event: KeyboardEvent | null) => {
+      if (!sendKeysId.split(",").includes(comboOf(event))) return false;
+      event?.preventDefault();
+      save(draftRef.current);
+      return true;
+    },
+    [sendKeysId, save],
+  );
+
   const isReply = variant === "reply";
   const Wrapper: ElementType = isReply ? "li" : "div";
   const wrapperProps = isReply && cursorAttr ? { [cursorAttr]: entry.id } : {};
@@ -228,37 +240,55 @@ function EntryRow({
   const subject = isReply ? "reply" : noun;
 
   if (editing) {
+    const sendLabel = sendKeys.send
+      .map((k) => composerKeyLabel(k, isMac))
+      .join(" / ");
     return (
       <Wrapper {...wrapperProps} className="flex items-start gap-2 px-2 py-1">
         <TimeGutter at={entry.createdAt} show={showTime} className="pt-1.5" />
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <MarkdownEditor
-            key={`edit-${entry.id}`}
-            value={entry.body}
-            onChange={(md) => {
-              draftRef.current = md;
+        <div className="min-w-0 flex-1">
+          {/* Slack-style edit box mirroring the Composer: editor over a thin
+              control bar — the send key (or the Check button) saves, Esc cancels. */}
+          <div
+            className="rounded-lg border border-slate-200 focus-within:border-primary-300"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                finishEdit();
+              }
             }}
-            onChangeDebounceMs={0}
-            autoFocus
-            placeholder={`Edit ${subject}…`}
-            minHeight="2rem"
-            textClassName="text-base text-slate-700"
-          />
-          <div className="flex gap-1.5 text-xs">
-            <button
-              type="button"
-              onClick={() => save(draftRef.current)}
-              className="flex cursor-pointer items-center gap-1 rounded-lg bg-primary-600 px-2.5 py-1 text-white hover:bg-primary-700"
-            >
-              <Check size={13} /> Save
-            </button>
-            <button
-              type="button"
-              onClick={finishEdit}
-              className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-slate-500 hover:bg-slate-200"
-            >
-              <X size={13} /> Cancel
-            </button>
+          >
+            <div className="px-3 pt-2 pb-1">
+              <MarkdownEditor
+                key={`edit-${entry.id}`}
+                value={entry.body}
+                onChange={(md) => {
+                  draftRef.current = md;
+                }}
+                onEnter={onEnter}
+                onChangeDebounceMs={0}
+                autoFocus
+                placeholder={`Edit ${subject}…`}
+                minHeight="1.5rem"
+                maxHeight="7.5rem"
+                bordered={false}
+                textClassName="text-base text-slate-700"
+              />
+            </div>
+            <div className="flex items-center justify-between px-2 pb-1.5">
+              <span className="select-none text-xs text-slate-400">
+                {sendLabel} to save · Esc to cancel
+              </span>
+              <Tooltip label="Save">
+                <button
+                  type="button"
+                  onClick={() => save(draftRef.current)}
+                  className="cursor-pointer rounded p-1 text-primary-600 transition-colors hover:text-primary-700"
+                >
+                  <Check size={15} />
+                </button>
+              </Tooltip>
+            </div>
           </div>
         </div>
       </Wrapper>
