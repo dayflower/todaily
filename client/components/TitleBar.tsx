@@ -43,7 +43,7 @@ export function TitleBar({
       className="flex h-[38px] shrink-0 items-center gap-3 bg-primary-100 pl-24 pr-2"
       style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
     >
-      {/* Browser-style back/forward chevrons: ‹ › │ <date> │ <label>. Both are
+      {/* Browser-style back/forward chevrons: ‹ › <date-chip> <label>. Both are
           always present so the row never shifts. Back is live only on pages with a
           back target (otherwise disabled); forward has no target in this app, so it
           is permanently disabled — it reads as a familiar nav affordance. Disabled
@@ -72,17 +72,16 @@ export function TitleBar({
           <ChevronRight size={18} />
         </button>
       </div>
-      <span className="h-4 w-px bg-primary-300" />
-      {/* The working-day stamp, between the Back rule and the section label,
-          styled to match the label so they read as a set. Absent (with its
-          divider) before a session starts — the day isn't locked in yet. */}
+      {/* The working-day stamp, rendered as a soft tonal chip (a tint up from
+          the bar's own `bg-primary-100`) rather than the accent-filled Horizon
+          pill — it's a passive stamp, not a control, so it stays quiet. The
+          square `rounded-md` (vs a full pill) reinforces "label, not button".
+          Its fill carries the grouping, so no dividers flank it. Absent before a
+          session starts — the day isn't locked in yet. */}
       {workspaceDate && (
-        <>
-          <span className="font-semibold text-primary-700 text-xs uppercase tracking-wide tabular-nums">
-            {workspaceDate}
-          </span>
-          <span className="h-4 w-px bg-primary-300" />
-        </>
+        <span className="rounded-md bg-primary-300/70 px-2.5 py-1 font-medium text-primary-600 text-xs uppercase tracking-wide tabular-nums">
+          {workspaceDate}
+        </span>
       )}
       <span className="font-semibold text-primary-700 text-xs uppercase tracking-wide">
         {label}
