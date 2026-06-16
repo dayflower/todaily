@@ -4,6 +4,7 @@ import { meetingHasContent } from "../domain/meetingMarkdown";
 import { parseMeetingLines } from "../domain/parseMeetings";
 import type { MeetingItem } from "../domain/types";
 import { useHoverPopover } from "./HoverCard";
+import { StarButton } from "./StarButton";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
@@ -14,6 +15,8 @@ interface Props {
   onAddMeetings: (titles: string[]) => void;
   /** Toggle a meeting's manual completion flag. */
   onToggleDone: (id: string) => void;
+  /** Toggle a meeting's importance (star). */
+  onToggleStar: (id: string) => void;
   /** Rename a meeting in place. */
   onRename: (id: string, title: string) => void;
   /** Delete a meeting. */
@@ -43,6 +46,7 @@ export function MeetingPane({
   onOpen,
   onAddMeetings,
   onToggleDone,
+  onToggleStar,
   onRename,
   onDelete,
   width,
@@ -102,6 +106,7 @@ export function MeetingPane({
                 meeting={m}
                 onOpen={onOpen}
                 onToggleDone={onToggleDone}
+                onToggleStar={onToggleStar}
                 onRename={onRename}
                 onDelete={onDelete}
                 isCursor={m.id === cursorId}
@@ -128,6 +133,7 @@ interface MeetingRowProps {
   meeting: MeetingItem;
   onOpen: (id: string) => void;
   onToggleDone: (id: string) => void;
+  onToggleStar: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onDelete: (id: string) => void;
   // Keyboard cursor: draw the ring on the cursored row.
@@ -140,6 +146,7 @@ function MeetingRow({
   meeting,
   onOpen,
   onToggleDone,
+  onToggleStar,
   onRename,
   onDelete,
   isCursor,
@@ -171,6 +178,11 @@ function MeetingRow({
           : "hover:bg-slate-200/60",
       ].join(" ")}
     >
+      <StarButton
+        on={meeting.starred}
+        onToggle={() => onToggleStar(meeting.id)}
+      />
+
       <Tooltip label={meeting.done ? "Mark as not done" : "Mark as done"}>
         <button
           type="button"

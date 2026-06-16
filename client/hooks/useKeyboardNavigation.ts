@@ -110,6 +110,7 @@ export interface UseKeyboardNavigationArgs {
   removeNoteReply: (parentId: string, replyId: string) => void;
   openMeeting: (id: string) => void;
   toggleMeetingDone: (id: string) => void;
+  toggleMeetingStar: (id: string) => void;
   deleteMeeting: (id: string) => void;
   // Layer-1 shortcuts + navigation (App-owned).
   selectMode: (m: MainMode) => void;
@@ -201,6 +202,7 @@ export function useKeyboardNavigation(
     removeNoteReply,
     openMeeting,
     toggleMeetingDone,
+    toggleMeetingStar,
     deleteMeeting,
     selectMode,
     changeView,
@@ -870,6 +872,9 @@ export function useKeyboardNavigation(
         case "toggleMeetingDone":
           toggleMeetingDone(action.id);
           break;
+        case "toggleMeetingStar":
+          toggleMeetingStar(action.id);
+          break;
         case "deleteMeeting": {
           const m = meetingsRef.current.find((x) => x.id === action.id);
           if (m && window.confirm(`Delete "${m.title}"?`))
@@ -937,6 +942,7 @@ export function useKeyboardNavigation(
       removeNoteReply,
       openMeeting,
       toggleMeetingDone,
+      toggleMeetingStar,
       deleteMeeting,
       boardVisible,
       timelineVisible,

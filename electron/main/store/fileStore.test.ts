@@ -84,6 +84,7 @@ describe("FileStore", () => {
           done: false,
           completedAt: null,
           notes: "notes",
+          starred: false,
           tags: [],
           logs: [],
           createdAt: "2026-06-06T09:00:00Z",

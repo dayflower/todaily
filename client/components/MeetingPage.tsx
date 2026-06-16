@@ -11,6 +11,7 @@ import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
+import { StarButton } from "./StarButton";
 import { SystemLine } from "./SystemLine";
 import { TagInput } from "./TagInput";
 
@@ -21,6 +22,8 @@ interface Props {
   onBack: () => void;
   /** Persist the edited notes body (App debounces the write through the store). */
   onChangeNotes: (id: string, md: string) => void;
+  /** Toggle the meeting's importance (star). */
+  onToggleStar: (id: string) => void;
   onAddTag: (id: string, tag: string) => void;
   onRemoveTag: (id: string, tag: string) => void;
   /** The Comments-pane callback bundle, pre-bound to this meeting by App. */
@@ -91,6 +94,7 @@ export function MeetingPage({
   meeting,
   onBack,
   onChangeNotes,
+  onToggleStar,
   onAddTag,
   onRemoveTag,
   commentOps,
@@ -138,6 +142,10 @@ export function MeetingPage({
           right-aligned, then the tags, then Created/Updated on its own muted
           line below (which doubles as a spacer before the notes). */}
       <div className="flex shrink-0 items-center gap-3 px-6 pt-6 pb-1">
+        <StarButton
+          on={meeting.starred}
+          onToggle={() => onToggleStar(meeting.id)}
+        />
         <h1
           title={meeting.title}
           className="flex-1 truncate text-2xl font-semibold text-slate-800"

@@ -388,10 +388,12 @@ The Meeting pane lists the day's Meeting items; each has its own notes page
 JSON only for the current day, is mirrored to a `meeting/YYYYMM/` file at End of
 day, then cleared.
 
-- **Not a task.** No status / horizon / star / size / parent — a separate entity,
+- **Not a task.** No status / horizon / size / parent — a separate entity,
   never archived (the file is its durable record).
 - Created from a registration popover (one title per line); renamed / deleted in
   place; completed via a checkbox (a manual flag, not clock-derived).
+- **Starrable**, mirroring a Task: a `starred` flag toggled from the row, the
+  notes page, or the `*` key in the Meetings region.
 - **Completion is a milestone, recorded once.** The first `false → true` (guarded
   by `completedAt == null`) stamps `completedAt` and appends one `meeting.done`
   System log entry; unchecking / re-checking never re-fires it.

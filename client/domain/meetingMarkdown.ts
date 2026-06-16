@@ -31,6 +31,7 @@ export function serializeMeeting(meeting: MeetingItem): string {
     `title: ${emitString(meeting.title)}`,
     `done: ${meeting.done}`,
     `completedAt: ${meeting.completedAt === null ? "null" : meeting.completedAt}`,
+    `starred: ${meeting.starred}`,
     `tags: ${emitTags(meeting.tags)}`,
     `createdAt: ${meeting.createdAt}`,
     `updatedAt: ${meeting.updatedAt}`,

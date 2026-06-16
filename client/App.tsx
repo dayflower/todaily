@@ -264,6 +264,7 @@ export function App() {
     removeMeetingTag,
     commentOpsForMeeting,
     toggleMeetingDone,
+    toggleMeetingStar,
     renameMeeting,
     deleteMeeting,
     onSend,
@@ -831,6 +832,7 @@ export function App() {
     removeNoteReply,
     openMeeting,
     toggleMeetingDone,
+    toggleMeetingStar,
     deleteMeeting,
     selectMode,
     changeView,
@@ -1183,6 +1185,7 @@ export function App() {
                           meeting={meetingItem}
                           onBack={backToBoard}
                           onChangeNotes={changeMeetingNotes}
+                          onToggleStar={toggleMeetingStar}
                           onAddTag={addMeetingTag}
                           onRemoveTag={removeMeetingTag}
                           commentOps={commentOpsForMeeting(meetingId)}
@@ -1401,6 +1404,7 @@ export function App() {
                         onOpen={openMeeting}
                         onAddMeetings={addMeetingsList}
                         onToggleDone={toggleMeetingDone}
+                        onToggleStar={toggleMeetingStar}
                         onRename={renameMeeting}
                         onDelete={deleteMeeting}
                         width={meetingsResize.size}

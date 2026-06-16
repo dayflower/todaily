@@ -282,6 +282,7 @@ export class MemoryStore implements TodoClient {
         done: false,
         completedAt: null,
         notes: "",
+        starred: false,
         tags: [],
         logs: [],
         createdAt: at,

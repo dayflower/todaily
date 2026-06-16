@@ -133,6 +133,7 @@ export const ShortcutId = {
   MeetingMove: "meeting.move",
   MeetingOpen: "meeting.open",
   MeetingDone: "meeting.done",
+  MeetingStar: "meeting.star",
   MeetingDelete: "meeting.delete",
   CommentMove: "comment.move",
   CommentReply: "comment.reply",
@@ -490,6 +491,15 @@ export const SHORTCUTS: ShortcutDef[] = [
     layer: 2,
     region: "meeting",
     hint: true,
+  },
+  {
+    id: ShortcutId.MeetingStar,
+    label: "Toggle star",
+    group: "Meetings cursor",
+    combo: { key: "*" },
+    manual: true,
+    layer: 2,
+    region: "meeting",
   },
   {
     id: ShortcutId.MeetingDelete,

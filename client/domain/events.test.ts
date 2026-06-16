@@ -37,6 +37,7 @@ function makeMeeting(overrides: Partial<MeetingItem> = {}): MeetingItem {
     done: false,
     completedAt: null,
     notes: "",
+    starred: false,
     tags: [],
     logs: [],
     createdAt: AT,

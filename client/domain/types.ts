@@ -166,6 +166,9 @@ export interface MeetingItem {
   // Unchecking and re-checking never re-fires the entry.
   completedAt: string | null;
   notes: string; // Markdown notes body (Lexical-edited)
+  // Importance flag, mirroring a TaskItem's `starred` — toggled from the row /
+  // notes page (and the `*` key in the Meetings region).
+  starred: boolean;
   tags: string[]; // free-form labels, same shape as an item's `tags` (SPEC#model)
   logs: EntryLog[]; // per-meeting log: comments + system milestones (SPEC#timeline)
   createdAt: string; // ISO

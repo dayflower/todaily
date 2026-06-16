@@ -203,6 +203,7 @@ describe("exportDailyLog", () => {
       done: false,
       completedAt: null,
       notes: "",
+      starred: false,
       tags: [],
       logs: [],
       createdAt: at(9, 0),

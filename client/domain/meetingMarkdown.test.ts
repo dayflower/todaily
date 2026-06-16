@@ -8,6 +8,7 @@ const meeting = (over: Partial<MeetingItem> = {}): MeetingItem => ({
   done: false,
   completedAt: null,
   notes: "Discussed the release.",
+  starred: false,
   tags: [],
   logs: [],
   createdAt: "2026-06-08T09:00:00.000Z",
@@ -22,6 +23,7 @@ describe("serializeMeeting", () => {
     expect(md).toContain("title: Standup");
     expect(md).toContain("done: false");
     expect(md).toContain("completedAt: null");
+    expect(md).toContain("starred: false");
     expect(md).toContain("createdAt: 2026-06-08T09:00:00.000Z");
     expect(md).toContain("updatedAt: 2026-06-08T09:30:00.000Z");
     expect(md).toContain("## Notes");

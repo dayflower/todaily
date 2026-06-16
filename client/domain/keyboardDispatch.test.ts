@@ -310,6 +310,10 @@ describe("decideItemKeyAction — meeting region", () => {
       type: "toggleMeetingDone",
       id: "m1",
     });
+    expect(decideItemKeyAction(s, press("*")).action).toEqual({
+      type: "toggleMeetingStar",
+      id: "m1",
+    });
     expect(decideItemKeyAction(s, press("Delete")).action).toEqual({
       type: "deleteMeeting",
       id: "m1",

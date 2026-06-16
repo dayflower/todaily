@@ -328,6 +328,7 @@ export class ItemService {
         done: false,
         completedAt: null,
         notes: "",
+        starred: false,
         tags: [],
         logs: [],
         createdAt: at,

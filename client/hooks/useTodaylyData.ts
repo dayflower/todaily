@@ -182,6 +182,7 @@ export interface TodaylyData {
   // `commentOpsForItem`).
   commentOpsForMeeting: (id: string) => CommentOps;
   toggleMeetingDone: (id: string) => void;
+  toggleMeetingStar: (id: string) => void;
   renameMeeting: (id: string, title: string) => void;
   deleteMeeting: (id: string) => void;
   // Composer send pipeline.
@@ -915,6 +916,11 @@ export function useTodaylyData({
     [meetingMutator],
   );
 
+  const toggleMeetingStar = useMemo(
+    () => meetingMutator((m) => ({ starred: !m.starred })),
+    [meetingMutator],
+  );
+
   const renameMeeting = useMemo(() => meetingField("title"), [meetingField]);
 
   // Delete a meeting (optimistic, like `deleteItem`): drop it locally, remove it
@@ -978,6 +984,7 @@ export function useTodaylyData({
     removeMeetingTag,
     commentOpsForMeeting,
     toggleMeetingDone,
+    toggleMeetingStar,
     renameMeeting,
     deleteMeeting,
     onSend,

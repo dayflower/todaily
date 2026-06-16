@@ -62,6 +62,7 @@ export type KeyAction =
   | { type: "removeNoteReply"; parentId: string; id: string }
   | { type: "openMeeting"; id: string }
   | { type: "toggleMeetingDone"; id: string }
+  | { type: "toggleMeetingStar"; id: string }
   | { type: "deleteMeeting"; id: string }
   | { type: "editComment"; id: string }
   | { type: "openCommentReply"; id: string }
@@ -276,6 +277,8 @@ export function decideItemKeyAction(
         return out({ type: "openMeeting", id: cur });
       case "x":
         return out({ type: "toggleMeetingDone", id: cur });
+      case "*":
+        return out({ type: "toggleMeetingStar", id: cur });
       case "#":
       case "Delete":
         return out({ type: "deleteMeeting", id: cur });
