@@ -2,6 +2,7 @@ import {
   Archive,
   ArrowLeft,
   ArrowUpFromLine,
+  Check,
   ChevronRight,
   RotateCcw,
   Star,
@@ -229,6 +230,44 @@ export function DetailPage({
               on={item.starred}
               onToggle={() => itemOps.onToggleStar(item.id)}
             />
+          )}
+          {/* checkbox: quick done toggle, mirroring ItemRow */}
+          {readOnly ? (
+            <span
+              className={[
+                "size-5 shrink-0 rounded border-2 grid place-items-center",
+                item.status === "done"
+                  ? "bg-primary-500 border-primary-500 text-white"
+                  : "border-slate-300",
+              ].join(" ")}
+            >
+              {item.status === "done" && <Check size={14} strokeWidth={3} />}
+            </span>
+          ) : (
+            <Tooltip
+              label={
+                item.status === "done" ? "Mark as not done" : "Mark as done"
+              }
+            >
+              <button
+                type="button"
+                onClick={() => itemOps.onToggleDone(item.id)}
+                className={[
+                  "size-5 shrink-0 cursor-pointer rounded border-2 grid place-items-center transition-colors duration-150 active:scale-90",
+                  item.status === "done"
+                    ? "bg-primary-500 border-primary-500 text-white"
+                    : "border-slate-300 hover:border-slate-400",
+                ].join(" ")}
+              >
+                {item.status === "done" && (
+                  <Check
+                    size={14}
+                    strokeWidth={3}
+                    className="animate-check-pop"
+                  />
+                )}
+              </button>
+            </Tooltip>
           )}
           {editingTitle && !readOnly ? (
             <input
