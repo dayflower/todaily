@@ -1,11 +1,19 @@
-import { Sunrise, Sunset } from "lucide-react";
+import {
+  CheckCircle2,
+  FileText,
+  Hourglass,
+  Sunrise,
+  Sunset,
+  Users,
+} from "lucide-react";
+import type { ReactNode } from "react";
 import { localDayKey } from "../domain/util";
-import type { SessionState } from "../store/types";
+import type { ExportSummary, SessionState } from "../store/types";
 
 interface Props {
   session: SessionState;
-  /** Minutes worked this session, for the post-EOD "you worked" line. */
-  workedMinutes: number | null;
+  /** The most recent EOD's summary (worked time + done-today stats), or null. */
+  summary: ExportSummary | null;
   /** Open a fresh working-day session (the empty-state button). */
   onStartDay: () => void;
   /** Undo the most recent end-of-day (post-EOD card only). */
@@ -19,19 +27,28 @@ function formatWorked(minutes: number): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
+// Wiki titles shown inline before collapsing the rest into "+N more".
+const WIKI_PREVIEW = 5;
+
+// One stat line in the wrap-up card: an icon + a short sentence.
+function Stat({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <p className="flex items-center gap-2 text-sm text-slate-600">
+      <span className="text-primary-500">{icon}</span>
+      {children}
+    </p>
+  );
+}
+
 // The empty-state greeting for the activity log, shown only
 // when the timeline is empty. Two faces:
-//   - just-after-EOD (`canUndoEndOfDay`): a wrap-up card with the worked time, an
-//     Undo, and a `Start day` that stays disabled until the day rolls over;
+//   - just-after-EOD (`canUndoEndOfDay`): a wrap-up card with the worked time, the
+//     day's done-today stats, an Undo, and a `Start day` that stays disabled until
+//     the day rolls over;
 //   - morning (`startedAt == null`): a greeting with `Start day`.
 // (When a session is started but has no activity yet, App passes no greeting and
 // the plain "No activity yet." shows instead.)
-export function DayGreeting({
-  session,
-  workedMinutes,
-  onStartDay,
-  onUndo,
-}: Props) {
+export function DayGreeting({ session, summary, onStartDay, onUndo }: Props) {
   const startDisabled =
     session.lastSessionDay !== null &&
     localDayKey(new Date()) === session.lastSessionDay;
@@ -48,6 +65,9 @@ export function DayGreeting({
   );
 
   if (session.canUndoEndOfDay) {
+    const wikiTitles = summary?.createdWikiTitles ?? [];
+    const wikiShown = wikiTitles.slice(0, WIKI_PREVIEW);
+    const wikiMore = wikiTitles.length - wikiShown.length;
     return (
       <div className="grid h-full place-items-center px-6 text-center">
         <div className="flex flex-col items-center gap-3">
@@ -55,10 +75,48 @@ export function DayGreeting({
           <p className="text-lg font-semibold text-slate-700">
             That's a wrap for today.
           </p>
-          {workedMinutes != null && (
+          {summary?.workedMinutes != null && (
             <p className="text-sm text-slate-500">
-              You worked {formatWorked(workedMinutes)}.
+              You worked {formatWorked(summary.workedMinutes)}.
             </p>
+          )}
+          {summary && (
+            <div className="mt-1 flex flex-col items-start gap-1.5 text-left">
+              <Stat icon={<CheckCircle2 size={15} />}>
+                Completed{" "}
+                <b className="font-semibold">{summary.doneTaskCount}</b>{" "}
+                {summary.doneTaskCount === 1 ? "task" : "tasks"}.
+              </Stat>
+              {summary.doneMeetingCount > 0 && (
+                <Stat icon={<Users size={15} />}>
+                  Wrapped up{" "}
+                  <b className="font-semibold">{summary.doneMeetingCount}</b>{" "}
+                  {summary.doneMeetingCount === 1 ? "meeting" : "meetings"}.
+                </Stat>
+              )}
+              {summary.longestDone && summary.longestDone.days >= 1 && (
+                <Stat icon={<Hourglass size={15} />}>
+                  Finally closed out “{summary.longestDone.title}” —{" "}
+                  <b className="font-semibold">{summary.longestDone.days}</b>{" "}
+                  {summary.longestDone.days === 1 ? "day" : "days"} in the
+                  making.
+                </Stat>
+              )}
+              {wikiShown.length > 0 && (
+                <Stat icon={<FileText size={15} />}>
+                  <span>
+                    New wiki:{" "}
+                    {wikiShown.map((t, i) => (
+                      <span key={t}>
+                        {i > 0 && ", "}
+                        <b className="font-semibold">{t}</b>
+                      </span>
+                    ))}
+                    {wikiMore > 0 && `, +${wikiMore} more`}
+                  </span>
+                </Stat>
+              )}
+            </div>
           )}
           <div className="mt-1 flex items-center gap-2">
             <button

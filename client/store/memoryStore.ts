@@ -96,6 +96,8 @@ export class MemoryStore implements TodoClient {
     };
     // A task born in `waiting` starts its waiting clock now (mirrors `update`).
     if (item.status === "waiting" && !item.waitingSince) item.waitingSince = at;
+    // A task born `done` records its completion now (mirrors `update`).
+    if (item.status === "done" && !item.completedAt) item.completedAt = at;
     this.items.push(item);
     // Dual-write the curated milestones (mirrors the main service — SPEC#timeline):
     // full entries to the Timeline, lighter twins to the item's durable `logs[]`.
@@ -136,6 +138,16 @@ export class MemoryStore implements TodoClient {
         next.waitingSince = at;
       else if (next.status !== "waiting" && prev.status === "waiting")
         next.waitingSince = null;
+    }
+    // Stamp/clear `completedAt` on status transitions into/out of `done`, unless
+    // the caller set it explicitly — so editing a done item's other fields does
+    // not move its completion time (mirrors `waitingSince`). Reopening clears it,
+    // and re-completing re-stamps, so it always tracks the latest completion.
+    if (!("completedAt" in patch)) {
+      if (next.status === "done" && prev.status !== "done")
+        next.completedAt = at;
+      else if (next.status !== "done" && prev.status === "done")
+        next.completedAt = null;
     }
     this.items[idx] = next;
     const sys = curatedSystemEntries(prev, next, at);

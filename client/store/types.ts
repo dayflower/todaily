@@ -205,6 +205,15 @@ export interface ExportSummary {
   // greeting. `null` for a session-less (zero-activity) EOD or a
   // mode that doesn't track a session.
   workedMinutes: number | null;
+  // Feel-good "what you got done today" stats for the post-EOD greeting, counted
+  // from the working day (the session's start day) before the streams are cleared.
+  doneTaskCount: number; // tasks whose `completedAt` falls on the working day
+  doneMeetingCount: number; // meetings whose `completedAt` falls on the working day
+  createdWikiTitles: string[]; // titles of wiki pages created today (from the day's `wiki.created` log)
+  // The task completed today that had been open the longest (max
+  // `completedAt − createdAt`), with that span in whole days. `null` when nothing
+  // was completed today.
+  longestDone: { title: string; days: number } | null;
 }
 
 // The working-day session: the renderer reads this to drive

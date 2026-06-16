@@ -27,6 +27,7 @@ const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
   horizon: "today",
   archivedAt: null,
   waitingSince: null,
+  completedAt: null,
   starred: false,
   size: null,
   tags: [],
@@ -301,6 +302,37 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     });
     const files = await readdir(monthDir);
     expect(files.some((f) => f.includes("Renamed"))).toBe(true);
+  });
+
+  test("ExportSummary carries the day's done-today stats", async () => {
+    const { service } = await openService();
+    // Two tasks finished today (one of them via a status update), one still open.
+    await service.create(newItem({ title: "Born done", status: "done" }));
+    const wip = await service.create(newItem({ title: "Worked then done" }));
+    await service.update(wip.id, { status: "done" });
+    await service.create(newItem({ title: "Still open", status: "doing" }));
+    // A meeting checked off + a fresh wiki page authored today.
+    const [meeting] = await service.addMeetings(["Standup"]);
+    await service.updateMeeting(meeting.id, { done: true });
+    await service.saveWiki({
+      name: "Design notes",
+      body: "x",
+      tags: [],
+      logs: [],
+    });
+
+    const summary = await service.endOfDay();
+    if (!summary) throw new Error("expected a summary");
+    expect(summary.doneTaskCount).toBe(2);
+    expect(summary.doneMeetingCount).toBe(1);
+    expect(summary.createdWikiTitles).toEqual(["Design notes"]);
+    // Longest-open task completed today — both were created moments ago, so the
+    // span is present (0 whole days) and names one of the finished tasks.
+    expect(summary.longestDone).not.toBeNull();
+    expect(summary.longestDone?.days).toBeGreaterThanOrEqual(0);
+    expect(["Born done", "Worked then done"]).toContain(
+      summary.longestDone?.title,
+    );
   });
 
   test("re-running EOD with no activity writes an empty daily log and clears nothing extra", async () => {

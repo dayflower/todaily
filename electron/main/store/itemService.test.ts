@@ -30,6 +30,7 @@ const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
   horizon: "today",
   archivedAt: null,
   waitingSince: null,
+  completedAt: null,
   starred: false,
   size: null,
   tags: [],
@@ -65,6 +66,22 @@ describe("ItemService (vault-independent core)", () => {
     expect(it.waitingSince).toBeTruthy();
     const back = await svc.update(it.id, { status: "ongoing" });
     expect(back.waitingSince).toBeNull();
+  });
+
+  test("done status stamps completedAt; reopening clears, re-completing re-stamps", async () => {
+    const { svc } = open();
+    const it = await svc.create(newItem({ status: "doing" }));
+    expect(it.completedAt).toBeNull();
+    const done = await svc.update(it.id, { status: "done" });
+    expect(done.completedAt).toBeTruthy();
+    // An unrelated edit while done must NOT move the completion time.
+    const renamed = await svc.update(it.id, { title: "renamed" });
+    expect(renamed.completedAt).toBe(done.completedAt);
+    // Reopening clears it; re-completing stamps a fresh time.
+    const reopened = await svc.update(it.id, { status: "doing" });
+    expect(reopened.completedAt).toBeNull();
+    const redone = await svc.update(it.id, { status: "done" });
+    expect(redone.completedAt).toBeTruthy();
   });
 
   test("end-of-day undo round-trips the day's streams", async () => {

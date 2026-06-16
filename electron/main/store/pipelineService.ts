@@ -84,6 +84,48 @@ export class PipelineService {
     const vault = this.vault;
     const todayKey = localDayKey(day);
 
+    // Feel-good "what you got done today" stats for the post-EOD greeting,
+    // computed before step 3 archives done items and step 4 clears the streams.
+    // `completedAt` (latest completion) keys the done-today set, so a reopened-
+    // and-recompleted task counts once at its real time, never double.
+    const doneTodayTasks = this.state.items.filter(
+      (it) =>
+        it.completedAt != null &&
+        localDayKey(new Date(it.completedAt)) === todayKey,
+    );
+    const doneTaskCount = doneTodayTasks.length;
+    const doneMeetingCount = this.state.meetings.filter(
+      (m) =>
+        m.completedAt != null &&
+        localDayKey(new Date(m.completedAt)) === todayKey,
+    ).length;
+    // Titles of wiki pages created today — the whole `logs[]` is day-scoped, so
+    // every `wiki.created` entry is today's. Dedupe and drop any title-less ones.
+    const createdWikiTitles = Array.from(
+      new Set(
+        this.state.logs.flatMap((e) =>
+          e.kind === "system" && e.type === "wiki.created"
+            ? [e.subjectTitle ?? e.link?.id ?? ""]
+            : [],
+        ),
+      ),
+    ).filter((t) => t.length > 0);
+    // The task completed today that sat open the longest (max completedAt −
+    // createdAt), in whole days — "you finally closed out that old one".
+    const longestDone = doneTodayTasks
+      .map((it) => ({
+        title: it.title,
+        days: Math.floor(
+          (new Date(it.completedAt as string).getTime() -
+            new Date(it.createdAt).getTime()) /
+            86_400_000,
+        ),
+      }))
+      .reduce<{ title: string; days: number } | null>(
+        (best, cur) => (best && best.days >= cur.days ? best : cur),
+        null,
+      );
+
     // Archive top-level done items, cascading to their children. A done CHILD is
     // never archived on its own — its accomplishment stays visible under the
     // parent (SPEC#status-and-horizon) — but when a top-level parent is done it is archived
@@ -183,6 +225,10 @@ export class PipelineService {
       itemFileCount,
       meetingCount,
       workedMinutes,
+      doneTaskCount,
+      doneMeetingCount,
+      createdWikiTitles,
+      longestDone,
     };
   }
 

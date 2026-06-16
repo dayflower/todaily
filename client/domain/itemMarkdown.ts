@@ -63,6 +63,7 @@ export function serializeItem(item: TaskItem): string {
     `updatedAt: ${item.updatedAt}`,
     `archivedAt: ${item.archivedAt === null ? "null" : item.archivedAt}`,
     `waitingSince: ${item.waitingSince == null ? "null" : item.waitingSince}`,
+    `completedAt: ${item.completedAt == null ? "null" : item.completedAt}`,
     "---",
   ].join("\n");
 
@@ -144,6 +145,10 @@ export function parseItem(md: string): TaskItem {
     // Added after the first file-tree cut — tolerate older files that omit it.
     waitingSince: fm.has("waitingSince")
       ? decodeNullable(need("waitingSince"))
+      : null,
+    // Added with the end-of-day summary — tolerate older files that omit it.
+    completedAt: fm.has("completedAt")
+      ? decodeNullable(need("completedAt"))
       : null,
     starred: decodeString(need("starred")) === "true",
     size: (fm.get("size")?.trim() === "null"

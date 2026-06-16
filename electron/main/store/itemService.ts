@@ -102,6 +102,8 @@ export class ItemService {
     };
     // A task born in `waiting` starts its waiting clock now (mirrors `update`).
     if (item.status === "waiting" && !item.waitingSince) item.waitingSince = at;
+    // A task born `done` records its completion now (mirrors `update`).
+    if (item.status === "done" && !item.completedAt) item.completedAt = at;
     this.guardParent(item.id, item.parentId);
     this.state.items.push(item);
     // Dual-write the curated milestones: the full entries to the day-scoped
@@ -145,6 +147,16 @@ export class ItemService {
         next.waitingSince = at;
       else if (next.status !== "waiting" && prev.status === "waiting")
         next.waitingSince = null;
+    }
+    // Stamp/clear `completedAt` on status transitions into/out of `done`, unless
+    // the caller set it explicitly — so editing a done item's other fields does
+    // not move its completion time (mirrors `waitingSince`). Reopening clears it,
+    // and re-completing re-stamps, so it always tracks the latest completion.
+    if (!("completedAt" in patch)) {
+      if (next.status === "done" && prev.status !== "done")
+        next.completedAt = at;
+      else if (next.status !== "done" && prev.status === "done")
+        next.completedAt = null;
     }
     this.state.items[idx] = next;
     // Dual-write (see `create`): full entries to the Timeline, lighter twins to

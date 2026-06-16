@@ -82,6 +82,11 @@ export interface TaskItem {
   // (mirrors `archivedAt`). Drives the "Nd waiting" age label — counting from when
   // the item entered waiting, not from the last edit (which `updatedAt` tracks).
   waitingSince: string | null;
+  // ISO, stamped when status transitions *into* `done`, cleared when it leaves
+  // (mirrors `waitingSince`). Unlike a Meeting's append-once `completedAt`, this
+  // always reflects the *latest* completion so the end-of-day summary's
+  // "done today" counts and longest-haul stat stay accurate after a reopen.
+  completedAt: string | null;
   starred: boolean;
   size: Size;
   tags: string[];

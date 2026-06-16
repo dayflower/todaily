@@ -43,7 +43,7 @@ import type { HintRegion } from "./lib/shortcuts";
 import { useDragResize } from "./lib/useDragResize";
 import { usePersistentToggle } from "./lib/usePersistentToggle";
 import { store } from "./store";
-import type { AppSettings } from "./store/types";
+import type { AppSettings, ExportSummary } from "./store/types";
 
 export function App() {
   // Collapse the TODO board so the activity log gets full height (SPEC#timeline).
@@ -101,9 +101,10 @@ export function App() {
   // full-page daily-notes document (like the Meeting notes view). Renderer-only
   // state — not persisted; defaults to `todo` on launch.
   const [mode, setMode] = useState<MainMode>("todo");
-  // Minutes worked in the session the most recent EOD just closed,
-  // for the post-EOD greeting. Set on EOD, cleared on undo / start-day.
-  const [lastWorkedMinutes, setLastWorkedMinutes] = useState<number | null>(
+  // The summary the most recent EOD returned (worked time + "what you got done
+  // today" stats), for the post-EOD greeting. Set on EOD, cleared on undo /
+  // start-day. `null` in no-vault modes (and before any EOD this session).
+  const [lastEodSummary, setLastEodSummary] = useState<ExportSummary | null>(
     null,
   );
   // The composer is the single capture surface (SPEC#timeline); the global hotkey
@@ -519,7 +520,7 @@ export function App() {
         // Remember the worked time for the post-EOD greeting; `refresh` re-pulls
         // the session (its `canUndoEndOfDay` drives the undo affordance, and
         // survives a re-sync). Archived items are not part of undo, so they stay.
-        setLastWorkedMinutes(summary?.workedMinutes ?? null);
+        setLastEodSummary(summary);
         void refreshArchived();
         return refresh();
       })
@@ -551,7 +552,7 @@ export function App() {
     store
       .undoEndOfDay()
       .then((restored) => {
-        setLastWorkedMinutes(null);
+        setLastEodSummary(null);
         if (restored) {
           notify("Restored the day's log.");
           return refresh(); // re-pulls the session (canUndoEndOfDay → false)
@@ -578,7 +579,7 @@ export function App() {
         return;
     }
     await store.startDay();
-    setLastWorkedMinutes(null);
+    setLastEodSummary(null);
     await refresh();
   }, [refresh]);
 
@@ -863,7 +864,7 @@ export function App() {
     session.startedAt == null || session.canUndoEndOfDay ? (
       <DayGreeting
         session={session}
-        workedMinutes={lastWorkedMinutes}
+        summary={lastEodSummary}
         onStartDay={startDay}
         onUndo={undoEndOfDay}
       />

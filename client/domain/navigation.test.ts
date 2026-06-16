@@ -24,6 +24,7 @@ function item(id: string): TaskItem {
     horizon: "today",
     archivedAt: null,
     waitingSince: null,
+    completedAt: null,
     starred: false,
     size: null,
     tags: [],
