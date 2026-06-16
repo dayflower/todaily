@@ -1,5 +1,6 @@
 import { join } from "node:path";
-import { app, BrowserWindow, shell, type Tray } from "electron";
+import { app, BrowserWindow, screen, shell, type Tray } from "electron";
+import type { AppSettings } from "../../client/store/types";
 import {
   registerQuickCapture,
   unregisterShortcuts,
@@ -35,11 +36,86 @@ let mainWindow: BrowserWindow | null = null;
 // Held to keep the tray from being garbage-collected.
 let tray: Tray | null = null;
 
+// Window-state persistence. The settings store and the last-known window state
+// are cached at module scope because `createWindow` runs synchronously from
+// several entry points (boot, tray, dock activate) and can't await a load. The
+// state is hydrated from `settings.json` at boot (whenReady) and kept current by
+// the bounds listeners below; the debounced writer flushes it back to disk.
+let settingsStore: SettingsStore | null = null;
+let savedBounds: WindowBounds | null = null;
+let savedMaximized = false;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+type WindowBounds = NonNullable<AppSettings["windowBounds"]>;
+
+// Largest size we open at on a roomy display. Clamped down to the work area so
+// the window never opens bigger than a small laptop screen (the only place a
+// fixed default actually hurts).
+const DEFAULT_WIDTH = 1280;
+const DEFAULT_HEIGHT = 860;
+
+// Default bounds for first run (no saved state): a size that fits the primary
+// display's work area, with no x/y so Electron centers the window.
+function defaultBounds(): WindowBounds {
+  const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+  return {
+    width: Math.min(DEFAULT_WIDTH, width),
+    height: Math.min(DEFAULT_HEIGHT, height),
+  };
+}
+
+// Adapt saved bounds to the current display layout: clamp the size to the work
+// area of the display nearest the saved position, then either nudge the position
+// back on-screen or drop it (centering) if the window would open off any display
+// — e.g. an external monitor was unplugged since the bounds were saved.
+function reconcileBounds(saved: WindowBounds): WindowBounds {
+  const display =
+    saved.x != null && saved.y != null
+      ? screen.getDisplayNearestPoint({ x: saved.x, y: saved.y })
+      : screen.getPrimaryDisplay();
+  const area = display.workArea;
+  const width = Math.min(saved.width, area.width);
+  const height = Math.min(saved.height, area.height);
+  const { x, y } = saved;
+  const offScreen =
+    x == null ||
+    y == null ||
+    x + width <= area.x ||
+    x >= area.x + area.width ||
+    y + height <= area.y ||
+    y >= area.y + area.height;
+  if (offScreen) return { width, height };
+  return {
+    x: Math.max(area.x, Math.min(x, area.x + area.width - width)),
+    y: Math.max(area.y, Math.min(y, area.y + area.height - height)),
+    width,
+    height,
+  };
+}
+
+// Capture the window's current size/position and persist it (debounced). Uses
+// `getNormalBounds` so a maximized window still records its restored size,
+// letting a later un-maximize land somewhere sensible. The maximized flag is
+// stored alongside so the next launch can re-maximize.
+function persistWindowState(win: BrowserWindow): void {
+  if (!settingsStore || win.isDestroyed()) return;
+  savedBounds = win.getNormalBounds();
+  savedMaximized = win.isMaximized();
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    void settingsStore?.update({
+      windowBounds: savedBounds ?? undefined,
+      windowMaximized: savedMaximized,
+    });
+  }, 300);
+}
+
 function createWindow(): BrowserWindow {
   const isMac = process.platform === "darwin";
+  const initial = savedBounds ? reconcileBounds(savedBounds) : defaultBounds();
   const win = new BrowserWindow({
-    width: 1280,
-    height: 860,
+    ...initial,
     show: false,
     // On macOS, hide the native titlebar so the renderer can paint a unified
     // primary-colored bar across the top (see <TitleBar>). `hiddenInset` keeps
@@ -99,10 +175,22 @@ function createWindow(): BrowserWindow {
     if (openExternal(url)) event.preventDefault();
   });
 
-  win.on("ready-to-show", () => win.show());
+  win.on("ready-to-show", () => {
+    if (savedMaximized) win.maximize();
+    win.show();
+  });
   win.on("closed", () => {
     mainWindow = null;
   });
+
+  // Track size/position so the next launch restores it. `resized`/`moved` fire
+  // once when the user finishes the gesture (unlike the streaming `resize`/`move`
+  // events), and the maximize pair keeps the flag current.
+  const onBoundsChange = () => persistWindowState(win);
+  win.on("resized", onBoundsChange);
+  win.on("moved", onBoundsChange);
+  win.on("maximize", onBoundsChange);
+  win.on("unmaximize", onBoundsChange);
 
   // electron-vite injects ELECTRON_RENDERER_URL in dev; load the built file
   // (out/renderer/index.html) in production.
@@ -162,8 +250,14 @@ if (!gotLock) {
       enterToSend: true,
       hintBar: true,
     });
-    const { vaultRoot } = await settings.load();
-    const vault = new Vault(vaultRoot ?? join(userData, "vault"));
+    const loaded = await settings.load();
+    const vault = new Vault(loaded.vaultRoot ?? join(userData, "vault"));
+
+    // Hydrate the cached window state so the first `createWindow` (below) can
+    // restore the user's last size/position synchronously.
+    settingsStore = settings;
+    savedBounds = loaded.windowBounds ?? null;
+    savedMaximized = loaded.windowMaximized ?? false;
 
     const fileStore = new FileStore(dataPath);
     service = await TodoService.open(fileStore, vault);
@@ -215,6 +309,22 @@ async function gracefulQuit(): Promise<void> {
       await pending.flush();
     } catch (err) {
       console.error("[todaily] flush on quit failed", err);
+    }
+  }
+  // Flush any debounced window-state write so a resize/move right before quit
+  // still reaches disk.
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+    if (settingsStore && savedBounds) {
+      try {
+        await settingsStore.update({
+          windowBounds: savedBounds,
+          windowMaximized: savedMaximized,
+        });
+      } catch (err) {
+        console.error("[todaily] window-state flush on quit failed", err);
+      }
     }
   }
   // `app.exit()` bypasses `will-quit`, so do its cleanup here.

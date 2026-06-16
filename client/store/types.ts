@@ -187,6 +187,12 @@ export interface AppSettings {
   // focused pane's pressable keys. Optional so older settings files / the
   // filesystem-less stores fall back to the on-by-default behavior (`?? true`).
   hintBar?: boolean;
+  // Last main-window bounds + maximized state, persisted by the Electron main
+  // process so the window reopens where the user left it. Absent on first run →
+  // a default size clamped to the screen's work area (so it never opens larger
+  // than a small display). `x`/`y` absent → let the OS center the window.
+  windowBounds?: { x?: number; y?: number; width: number; height: number };
+  windowMaximized?: boolean;
 }
 
 // Summary returned by the end-of-day daily-log export (SPEC#timeline / SPEC#timeline).
