@@ -185,26 +185,26 @@ export function WikiPage({
           </Tooltip>
         )}
       </div>
-      {/* Created/Updated on its own muted line (mirrors the item / meeting
-          pages). A wiki page has no frontmatter timestamps — these come from the
-          file's stat (birthtime / mtime), so they only show for a saved page. */}
-      {page && (page.createdAt || page.updatedAt) && (
-        <div className="shrink-0 px-6 pb-1 text-right text-xs text-slate-400">
-          {page.createdAt && <>Created {formatDate(page.createdAt)}</>}
-          {page.createdAt && page.updatedAt && " · "}
-          {page.updatedAt && <>Updated {formatDate(page.updatedAt)}</>}
-        </div>
-      )}
       <TagInput
         tags={page?.tags ?? []}
         onAdd={onAddTag}
         onRemove={onRemoveTag}
-        className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-2"
+        className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-1"
       />
+      {/* Created/Updated on its own muted line below the tags (mirrors the item
+          / meeting pages); this line also carries the fixed band's bottom border
+          and padding. Always rendered so the border stays put even on an unsaved
+          page — a wiki page has no frontmatter timestamps, so the text only
+          appears once the file is saved (from its stat birthtime / mtime). */}
+      <div className="shrink-0 border-b border-slate-200 px-6 pb-6 text-right text-xs text-slate-400">
+        {page?.createdAt && <>Created {formatDate(page.createdAt)}</>}
+        {page?.createdAt && page?.updatedAt && " · "}
+        {page?.updatedAt && <>Updated {formatDate(page.updatedAt)}</>}
+      </div>
 
       {/* Body: the only scrolling pane, between the fixed title above and the
           fixed Comments pane below. */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-6">
         {loading ? (
           <div className="text-sm text-slate-400">Loading…</div>
         ) : (

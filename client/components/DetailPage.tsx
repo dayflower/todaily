@@ -173,10 +173,10 @@ export function DetailPage({
         </div>
       )}
 
-      {/* Fixed title band: breadcrumb, star + title, meta, tags, the
+      {/* Fixed title band: breadcrumb, star + title, tags, meta, the
           status/horizon/size controls, and the supplementary description — all
           stay put with the header while the body below scrolls. */}
-      <div className="shrink-0 space-y-3 border-b border-slate-200 px-6 pt-5 pb-4">
+      <div className="shrink-0 space-y-3 border-b border-slate-200 px-6 pt-5 pb-6">
         {readOnly && (
           <div className="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-500">
             <Archive size={14} className="shrink-0" />
@@ -216,73 +216,66 @@ export function DetailPage({
         )}
 
         {/* Title row: star + title (left, single-line truncated) with the
-            trash action right-aligned. Created/Updated drops to its own muted
-            line below so the title can use the full width. */}
-        <div>
-          <div className="flex items-center gap-3">
-            {readOnly ? (
-              <Star
-                size={16}
-                className={item.starred ? "text-amber-400" : "text-slate-200"}
-                fill={item.starred ? "currentColor" : "none"}
-              />
-            ) : (
-              <StarButton
-                on={item.starred}
-                onToggle={() => itemOps.onToggleStar(item.id)}
-              />
-            )}
-            {editingTitle && !readOnly ? (
-              <input
-                // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
-                autoFocus
-                spellCheck={false}
-                value={titleDraft}
-                onChange={(e) => setTitleDraft(e.target.value)}
-                onBlur={commitTitle}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing)
-                    commitTitle();
-                  if (e.key === "Escape") setEditingTitle(false);
+            trash action right-aligned. */}
+        <div className="flex items-center gap-3">
+          {readOnly ? (
+            <Star
+              size={16}
+              className={item.starred ? "text-amber-400" : "text-slate-200"}
+              fill={item.starred ? "currentColor" : "none"}
+            />
+          ) : (
+            <StarButton
+              on={item.starred}
+              onToggle={() => itemOps.onToggleStar(item.id)}
+            />
+          )}
+          {editingTitle && !readOnly ? (
+            <input
+              // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
+              autoFocus
+              spellCheck={false}
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onBlur={commitTitle}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                  commitTitle();
+                if (e.key === "Escape") setEditingTitle(false);
+              }}
+              className="flex-1 rounded border border-primary-300 px-1 text-2xl font-semibold text-slate-800 focus:outline-none"
+            />
+          ) : (
+            <h1
+              onClick={readOnly ? undefined : startEditTitle}
+              title={readOnly ? item.title : "Click to rename"}
+              className={[
+                "flex-1 truncate rounded border border-transparent px-1 text-2xl font-semibold text-slate-800",
+                readOnly ? "" : "cursor-text hover:border-slate-200",
+              ].join(" ")}
+            >
+              {item.title}
+            </h1>
+          )}
+          {/* No copy button (the board is the source of truth) — just delete,
+              which removes the item and returns to the board. Hidden when the
+              item is read-only (archived items use Restore instead). */}
+          {!readOnly && (
+            <Tooltip label="Delete item">
+              <button
+                type="button"
+                onClick={() => {
+                  if (window.confirm(`Delete "${item.title}"?`)) {
+                    itemOps.onDelete(item.id);
+                    onBack();
+                  }
                 }}
-                className="flex-1 rounded border border-primary-300 px-1 text-2xl font-semibold text-slate-800 focus:outline-none"
-              />
-            ) : (
-              <h1
-                onClick={readOnly ? undefined : startEditTitle}
-                title={readOnly ? item.title : "Click to rename"}
-                className={[
-                  "flex-1 truncate rounded border border-transparent px-1 text-2xl font-semibold text-slate-800",
-                  readOnly ? "" : "cursor-text hover:border-slate-200",
-                ].join(" ")}
+                className="shrink-0 cursor-pointer rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
               >
-                {item.title}
-              </h1>
-            )}
-            {/* No copy button (the board is the source of truth) — just delete,
-                which removes the item and returns to the board. Hidden when the
-                item is read-only (archived items use Restore instead). */}
-            {!readOnly && (
-              <Tooltip label="Delete item">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (window.confirm(`Delete "${item.title}"?`)) {
-                      itemOps.onDelete(item.id);
-                      onBack();
-                    }
-                  }}
-                  className="shrink-0 cursor-pointer rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
-                >
-                  <Trash2 size={16} />
-                </button>
-              </Tooltip>
-            )}
-          </div>
-          <div className="mt-1 text-right text-xs text-slate-400">
-            Created {formatDate(item.createdAt)} · Updated{" "}
-            {formatDate(item.updatedAt)}
-          </div>
+                <Trash2 size={16} />
+              </button>
+            </Tooltip>
+          )}
         </div>
 
         {/* tags */}
@@ -359,9 +352,9 @@ export function DetailPage({
         </div>
 
         {/* Description: supplementary info, borderless and muted — not a
-            labelled section. Sits below the controls as the title band's last
-            line. A subtle hover background hints it's editable (Notes, being an
-            obvious document body, doesn't need the cue). */}
+            labelled section. Sits below the controls. A subtle hover background
+            hints it's editable (Notes, being an obvious document body, doesn't
+            need the cue). */}
         <MarkdownEditor
           key={`description-${item.id}`}
           value={item.description}
@@ -377,6 +370,12 @@ export function DetailPage({
             readOnly ? "" : "-mx-2 rounded transition-colors hover:bg-slate-50"
           }
         />
+
+        {/* Created/Updated on its own muted line — the title band's last line. */}
+        <div className="text-right text-xs text-slate-400">
+          Created {formatDate(item.createdAt)} · Updated{" "}
+          {formatDate(item.updatedAt)}
+        </div>
       </div>
 
       {/* Scrolling body: the Subitems list, a divider, then the Notes as a
