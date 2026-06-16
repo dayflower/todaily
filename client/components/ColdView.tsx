@@ -1,4 +1,5 @@
 import { RotateCcw } from "lucide-react";
+import { useDayAnchor } from "../contexts/DayAnchorContext";
 import type { TaskItem } from "../domain/types";
 import { ageLabel, formatDate } from "../lib/visuals";
 import { Tooltip } from "./Tooltip";
@@ -16,6 +17,7 @@ interface Props {
 // moves the item back to the visible board (Someday). Unlike ArchivedView this
 // reads live `items` (cold items are not evicted), so it shows `updatedAt` age.
 export function ColdView({ items, onOpen, onRestore }: Props) {
+  const dayAnchor = useDayAnchor();
   if (items.length === 0) {
     return <p className="py-12 text-center text-slate-400">No cold items</p>;
   }
@@ -41,7 +43,7 @@ export function ColdView({ items, onOpen, onRestore }: Props) {
               className="w-20 shrink-0 text-right text-xs text-slate-400"
               title={formatDate(it.updatedAt)}
             >
-              {ageLabel(it.updatedAt)}
+              {ageLabel(it.updatedAt, dayAnchor ?? undefined)}
             </span>
 
             {/* restore — the one available action */}

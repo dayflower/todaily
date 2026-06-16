@@ -1,4 +1,5 @@
 import type { ActiveHorizon, Size, Status } from "../domain/types";
+import { localDayKey } from "../domain/util";
 
 // Tailwind class fragments per status, kept in one place so the list and
 // kanban views stay visually consistent.
@@ -56,17 +57,28 @@ export const SIZE_LABEL: Record<NonNullable<Size>, string> = {
   XXL: "XXL",
 };
 
-export function daysSince(iso: string): number {
-  const then = new Date(iso);
-  // Evaluate "now" per call (not at module load) so a long-running window keeps
-  // the age labels current. Real wall-clock time — the old fixed reference date
-  // made every item edited after it read as a *negative* age.
-  const diffMs = Date.now() - then.getTime();
+// Midnight-UTC epoch for a YYYY-MM-DD key, so two day keys subtract to a whole
+// number of days free of DST/timezone skew (the keys are already local-calendar).
+function dayKeyEpoch(key: string): number {
+  const [y, m, d] = key.split("-").map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+// Age in whole local calendar days: how many days the `iso` instant's local day
+// lies before the reference day. `refDay` is the working-day anchor — the
+// SOD-confirmed day (App passes `session.startedAt`'s local day, SPEC#persistence)
+// so labels stay fixed across a long-running session; omit it to fall back to the
+// wall-clock today. Calendar-day based, not a rolling 24h window: an item created
+// at 23:00 yesterday reads "1d ago" at 01:00 today, not "today".
+export function daysSince(iso: string, refDay?: string): number {
+  const thenKey = localDayKey(new Date(iso));
+  const refKey = refDay ?? localDayKey(new Date());
+  const diffMs = dayKeyEpoch(refKey) - dayKeyEpoch(thenKey);
   return Math.floor(diffMs / (1000 * 60 * 60 * 24));
 }
 
-export function ageLabel(iso: string): string {
-  const d = daysSince(iso);
+export function ageLabel(iso: string, refDay?: string): string {
+  const d = daysSince(iso, refDay);
   if (d <= 0) return "today";
   return `${d}d ago`;
 }

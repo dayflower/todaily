@@ -10,6 +10,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import type { CSSProperties } from "react";
+import { useDayAnchor } from "../contexts/DayAnchorContext";
 import type { SubStat } from "../domain/selectors";
 import type { Size, Status, TaskItem } from "../domain/types";
 import { ageLabel, daysSince, formatDate } from "../lib/visuals";
@@ -58,10 +59,11 @@ export function HorizonRow({
   drag,
   parentCrumb,
 }: Props) {
+  const dayAnchor = useDayAnchor();
   const done = item.status === "done";
   const waitingDays =
     item.status === "waiting"
-      ? daysSince(item.waitingSince ?? item.updatedAt)
+      ? daysSince(item.waitingSince ?? item.updatedAt, dayAnchor ?? undefined)
       : 0;
   const hasDetail = item.description.trim() !== "";
 
@@ -187,7 +189,7 @@ export function HorizonRow({
           title={formatDate(item.createdAt)}
           className="w-12 cursor-pointer rounded text-right hover:text-slate-600 hover:underline"
         >
-          {ageLabel(item.createdAt)}
+          {ageLabel(item.createdAt, dayAnchor ?? undefined)}
         </button>
       </div>
     </div>

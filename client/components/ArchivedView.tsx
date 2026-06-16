@@ -1,4 +1,5 @@
 import { RotateCcw } from "lucide-react";
+import { useDayAnchor } from "../contexts/DayAnchorContext";
 import { ageLabel, formatDate } from "../lib/visuals";
 import type { ArchivedRef } from "../store/types";
 import { Tooltip } from "./Tooltip";
@@ -15,6 +16,7 @@ interface Props {
 // (read-only) detail. Frozen status / size / tags are intentionally NOT listed
 // (memo §3 decision 1); open the item to see them. Restore is the one mutation.
 export function ArchivedView({ refs, onOpen, onRestore }: Props) {
+  const dayAnchor = useDayAnchor();
   if (refs.length === 0) {
     return (
       <p className="py-12 text-center text-slate-400">No archived items</p>
@@ -42,7 +44,7 @@ export function ArchivedView({ refs, onOpen, onRestore }: Props) {
               className="w-20 shrink-0 text-right text-xs text-slate-400"
               title={formatDate(ref.archivedAt)}
             >
-              {ageLabel(ref.archivedAt)}
+              {ageLabel(ref.archivedAt, dayAnchor ?? undefined)}
             </span>
 
             {/* restore — the one available mutation */}

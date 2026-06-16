@@ -18,6 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { type CSSProperties, useState } from "react";
+import { useDayAnchor } from "../contexts/DayAnchorContext";
 import type { SubStat } from "../domain/selectors";
 import {
   HORIZON_LABEL,
@@ -133,9 +134,10 @@ export function ItemRow({
     menuSignal && menuSignal.id === item.id && menuSignal.kind === "horizon"
       ? menuSignal.n
       : 0;
+  const dayAnchor = useDayAnchor();
   const waitingDays =
     item.status === "waiting"
-      ? daysSince(item.waitingSince ?? item.updatedAt)
+      ? daysSince(item.waitingSince ?? item.updatedAt, dayAnchor ?? undefined)
       : 0;
   const hasDetail = item.description.trim() !== "";
 
@@ -354,7 +356,7 @@ export function ItemRow({
           title={formatDate(item.createdAt)}
           className="w-12 cursor-pointer rounded text-right hover:text-slate-600 hover:underline"
         >
-          {ageLabel(item.createdAt)}
+          {ageLabel(item.createdAt, dayAnchor ?? undefined)}
         </button>
       </div>
 

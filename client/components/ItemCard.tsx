@@ -4,6 +4,7 @@ import type {
 } from "@dnd-kit/core";
 import { AlignLeft, CornerDownRight, ListChecks } from "lucide-react";
 import type { CSSProperties } from "react";
+import { useDayAnchor } from "../contexts/DayAnchorContext";
 import type { SubStat } from "../domain/selectors";
 import type { Size, Status, TaskItem } from "../domain/types";
 import { ageLabel, daysSince, formatDate } from "../lib/visuals";
@@ -52,10 +53,11 @@ export function ItemCard({
   isCursor,
   onCursorTo,
 }: Props) {
+  const dayAnchor = useDayAnchor();
   const done = item.status === "done";
   const waitingDays =
     item.status === "waiting"
-      ? daysSince(item.waitingSince ?? item.updatedAt)
+      ? daysSince(item.waitingSince ?? item.updatedAt, dayAnchor ?? undefined)
       : 0;
   const hasDetail = item.description.trim() !== "";
 
@@ -155,7 +157,7 @@ export function ItemCard({
           title={formatDate(item.createdAt)}
           className="ml-auto cursor-pointer rounded hover:text-slate-600 hover:underline"
         >
-          {ageLabel(item.createdAt)}
+          {ageLabel(item.createdAt, dayAnchor ?? undefined)}
         </button>
       </div>
     </div>

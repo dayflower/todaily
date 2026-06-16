@@ -9,6 +9,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
+import { useDayAnchor } from "../contexts/DayAnchorContext";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import { type CommentOps, isCommentEntry } from "../domain/comments";
 import {
@@ -118,6 +119,7 @@ export function DetailPage({
 }: Props) {
   const { subPaneCollapsed, toggleBottom, meetingsVisible, toggleMeetings } =
     usePaneLayout();
+  const dayAnchor = useDayAnchor();
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(item.title);
   // Start expanded only when there are subitems; collapse by default otherwise.
@@ -190,7 +192,7 @@ export function DetailPage({
             Archived{" "}
             {item.archivedAt && (
               <span title={formatDate(item.archivedAt)}>
-                {ageLabel(item.archivedAt)}{" "}
+                {ageLabel(item.archivedAt, dayAnchor ?? undefined)}{" "}
               </span>
             )}
             — read-only. Restore it to edit again.
