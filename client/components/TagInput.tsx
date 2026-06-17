@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { useState } from "react";
+import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { Tooltip } from "./Tooltip";
 
 // The shared tag editor used by every detail surface (item / meeting / wiki):
@@ -28,6 +29,7 @@ export function TagInput({
   size = "xs",
   className,
 }: TagInputProps) {
+  const spellCheck = useSpellCheck();
   const [draft, setDraft] = useState("");
   const textClass = size === "sm" ? "text-sm" : "text-xs";
   const inputWidthClass = size === "sm" ? "w-28" : "w-24";
@@ -65,7 +67,7 @@ export function TagInput({
       ))}
       {!readOnly && (
         <input
-          spellCheck={false}
+          spellCheck={spellCheck}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {

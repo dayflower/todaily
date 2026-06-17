@@ -7,6 +7,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
+import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { isMac } from "../lib/platform";
 import { formatDate } from "../lib/visuals";
 import type { WikiRef } from "../store/types";
@@ -72,6 +73,7 @@ export function WikiListPage({
   meetingsVisible,
   onToggleMeetings,
 }: Props) {
+  const spellCheck = useSpellCheck();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortMode>("recent");
 
@@ -115,7 +117,7 @@ export function WikiListPage({
           <input
             // biome-ignore lint/a11y/noAutofocus: switching to the Wiki view should land the cursor in the filter
             autoFocus
-            spellCheck={false}
+            spellCheck={spellCheck}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter pages…"

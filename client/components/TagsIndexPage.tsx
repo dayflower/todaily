@@ -1,5 +1,6 @@
 import { ArrowDownAZ, Hash, Search, TrendingUp } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
+import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { isMac } from "../lib/platform";
 import type { TagCount } from "../store/types";
 import { MeetingsToggle } from "./MeetingsToggle";
@@ -54,6 +55,7 @@ export function TagsIndexPage({
   meetingsVisible,
   onToggleMeetings,
 }: Props) {
+  const spellCheck = useSpellCheck();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortMode>("count");
 
@@ -90,7 +92,7 @@ export function TagsIndexPage({
           <input
             // biome-ignore lint/a11y/noAutofocus: switching to the Tags view should land the cursor in the filter
             autoFocus
-            spellCheck={false}
+            spellCheck={spellCheck}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter tags…"

@@ -109,6 +109,7 @@ export function SettingsScreen({
 }: Props) {
   const vaultRoot = settings?.vaultRoot ?? null;
   const hintBar = settings?.hintBar ?? true;
+  const spellCheck = settings?.spellCheck ?? false;
   // The composer's resolved send/newline pair, and the reply pair (which matches
   // the composer by default — a two-tier setting below).
   const composerKeys = resolveComposerKeys(settings);
@@ -346,6 +347,32 @@ export function SettingsScreen({
                   />
                   <span className="text-slate-700">
                     Show the keyboard hint bar at the bottom
+                  </span>
+                </label>
+              </section>
+
+              <section className="space-y-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-700">
+                    Spellcheck
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Underline misspelled words in the editor and every text
+                    field, using the system spellchecker.
+                  </p>
+                </div>
+
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-primary-400 has-[:checked]:bg-primary-50">
+                  <input
+                    type="checkbox"
+                    checked={spellCheck}
+                    onChange={(e) =>
+                      onUpdateSettings({ spellCheck: e.target.checked })
+                    }
+                    className="size-4 cursor-pointer accent-primary-600"
+                  />
+                  <span className="text-slate-700">
+                    Check spelling as I type
                   </span>
                 </label>
               </section>

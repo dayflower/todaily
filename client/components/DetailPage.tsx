@@ -11,6 +11,7 @@ import {
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
+import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { type CommentOps, isCommentEntry } from "../domain/comments";
 import {
   HORIZON_LABEL,
@@ -113,6 +114,7 @@ export function DetailPage({
   const { subPaneCollapsed, toggleBottom, meetingsVisible, toggleMeetings } =
     usePaneLayout();
   const dayAnchor = useDayAnchor();
+  const spellCheck = useSpellCheck();
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(item.title);
   // Free-text due date editing (SPEC#due) — same click-to-edit / commit-on-blur
@@ -288,7 +290,7 @@ export function DetailPage({
             <input
               // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
               autoFocus
-              spellCheck={false}
+              spellCheck={spellCheck}
               value={titleDraft}
               onChange={(e) => setTitleDraft(e.target.value)}
               onBlur={commitTitle}
@@ -433,7 +435,7 @@ export function DetailPage({
               <input
                 // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the due chip
                 autoFocus
-                spellCheck={false}
+                spellCheck={spellCheck}
                 value={dueDraft}
                 placeholder="e.g. next Fri"
                 onChange={(e) => setDueDraft(e.target.value)}
@@ -655,6 +657,7 @@ function SubitemAdder({
   parentId: string;
   onAdd: (parentId: string, text: string) => void;
 }) {
+  const spellCheck = useSpellCheck();
   const [draft, setDraft] = useState("");
   const commit = () => {
     const text = draft.trim();
@@ -664,7 +667,7 @@ function SubitemAdder({
   return (
     <textarea
       rows={1}
-      spellCheck={false}
+      spellCheck={spellCheck}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onKeyDown={(e) => {

@@ -191,6 +191,10 @@ export interface AppSettings {
   // focused pane's pressable keys. Optional so older settings files / the
   // filesystem-less stores fall back to the on-by-default behavior (`?? true`).
   hintBar?: boolean;
+  // Enable browser spellcheck on the editor + all text inputs. Optional so older
+  // settings files / the filesystem-less stores fall back to off (`?? false`),
+  // preserving the long-standing no-spellcheck behavior.
+  spellCheck?: boolean;
   // Last main-window bounds + maximized state, persisted by the Electron main
   // process so the window reopens where the user left it. Absent on first run →
   // a default size clamped to the screen's work area (so it never opens larger

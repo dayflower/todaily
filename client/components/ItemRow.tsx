@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { type CSSProperties, useState } from "react";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
+import { useSpellCheck } from "../contexts/SpellCheckContext";
 import type { SubStat } from "../domain/selectors";
 import {
   HORIZON_LABEL,
@@ -124,6 +125,7 @@ export function ItemRow({
   onCursorTo,
   menuSignal,
 }: Props) {
+  const spellCheck = useSpellCheck();
   const done = item.status === "done";
   // Per-control keyboard open signals: only the targeted menu on this row sees a
   // bumped counter; the rest stay at 0 (never open).
@@ -282,7 +284,7 @@ export function ItemRow({
         <input
           // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
           autoFocus
-          spellCheck={false}
+          spellCheck={spellCheck}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}

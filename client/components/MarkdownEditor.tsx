@@ -1,5 +1,6 @@
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 import { type CSSProperties, useMemo } from "react";
+import { useSpellCheck } from "../contexts/SpellCheckContext";
 import {
   HASHTAG_TRANSFORMER,
   HashtagNode,
@@ -210,14 +211,15 @@ export function MarkdownEditor({
   autoFocus = false,
   className = "",
 }: Props) {
+  const spellCheck = useSpellCheck();
   const contentEditableProps = useMemo(
     () => ({
-      spellCheck: false,
+      spellCheck,
       style: maxHeight
         ? { minHeight, maxHeight, overflowY: "auto" as const }
         : { minHeight },
     }),
-    [minHeight, maxHeight],
+    [spellCheck, minHeight, maxHeight],
   );
 
   const extraPlugins = useMemo(

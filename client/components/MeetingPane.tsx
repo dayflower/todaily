@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { meetingHasContent } from "../domain/meetingMarkdown";
 import { parseMeetingLines } from "../domain/parseMeetings";
 import type { MeetingItem } from "../domain/types";
@@ -224,6 +225,7 @@ function MeetingRow({
   isCursor,
   drag,
 }: MeetingRowProps) {
+  const spellCheck = useSpellCheck();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(meeting.title);
 
@@ -295,7 +297,7 @@ function MeetingRow({
         <input
           // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the rename action
           autoFocus
-          spellCheck={false}
+          spellCheck={spellCheck}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
@@ -366,6 +368,7 @@ interface MeetingComposerProps {
 // *appends* the parsed titles. Escape / a backdrop click cancels; Cmd/Ctrl+Enter
 // saves.
 function MeetingComposer({ onCancel, onAdd }: MeetingComposerProps) {
+  const spellCheck = useSpellCheck();
   const [draft, setDraft] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -399,7 +402,7 @@ function MeetingComposer({ onCancel, onAdd }: MeetingComposerProps) {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") onAdd(draft);
             if (e.key === "Escape") onCancel();
           }}
-          spellCheck={false}
+          spellCheck={spellCheck}
           rows={6}
           placeholder={"Standup\nDesign review\n…"}
           className="w-full resize-y rounded border border-slate-200 px-2 py-1.5 text-sm focus:border-primary-300 focus:outline-none"

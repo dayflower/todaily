@@ -1,6 +1,7 @@
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
+import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { type CommentOps, isCommentEntry } from "../domain/comments";
 import type { WikiPage as WikiPageModel } from "../domain/types";
 import { isMac } from "../lib/platform";
@@ -119,6 +120,7 @@ export function WikiPage({
 }: Props) {
   const { subPaneCollapsed, toggleBottom, meetingsVisible, toggleMeetings } =
     usePaneLayout();
+  const spellCheck = useSpellCheck();
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(name);
 
@@ -150,7 +152,7 @@ export function WikiPage({
           <input
             // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
             autoFocus
-            spellCheck={false}
+            spellCheck={spellCheck}
             value={nameDraft}
             onChange={(e) => setNameDraft(e.target.value)}
             onBlur={commitName}
