@@ -140,6 +140,10 @@ export function useKeybindings({
     // whether there's anywhere to cycle (else Tab stays normal, e.g. in forms).
     const onTabCapture = (e: KeyboardEvent) => {
       if (e.key !== "Tab" || e.metaKey || e.ctrlKey || e.altKey) return;
+      // Stand down mid-IME-composition: while a Japanese (etc.) conversion is
+      // active, Tab selects a candidate and must stay with the IME — cycling
+      // panes here would yank focus out of the editor mid-conversion.
+      if (e.isComposing || e.keyCode === 229) return;
       if (ref.current.onPaneSwitch?.(e.shiftKey ? -1 : 1)) {
         e.preventDefault();
         e.stopPropagation();

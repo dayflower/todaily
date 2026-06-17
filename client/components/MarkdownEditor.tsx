@@ -13,6 +13,7 @@ import {
 import type { MarkdownClassNames } from "../lib/lexical-markdown/config/editorConfig";
 import LexicalMarkdownEditor from "../lib/lexical-markdown/LexicalMarkdownEditor";
 import { PRISM_LANGUAGES } from "../lib/prism";
+import ImeTabGuardPlugin from "./ImeTabGuardPlugin";
 
 // Task-list checkbox utilities, kept as consts so the checked/unchecked
 // variants stay readable. The `md-nested` variants suppress the checkbox on a
@@ -222,6 +223,7 @@ export function MarkdownEditor({
   const extraPlugins = useMemo(
     () => (
       <>
+        <ImeTabGuardPlugin />
         <WikiLinkPlugin onWikiLinkClick={onWikiLinkClick} />
         <HashtagPlugin onHashtagClick={onHashtagClick} />
         {autoFocus && <AutoFocusPlugin />}
