@@ -1,10 +1,16 @@
 import type { TaskItem } from "../domain/types";
 
-// Seed rows may omit notes/logs/archivedAt/waitingSince/completedAt/createdAt;
+// Seed rows may omit notes/logs/archivedAt/waitingSince/completedAt/due/createdAt;
 // defaults filled below.
 type Seed = Omit<
   TaskItem,
-  "notes" | "logs" | "archivedAt" | "waitingSince" | "completedAt" | "createdAt"
+  | "notes"
+  | "logs"
+  | "archivedAt"
+  | "waitingSince"
+  | "completedAt"
+  | "due"
+  | "createdAt"
 > &
   Partial<
     Pick<
@@ -14,6 +20,7 @@ type Seed = Omit<
       | "archivedAt"
       | "waitingSince"
       | "completedAt"
+      | "due"
       | "createdAt"
     >
   >;
@@ -51,6 +58,7 @@ const raw: Seed[] = [
     horizon: "today",
     starred: false,
     size: "S",
+    due: "end of the month",
     tags: ["admin"],
     parentId: null,
     updatedAt: "2026-06-04T08:40:00+09:00",
@@ -215,6 +223,7 @@ export const seedItems: TaskItem[] = raw.map((r) => ({
   archivedAt: null,
   waitingSince: null,
   completedAt: null,
+  due: null,
   // Default createdAt to updatedAt when a seed doesn't specify one.
   createdAt: r.updatedAt,
   ...r,

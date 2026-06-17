@@ -25,6 +25,7 @@ const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
   completedAt: null,
   starred: false,
   size: null,
+  due: null,
   tags: [],
   parentId: null,
   ...over,

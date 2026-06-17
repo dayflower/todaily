@@ -27,6 +27,7 @@ function item(id: string): TaskItem {
     completedAt: null,
     starred: false,
     size: null,
+    due: null,
     tags: [],
     parentId: null,
     createdAt: "",

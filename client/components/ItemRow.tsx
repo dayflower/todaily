@@ -7,6 +7,7 @@ import {
   Archive,
   ArrowUpFromLine,
   ArrowUpRight,
+  CalendarClock,
   CalendarRange,
   Check,
   ChevronDown,
@@ -340,6 +341,15 @@ export function ItemRow({
         {item.status === "waiting" && (
           <span className="shrink-0 text-amber-600">
             {waitingDays}d waiting
+          </span>
+        )}
+        {item.due && (
+          <span
+            title={`Due ${item.due}`}
+            className="flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500"
+          >
+            <CalendarClock size={11} />
+            {item.due}
           </span>
         )}
         <TagChips tags={item.tags} />

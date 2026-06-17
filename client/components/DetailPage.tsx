@@ -115,6 +115,10 @@ export function DetailPage({
   const dayAnchor = useDayAnchor();
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(item.title);
+  // Free-text due date editing (SPEC#due) — same click-to-edit / commit-on-blur
+  // pattern as the title; the store normalises a blank draft back to `null`.
+  const [editingDue, setEditingDue] = useState(false);
+  const [dueDraft, setDueDraft] = useState(item.due ?? "");
   // Start expanded only when there are subitems; collapse by default otherwise.
   const [subitemsCollapsed, setSubitemsCollapsed] = useState(
     subItems.length === 0,
@@ -128,6 +132,16 @@ export function DetailPage({
     const t = titleDraft.trim();
     if (t && t !== item.title) itemOps.onRename(item.id, t);
     setEditingTitle(false);
+  };
+
+  const startEditDue = () => {
+    setDueDraft(item.due ?? "");
+    setEditingDue(true);
+  };
+  const commitDue = () => {
+    const next = dueDraft.trim();
+    if (next !== (item.due ?? "")) itemOps.onChangeDue(item.id, next || null);
+    setEditingDue(false);
   };
 
   return (
@@ -404,6 +418,44 @@ export function DetailPage({
                 size={item.size}
                 onChange={(s) => itemOps.onChangeSize(item.id, s)}
               />
+            )}
+          </div>
+
+          {/* Due: a free-text label (SPEC#due), not a structured date. Click to
+              edit; an empty value clears it. Read-only items just show the text. */}
+          <div className="flex items-center gap-2 text-xs text-slate-400">
+            Due
+            {readOnly ? (
+              <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
+                {item.due || "—"}
+              </span>
+            ) : editingDue ? (
+              <input
+                // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the due chip
+                autoFocus
+                spellCheck={false}
+                value={dueDraft}
+                placeholder="e.g. next Fri"
+                onChange={(e) => setDueDraft(e.target.value)}
+                onBlur={commitDue}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                    commitDue();
+                  if (e.key === "Escape") setEditingDue(false);
+                }}
+                className="w-32 rounded border border-primary-300 px-1.5 py-0.5 text-xs text-slate-700 focus:outline-none"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={startEditDue}
+                className={[
+                  "cursor-text rounded px-2 py-0.5 text-xs font-medium transition-colors hover:bg-slate-100",
+                  item.due ? "text-slate-600" : "text-slate-400",
+                ].join(" ")}
+              >
+                {item.due || "Add due…"}
+              </button>
             )}
           </div>
         </div>

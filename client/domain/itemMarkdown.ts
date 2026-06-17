@@ -56,6 +56,7 @@ export function serializeItem(item: TaskItem): string {
     `status: ${item.status}`,
     `horizon: ${item.horizon}`,
     `size: ${item.size === null ? "null" : item.size}`,
+    `due: ${item.due === null ? "null" : emitString(item.due)}`,
     `starred: ${item.starred}`,
     `tags: ${emitTags(item.tags)}`,
     `parentId: ${item.parentId === null ? "null" : emitString(item.parentId)}`,
@@ -154,6 +155,8 @@ export function parseItem(md: string): TaskItem {
     size: (fm.get("size")?.trim() === "null"
       ? null
       : decodeString(need("size"))) as Size,
+    // Added with the free-text due date — tolerate older files that omit it.
+    due: fm.has("due") ? decodeNullable(need("due")) : null,
     tags: parseTags(need("tags")),
     parentId: decodeNullable(need("parentId")),
     createdAt: decodeString(need("createdAt")),

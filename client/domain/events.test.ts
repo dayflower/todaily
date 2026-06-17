@@ -23,6 +23,7 @@ function makeItem(overrides: Partial<TaskItem> = {}): TaskItem {
     completedAt: null,
     starred: false,
     size: "M",
+    due: null,
     tags: ["work"],
     parentId: null,
     createdAt: AT,

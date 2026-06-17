@@ -66,6 +66,7 @@ const item = (over: Partial<TaskItem> = {}): TaskItem => ({
   completedAt: null,
   starred: false,
   size: null,
+  due: null,
   tags: [],
   parentId: null,
   createdAt: at(9, 0),

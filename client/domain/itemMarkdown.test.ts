@@ -16,6 +16,7 @@ function makeItem(over: Partial<TaskItem> = {}): TaskItem {
     completedAt: null,
     starred: false,
     size: "M",
+    due: null,
     tags: ["foo", "bar"],
     parentId: null,
     createdAt: "2026-06-03T19:12:42+09:00",
@@ -57,6 +58,14 @@ describe("serializeItem / parseItem round-trip", () => {
 
   test("parentId set", () => {
     roundTrips(makeItem({ parentId: "parent-xyz" }));
+  });
+
+  test("free-text due date", () => {
+    roundTrips(makeItem({ due: "end of next week" }));
+  });
+
+  test("due with a colon and quotes", () => {
+    roundTrips(makeItem({ due: 'by 12:00 "sharp"' }));
   });
 
   test("archived item", () => {
@@ -152,6 +161,7 @@ describe("serializeItem output shape", () => {
     expect(md).toContain("tags: [foo, bar]");
     expect(md).toContain("parentId: null");
     expect(md).toContain("size: M");
+    expect(md).toContain("due: null");
     expect(md).toContain("## Description");
     expect(md).toContain("## Notes");
     expect(md).toContain("## Comments");
@@ -166,5 +176,13 @@ describe("parseItem reads legacy headers", () => {
     const parsed = parseItem(legacy);
     expect(parsed.description).toBe("Some description");
     expect(parsed.notes).toBe("Some notes");
+  });
+
+  test("a file without a `due` line parses to null", () => {
+    const legacy = serializeItem(makeItem({ due: "someday" })).replace(
+      "due: someday\n",
+      "",
+    );
+    expect(parseItem(legacy).due).toBeNull();
   });
 });

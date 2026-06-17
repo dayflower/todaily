@@ -132,6 +132,18 @@ semantics are spec'd here.
   read-only (status / size / tags freeze). Where archived items physically live:
   see [Persistence](#persistence).
 
+### Due
+
+A Task item carries an optional **free-text** `due` (e.g. `next Fri`, `end of
+the month`, `6/20`) — a glanceable label, not a structured date. It deliberately
+**drives nothing**: no sorting, no overdue colouring, no notifications, no
+parsing or time-zone handling. It is a different axis from `horizon`: horizon is
+*when the user intends to act* (their own buckets), `due` is *when something is
+externally needed*, so a Someday item can still have a hard due. Stored verbatim;
+a blank value normalises to `null` and renders nothing. It shows as a quiet pill
+on the List row and Kanban card and is edited in place on the item's detail page
+(read-only items show it without the editor, like the other fields).
+
 ### Sub-todos
 
 An item may have children via `parentId`, but **exactly one level** — a child

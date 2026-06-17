@@ -89,6 +89,11 @@ export interface TaskItem {
   completedAt: string | null;
   starred: boolean;
   size: Size;
+  // Free-text due date shown as a glanceable pill on the row (SPEC#due). Not a
+  // structured date — it never drives sorting, overdue colouring, or any time
+  // logic; it is a display-only label distinct from `horizon` (intent vs.
+  // external deadline). `null` (or empty) means no due date and renders nothing.
+  due: string | null;
   tags: string[];
   parentId: string | null;
   createdAt: string; // ISO
@@ -136,6 +141,7 @@ export interface ItemOps {
   onChangeStatus: (id: string, s: Status) => void;
   onChangeHorizon: (id: string, h: Horizon) => void;
   onChangeSize: (id: string, s: Size) => void;
+  onChangeDue: (id: string, due: string | null) => void;
   onToggleStar: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onToggleDone: (id: string) => void;

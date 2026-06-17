@@ -44,6 +44,7 @@ function draftOf(
     completedAt: null,
     starred: false,
     size: null,
+    due: null,
     tags: [],
     parentId: null,
     ...over,
@@ -132,6 +133,7 @@ export interface TodaylyData {
   changeHorizon: (id: string, h: Horizon) => void;
   promoteItem: (id: string) => void;
   changeSize: (id: string, size: Size) => void;
+  changeDue: (id: string, due: string | null) => void;
   addTag: (id: string, tag: string) => void;
   removeTag: (id: string, tag: string) => void;
   changeDescription: (id: string, description: string) => void;
@@ -395,6 +397,17 @@ export function useTodaylyData({
   );
 
   const changeSize = useMemo(() => fieldMutator("size"), [fieldMutator]);
+
+  // Free-text due date (SPEC#due): normalise blank input to `null` so an empty
+  // field never renders an empty pill, then store the trimmed string verbatim.
+  const changeDue = useMemo(
+    () =>
+      itemMutator((_item, due: string | null) => {
+        const t = due?.trim() ?? "";
+        return { due: t === "" ? null : t };
+      }),
+    [itemMutator],
+  );
 
   const { addTag, removeTag } = useMemo(
     () => makeTagMutators(itemMutator),
@@ -956,6 +969,7 @@ export function useTodaylyData({
     changeHorizon,
     promoteItem,
     changeSize,
+    changeDue,
     addTag,
     removeTag,
     changeDescription,

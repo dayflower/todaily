@@ -2,7 +2,12 @@ import type {
   DraggableAttributes,
   DraggableSyntheticListeners,
 } from "@dnd-kit/core";
-import { AlignLeft, CornerDownRight, ListChecks } from "lucide-react";
+import {
+  AlignLeft,
+  CalendarClock,
+  CornerDownRight,
+  ListChecks,
+} from "lucide-react";
 import type { CSSProperties } from "react";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
 import type { SubStat } from "../domain/selectors";
@@ -144,6 +149,15 @@ export function ItemCard({
             <ListChecks size={12} />
             {subStats.done}/{subStats.total}
             {subHover.popover}
+          </span>
+        )}
+        {item.due && (
+          <span
+            title={`Due ${item.due}`}
+            className="flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-1.5 py-0.5 font-medium text-slate-500"
+          >
+            <CalendarClock size={11} />
+            {item.due}
           </span>
         )}
         <TagChips tags={item.tags} />

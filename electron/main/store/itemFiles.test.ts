@@ -28,6 +28,7 @@ const item = (over: Partial<TaskItem> = {}): TaskItem => ({
   completedAt: null,
   starred: false,
   size: "M",
+  due: null,
   tags: ["work"],
   parentId: null,
   // Local-time instant so the path day matches regardless of host TZ.
