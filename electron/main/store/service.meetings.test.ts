@@ -58,6 +58,29 @@ describe("TodoService meetings", () => {
     expect((await service.listMeetings()).map((m) => m.id)).toEqual([b.id]);
   });
 
+  test("reorderMeetings sorts the list to match the given id order", async () => {
+    const { service } = await openService();
+    const [a, b, c] = await service.addMeetings(["A", "B", "C"]);
+    await service.reorderMeetings([c.id, a.id, b.id]);
+    expect((await service.listMeetings()).map((m) => m.title)).toEqual([
+      "C",
+      "A",
+      "B",
+    ]);
+  });
+
+  test("reorderMeetings keeps ids absent from the order at the end", async () => {
+    const { service } = await openService();
+    const [, b] = await service.addMeetings(["A", "B", "C"]);
+    // Only b is named — a and c keep their relative order behind it.
+    await service.reorderMeetings([b.id]);
+    expect((await service.listMeetings()).map((m) => m.title)).toEqual([
+      "B",
+      "A",
+      "C",
+    ]);
+  });
+
   test("checking done stamps completedAt and appends an immutable system entry", async () => {
     const { service } = await openService();
     const [m] = await service.addMeetings(["Standup"]);

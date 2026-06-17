@@ -1,9 +1,31 @@
-import { Check, FileText, Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  DndContext,
+  type DragEndEvent,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
+  Check,
+  FileText,
+  GripVertical,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { meetingHasContent } from "../domain/meetingMarkdown";
 import { parseMeetingLines } from "../domain/parseMeetings";
 import type { MeetingItem } from "../domain/types";
 import { useHoverPopover } from "./HoverCard";
+import type { DragProps } from "./ItemRow";
 import { StarButton } from "./StarButton";
 import { Tooltip } from "./Tooltip";
 
@@ -21,6 +43,8 @@ interface Props {
   onRename: (id: string, title: string) => void;
   /** Delete a meeting. */
   onDelete: (id: string) => void;
+  /** Reorder meetings: move `dragId` into `targetId`'s slot. */
+  onReorder: (dragId: string, targetId: string) => void;
   /** Pane width (px), driven by the draggable boundary on its left edge. */
   width: number;
   /**
@@ -49,12 +73,23 @@ export function MeetingPane({
   onToggleStar,
   onRename,
   onDelete,
+  onReorder,
   width,
   openRegisterSignal,
   cursorId,
   active = false,
 }: Props) {
   const [adding, setAdding] = useState(false);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+  );
+  const onDragEnd = (e: DragEndEvent) => {
+    const { active: dragged, over } = e;
+    if (over && dragged.id !== over.id) {
+      onReorder(String(dragged.id), String(over.id));
+    }
+  };
 
   // Open the registration popover when the shortcut bumps the signal (skip the
   // initial mount value so it only reacts to actual presses).
@@ -99,20 +134,27 @@ export function MeetingPane({
             <p className="text-sm">No meetings today.</p>
           </div>
         ) : (
-          <ul className="space-y-0.5">
-            {meetings.map((m) => (
-              <MeetingRow
-                key={m.id}
-                meeting={m}
-                onOpen={onOpen}
-                onToggleDone={onToggleDone}
-                onToggleStar={onToggleStar}
-                onRename={onRename}
-                onDelete={onDelete}
-                isCursor={m.id === cursorId}
-              />
-            ))}
-          </ul>
+          <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+            <SortableContext
+              items={meetings.map((m) => m.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              <ul className="space-y-0.5">
+                {meetings.map((m) => (
+                  <SortableMeetingRow
+                    key={m.id}
+                    meeting={m}
+                    onOpen={onOpen}
+                    onToggleDone={onToggleDone}
+                    onToggleStar={onToggleStar}
+                    onRename={onRename}
+                    onDelete={onDelete}
+                    isCursor={m.id === cursorId}
+                  />
+                ))}
+              </ul>
+            </SortableContext>
+          </DndContext>
         )}
       </div>
 
@@ -138,6 +180,36 @@ interface MeetingRowProps {
   onDelete: (id: string) => void;
   // Keyboard cursor: draw the ring on the cursored row.
   isCursor?: boolean;
+  // dnd-kit sortable wiring, supplied by SortableMeetingRow.
+  drag?: DragProps;
+}
+
+// A single meeting row wired into dnd-kit sortable (mirrors ListView's
+// SortableRow). Meetings are flat, so every row is draggable.
+function SortableMeetingRow(props: MeetingRowProps) {
+  const {
+    setNodeRef,
+    setActivatorNodeRef,
+    attributes,
+    listeners,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: props.meeting.id });
+
+  return (
+    <MeetingRow
+      {...props}
+      drag={{
+        setNodeRef,
+        setActivatorNodeRef,
+        attributes,
+        listeners,
+        style: { transform: CSS.Transform.toString(transform), transition },
+        isDragging,
+      }}
+    />
+  );
 }
 
 // One meeting row: a leading completion checkbox, the title (click → notes
@@ -150,6 +222,7 @@ function MeetingRow({
   onRename,
   onDelete,
   isCursor,
+  drag,
 }: MeetingRowProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(meeting.title);
@@ -170,14 +243,32 @@ function MeetingRow({
 
   return (
     <li
+      ref={drag?.setNodeRef}
+      style={drag?.style}
       data-meeting-cursor-id={meeting.id}
       className={[
         "group flex items-center gap-1.5 rounded px-1.5 py-1",
         isCursor
           ? "bg-primary-50/60 ring-1 ring-primary-300"
           : "hover:bg-slate-200/60",
+        drag?.isDragging ? "opacity-50" : "",
       ].join(" ")}
     >
+      {/* drag handle */}
+      {drag && (
+        <Tooltip label="Drag to reorder">
+          <span
+            ref={drag.setActivatorNodeRef}
+            {...drag.attributes}
+            {...drag.listeners}
+            data-drag-handle
+            className="-ml-0.5 shrink-0 cursor-grab text-slate-300 group-hover:text-slate-400"
+          >
+            <GripVertical size={14} />
+          </span>
+        </Tooltip>
+      )}
+
       <StarButton
         on={meeting.starred}
         onToggle={() => onToggleStar(meeting.id)}

@@ -58,6 +58,8 @@ const bridge: TodaiilyBridge = {
     ipcRenderer.invoke("todaily:meeting-update", id, patch),
   removeMeeting: (id: string) =>
     ipcRenderer.invoke("todaily:meeting-remove", id),
+  reorderMeetings: (orderedIds: string[]) =>
+    ipcRenderer.invoke("todaily:meetings-reorder", orderedIds),
   // Daily notes (SPEC#timeline).
   getDailyNotes: () => ipcRenderer.invoke("todaily:daily-notes-get"),
   saveDailyNotes: (body: string) =>

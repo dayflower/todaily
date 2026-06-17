@@ -407,6 +407,20 @@ export class ItemService {
     if (this.state.meetings.length !== before) this.persist();
   }
 
+  // Reorder meetings to match `orderedIds`; ids absent from `orderedIds` keep
+  // their relative order at the end (Array.sort is stable). Meetings are flat,
+  // so there is no child-adjacency to preserve (cf. `reorder` above). A pure
+  // reorder is JSON-only and not a milestone (SPEC#timeline).
+  async reorderMeetings(orderedIds: string[]): Promise<void> {
+    const rank = new Map(orderedIds.map((id, i) => [id, i]));
+    this.state.meetings = [...this.state.meetings].sort(
+      (a, b) =>
+        (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+        (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+    );
+    this.persist();
+  }
+
   // --- Working-day session -------------------------------------------------
   //
   // The session is the persisted `sessionStartedAt`. It opens lazily on the first

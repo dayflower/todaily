@@ -168,6 +168,10 @@ export class TodoService implements TodoStore {
     return this.items.removeMeeting(id);
   }
 
+  reorderMeetings(orderedIds: string[]): Promise<void> {
+    return this.items.reorderMeetings(orderedIds);
+  }
+
   // --- Working-day session -------------------------------------------------
 
   startDay(): Promise<string | null> {

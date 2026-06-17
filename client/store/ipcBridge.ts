@@ -52,6 +52,7 @@ export interface TodaiilyBridge {
   addMeetings(titles: string[]): Promise<MeetingItem[]>;
   updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem>;
   removeMeeting(id: string): Promise<void>;
+  reorderMeetings(orderedIds: string[]): Promise<void>;
 
   // Daily notes (SPEC#timeline).
   getDailyNotes(): Promise<string>;

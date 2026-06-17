@@ -116,6 +116,9 @@ export class IpcStore implements TodoClient {
   removeMeeting(id: string): Promise<void> {
     return bridge().removeMeeting(id);
   }
+  reorderMeetings(orderedIds: string[]): Promise<void> {
+    return bridge().reorderMeetings(orderedIds);
+  }
   // Daily notes (SPEC#timeline) — pass-throughs over the bridge.
   getDailyNotes(): Promise<string> {
     return bridge().getDailyNotes();

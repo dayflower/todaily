@@ -269,6 +269,7 @@ export function App() {
     toggleMeetingStar,
     renameMeeting,
     deleteMeeting,
+    reorderMeetings,
     onSend,
     onAddTodo,
   } = useTodaylyData({
@@ -1411,6 +1412,7 @@ export function App() {
                         onToggleStar={toggleMeetingStar}
                         onRename={renameMeeting}
                         onDelete={deleteMeeting}
+                        onReorder={reorderMeetings}
                         width={meetingsResize.size}
                         openRegisterSignal={meetingRegisterSignal}
                         cursorId={

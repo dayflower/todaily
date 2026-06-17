@@ -130,6 +130,9 @@ export class LocalStore implements TodoClient {
   removeMeeting(_id: string): Promise<void> {
     return Promise.reject(new Error(SPEC_OUT));
   }
+  reorderMeetings(_orderedIds: string[]): Promise<void> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
   // Daily notes — spec'd out with the rest of the demo.
   getDailyNotes(): Promise<string> {
     return Promise.reject(new Error(SPEC_OUT));

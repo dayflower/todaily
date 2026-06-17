@@ -78,6 +78,10 @@ export interface TodoStore {
   addMeetings(titles: string[]): Promise<MeetingItem[]>;
   updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem>;
   removeMeeting(id: string): Promise<void>;
+  // Reorder meetings to match `orderedIds` (mirrors `reorder` for tasks — a full
+  // rewrite per drop is fine for a single user). Meetings are flat, so there is
+  // no child-adjacency to preserve.
+  reorderMeetings(orderedIds: string[]): Promise<void>;
 
   // Daily notes — one day-scoped, free-form Markdown document
   // edited as a whole (distinct from the append-only `logs` stream). Day-scoped

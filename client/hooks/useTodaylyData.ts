@@ -188,6 +188,7 @@ export interface TodaylyData {
   toggleMeetingStar: (id: string) => void;
   renameMeeting: (id: string, title: string) => void;
   deleteMeeting: (id: string) => void;
+  reorderMeetings: (dragId: string, targetId: string) => void;
   // Composer send pipeline.
   onSend: (markdown: string) => Promise<void>;
   onAddTodo: (markdown: string) => Promise<void>;
@@ -953,6 +954,28 @@ export function useTodaylyData({
     [notify],
   );
 
+  // Reorder meetings by moving `dragId` to `targetId`'s slot (optimistic, like
+  // `reorder` for tasks). Meetings are flat, so this is a plain array splice.
+  const reorderMeetings = useCallback(
+    (dragId: string, targetId: string) => {
+      const snapshot = meetingsRef.current;
+      const from = snapshot.findIndex((m) => m.id === dragId);
+      const to = snapshot.findIndex((m) => m.id === targetId);
+      if (from < 0 || to < 0 || from === to) return;
+      const next = [...snapshot];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      setMeetings(next);
+      const orderedIds = next.map((m) => m.id);
+      store.reorderMeetings(orderedIds).catch((err) => {
+        console.error("Todaily: reorder meetings failed — rolling back", err);
+        setMeetings(snapshot);
+        notify("Reorder failed — reverted.", "error");
+      });
+    },
+    [notify],
+  );
+
   return {
     items,
     timeline,
@@ -1002,6 +1025,7 @@ export function useTodaylyData({
     toggleMeetingStar,
     renameMeeting,
     deleteMeeting,
+    reorderMeetings,
     onSend,
     onAddTodo,
   };

@@ -344,6 +344,18 @@ export class MemoryStore implements TodoClient {
     this.meetings = this.meetings.filter((m) => m.id !== id);
   }
 
+  // Reorder meetings to match `orderedIds`; ids absent from `orderedIds` keep
+  // their relative order at the end (Array.sort is stable). Meetings are flat,
+  // so there is no child-adjacency to preserve (cf. `reorder` for tasks).
+  async reorderMeetings(orderedIds: string[]): Promise<void> {
+    const rank = new Map(orderedIds.map((id, i) => [id, i]));
+    this.meetings = [...this.meetings].sort(
+      (a, b) =>
+        (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+        (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
+    );
+  }
+
   // Archived items live in the Markdown file tree;
   // the in-memory store has no vault, so it has nothing to list / read / restore.
   async archivedRefs(): Promise<ArchivedRef[]> {

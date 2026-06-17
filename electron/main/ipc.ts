@@ -119,6 +119,9 @@ export function registerIpc(
   ipcMain.handle("todaily:meeting-remove", (_e, id: string) =>
     service.removeMeeting(id),
   );
+  ipcMain.handle("todaily:meetings-reorder", (_e, orderedIds: string[]) =>
+    service.reorderMeetings(orderedIds),
+  );
 
   // --- Daily notes (SPEC#timeline) -------------------------------------------
   // Day-scoped, renderer-driven (like the log/meeting channels) — autosaved on
