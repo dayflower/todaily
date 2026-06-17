@@ -93,15 +93,18 @@ export interface BoardNode {
 // whose own horizon is this tab but whose parent lives elsewhere shows as its
 // own row, tagged with `parent` for a breadcrumb back to the project — so a
 // Someday project's Today subtask appears on the Today tab without losing its
-// context, instead of floating as a bare orphan.
+// context, instead of floating as a bare orphan. Detached child rows are
+// gathered AFTER all top-level rows so they sink to the bottom of the tab
+// rather than interleaving by their parent's array position.
 export function boardTree(items: TaskItem[], horizon: Horizon): BoardNode[] {
   const children = childMap(items);
   const byId = new Map(items.map((it) => [it.id, it]));
-  const nodes: BoardNode[] = [];
+  const topNodes: BoardNode[] = [];
+  const detachedNodes: BoardNode[] = [];
   for (const it of items) {
     if (!it.parentId) {
       if (it.horizon === horizon) {
-        nodes.push({
+        topNodes.push({
           item: it,
           children: children.get(it.id) ?? [],
           parent: null,
@@ -112,11 +115,11 @@ export function boardTree(items: TaskItem[], horizon: Horizon): BoardNode[] {
       // Skip when the parent is on this same tab — the child already shows
       // nested under it there.
       if (!parent || parent.horizon !== horizon) {
-        nodes.push({ item: it, children: [], parent });
+        detachedNodes.push({ item: it, children: [], parent });
       }
     }
   }
-  return nodes;
+  return [...topNodes, ...detachedNodes];
 }
 
 // Reorder top-level items by moving `dragId` to just before `targetId`,

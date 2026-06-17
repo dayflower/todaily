@@ -83,17 +83,19 @@ describe("boardTree", () => {
     ]);
   });
 
-  test("preserves array order across mixed top-level and detached rows", () => {
+  test("keeps top-level rows in array order, sinking detached child rows below", () => {
     const items = [
       item({ id: "a", horizon: "today" }),
       item({ id: "b", parentId: "p", horizon: "today" }),
       item({ id: "p", horizon: "someday" }),
       item({ id: "c", horizon: "today" }),
     ];
+    // `b` is a detached cross-horizon child, so it drops to the bottom even
+    // though it sits between `a` and `c` in the array.
     expect(boardTree(items, "today").map((n) => n.item.id)).toEqual([
       "a",
-      "b",
       "c",
+      "b",
     ]);
   });
 });
