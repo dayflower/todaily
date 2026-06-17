@@ -4,7 +4,7 @@ This directory is a vendored copy of the `src/` of
 [dayflower/etude-lexical-markdown](https://github.com/dayflower/etude-lexical-markdown)
 (MIT — see [LICENSE](./LICENSE)).
 
-- Source commit: `fef4764` (v0.3.2)
+- Source commit: `96f9fd7` (v0.4.0)
 - Test files (`*.test.ts`, `*.browser.test.tsx`) were omitted.
 - Upstream surface added since v0.1.2 (all byte-for-byte upstream): HTML export —
   the `editorRef` prop (+ `EditorRefPlugin`) on `LexicalMarkdownEditor`,
@@ -20,6 +20,17 @@ This directory is a vendored copy of the `src/` of
   Todaily DOES consume this: `MarkdownEditor.tsx` maps `autoLink: "md-auto-link"`
   and `client/index.css` styles `.md-auto-link` (mirrors the `md-link`
   convention).
+- Upstream surface added in v0.4.0 (byte-for-byte upstream): (a) cmd/ctrl+click
+  now opens a regular `[label](url)` link too (not just bare auto-links), with a
+  native `title` tooltip of the destination — `MarkdownLinkNode` /
+  `MarkdownLinkPlugin`; (b) a `useModifierCursorState` hook that toggles the
+  `data-mod-pressed` (`DATA_ATTR.MOD_PRESSED`) attribute on the editor root while
+  cmd/ctrl is held, used by both link plugins; (c) `InlineFormatBehaviorPlugin` +
+  `useInlineFormatBoundaryBehavior` clearing inline format at code-span
+  boundaries. Todaily DOES consume the modifier-cursor surface: `client/index.css`
+  keys `[data-mod-pressed] .md-auto-link:hover` / `.md-link:hover { cursor:
+  pointer }` off it (this replaced a Todaily-side `useModifierKeyClass` workaround
+  that toggled a `.mod-key` class on `<html>`, removed when syncing to v0.4.0).
 - Local changes (the only ones):
   1. `LexicalMarkdownEditor` / `createInitialConfig` gained an `editable` prop
      for read-only rendering (comments, the Archived view).

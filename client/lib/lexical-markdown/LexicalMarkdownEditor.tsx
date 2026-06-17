@@ -49,6 +49,7 @@ import ControlledValuePlugin from "./plugins/ControlledValuePlugin";
 import EnterKeyPlugin from "./plugins/EnterKeyPlugin";
 import HorizontalRulePlugin from "./plugins/HorizontalRulePlugin";
 import InitialValuePlugin from "./plugins/InitialValuePlugin";
+import InlineFormatBehaviorPlugin from "./plugins/InlineFormatBehaviorPlugin";
 import ListBehaviorPlugin from "./plugins/ListBehaviorPlugin";
 import MarkdownAutoLinkPlugin from "./plugins/MarkdownAutoLinkPlugin";
 import MarkdownCodeBlockPlugin from "./plugins/MarkdownCodeBlockPlugin";
@@ -292,6 +293,10 @@ export default function LexicalMarkdownEditor({
             features={resolvedFeatures}
           />
         )}
+        {(resolvedFeatures.inlineCode ||
+          resolvedFeatures.bold ||
+          resolvedFeatures.italic ||
+          resolvedFeatures.strikethrough) && <InlineFormatBehaviorPlugin />}
         {editable && (
           <MarkdownShortcutPlugin transformers={shortcutTransformers} />
         )}

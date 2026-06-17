@@ -32,7 +32,6 @@ import { localDayKey } from "./domain/util";
 import { useBoardDerivations } from "./hooks/useBoardDerivations";
 import { useKeyboardNavigation } from "./hooks/useKeyboardNavigation";
 import { useLazyRouteData } from "./hooks/useLazyRouteData";
-import { useModifierKeyClass } from "./hooks/useModifierKeyClass";
 import { navigate, useRoute } from "./hooks/useRoute";
 import { useToast } from "./hooks/useToast";
 import { useTodaylyData } from "./hooks/useTodaylyData";
@@ -123,9 +122,6 @@ export function App() {
 
   // Transient notification (write-failure rollback, end-of-day result). Auto-clears.
   const { toast, notify } = useToast();
-
-  // Track Cmd/Ctrl on <html> so the auto-link hover cursor hints at open-on-click.
-  useModifierKeyClass();
 
   // Pull the full dataset (items + timeline) from the store into state — used
   // for the initial load and to re-sync after a main-initiated mutation (SPEC

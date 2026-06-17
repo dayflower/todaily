@@ -154,9 +154,11 @@
 }
 
 /* Only while a link-activation modifier (Cmd/Ctrl) is held does a click open
-   the URL, so only then hint at it with a pointer cursor. The `mod-key` class
-   is toggled on <html> by useModifierKeyClass. */
-.mod-key .md-auto-link:hover {
+   the URL, so only then hint at it with a pointer cursor. The library toggles
+   `data-mod-pressed` on the editor root while the modifier is held (its
+   useModifierCursorState hook). Both link kinds open on cmd/ctrl+click. */
+[data-mod-pressed] .md-auto-link:hover,
+[data-mod-pressed] .md-link:hover {
   cursor: pointer;
 }
 
