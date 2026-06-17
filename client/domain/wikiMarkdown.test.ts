@@ -87,6 +87,21 @@ describe("serializeWiki / parseWiki round-trip", () => {
     );
   });
 
+  test("a body's trailing blank lines survive alongside comments", () => {
+    // The `## Comments` separator must not eat the body's own trailing newlines
+    // (regression: parseWiki used to strip all trailing whitespace).
+    roundTrips(
+      makePage({
+        body: "line1\n\nline2\n\n\n",
+        logs: [{ id: "c1", body: "hi", createdAt: "2026-06-05T10:00:00Z" }],
+      }),
+    );
+  });
+
+  test("trailing blank lines survive on a plain page (verbatim path)", () => {
+    roundTrips(makePage({ body: "abc\n\n\n" }));
+  });
+
   test("comment ids are not preserved (minted fresh)", () => {
     const page = makePage({
       logs: [{ id: "original", body: "x", createdAt: "2026-06-05T10:00:00Z" }],

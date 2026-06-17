@@ -105,7 +105,10 @@ export function parseWiki(name: string, raw: string): WikiPage {
   const lines = raw.split("\n");
   const headerIdx = lines.lastIndexOf("## Comments");
   if (headerIdx >= 0) {
-    body = lines.slice(0, headerIdx).join("\n").replace(/\s+$/, "");
+    // Strip only the single `\n` the `## Comments` separator contributes (see
+    // `serializeWiki`'s `\n\n` join), not all trailing whitespace — so the body's
+    // own intentional trailing blank lines survive the round-trip.
+    body = lines.slice(0, headerIdx).join("\n").replace(/\n$/, "");
     logs = parseLogs(
       lines
         .slice(headerIdx + 1)
