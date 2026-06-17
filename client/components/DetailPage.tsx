@@ -194,7 +194,7 @@ export function DetailPage({
       {/* Fixed title band: breadcrumb, star + title, tags, meta, the
           status/horizon/size controls, and the supplementary description — all
           stay put with the header while the body below scrolls. */}
-      <div className="shrink-0 space-y-3 border-b border-slate-200 px-6 pt-5 pb-6">
+      <div className="shrink-0 space-y-3 border-b border-slate-200 px-6 pt-5 pb-3">
         {readOnly && (
           <div className="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-500">
             <Archive size={14} className="shrink-0" />

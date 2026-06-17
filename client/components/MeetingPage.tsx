@@ -159,7 +159,7 @@ export function MeetingPage({
         onRemove={(t) => onRemoveTag(meeting.id, t)}
         className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-1"
       />
-      <div className="shrink-0 border-b border-slate-200 px-6 pb-6 text-right text-xs text-slate-400">
+      <div className="shrink-0 border-b border-slate-200 px-6 pt-2 pb-3 text-right text-xs text-slate-400">
         Created {formatDate(meeting.createdAt)} · Updated{" "}
         {formatDate(meeting.updatedAt)}
       </div>

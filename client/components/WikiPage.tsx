@@ -203,7 +203,7 @@ export function WikiPage({
           and padding. Always rendered so the border stays put even on an unsaved
           page — a wiki page has no frontmatter timestamps, so the text only
           appears once the file is saved (from its stat birthtime / mtime). */}
-      <div className="shrink-0 border-b border-slate-200 px-6 pb-6 text-right text-xs text-slate-400">
+      <div className="shrink-0 border-b border-slate-200 px-6 pt-2 pb-3 text-right text-xs text-slate-400">
         {page?.createdAt && <>Created {formatDate(page.createdAt)}</>}
         {page?.createdAt && page?.updatedAt && " · "}
         {page?.updatedAt && <>Updated {formatDate(page.updatedAt)}</>}
