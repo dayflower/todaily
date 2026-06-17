@@ -664,6 +664,7 @@ function SubitemAdder({
   return (
     <textarea
       rows={1}
+      spellCheck={false}
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onKeyDown={(e) => {
