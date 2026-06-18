@@ -7,6 +7,7 @@ import {
   RotateCcw,
   Star,
   Trash2,
+  X,
 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
@@ -143,6 +144,11 @@ export function DetailPage({
   const commitDue = () => {
     const next = dueDraft.trim();
     if (next !== (item.due ?? "")) itemOps.onChangeDue(item.id, next || null);
+    setEditingDue(false);
+  };
+  const clearDue = () => {
+    if (item.due) itemOps.onChangeDue(item.id, null);
+    setDueDraft("");
     setEditingDue(false);
   };
 
@@ -432,21 +438,36 @@ export function DetailPage({
                 {item.due || "—"}
               </span>
             ) : editingDue ? (
-              <input
-                // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the due chip
-                autoFocus
-                spellCheck={spellCheck}
-                value={dueDraft}
-                placeholder="e.g. next Fri"
-                onChange={(e) => setDueDraft(e.target.value)}
-                onBlur={commitDue}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing)
-                    commitDue();
-                  if (e.key === "Escape") setEditingDue(false);
-                }}
-                className="w-32 rounded border border-primary-300 px-1.5 py-0.5 text-xs text-slate-700 focus:outline-none"
-              />
+              <span className="relative inline-flex items-center">
+                <input
+                  // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the due chip
+                  autoFocus
+                  spellCheck={spellCheck}
+                  value={dueDraft}
+                  placeholder="e.g. next Fri"
+                  onChange={(e) => setDueDraft(e.target.value)}
+                  onBlur={commitDue}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                      commitDue();
+                    if (e.key === "Escape") setEditingDue(false);
+                  }}
+                  className="w-32 rounded border border-primary-300 py-0.5 pr-6 pl-1.5 text-xs text-slate-700 focus:outline-none"
+                />
+                {dueDraft && (
+                  <button
+                    type="button"
+                    aria-label="Clear due"
+                    // Keep focus on the input so its onBlur (commit) doesn't fire
+                    // before the click clears the value.
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={clearDue}
+                    className="absolute right-1 flex items-center text-slate-400 transition-colors hover:text-slate-600"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </span>
             ) : (
               <button
                 type="button"
