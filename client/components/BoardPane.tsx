@@ -1,5 +1,6 @@
 import {
   Archive,
+  ArrowDownToLine,
   Check,
   ChevronDown,
   ChevronRight,
@@ -72,6 +73,12 @@ interface Props {
    * (no children, no detail bodies) — the control is then hidden. List view only.
    */
   onToggleExpandAll?: () => void;
+  /**
+   * Sink done rows to the bottom of the current List tab (a one-shot manual
+   * reorder). Undefined when nothing would move (no done row above an open one)
+   * — the control is then hidden. List view only.
+   */
+  onSortDoneToBottom?: () => void;
   /** Whether the overlay is collapsed to its handle (board hidden). */
   collapsed: boolean;
   onToggleCollapsed: () => void;
@@ -111,6 +118,7 @@ export function BoardPane({
   onSelectCold,
   allExpanded,
   onToggleExpandAll,
+  onSortDoneToBottom,
   collapsed,
   onToggleCollapsed,
   summary,
@@ -328,6 +336,22 @@ export function BoardPane({
                   ) : (
                     <ChevronsUpDown size={16} />
                   )}
+                </button>
+              </Tooltip>
+            )}
+
+            {/* sink done to bottom — list view only, shown only when there's a
+                done row to move below a still-open one. A one-shot action (not a
+                toggle), so no pressed state. */}
+            {view === "list" && !archived && !cold && onSortDoneToBottom && (
+              <Tooltip label="Sort done to bottom">
+                <button
+                  type="button"
+                  onClick={onSortDoneToBottom}
+                  aria-label="Sort done to bottom"
+                  className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors duration-150 hover:bg-slate-100 active:scale-95"
+                >
+                  <ArrowDownToLine size={16} />
                 </button>
               </Tooltip>
             )}

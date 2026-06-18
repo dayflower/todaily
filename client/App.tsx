@@ -248,6 +248,7 @@ export function App() {
     moveCard,
     moveHorizon,
     reorder,
+    sortDoneToBottom,
     addSubitem,
     quickAdd,
     quickAddSubitem,
@@ -665,6 +666,30 @@ export function App() {
       return next;
     });
   }, [expandableIds]);
+
+  // The current List tab's top-level rows, in display order — the targets of the
+  // "sink done to bottom" action. Detached cross-horizon child rows (`node.parent`)
+  // aren't reorderable, so they're excluded (matching ListView's sortable set).
+  const visibleTopIds = useMemo(
+    () => boardNodes.filter((n) => n.parent === null).map((n) => n.item.id),
+    [boardNodes],
+  );
+  // Offer the action only when there's actually something to sink: at least one
+  // done row AND one still-open row among the visible top-level rows.
+  const canSortDone = useMemo(() => {
+    let done = false;
+    let open = false;
+    for (const n of boardNodes) {
+      if (n.parent !== null) continue;
+      if (n.item.status === "done") done = true;
+      else open = true;
+    }
+    return done && open;
+  }, [boardNodes]);
+  const onSortDoneToBottom = useCallback(
+    () => sortDoneToBottom(visibleTopIds),
+    [sortDoneToBottom, visibleTopIds],
+  );
 
   const openDetail = useCallback((id: string) => navigate(`#/item/${id}`), []);
   const openMeeting = useCallback(
@@ -1385,6 +1410,12 @@ export function App() {
                                 expandableIds.length > 0
                                   ? toggleExpandAll
                                   : undefined
+                              }
+                              // List view only, and only when there's a done row
+                              // to sink below a still-open one (BoardPane hides
+                              // it otherwise).
+                              onSortDoneToBottom={
+                                canSortDone ? onSortDoneToBottom : undefined
                               }
                               collapsed={boardCollapsed}
                               onToggleCollapsed={() =>

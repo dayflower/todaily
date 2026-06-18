@@ -4,6 +4,7 @@ import {
   boardTree,
   doneItemIds,
   horizonOccupancy,
+  sortDoneToBottom,
 } from "./selectors";
 import type { Horizon, TaskItem } from "./types";
 
@@ -98,6 +99,60 @@ describe("boardTree", () => {
       "c",
       "b",
     ]);
+  });
+});
+
+describe("sortDoneToBottom", () => {
+  const order = (items: TaskItem[]) => items.map((it) => it.id);
+
+  test("sinks done rows below open ones, stable within each group", () => {
+    const items = [
+      item({ id: "a" }),
+      item({ id: "b", status: "done" }),
+      item({ id: "c" }),
+      item({ id: "d", status: "done" }),
+    ];
+    expect(order(sortDoneToBottom(items, ["a", "b", "c", "d"]))).toEqual([
+      "a",
+      "c",
+      "b",
+      "d",
+    ]);
+  });
+
+  test("keeps each parent's children adjacent", () => {
+    const items = [
+      item({ id: "a", status: "done" }),
+      item({ id: "a1", parentId: "a" }),
+      item({ id: "b" }),
+    ];
+    expect(order(sortDoneToBottom(items, ["a", "b"]))).toEqual([
+      "b",
+      "a",
+      "a1",
+    ]);
+  });
+
+  test("leaves top-level items outside the visible set in their slots", () => {
+    // `x` is on another horizon (not in visibleTopIds): only the visible rows
+    // a/b/c are reordered, and they drop back into the slots they occupied.
+    const items = [
+      item({ id: "a", status: "done" }),
+      item({ id: "x", horizon: "week" }),
+      item({ id: "b" }),
+      item({ id: "c", status: "done" }),
+    ];
+    expect(order(sortDoneToBottom(items, ["a", "b", "c"]))).toEqual([
+      "b",
+      "x",
+      "a",
+      "c",
+    ]);
+  });
+
+  test("no done rows in view is a no-op", () => {
+    const items = [item({ id: "a" }), item({ id: "b" })];
+    expect(order(sortDoneToBottom(items, ["a", "b"]))).toEqual(["a", "b"]);
   });
 });
 

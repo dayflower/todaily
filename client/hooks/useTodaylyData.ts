@@ -12,7 +12,7 @@ import {
 import type { ComposerHandle } from "../components/Composer";
 import { type CommentOps, makeCommentOps } from "../domain/comments";
 import { parseMessage, renameWithTags } from "../domain/parseMessage";
-import { moveTopLevel } from "../domain/selectors";
+import { moveTopLevel, sortDoneToBottom } from "../domain/selectors";
 import { subitemDrafts } from "../domain/subitems";
 import type {
   Horizon,
@@ -25,6 +25,7 @@ import type {
   View,
 } from "../domain/types";
 import { newString } from "../lib/hqid7";
+import { animateViewTransition } from "../lib/viewTransition";
 import { store } from "../store";
 import type { SessionState } from "../store/types";
 
@@ -164,6 +165,7 @@ export interface TodaylyData {
     afterId: string | null,
   ) => void;
   reorder: (dragId: string, targetId: string) => void;
+  sortDoneToBottom: (visibleTopIds: string[]) => void;
   addSubitem: (parentId: string, text: string) => Promise<void>;
   quickAdd: () => Promise<void>;
   quickAddSubitem: (parentId: string) => Promise<void>;
@@ -611,6 +613,27 @@ export function useTodaylyData({
     [notify],
   );
 
+  // One-shot reorder of the currently visible List rows so done items sink to
+  // the bottom of the tab (a bulk manual reorder, persisted like a drag —
+  // SPEC#status-and-horizon). `visibleTopIds` are the tab's top-level rows in
+  // display order; off-horizon and filtered-out items keep their slot.
+  const sortDoneToBottom_ = useCallback(
+    (visibleTopIds: string[]) => {
+      const snapshot = itemsRef.current;
+      const next = sortDoneToBottom(snapshot, visibleTopIds);
+      // Animate the row shuffle (rows carry a `view-transition-name`); the store
+      // write below stays outside the transition.
+      animateViewTransition(() => setItems(next));
+      const orderedIds = next.filter((it) => !it.parentId).map((it) => it.id);
+      store.reorder(orderedIds).catch((err) => {
+        console.error("Todaily: sort-done failed — rolling back", err);
+        setItems(snapshot);
+        notify("Sort failed — reverted.", "error");
+      });
+    },
+    [notify],
+  );
+
   // Composer send pipeline (SPEC#timeline): parse the Markdown draft into TODO
   // item(s) and/or a note, then dispatch — `store.create` per parsed item (and
   // its sub-items, fixed to the Today horizon) and `store.appendLog` for the
@@ -1006,6 +1029,7 @@ export function useTodaylyData({
     moveCard,
     moveHorizon,
     reorder,
+    sortDoneToBottom: sortDoneToBottom_,
     addSubitem,
     quickAdd,
     quickAddSubitem,

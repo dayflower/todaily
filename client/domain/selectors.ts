@@ -150,6 +150,44 @@ export function moveTopLevel(
   return out;
 }
 
+// One-shot "sink done to the bottom" reorder, scoped to the rows currently
+// visible in a List horizon tab. `visibleTopIds` is those top-level rows in
+// display order (detached cross-horizon child rows are excluded — they're not
+// reorderable). Done rows move below the still-open ones, stable within each
+// group; every other top-level item (other horizons, filtered out) keeps its
+// array slot. Like `moveTopLevel`, children stay adjacent to their parent.
+// Returns a new array.
+export function sortDoneToBottom(
+  items: TaskItem[],
+  visibleTopIds: string[],
+): TaskItem[] {
+  const byId = new Map(items.map((it) => [it.id, it]));
+  const visible = new Set(visibleTopIds);
+  const isDone = (id: string) => byId.get(id)?.status === "done";
+  // Stable partition: open rows first, done rows last.
+  const queue = [
+    ...visibleTopIds.filter((id) => !isDone(id)),
+    ...visibleTopIds.filter(isDone),
+  ];
+
+  // Walk the full top-level order, dropping the reordered ids back into the
+  // same slots the visible rows occupied so off-horizon items don't shift.
+  let qi = 0;
+  const order = items
+    .filter((it) => !it.parentId)
+    .map((it) => (visible.has(it.id) ? queue[qi++] : it.id));
+
+  const children = childMap(items);
+  const out: TaskItem[] = [];
+  for (const id of order) {
+    const parent = byId.get(id);
+    if (parent) out.push(parent);
+    for (const c of children.get(id) ?? []) out.push(c);
+  }
+  for (const it of items) if (!out.includes(it)) out.push(it);
+  return out;
+}
+
 export interface SubStat {
   total: number;
   done: number;

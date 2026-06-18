@@ -190,7 +190,15 @@ export function ListView({
               const expandable =
                 node.children.length > 0 || !!node.item.description;
               return (
-                <div key={node.item.id}>
+                // The `view-transition-name` lets the one-shot "sort done to
+                // bottom" reorder animate: the whole top-level node (row + its
+                // expanded subtree) slides to its new slot. Inert during drag
+                // (dnd-kit animates that) and on every other render — only a
+                // `startViewTransition`-wrapped update animates it.
+                <div
+                  key={node.item.id}
+                  style={{ viewTransitionName: `row-${node.item.id}` }}
+                >
                   <SortableRow
                     item={node.item}
                     expandable={expandable}
