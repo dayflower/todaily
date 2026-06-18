@@ -43,9 +43,12 @@ export function createTray(handlers: TrayHandlers): Tray {
   ]);
   tray.setContextMenu(menu);
 
-  // Left-click toggles the window (Windows/Linux convention; on macOS a click
-  // opens the context menu, so this is a harmless extra affordance there).
-  tray.on("click", () => handlers.toggle());
+  // Left-click toggles the window (Windows/Linux convention). On macOS a click
+  // already opens the context menu, so leave that as the only behaviour there —
+  // otherwise the click would also hide a window the user just brought forward.
+  if (process.platform !== "darwin") {
+    tray.on("click", () => handlers.toggle());
+  }
 
   return tray;
 }
