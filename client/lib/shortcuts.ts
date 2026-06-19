@@ -96,6 +96,12 @@ export const ShortcutId = {
   HorizonAll: "horizon.all",
   HorizonPrev: "horizon.prev",
   HorizonNext: "horizon.next",
+  // Palette-only horizon jumps (no key binding): show a specific horizon's board
+  // directly. Dispatched by `runShortcut` but absent from `SHORTCUTS`, so they
+  // never appear in the help sheet / hint bar — only in the ⌘K palette.
+  HorizonToday: "horizon.today",
+  HorizonWeek: "horizon.week",
+  HorizonSomeday: "horizon.someday",
   ViewToggle: "view.toggle",
   BoardToggle: "board.toggle",
   FocusModeToggle: "focusMode.toggle",
@@ -702,4 +708,40 @@ export function formatCombo(combo: Combo, isMac: boolean): string {
 export function shortcutLabel(id: string, isMac: boolean): string | null {
   const def = SHORTCUTS.find((s) => s.id === id);
   return def ? formatCombo(def.combo, isMac) : null;
+}
+
+/**
+ * A built-in app action exposed in the ⌘K command palette. `id` is the action
+ * id `runShortcut` dispatches on; `keyLabel` is the bound shortcut's display
+ * string (e.g. `⌘1`), or `null` for a palette-only command with no key binding.
+ */
+export interface InternalCommand {
+  id: string;
+  label: string;
+  keyLabel: string | null;
+}
+
+/**
+ * The internal commands listed in the ⌘K palette: every Layer-1 shortcut action
+ * (minus the palette toggle itself and Back/Escape) plus the palette-only
+ * horizon jumps. The labels and key hints come straight from `SHORTCUTS`, so the
+ * palette never drifts from the registry. Sorting is the palette's job.
+ */
+export function internalCommands(isMac: boolean): InternalCommand[] {
+  const fromRegistry = SHORTCUTS.filter(
+    (s) =>
+      (s.layer ?? 1) === 1 &&
+      s.id !== ShortcutId.CommandPalette &&
+      s.id !== ShortcutId.Back,
+  ).map((s) => ({
+    id: s.id,
+    label: s.label,
+    keyLabel: formatCombo(s.combo, isMac),
+  }));
+  const horizonJumps: InternalCommand[] = [
+    { id: ShortcutId.HorizonToday, label: "Today board", keyLabel: null },
+    { id: ShortcutId.HorizonWeek, label: "Week board", keyLabel: null },
+    { id: ShortcutId.HorizonSomeday, label: "Someday board", keyLabel: null },
+  ];
+  return [...fromRegistry, ...horizonJumps];
 }

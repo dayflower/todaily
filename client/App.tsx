@@ -42,7 +42,11 @@ import { useTodaylyData } from "./hooks/useTodaylyData";
 import { useWikiPage } from "./hooks/useWikiPage";
 import { resolveComposerKeys, resolveReplyKeys } from "./lib/composerKeys";
 import { isMac } from "./lib/platform";
-import type { HintRegion } from "./lib/shortcuts";
+import {
+  type HintRegion,
+  internalCommands,
+  isMacPlatform,
+} from "./lib/shortcuts";
 import { useDragResize } from "./lib/useDragResize";
 import { usePersistentToggle } from "./lib/usePersistentToggle";
 import { store } from "./store";
@@ -917,6 +921,7 @@ export function App() {
     cursorToComment,
     composerArrowUp,
     composerFocused,
+    runShortcut,
   } = useKeyboardNavigation({
     boardOrder,
     boardCursorOrder,
@@ -978,6 +983,7 @@ export function App() {
     selectMode,
     changeView,
     cycleHorizon,
+    selectHorizon,
     toggleBottom,
     toggleMeetings,
     focusComposer,
@@ -996,6 +1002,25 @@ export function App() {
     setFilters,
     lastBoardView,
   });
+
+  // The built-in commands shown alongside the user's scripts in the ⌘K palette
+  // (SPEC#commands) — the Layer-1 shortcut actions plus the palette-only horizon
+  // jumps. Stable per platform; the labels/key hints come from the registry.
+  const internalCommandList = useMemo(
+    () => internalCommands(isMacPlatform()),
+    [],
+  );
+
+  // Run a built-in palette command: dispatch the action (the same handler the
+  // keyboard uses) and close the palette. Internal commands take no args and run
+  // synchronously, so this never needs the external-command running/args flow.
+  const runInternalCommand = useCallback(
+    (id: string) => {
+      runShortcut(id);
+      setPaletteOpen(false);
+    },
+    [runShortcut],
+  );
 
   // The working-day greeting, shown in the empty activity log
   // only in the morning (no session yet) or just after EOD (undo still offered).
@@ -1601,6 +1626,8 @@ export function App() {
               {paletteOpen && (
                 <CommandPalette
                   configured={!!settings?.commandsDir}
+                  internalCommands={internalCommandList}
+                  onRunInternal={runInternalCommand}
                   listCommands={store.listCommands}
                   onRun={runPaletteCommand}
                   onClose={() => setPaletteOpen(false)}

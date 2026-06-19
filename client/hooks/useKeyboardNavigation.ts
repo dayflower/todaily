@@ -27,6 +27,7 @@ import {
 import type { Filters } from "../domain/selectors";
 import type {
   CommentEntry,
+  Horizon,
   LogEntry,
   MainMode,
   MeetingItem,
@@ -117,6 +118,7 @@ export interface UseKeyboardNavigationArgs {
   selectMode: (m: MainMode) => void;
   changeView: (v: View) => void;
   cycleHorizon: (dir: 1 | -1) => void;
+  selectHorizon: (h: Horizon) => void;
   toggleBottom: () => void;
   toggleMeetings: () => void;
   focusComposer: () => void;
@@ -159,6 +161,8 @@ export interface KeyboardNavigation {
   cursorToComment: (id: string) => void;
   composerArrowUp: () => void;
   composerFocused: () => void;
+  /** Dispatch a Layer-1 action by id — also the ⌘K palette's internal-command runner. */
+  runShortcut: (id: string) => void;
 }
 
 export function useKeyboardNavigation(
@@ -211,6 +215,7 @@ export function useKeyboardNavigation(
     selectMode,
     changeView,
     cycleHorizon,
+    selectHorizon,
     toggleBottom,
     toggleMeetings,
     focusComposer,
@@ -682,6 +687,18 @@ export function useKeyboardNavigation(
         case ShortcutId.HorizonNext:
           cycleHorizon(1);
           break;
+        case ShortcutId.HorizonToday:
+          selectMode("todo");
+          selectHorizon("today");
+          break;
+        case ShortcutId.HorizonWeek:
+          selectMode("todo");
+          selectHorizon("week");
+          break;
+        case ShortcutId.HorizonSomeday:
+          selectMode("todo");
+          selectHorizon("someday");
+          break;
         case ShortcutId.ViewToggle: {
           selectMode("todo");
           // From the all-horizons board, flip relative to the last list/kanban
@@ -758,6 +775,7 @@ export function useKeyboardNavigation(
       selectMode,
       changeView,
       cycleHorizon,
+      selectHorizon,
       toggleBottom,
       toggleMeetings,
       focusComposer,
@@ -1146,5 +1164,6 @@ export function useKeyboardNavigation(
     cursorToComment,
     composerArrowUp,
     composerFocused,
+    runShortcut,
   };
 }

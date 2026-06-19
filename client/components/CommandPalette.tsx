@@ -7,12 +7,17 @@ import {
   useRef,
   useState,
 } from "react";
+import type { InternalCommand } from "../lib/shortcuts";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import type { SlashCommand } from "../store/types";
 
 interface Props {
-  /** Whether a commands directory is configured (the feature is on). */
+  /** Whether a commands directory is configured (the external-scripts feature). */
   configured: boolean;
+  /** The built-in app commands, always listed (sorted in with the scripts). */
+  internalCommands: InternalCommand[];
+  /** Run a built-in command by its action id (no args; closes the palette). */
+  onRunInternal: (id: string) => void;
   /** Load the commands in the configured directory (re-scanned on open). */
   listCommands: () => Promise<SlashCommand[]>;
   /**
@@ -27,6 +32,12 @@ interface Props {
   onConfigure: () => void;
 }
 
+// One row in the palette: a built-in app command or a user script. `name` is the
+// display/sort key (the internal label or the script name).
+type Entry =
+  | { kind: "internal"; name: string; cmd: InternalCommand }
+  | { kind: "external"; name: string; cmd: SlashCommand };
+
 // The ⌘K Command palette (SPEC#commands). A centered modal that lists the
 // executable scripts in the configured commands directory and runs the one the
 // user picks: filter as you type, ↑/↓ to move, Enter to select. A command that
@@ -35,6 +46,8 @@ interface Props {
 // close, Tab trapped within).
 export function CommandPalette({
   configured,
+  internalCommands,
+  onRunInternal,
   listCommands,
   onRun,
   onClose,
@@ -42,6 +55,8 @@ export function CommandPalette({
 }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef);
+  // The scrolling list region — used to keep the keyboard-highlighted row in view.
+  const listRef = useRef<HTMLDivElement>(null);
 
   // `null` while the first scan is in flight; an array once it resolves.
   const [commands, setCommands] = useState<SlashCommand[] | null>(null);
@@ -77,24 +92,54 @@ export function CommandPalette({
     };
   }, [configured, listCommands]);
 
+  // Built-in commands and the user's scripts share one list, sorted together by
+  // display name (case-insensitive) — internal entries are tagged so a row reads
+  // as built-in vs. script. Scripts append once they load; the internal commands
+  // are there from the first paint.
+  const allEntries = useMemo<Entry[]>(() => {
+    const internal: Entry[] = internalCommands.map((cmd) => ({
+      kind: "internal",
+      name: cmd.label,
+      cmd,
+    }));
+    const external: Entry[] = (commands ?? []).map((cmd) => ({
+      kind: "external",
+      name: cmd.name,
+      cmd,
+    }));
+    return [...internal, ...external].sort((a, b) =>
+      a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
+    );
+  }, [internalCommands, commands]);
+
   // Filter by name / description; a leading "/" the user types is ignored so
   // typing "/sched" works (the palette is conceptually the slash-command surface).
   const filtered = useMemo(() => {
-    if (!commands) return [];
     const q = query.replace(/^\//, "").trim().toLowerCase();
-    if (q === "") return commands;
-    return commands.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        (c.description?.toLowerCase().includes(q) ?? false),
+    if (q === "") return allEntries;
+    return allEntries.filter((e) =>
+      e.kind === "internal"
+        ? e.cmd.label.toLowerCase().includes(q)
+        : e.cmd.name.toLowerCase().includes(q) ||
+          (e.cmd.description?.toLowerCase().includes(q) ?? false),
     );
-  }, [commands, query]);
+  }, [allEntries, query]);
 
   // Keep the highlight in range as the filtered set shrinks/grows; preserve the
   // "nothing selected" sentinel (-1) rather than forcing it onto the first row.
   useEffect(() => {
     setHighlight((h) => (h < 0 ? -1 : Math.min(h, filtered.length - 1)));
   }, [filtered.length]);
+
+  // Keep the highlighted row in view as ↑/↓ walk past the visible edge of the
+  // scrolling list. `block: "nearest"` is a no-op when the row is already on
+  // screen, so mouse-driven highlight changes don't yank the scroll position.
+  useEffect(() => {
+    if (highlight < 0) return;
+    listRef.current
+      ?.querySelector('[data-highlighted="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [highlight]);
 
   // Typing pre-selects the top match (so Enter runs it); clearing the box drops
   // back to "nothing selected".
@@ -103,11 +148,18 @@ export function CommandPalette({
     setHighlight(value.replace(/^\//, "").trim() === "" ? -1 : 0);
   };
 
-  // Select a command: run immediately when it declares no args, else open its
-  // argument form seeded with empty values.
+  // Select a row. Internal commands run immediately (no args) and close. A script
+  // runs immediately when it declares no args, else opens its argument form seeded
+  // with empty values.
   const select = useCallback(
-    (cmd: SlashCommand) => {
+    (entry: Entry) => {
       if (running) return; // a run is already in flight — ignore re-entry
+      if (entry.kind === "internal") {
+        onRunInternal(entry.cmd.id);
+        onClose();
+        return;
+      }
+      const cmd = entry.cmd;
       if (cmd.args.length === 0) {
         setRunningName(cmd.name);
         void onRun(cmd.name, []).then((ok) => {
@@ -119,7 +171,7 @@ export function CommandPalette({
       setArgsFor(cmd);
       setArgValues(cmd.args.map(() => ""));
     },
-    [running, onRun, onClose],
+    [running, onRunInternal, onRun, onClose],
   );
 
   const submitArgs = useCallback(() => {
@@ -155,8 +207,8 @@ export function CommandPalette({
     } else if (e.key === "Enter") {
       e.preventDefault();
       // Run only an explicitly-selected row; Enter on an untouched box is a no-op.
-      const cmd = highlight >= 0 ? filtered[highlight] : undefined;
-      if (cmd) select(cmd);
+      const entry = highlight >= 0 ? filtered[highlight] : undefined;
+      if (entry) select(entry);
     }
   };
 
@@ -171,7 +223,7 @@ export function CommandPalette({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="animate-pop-in flex max-h-[70vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl focus:outline-none"
+        className="animate-pop-in flex max-h-[70vh] w-[36rem] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl focus:outline-none"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -277,62 +329,83 @@ export function CommandPalette({
                 className="w-full bg-transparent text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none"
               />
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto py-1">
-              {!configured ? (
-                <div className="px-4 py-6 text-center text-sm text-slate-500">
-                  <p>No commands directory is configured.</p>
-                  <button
-                    type="button"
-                    onClick={onConfigure}
-                    className="mt-2 cursor-pointer rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    Open Settings
-                  </button>
-                </div>
-              ) : commands === null ? (
+            <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto py-1">
+              {filtered.length === 0 ? (
                 <div className="px-4 py-6 text-center text-sm text-slate-400">
-                  Loading…
-                </div>
-              ) : filtered.length === 0 ? (
-                <div className="px-4 py-6 text-center text-sm text-slate-400">
-                  {commands.length === 0
-                    ? "No commands found in the configured directory."
-                    : "No matching commands."}
+                  No matching commands.
                 </div>
               ) : (
                 <ul>
-                  {filtered.map((cmd, i) => (
-                    <li key={cmd.name}>
-                      <button
-                        type="button"
-                        onClick={() => select(cmd)}
-                        onMouseMove={() => setHighlight(i)}
-                        className={`flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left ${
-                          i === highlight ? "bg-slate-100" : ""
-                        }`}
-                      >
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium text-slate-700">
-                            {cmd.name}
+                  {filtered.map((entry, i) => {
+                    const key =
+                      entry.kind === "internal"
+                        ? `i:${entry.cmd.id}`
+                        : `x:${entry.cmd.name}`;
+                    return (
+                      <li key={key}>
+                        <button
+                          type="button"
+                          onClick={() => select(entry)}
+                          onMouseMove={() => setHighlight(i)}
+                          data-highlighted={i === highlight}
+                          className={`flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left ${
+                            i === highlight ? "bg-slate-100" : ""
+                          }`}
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium text-slate-700">
+                              {entry.name}
+                            </span>
+                            {entry.kind === "external" &&
+                              entry.cmd.description && (
+                                <span className="block truncate text-xs text-slate-400">
+                                  {entry.cmd.description}
+                                </span>
+                              )}
                           </span>
-                          {cmd.description && (
-                            <span className="block truncate text-xs text-slate-400">
-                              {cmd.description}
+                          {entry.kind === "internal" ? (
+                            // Built-in: show its keyboard shortcut, if any.
+                            entry.cmd.keyLabel && (
+                              <kbd className="shrink-0 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-sans text-xs text-slate-400">
+                                {entry.cmd.keyLabel}
+                              </kbd>
+                            )
+                          ) : (
+                            // User script: a "script" tag distinguishes it from a
+                            // built-in, plus the arg count when it takes inputs.
+                            <span className="flex shrink-0 items-center gap-2 text-xs text-slate-400">
+                              {entry.cmd.args.length > 0 && (
+                                <span>
+                                  {entry.cmd.args.length} arg
+                                  {entry.cmd.args.length > 1 ? "s" : ""}
+                                </span>
+                              )}
+                              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium uppercase tracking-wide text-[10px] text-slate-500">
+                                script
+                              </span>
                             </span>
                           )}
-                        </span>
-                        {cmd.args.length > 0 && (
-                          <span className="shrink-0 text-xs text-slate-400">
-                            {cmd.args.length} arg
-                            {cmd.args.length > 1 ? "s" : ""}
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  ))}
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
+            {!configured && (
+              // The external-scripts feature is off; keep it discoverable without
+              // hiding the built-in commands that are always available.
+              <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-2 text-xs text-slate-400">
+                <span>Add your own scripts as commands.</span>
+                <button
+                  type="button"
+                  onClick={onConfigure}
+                  className="shrink-0 cursor-pointer rounded-md border border-slate-300 px-2 py-1 font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  Open Settings
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>
