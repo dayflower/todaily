@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import {
   applyFilters,
   boardTree,
-  doneItemIds,
   horizonOccupancy,
   sortDoneToBottom,
+  terminalItemIds,
 } from "./selectors";
 import type { Horizon, TaskItem } from "./types";
 
@@ -19,6 +19,7 @@ function item(over: Partial<TaskItem> & { id: string }): TaskItem {
     archivedAt: null,
     waitingSince: null,
     completedAt: null,
+    droppedAt: null,
     starred: false,
     size: null,
     due: null,
@@ -154,6 +155,29 @@ describe("sortDoneToBottom", () => {
     const items = [item({ id: "a" }), item({ id: "b" })];
     expect(order(sortDoneToBottom(items, ["a", "b"]))).toEqual(["a", "b"]);
   });
+
+  test("bands as open → done → dropped, stable within each", () => {
+    const items = [
+      item({ id: "drop1", status: "dropped" }),
+      item({ id: "open1" }),
+      item({ id: "done1", status: "done" }),
+      item({ id: "open2" }),
+      item({ id: "drop2", status: "dropped" }),
+      item({ id: "done2", status: "done" }),
+    ];
+    expect(
+      order(
+        sortDoneToBottom(items, [
+          "drop1",
+          "open1",
+          "done1",
+          "open2",
+          "drop2",
+          "done2",
+        ]),
+      ),
+    ).toEqual(["open1", "open2", "done1", "done2", "drop1", "drop2"]);
+  });
 });
 
 describe("applyFilters", () => {
@@ -187,7 +211,7 @@ describe("applyFilters", () => {
       item({ id: "c", parentId: "p", status: "doing" }),
       item({ id: "lone", status: "doing" }),
     ];
-    const doneIds = doneItemIds(items);
+    const doneIds = terminalItemIds(items);
     expect(
       applyFilters(items, { starredOnly: false, hideDone: true }, doneIds).map(
         (it) => it.id,
@@ -202,7 +226,7 @@ describe("applyFilters", () => {
       item({ id: "p", horizon: "someday", status: "done" }),
       item({ id: "c", parentId: "p", horizon: "today", status: "doing" }),
     ];
-    const doneIds = doneItemIds(all);
+    const doneIds = terminalItemIds(all);
     const todaySubset = [all[1]];
     expect(
       applyFilters(
@@ -211,6 +235,20 @@ describe("applyFilters", () => {
         doneIds,
       ),
     ).toEqual([]);
+  });
+
+  test("hideDone drops dropped items and the children of a dropped parent", () => {
+    const items = [
+      item({ id: "p", status: "dropped" }),
+      item({ id: "c", parentId: "p", status: "doing" }),
+      item({ id: "lone", status: "doing" }),
+    ];
+    const doneIds = terminalItemIds(items);
+    expect(
+      applyFilters(items, { starredOnly: false, hideDone: true }, doneIds).map(
+        (it) => it.id,
+      ),
+    ).toEqual(["lone"]);
   });
 
   test("both filters off is a passthrough", () => {

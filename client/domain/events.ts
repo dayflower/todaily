@@ -78,9 +78,11 @@ function createdEntry(item: TaskItem, at: string): SystemLogEntry {
 // - both present, title empty → non-empty → `item.created` (the deferred create).
 // - both present, → done    → `item.done`, `Marked task '<title>' as Done (was
 //   <PrevStatus>)`.
+// - both present, → dropped → `item.dropped`, `Dropped task '<title>' (was
+//   <PrevStatus>)` (the "decided not to do" terminal twin of done).
 // - both present, other status move → `item.status`, `Changed task '<title>'
 //   status to <Status> (was <PrevStatus>)` (any status change that isn't the
-//   into-done case above — including leaving Done).
+//   into-done / into-dropped cases above — including leaving Done or Dropped).
 // - both present, → archived → `item.archived`, `Archived task '<title>'`.
 // - both present, archived → active → `item.restored`, `Restored task '<title>'
 //   to <Horizon>` (the Archived-view restore; `service.restore` mints it here too).
@@ -136,6 +138,16 @@ export function curatedSystemEntries(
       createdAt: at,
       type: "item.done",
       message: `Marked task '${next.title}' as Done (was ${STATUS_LABEL[prev.status]})`,
+      link: { kind: "item", id: next.id },
+      subjectTitle: next.title,
+    });
+  } else if (next.status === "dropped" && prev.status !== "dropped") {
+    entries.push({
+      kind: "system",
+      id: newString(),
+      createdAt: at,
+      type: "item.dropped",
+      message: `Dropped task '${next.title}' (was ${STATUS_LABEL[prev.status]})`,
       link: { kind: "item", id: next.id },
       subjectTitle: next.title,
     });

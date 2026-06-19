@@ -11,7 +11,7 @@ import {
   toItemSystemEntry,
 } from "../../../client/domain/events";
 import { meetingHasContent } from "../../../client/domain/meetingMarkdown";
-import type { TaskItem } from "../../../client/domain/types";
+import { type TaskItem, TERMINAL_STATUSES } from "../../../client/domain/types";
 import { clone, localDayKey, now } from "../../../client/domain/util";
 import type { ArchivedRef, ExportSummary } from "../../../client/store/types";
 import { exportDailyLog } from "../export/dailyLog";
@@ -126,28 +126,29 @@ export class PipelineService {
         null,
       );
 
-    // Archive top-level done items, cascading to their children. A done CHILD is
-    // never archived on its own — its accomplishment stays visible under the
-    // parent (SPEC#status-and-horizon) — but when a top-level parent is done it is archived
-    // together with all its children, retiring the record with its context once
-    // the whole tree completes.
-    const doneParentIds = new Set(
+    // Archive top-level terminal items (done OR dropped), cascading to their
+    // children. A terminal CHILD is never archived on its own — its record stays
+    // visible under the parent (SPEC#status-and-horizon) — but when a top-level
+    // parent is terminal it is archived together with all its children, retiring
+    // the record with its context once the whole tree leaves the active flow.
+    const terminal = new Set<string>(TERMINAL_STATUSES);
+    const terminalParentIds = new Set(
       this.state.items
         .filter(
           (it) =>
             it.parentId === null &&
-            it.status === "done" &&
+            terminal.has(it.status) &&
             it.horizon !== "archived",
         )
         .map((it) => it.id),
     );
-    const doneToArchive = this.state.items.filter(
+    const toArchive = this.state.items.filter(
       (it) =>
         it.horizon !== "archived" &&
-        (doneParentIds.has(it.id) ||
-          (it.parentId !== null && doneParentIds.has(it.parentId))),
+        (terminalParentIds.has(it.id) ||
+          (it.parentId !== null && terminalParentIds.has(it.parentId))),
     );
-    const doneIds = new Set(doneToArchive.map((it) => it.id));
+    const archiveIds = new Set(toArchive.map((it) => it.id));
     // Items referenced by a today system log entry (created/done/archived/…) —
     // their `link.id` flags "touched today" for the mirror step.
     const touchedToday = new Set(
@@ -160,7 +161,7 @@ export class PipelineService {
     // (the archived ones get their final file in step 3).
     let itemFileCount = 0;
     for (const it of this.state.items) {
-      if (doneIds.has(it.id)) continue;
+      if (archiveIds.has(it.id)) continue;
       // Session-based "changed" test: an item edited since the
       // session started, OR referenced by a system log entry this session. ISO
       // strings sort lexicographically = chronologically. This is stricter than
@@ -190,9 +191,9 @@ export class PipelineService {
       day,
     );
 
-    // Step 3 — archive done items (file + index row, then drop from JSON).
+    // Step 3 — archive terminal items (file + index row, then drop from JSON).
     const at = now();
-    for (const it of doneToArchive) {
+    for (const it of toArchive) {
       const archived: TaskItem = {
         ...it,
         horizon: "archived",
@@ -202,7 +203,7 @@ export class PipelineService {
       await appendArchived(vault, toArchivedRef(vault, archived));
       itemFileCount += 1;
     }
-    this.state.items = this.state.items.filter((it) => !doneIds.has(it.id));
+    this.state.items = this.state.items.filter((it) => !archiveIds.has(it.id));
 
     // Step 3.5 — mirror the day's meetings to `meeting/YYYYMM/` files (their
     // notes survive the day; the list itself is cleared in step 4). Skip
@@ -221,7 +222,7 @@ export class PipelineService {
       dir: vault.root,
       itemCount,
       fileCount: 1,
-      archivedCount: doneToArchive.length,
+      archivedCount: toArchive.length,
       itemFileCount,
       meetingCount,
       workedMinutes,

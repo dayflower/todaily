@@ -106,6 +106,16 @@ semantics are spec'd here.
 - The row checkbox is a shortcut: checking sets `done`, unchecking restores
   `inbox`. The status pill can set any value, including `done`. This redundancy
   is intentional.
+- `dropped` is the **"decided not to do" terminal twin of `done`** — work that
+  has left the active flow without being completed. It behaves like `done` where
+  *terminal-ness* matters (archived at End of day, struck-through title, counts as
+  finished for a horizon's occupancy dot, hidden by "hide finished", and sunk by
+  "sort finished to bottom" — which bands rows open → done → dropped) but is kept
+  apart where *accomplishment*
+  matters: it never feeds the "done today" counts/streaks, it stamps its own
+  `droppedAt` (not `completedAt`), and it shows a muted slate pill rather than the
+  celebratory emerald. The row checkbox is **disabled** while `dropped` (checking
+  is a done-only shortcut); the status is set or cleared only via the status pill.
 - `cold` is an **ordinary active horizon for data purposes** — its items live in
   `items`, archive at End of day when done, and show in tag search, exactly like
   Today / Week / Someday. The place for "a task I thought of but want out of

@@ -25,6 +25,7 @@ function item(id: string): TaskItem {
     archivedAt: null,
     waitingSince: null,
     completedAt: null,
+    droppedAt: null,
     starred: false,
     size: null,
     due: null,

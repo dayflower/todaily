@@ -65,6 +65,7 @@ export function serializeItem(item: TaskItem): string {
     `archivedAt: ${item.archivedAt === null ? "null" : item.archivedAt}`,
     `waitingSince: ${item.waitingSince == null ? "null" : item.waitingSince}`,
     `completedAt: ${item.completedAt == null ? "null" : item.completedAt}`,
+    `droppedAt: ${item.droppedAt == null ? "null" : item.droppedAt}`,
     "---",
   ].join("\n");
 
@@ -151,6 +152,8 @@ export function parseItem(md: string): TaskItem {
     completedAt: fm.has("completedAt")
       ? decodeNullable(need("completedAt"))
       : null,
+    // Added with the `dropped` status — tolerate older files that omit it.
+    droppedAt: fm.has("droppedAt") ? decodeNullable(need("droppedAt")) : null,
     starred: decodeString(need("starred")) === "true",
     size: (fm.get("size")?.trim() === "null"
       ? null

@@ -21,6 +21,7 @@ function makeItem(overrides: Partial<TaskItem> = {}): TaskItem {
     archivedAt: null,
     waitingSince: null,
     completedAt: null,
+    droppedAt: null,
     starred: false,
     size: "M",
     due: null,

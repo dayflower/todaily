@@ -782,17 +782,21 @@ export function App() {
     () => boardNodes.filter((n) => n.parent === null).map((n) => n.item.id),
     [boardNodes],
   );
-  // Offer the action only when there's actually something to sink: at least one
-  // done row AND one still-open row among the visible top-level rows.
+  // Offer the action only when the sink would actually reorder something. The
+  // three bands are open → done → dropped, so it's useful when an open row
+  // coexists with any terminal row, OR when both terminal kinds are present (so
+  // done can be ordered above dropped). Visible top-level rows only.
   const canSortDone = useMemo(() => {
-    let done = false;
     let open = false;
+    let done = false;
+    let dropped = false;
     for (const n of boardNodes) {
       if (n.parent !== null) continue;
       if (n.item.status === "done") done = true;
+      else if (n.item.status === "dropped") dropped = true;
       else open = true;
     }
-    return done && open;
+    return (open && (done || dropped)) || (done && dropped);
   }, [boardNodes]);
   const onSortDoneToBottom = useCallback(
     () => sortDoneToBottom(visibleTopIds),

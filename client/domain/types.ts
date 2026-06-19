@@ -4,7 +4,13 @@
 // the Electron main process can import it (shared-bundle discipline).
 // Presentation helpers live in client/lib/visuals.ts, not here.
 
-export type Status = "inbox" | "ongoing" | "doing" | "waiting" | "done";
+export type Status =
+  | "inbox"
+  | "ongoing"
+  | "doing"
+  | "waiting"
+  | "done"
+  | "dropped";
 // `archived` is a terminal, mutually-exclusive horizon (an archived item has no
 // active horizon). It is NOT part of HORIZON_ORDER below — the board tabs,
 // kanban columns, and horizon pills only ever offer the three tabbed active
@@ -87,6 +93,12 @@ export interface TaskItem {
   // always reflects the *latest* completion so the end-of-day summary's
   // "done today" counts and longest-haul stat stay accurate after a reopen.
   completedAt: string | null;
+  // ISO, stamped when status transitions *into* `dropped`, cleared when it leaves
+  // (mirrors `completedAt`). `dropped` is the "decided not to do" terminal state —
+  // not an accomplishment, so it is tracked apart from `completedAt` and never
+  // feeds the "done today" counts. Like `done`, a dropped item is archived at end
+  // of day (SPEC#status-and-horizon).
+  droppedAt: string | null;
   starred: boolean;
   size: Size;
   // Free-text due date shown as a glanceable pill on the row (SPEC#due). Not a
@@ -212,6 +224,7 @@ export interface LogLink {
 export type LogType =
   | "item.created"
   | "item.done"
+  | "item.dropped"
   | "item.status"
   | "item.archived"
   | "item.restored"
@@ -267,7 +280,14 @@ export const STATUS_ORDER: Status[] = [
   "doing",
   "waiting",
   "done",
+  "dropped",
 ];
+
+// The terminal statuses — work that has left the active flow and is archived at
+// end of day (SPEC#status-and-horizon). `done` is the accomplishment; `dropped`
+// is the "decided not to do" twin. Counts/streaks key off `done` alone, but the
+// end-of-day archive retires both.
+export const TERMINAL_STATUSES: Status[] = ["done", "dropped"];
 // The *tabbed* horizons — drives the board's Today/Week/Someday tabs, the
 // kanban/horizon columns, and the all-horizons board. `archived` AND `cold` are
 // intentionally excluded: both are reached via their own icon button, not a tab
@@ -292,6 +312,7 @@ export const STATUS_LABEL: Record<Status, string> = {
   doing: "Doing",
   waiting: "Waiting",
   done: "Done",
+  dropped: "Dropped",
 };
 
 export const HORIZON_LABEL: Record<Horizon, string> = {

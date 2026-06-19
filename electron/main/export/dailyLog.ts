@@ -11,6 +11,7 @@
 //                    when the day's `notes` document is empty
 //   ## Created     — items created today, as Obsidian wikilinks
 //   ## Completed   — items marked Done today, as Obsidian wikilinks
+//   ## Dropped     — items marked Dropped today, as Obsidian wikilinks
 //   ## Meetings    — the day's meetings, as Obsidian wikilinks to their files
 //   ## Activity    — the full chronological timeline (user notes + system lines),
 //                    each entry prefixed with its local time of day
@@ -120,6 +121,11 @@ export async function exportDailyLog(
     body,
     "Completed",
     itemRows(logs, "item.done", items, linkTarget),
+  );
+  pushSection(
+    body,
+    "Dropped",
+    itemRows(logs, "item.dropped", items, linkTarget),
   );
   pushSection(
     body,

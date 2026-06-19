@@ -136,7 +136,9 @@ export function SubItemList({ items }: { items: TaskItem[] }) {
           <span
             className={[
               "truncate",
-              it.status === "done" ? "text-slate-400 line-through" : "",
+              it.status === "done" || it.status === "dropped"
+                ? "text-slate-400 line-through"
+                : "",
             ].join(" ")}
           >
             {it.title}

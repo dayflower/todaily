@@ -32,6 +32,13 @@ export const STATUS_STYLE: Record<
     chip: "bg-emerald-100 text-emerald-700",
     column: "border-emerald-400",
   },
+  // Muted slate — `dropped` is terminal but not an accomplishment, so it reads as
+  // greyed-out rather than the celebratory emerald of `done`.
+  dropped: {
+    dot: "bg-slate-400",
+    chip: "bg-slate-200 text-slate-500",
+    column: "border-slate-400",
+  },
 };
 
 // Column accents for the horizon board — a monochrome urgency ramp (closest

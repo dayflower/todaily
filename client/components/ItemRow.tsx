@@ -129,6 +129,11 @@ export function ItemRow({
   const spellCheck = useSpellCheck();
   const confirm = useConfirm();
   const done = item.status === "done";
+  // `dropped` is the "decided not to do" terminal twin of done: its title is struck
+  // through like a done item, but the quick-toggle checkbox is disabled (the status
+  // is set/cleared only via the status pill, never the checkbox).
+  const dropped = item.status === "dropped";
+  const struck = done || dropped;
   // Per-control keyboard open signals: only the targeted menu on this row sees a
   // bumped counter; the rest stay at 0 (never open).
   const statusMenuSignal =
@@ -244,16 +249,21 @@ export function ItemRow({
 
       <StarButton on={item.starred} onToggle={() => onToggleStar(item.id)} />
 
-      {/* checkbox: quick done toggle */}
-      <Tooltip label={done ? "Mark as not done" : "Mark as done"}>
+      {/* checkbox: quick done toggle (disabled while dropped — status pill only) */}
+      <Tooltip
+        label={dropped ? "Dropped" : done ? "Mark as not done" : "Mark as done"}
+      >
         <button
           type="button"
+          disabled={dropped}
           onClick={() => onToggleDone(item.id)}
           className={[
-            "size-5 shrink-0 cursor-pointer rounded border-2 grid place-items-center transition-colors duration-150 active:scale-90",
+            "size-5 shrink-0 rounded border-2 grid place-items-center transition-colors duration-150",
             done
-              ? "bg-primary-500 border-primary-500 text-white"
-              : "border-slate-300 hover:border-slate-400",
+              ? "cursor-pointer bg-primary-500 border-primary-500 text-white active:scale-90"
+              : dropped
+                ? "cursor-not-allowed border-slate-200 bg-slate-50"
+                : "cursor-pointer border-slate-300 hover:border-slate-400 active:scale-90",
           ].join(" ")}
         >
           {done && (
@@ -308,7 +318,7 @@ export function ItemRow({
             // Sized to its text (not flex-1) so only the title itself is the
             // click-to-rename target; the leftover row space opens detail.
             "block min-w-0 max-w-full cursor-text truncate rounded border border-transparent px-1 py-0.5 text-left transition-colors duration-150",
-            done ? "line-through text-slate-400" : "text-slate-800",
+            struck ? "line-through text-slate-400" : "text-slate-800",
           ].join(" ")}
         >
           {item.title}
@@ -419,8 +429,9 @@ export function ItemRow({
                 },
               ]
             : []),
-          // Archive is only offered for completed items (SPEC#status-and-horizon).
-          ...(onArchive && done
+          // Archive is only offered for terminal items — done or dropped
+          // (SPEC#status-and-horizon).
+          ...(onArchive && struck
             ? [
                 {
                   kind: "action" as const,

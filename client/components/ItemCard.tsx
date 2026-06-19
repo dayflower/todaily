@@ -59,7 +59,8 @@ export function ItemCard({
   onCursorTo,
 }: Props) {
   const dayAnchor = useDayAnchor();
-  const done = item.status === "done";
+  // Both terminal statuses (done / dropped) strike the title through.
+  const struck = item.status === "done" || item.status === "dropped";
   const waitingDays =
     item.status === "waiting"
       ? daysSince(item.waitingSince ?? item.updatedAt, dayAnchor ?? undefined)
@@ -111,7 +112,7 @@ export function ItemCard({
           title="Open detail"
           className={[
             "flex-1 text-sm transition-colors duration-150",
-            done ? "line-through text-slate-400" : "text-slate-800",
+            struck ? "line-through text-slate-400" : "text-slate-800",
           ].join(" ")}
         >
           {item.title}

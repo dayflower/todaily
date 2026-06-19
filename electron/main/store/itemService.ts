@@ -105,6 +105,8 @@ export class ItemService {
     if (item.status === "waiting" && !item.waitingSince) item.waitingSince = at;
     // A task born `done` records its completion now (mirrors `update`).
     if (item.status === "done" && !item.completedAt) item.completedAt = at;
+    // A task born `dropped` records when it was dropped now (mirrors `update`).
+    if (item.status === "dropped" && !item.droppedAt) item.droppedAt = at;
     this.guardParent(item.id, item.parentId);
     this.state.items.push(item);
     // Dual-write the curated milestones: the full entries to the day-scoped
@@ -158,6 +160,14 @@ export class ItemService {
         next.completedAt = at;
       else if (next.status !== "done" && prev.status === "done")
         next.completedAt = null;
+    }
+    // Stamp/clear `droppedAt` on status transitions into/out of `dropped`, unless
+    // the caller set it explicitly (mirrors `completedAt`).
+    if (!("droppedAt" in patch)) {
+      if (next.status === "dropped" && prev.status !== "dropped")
+        next.droppedAt = at;
+      else if (next.status !== "dropped" && prev.status === "dropped")
+        next.droppedAt = null;
     }
     this.state.items[idx] = next;
     // Dual-write (see `create`): full entries to the Timeline, lighter twins to

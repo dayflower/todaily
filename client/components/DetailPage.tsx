@@ -274,17 +274,24 @@ export function DetailPage({
           ) : (
             <Tooltip
               label={
-                item.status === "done" ? "Mark as not done" : "Mark as done"
+                item.status === "dropped"
+                  ? "Dropped"
+                  : item.status === "done"
+                    ? "Mark as not done"
+                    : "Mark as done"
               }
             >
               <button
                 type="button"
+                disabled={item.status === "dropped"}
                 onClick={() => itemOps.onToggleDone(item.id)}
                 className={[
-                  "size-5 shrink-0 cursor-pointer rounded border-2 grid place-items-center transition-colors duration-150 active:scale-90",
+                  "size-5 shrink-0 rounded border-2 grid place-items-center transition-colors duration-150",
                   item.status === "done"
-                    ? "bg-primary-500 border-primary-500 text-white"
-                    : "border-slate-300 hover:border-slate-400",
+                    ? "cursor-pointer bg-primary-500 border-primary-500 text-white active:scale-90"
+                    : item.status === "dropped"
+                      ? "cursor-not-allowed border-slate-200 bg-slate-50"
+                      : "cursor-pointer border-slate-300 hover:border-slate-400 active:scale-90",
                 ].join(" ")}
               >
                 {item.status === "done" && (
@@ -564,7 +571,7 @@ export function DetailPage({
                   </span>
                   <span
                     className={
-                      c.status === "done"
+                      c.status === "done" || c.status === "dropped"
                         ? "text-slate-400 line-through"
                         : "text-slate-600"
                     }

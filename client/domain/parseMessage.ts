@@ -24,6 +24,7 @@ const STATUS_BY_BRACKET: Record<string, Status> = {
   waiting: "waiting",
   x: "done",
   done: "done",
+  dropped: "dropped",
 };
 
 export interface ParsedChild {

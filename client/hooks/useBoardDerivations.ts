@@ -13,11 +13,11 @@ import {
   byHorizon,
   childMap,
   childStats,
-  doneItemIds,
   type Filters,
   type HorizonOccupancy,
   horizonOccupancy,
   kanbanColumns,
+  terminalItemIds,
 } from "../domain/selectors";
 import {
   type CommentEntry,
@@ -119,9 +119,10 @@ export function useBoardDerivations({
   archivedDetail,
   wikiPage,
 }: Params): BoardDerivations {
-  // Done-item ids over the full set, so the "hide done" filter can also drop the
-  // children of a done parent even in a horizon-scoped subset (SPEC#sub-todos).
-  const doneIds = useMemo(() => doneItemIds(items), [items]);
+  // Terminal-item ids (done OR dropped) over the full set, so the "hide done"
+  // filter can also drop the children of a terminal parent even in a
+  // horizon-scoped subset (SPEC#sub-todos).
+  const terminalIds = useMemo(() => terminalItemIds(items), [items]);
 
   // The horizon board spans all horizons (that's the point — it's where you
   // move items between them) and shows only top-level rows. List / Kanban stay
@@ -141,10 +142,10 @@ export function useBoardDerivations({
                 (showHorizonSubtasks || !it.parentId),
             ),
             filters,
-            doneIds,
+            terminalIds,
           )
-        : applyFilters(byHorizon(items, horizon), filters, doneIds),
-    [items, horizon, filters, view, showHorizonSubtasks, doneIds],
+        : applyFilters(byHorizon(items, horizon), filters, terminalIds),
+    [items, horizon, filters, view, showHorizonSubtasks, terminalIds],
   );
 
   // List view rows (SPEC#sub-todos): top-level items carrying ALL children, plus
@@ -152,8 +153,8 @@ export function useBoardDerivations({
   // project shows on the Today tab with a breadcrumb). `byHorizon` alone would
   // float those as bare orphans.
   const boardNodes = useMemo(
-    () => boardTree(applyFilters(items, filters, doneIds), horizon),
-    [items, filters, horizon, doneIds],
+    () => boardTree(applyFilters(items, filters, terminalIds), horizon),
+    [items, filters, horizon, terminalIds],
   );
 
   // The List board's visual row order — the sequence the

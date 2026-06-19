@@ -21,6 +21,7 @@ const item = (over: Partial<TaskItem> = {}): TaskItem => ({
   archivedAt: null,
   waitingSince: null,
   completedAt: null,
+  droppedAt: null,
   starred: false,
   size: null,
   due: null,

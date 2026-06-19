@@ -44,6 +44,7 @@ function draftOf(
     archivedAt: null,
     waitingSince: null,
     completedAt: null,
+    droppedAt: null,
     starred: false,
     size: null,
     due: null,

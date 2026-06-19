@@ -1,31 +1,38 @@
 import type { Horizon, Status, TaskItem } from "./types";
-import { STATUS_ORDER } from "./types";
+import { STATUS_ORDER, TERMINAL_STATUSES } from "./types";
+
+const TERMINAL = new Set<Status>(TERMINAL_STATUSES);
+const isTerminal = (status: Status): boolean => TERMINAL.has(status);
 
 export interface Filters {
   starredOnly: boolean;
-  // Hide finished work: drops done items AND the (single-level) children of a
-  // done parent, so a completed project takes its whole subtree off the board.
+  // Hide finished work: drops terminal items (done OR dropped) AND the
+  // (single-level) children of a terminal parent, so a completed or abandoned
+  // project takes its whole subtree off the board.
   hideDone: boolean;
 }
 
-// Ids of every done item, computed from the FULL item set so `applyFilters` can
-// hide the children of a done parent even when the subset it filters (e.g. a
-// horizon-scoped Kanban column) doesn't contain that parent. Sub-todos nest a
-// single level (SPEC#sub-todos), so a direct-parent lookup is enough.
-export function doneItemIds(items: TaskItem[]): Set<string> {
-  return new Set(items.filter((it) => it.status === "done").map((it) => it.id));
+// Ids of every terminal item — done OR dropped (SPEC#status-and-horizon) —
+// computed from the FULL item set so `applyFilters` can hide the children of a
+// terminal parent even when the subset it filters (e.g. a horizon-scoped Kanban
+// column) doesn't contain that parent. Sub-todos nest a single level
+// (SPEC#sub-todos), so a direct-parent lookup is enough.
+export function terminalItemIds(items: TaskItem[]): Set<string> {
+  return new Set(
+    items.filter((it) => isTerminal(it.status)).map((it) => it.id),
+  );
 }
 
 export function applyFilters(
   items: TaskItem[],
   f: Filters,
-  doneIds?: Set<string>,
+  terminalIds?: Set<string>,
 ): TaskItem[] {
   return items.filter((it) => {
     if (f.starredOnly && !it.starred) return false;
     if (f.hideDone) {
-      if (it.status === "done") return false;
-      if (it.parentId && doneIds?.has(it.parentId)) return false;
+      if (isTerminal(it.status)) return false;
+      if (it.parentId && terminalIds?.has(it.parentId)) return false;
     }
     return true;
   });
@@ -49,7 +56,10 @@ export function horizonOccupancy(
   const out = {} as Record<Horizon, HorizonOccupancy>;
   for (const it of items) {
     const cur = out[it.horizon] ?? "empty";
-    if (it.status !== "done") {
+    // Both terminal statuses (done / dropped) count as finished, not open — a
+    // horizon holding only terminal items must never show an "open" / "starred"
+    // dot (a starred-but-dropped item is still finished work).
+    if (!isTerminal(it.status)) {
       // An unfinished starred item outranks everything; a plain unfinished
       // item is "open" but must never downgrade an already-flagged "starred".
       if (it.starred) out[it.horizon] = "starred";
@@ -150,24 +160,26 @@ export function moveTopLevel(
   return out;
 }
 
-// One-shot "sink done to the bottom" reorder, scoped to the rows currently
+// One-shot "sink finished to the bottom" reorder, scoped to the rows currently
 // visible in a List horizon tab. `visibleTopIds` is those top-level rows in
 // display order (detached cross-horizon child rows are excluded — they're not
-// reorderable). Done rows move below the still-open ones, stable within each
-// group; every other top-level item (other horizons, filtered out) keeps its
-// array slot. Like `moveTopLevel`, children stay adjacent to their parent.
-// Returns a new array.
+// reorderable). Rows sink into three stable bands — still-open first, then
+// `done`, then `dropped` — so finished work settles below active work and the
+// "decided not to do" pile sits beneath the accomplishments. Every other
+// top-level item (other horizons, filtered out) keeps its array slot. Like
+// `moveTopLevel`, children stay adjacent to their parent. Returns a new array.
 export function sortDoneToBottom(
   items: TaskItem[],
   visibleTopIds: string[],
 ): TaskItem[] {
   const byId = new Map(items.map((it) => [it.id, it]));
   const visible = new Set(visibleTopIds);
-  const isDone = (id: string) => byId.get(id)?.status === "done";
-  // Stable partition: open rows first, done rows last.
+  const statusOf = (id: string) => byId.get(id)?.status;
+  // Stable three-way partition: open rows, then done, then dropped.
   const queue = [
-    ...visibleTopIds.filter((id) => !isDone(id)),
-    ...visibleTopIds.filter(isDone),
+    ...visibleTopIds.filter((id) => !isTerminal(statusOf(id) ?? "inbox")),
+    ...visibleTopIds.filter((id) => statusOf(id) === "done"),
+    ...visibleTopIds.filter((id) => statusOf(id) === "dropped"),
   ];
 
   // Walk the full top-level order, dropping the reordered ids back into the

@@ -340,15 +340,15 @@ export function BoardPane({
               </Tooltip>
             )}
 
-            {/* sink done to bottom — list view only, shown only when there's a
-                done row to move below a still-open one. A one-shot action (not a
-                toggle), so no pressed state. */}
+            {/* sink finished to bottom — list view only, shown only when the
+                reorder would move something (open → done → dropped bands). A
+                one-shot action (not a toggle), so no pressed state. */}
             {view === "list" && !archived && !cold && onSortDoneToBottom && (
-              <Tooltip label="Sort done to bottom">
+              <Tooltip label="Sort finished to bottom">
                 <button
                   type="button"
                   onClick={onSortDoneToBottom}
-                  aria-label="Sort done to bottom"
+                  aria-label="Sort finished to bottom"
                   className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors duration-150 hover:bg-slate-100 active:scale-95"
                 >
                   <ArrowDownToLine size={16} />
@@ -418,8 +418,8 @@ export function BoardPane({
               <Tooltip
                 label={withKey(
                   filters.hideDone
-                    ? "Hiding done — click to show all"
-                    : "Hide done",
+                    ? "Hiding finished — click to show all"
+                    : "Hide finished (done & dropped)",
                   ShortcutId.HideDoneToggle,
                 )}
               >
