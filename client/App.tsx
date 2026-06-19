@@ -909,6 +909,8 @@ export function App() {
     setReplyingLogId,
     menuSignal,
     cursorToBoard,
+    cursorToTimeline,
+    cursorToComment,
     composerArrowUp,
     composerFocused,
   } = useKeyboardNavigation({
@@ -1275,6 +1277,7 @@ export function App() {
                                 ? commentCursorId
                                 : null
                             }
+                            onCommentCursorTo={cursorToComment}
                             commentEditingId={commentEditingId}
                             onCommentEditingDone={() =>
                               setCommentEditingId(null)
@@ -1310,6 +1313,7 @@ export function App() {
                                 ? commentCursorId
                                 : null
                             }
+                            onCommentCursorTo={cursorToComment}
                             commentEditingId={commentEditingId}
                             onCommentEditingDone={() =>
                               setCommentEditingId(null)
@@ -1340,6 +1344,7 @@ export function App() {
                                 ? commentCursorId
                                 : null
                             }
+                            onCommentCursorTo={cursorToComment}
                             commentEditingId={commentEditingId}
                             onCommentEditingDone={() =>
                               setCommentEditingId(null)
@@ -1432,6 +1437,7 @@ export function App() {
                                 ? timelineCursorId
                                 : null
                             }
+                            onLogCursorTo={cursorToTimeline}
                             logActive={activeRegion === "timeline"}
                             editingLogId={editingLogId}
                             onEditingLogDone={() => setEditingLogId(null)}
@@ -1481,6 +1487,7 @@ export function App() {
                               ? timelineCursorId
                               : null
                           }
+                          onCursorTo={cursorToTimeline}
                           active={activeRegion === "timeline"}
                           editingLogId={editingLogId}
                           onEditingLogDone={() => setEditingLogId(null)}

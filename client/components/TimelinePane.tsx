@@ -103,6 +103,9 @@ interface Props {
   // OR system — both can hold the cursor). Both user and system lines draw the
   // focus ring.
   cursorId?: string | null;
+  // Click-to-focus: moves the timeline cursor onto the clicked line (user note,
+  // one of its replies, or a system line) and rings it.
+  onCursorTo?: (id: string) => void;
   // Keyboard inline-edit trigger (Phase C): when this targets a *user* entry, it
   // enters edit mode (mirrors ItemRow's `initialEditing`). `e` on the timeline
   // cursor sets it; the bubble clears it via `onEditingDone` on commit/cancel.
@@ -157,6 +160,7 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
       onToggleSystemMessages,
       autoFocusComposer = false,
       cursorId,
+      onCursorTo,
       editingLogId,
       onEditingLogDone,
       replyingLogId,
@@ -362,6 +366,7 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                                 onEditReply={onEditReply}
                                 onRemoveReply={onRemoveReply}
                                 cursorId={cursorId}
+                                onCursorTo={onCursorTo}
                                 editingId={editingLogId}
                                 onForceEditDone={onEditingLogDone}
                                 replyingId={replyingLogId}
@@ -393,6 +398,13 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                             <li
                               key={`system-${entry.id}`}
                               data-log-cursor-id={entry.id}
+                              // Clicking the line (its padding, not the link button,
+                              // which navigates) moves the timeline cursor here.
+                              onClick={
+                                onCursorTo
+                                  ? () => onCursorTo(entry.id)
+                                  : undefined
+                              }
                               className={`flex items-baseline gap-2 px-2 py-1.25 text-sm ${
                                 entry.id === cursorId
                                   ? "bg-primary-50/60 ring-1 ring-primary-300"
@@ -466,6 +478,7 @@ interface LogBubbleProps {
   // is its own focus stop, so the ring sits on the note line or a single reply
   // line — never the whole thread.
   cursorId?: string | null;
+  onCursorTo?: (id: string) => void;
   editingId?: string | null;
   onForceEditDone?: () => void;
   // The `r`-key reply target (a note id); opens that note's reply composer.
@@ -488,6 +501,7 @@ function LogBubble({
   onEditReply,
   onRemoveReply,
   cursorId,
+  onCursorTo,
   editingId,
   onForceEditDone,
   replyingId,
@@ -500,6 +514,7 @@ function LogBubble({
       noun="note"
       cursorAttr="data-log-cursor-id"
       cursorId={cursorId}
+      onCursorTo={onCursorTo}
       editingId={editingId}
       onEditingDone={onForceEditDone}
       replyingId={replyingId}

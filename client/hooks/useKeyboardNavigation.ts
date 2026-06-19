@@ -155,6 +155,8 @@ export interface KeyboardNavigation {
   setReplyingLogId: (id: string | null) => void;
   menuSignal: { id: string; kind: "status" | "horizon"; n: number } | null;
   cursorToBoard: (id: string) => void;
+  cursorToTimeline: (id: string) => void;
+  cursorToComment: (id: string) => void;
   composerArrowUp: () => void;
   composerFocused: () => void;
 }
@@ -377,6 +379,28 @@ export function useKeyboardNavigation(
       setCursorVisible(false);
     },
     [enterPane, setCursorId],
+  );
+
+  // Clicking a timeline / comment line moves that pane's cursor onto the clicked
+  // entry (or reply) and rings it right away — unlike the board, where a row click
+  // also opens the detail page so the ring would only flash. Here the click is the
+  // only intent, so the ring shows immediately (cursorVisible on), arming the
+  // single-key commands (`e` / `r` / arrows) on the clicked line.
+  const cursorToTimeline = useCallback(
+    (id: string) => {
+      setTimelineCursorId(id);
+      enterPane("timeline");
+      setCursorVisible(true);
+    },
+    [enterPane],
+  );
+  const cursorToComment = useCallback(
+    (id: string) => {
+      setCommentCursorId(id);
+      enterPane("comments");
+      setCursorVisible(true);
+    },
+    [enterPane],
   );
 
   // Open the cursor row's status menu (`s`) / horizon submenu (`v`) from the
@@ -1118,6 +1142,8 @@ export function useKeyboardNavigation(
     setReplyingLogId,
     menuSignal,
     cursorToBoard,
+    cursorToTimeline,
+    cursorToComment,
     composerArrowUp,
     composerFocused,
   };

@@ -43,6 +43,9 @@ interface Props {
   // Keyboard timeline cursor — forwarded to the embedded
   // TimelinePane so the Notes-mode log is cursor-navigable too.
   logCursorId?: string | null;
+  // Click-to-focus for the embedded log — moves the timeline cursor onto the
+  // clicked line (forwarded to TimelinePane's `onCursorTo`).
+  onLogCursorTo?: (id: string) => void;
   // Whether the timeline region is active — underlines the embedded log's header.
   logActive?: boolean;
   editingLogId?: string | null;
@@ -92,6 +95,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       subPaneHeight,
       onResizeSubPane,
       logCursorId,
+      onLogCursorTo,
       logActive = false,
       editingLogId,
       onEditingLogDone,
@@ -178,6 +182,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
           subPaneHeight={subPaneHeight}
           onResizeSubPane={onResizeSubPane}
           cursorId={logCursorId}
+          onCursorTo={onLogCursorTo}
           active={logActive}
           editingLogId={editingLogId}
           onEditingLogDone={onEditingLogDone}

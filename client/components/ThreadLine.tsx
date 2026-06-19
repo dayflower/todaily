@@ -40,6 +40,8 @@ interface ThreadLineProps {
   noun: "comment" | "note";
   /** The cursor `data-*` attribute the host's keyboard region queries. */
   cursorAttr: "data-comment-cursor-id" | "data-log-cursor-id";
+  /** Clicking a line moves the host's keyboard cursor onto it (entry OR reply). */
+  onCursorTo?: (id: string) => void;
   /** Read-only surface (archived item detail) — hides every editing action. */
   readOnly?: boolean;
   /** The keyboard cursor id (an entry OR a reply); rings whichever it targets. */
@@ -64,6 +66,7 @@ export function ThreadLine({
   showTime,
   noun,
   cursorAttr,
+  onCursorTo,
   readOnly = false,
   cursorId = null,
   editingId = null,
@@ -97,6 +100,7 @@ export function ThreadLine({
         noun={noun}
         variant="main"
         readOnly={readOnly}
+        onCursorTo={onCursorTo}
         isCursor={entry.id === cursorId}
         forceEditing={editingId === entry.id}
         onEditingDone={onEditingDone}
@@ -123,6 +127,7 @@ export function ThreadLine({
                   variant="reply"
                   cursorAttr={cursorAttr}
                   readOnly={readOnly}
+                  onCursorTo={onCursorTo}
                   isCursor={reply.id === cursorId}
                   forceEditing={editingId === reply.id}
                   onEditingDone={onEditingDone}
@@ -153,6 +158,8 @@ interface EntryRowProps {
   variant: "main" | "reply";
   /** The cursor attribute — required for the "reply" variant's `<li>`. */
   cursorAttr?: string;
+  /** Clicking this line moves the host's keyboard cursor onto it. */
+  onCursorTo?: (id: string) => void;
   readOnly: boolean;
   isCursor: boolean;
   forceEditing: boolean;
@@ -174,6 +181,7 @@ function EntryRow({
   noun,
   variant,
   cursorAttr,
+  onCursorTo,
   readOnly,
   isCursor,
   forceEditing,
@@ -298,6 +306,10 @@ function EntryRow({
   return (
     <Wrapper
       {...wrapperProps}
+      // Clicking anywhere on the line moves the keyboard cursor here (its hover
+      // action buttons still fire their own onClick — moving the cursor first is
+      // harmless / desirable). The id attribute scrolls it into view on arrows.
+      onClick={onCursorTo ? () => onCursorTo(entry.id) : undefined}
       className={`${groupClass} flex items-baseline gap-2 rounded px-2 py-0.5 ${
         isCursor
           ? "bg-primary-50/40 ring-1 ring-primary-300"

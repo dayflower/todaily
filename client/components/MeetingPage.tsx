@@ -29,6 +29,8 @@ interface Props {
   commentOps: CommentOps;
   /** The keyboard-cursored comment/reply id, or null (App owns the comments region). */
   commentCursorId?: string | null;
+  /** Clicking a comment/reply moves the keyboard cursor onto it. */
+  onCommentCursorTo?: (id: string) => void;
   /** The `e`-key edit target (a comment or reply), or null. */
   commentEditingId?: string | null;
   /** Clear the keyboard edit target once a comment/reply editor closes. */
@@ -98,6 +100,7 @@ export function MeetingPage({
   onRemoveTag,
   commentOps,
   commentCursorId = null,
+  onCommentCursorTo,
   commentEditingId = null,
   onCommentEditingDone,
   commentReplyingId = null,
@@ -212,6 +215,7 @@ export function MeetingPage({
           logs={meeting.logs}
           commentOps={commentOps}
           commentCursorId={commentCursorId}
+          onCommentCursorTo={onCommentCursorTo}
           commentEditingId={commentEditingId}
           onCommentEditingDone={onCommentEditingDone}
           commentReplyingId={commentReplyingId}

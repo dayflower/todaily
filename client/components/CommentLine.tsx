@@ -14,6 +14,8 @@ interface CommentLineProps {
   readOnly?: boolean;
   /** The keyboard cursor id (a comment OR a reply); rings whichever it targets. */
   cursorId?: string | null;
+  /** Clicking a line moves the keyboard cursor onto it (comment OR reply). */
+  onCursorTo?: (id: string) => void;
   /** The `e`-key edit target (a comment OR a reply); opens that line's editor. */
   editingId?: string | null;
   /** Clear the keyboard edit target once an editor closes (commit / cancel). */
@@ -34,6 +36,7 @@ export function CommentLine({
   showTime,
   readOnly = false,
   cursorId = null,
+  onCursorTo,
   editingId = null,
   onEditingDone,
   replyingId = null,
@@ -50,6 +53,7 @@ export function CommentLine({
       showTime={showTime}
       noun="comment"
       cursorAttr="data-comment-cursor-id"
+      onCursorTo={onCursorTo}
       readOnly={readOnly}
       cursorId={cursorId}
       editingId={editingId}

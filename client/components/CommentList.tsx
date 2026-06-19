@@ -21,6 +21,8 @@ interface CommentListProps {
   readOnly?: boolean;
   /** The keyboard cursor id (a comment OR a reply); rings whichever it targets. */
   commentCursorId?: string | null;
+  /** Clicking a line moves the keyboard cursor onto it (comment OR reply). */
+  onCommentCursorTo?: (id: string) => void;
   /** The `e`-key edit target (a comment OR a reply); opens that line's editor. */
   commentEditingId?: string | null;
   onCommentEditingDone?: () => void;
@@ -34,6 +36,7 @@ export function CommentList({
   commentOps,
   readOnly = false,
   commentCursorId = null,
+  onCommentCursorTo,
   commentEditingId = null,
   onCommentEditingDone,
   commentReplyingId = null,
@@ -97,6 +100,7 @@ export function CommentList({
               showTime={showTime}
               readOnly={readOnly}
               cursorId={commentCursorId}
+              onCursorTo={onCommentCursorTo}
               editingId={commentEditingId}
               onEditingDone={onCommentEditingDone}
               replyingId={commentReplyingId}
