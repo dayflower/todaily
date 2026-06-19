@@ -72,6 +72,28 @@ describe("validateActions", () => {
     ]);
   });
 
+  test("create-meeting normalizes optional per-item tags (#-strip, trim, dedupe)", () => {
+    const r = validateActions({
+      action: "create-meeting",
+      items: [
+        { title: "Tagged", tags: ["#work", " urgent ", "work", ""] },
+        { title: "Bad tags", tags: "nope" },
+        { title: "Non-string tags", tags: [1, "ok"] },
+      ],
+    });
+    expect(r.errors).toEqual([]);
+    expect(r.valid).toEqual<CommandAction[]>([
+      {
+        action: "create-meeting",
+        items: [
+          { title: "Tagged", tags: ["work", "urgent"] },
+          { title: "Bad tags" },
+          { title: "Non-string tags", tags: ["ok"] },
+        ],
+      },
+    ]);
+  });
+
   test("null / empty output is valid with no actions", () => {
     expect(validateActions(null)).toEqual({ valid: [], errors: [] });
     expect(validateActions(undefined)).toEqual({ valid: [], errors: [] });

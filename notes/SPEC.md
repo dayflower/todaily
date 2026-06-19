@@ -546,9 +546,10 @@ owner that talks only to `store`. The accepted shapes are a single action object
 an array, or `{ "actions": [...] }`. First-cut actions:
 
 - `{ "action": "append-log", "body": "<markdown>" }` — append a Timeline note.
-- `{ "action": "create-meeting", "items": [{ "title": "<t>", "notes": "<md>", "star": true }, …] }`
+- `{ "action": "create-meeting", "items": [{ "title": "<t>", "notes": "<md>", "star": true, "tags": ["<t>"] }, …] }`
   — register one meeting per `items` entry in the day-scoped Meetings list
-  (`notes` and `star` optional per entry).
+  (`notes`, `star`, and `tags` optional per entry; tag strings are `#`-stripped,
+  trimmed, and deduped).
 
 The union is open — `create-item` and others can be added later without changing
 the transport.

@@ -901,6 +901,8 @@ export function useTodaylyData({
               if (d.notes && d.notes.trim() !== "") patch.notes = d.notes;
               // Only flip to starred (rows are created un-starred).
               if (d.starred) patch.starred = true;
+              // Rows are created with no tags; attach any the draft carries.
+              if (d.tags && d.tags.length > 0) patch.tags = d.tags;
               return { id: added[i]?.id, patch };
             })
             .filter(

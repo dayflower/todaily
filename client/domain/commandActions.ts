@@ -22,12 +22,13 @@ export interface AppendLogAction {
   body: string;
 }
 
-// One meeting to register: a required `title`, optional long-form `notes`, and
-// an optional `starred` flag (the JSON key is `star`).
+// One meeting to register: a required `title`, optional long-form `notes`, an
+// optional `starred` flag (the JSON key is `star`), and optional `tags`.
 export interface MeetingDraft {
   title: string;
   notes?: string;
   starred?: boolean;
+  tags?: string[];
 }
 
 // Register meetings in the day-scoped Meetings list (maps to `addMeetings` + a
@@ -65,6 +66,21 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
 
+// Coerce a raw `tags` value into a clean string array: keep strings only, strip
+// any leading `#` and trim (mirroring TagInput), drop blanks, dedupe. A non-array
+// (or fully-empty) input yields `[]`, so a malformed `tags` is silently ignored
+// rather than rejecting the whole meeting.
+function normalizeTags(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  for (const v of raw) {
+    if (typeof v !== "string") continue;
+    const tag = v.trim().replace(/^#+/, "").trim();
+    if (tag !== "" && !out.includes(tag)) out.push(tag);
+  }
+  return out;
+}
+
 // Validate one candidate into a `CommandAction`, or return an error message.
 function validateOne(raw: unknown, index: number): CommandAction | string {
   const at = `Action ${index + 1}`;
@@ -81,10 +97,11 @@ function validateOne(raw: unknown, index: number): CommandAction | string {
       return { action: "append-log", body: raw.body };
     }
     case "create-meeting": {
-      // A non-empty `items` array; each entry has a non-empty `title` and an
-      // optional `notes` string. Entries with a blank/missing title are dropped.
+      // A non-empty `items` array; each entry has a non-empty `title` and
+      // optional `notes` / `star` / `tags`. Entries with a blank/missing title
+      // are dropped.
       if (!Array.isArray(raw.items)) {
-        return `${at} (create-meeting): "items" must be an array of { title, notes? }.`;
+        return `${at} (create-meeting): "items" must be an array of { title, notes?, star?, tags? }.`;
       }
       const items: MeetingDraft[] = [];
       for (const entry of raw.items) {
@@ -94,6 +111,8 @@ function validateOne(raw: unknown, index: number): CommandAction | string {
         const draft: MeetingDraft = { title };
         if (typeof entry.notes === "string") draft.notes = entry.notes;
         if (typeof entry.star === "boolean") draft.starred = entry.star;
+        const tags = normalizeTags(entry.tags);
+        if (tags.length > 0) draft.tags = tags;
         items.push(draft);
       }
       if (items.length === 0) {
