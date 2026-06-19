@@ -223,7 +223,8 @@ export type LogType =
   | "meeting.tags"
   | "wiki.created"
   | "wiki.tags"
-  | "wiki.deleted";
+  | "wiki.deleted"
+  | "command.run";
 
 // An Activity log entry (SPEC#timeline) — a human-authored, free, global, editable
 // line in the Timeline pane. Distinct from a per-item `CommentEntry` (scoped to

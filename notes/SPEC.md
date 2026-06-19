@@ -501,6 +501,54 @@ pressable keys.
 
 ---
 
+## Commands
+
+User-provided **slash commands** are external executables that extend the app
+without code changes. They live in a directory the user picks in Settings
+(`commandsDir`); leaving it unset keeps the feature **off** (opt-in, since this
+runs arbitrary executables the user placed there — single-user / local by design,
+matching the rest of the app).
+
+The **Command palette** (⌘K, `CommandPalette.tsx`) lists every executable file in
+that directory, filters as you type, and runs the selected one. A command that
+declares arguments first collects them in a small form (argv order).
+
+**Metadata** (optional, Raycast-style) is read from the file's head comments —
+any line, after a leading `#` / `//` / `--` / `;` / `rem` marker is stripped,
+matching `@todaily.<key> <value>`:
+
+- `@todaily.title` — display name (defaults to the filename without extension)
+- `@todaily.description` — one-line description
+- `@todaily.arg <name> <type> <placeholder>` — one declared positional argument
+  (repeatable, ordered; `type` is only `text` for now)
+
+A binary (a NUL byte in the head) or a script without metadata still works — it
+falls back to its filename as the name, with free-form (no declared) args.
+
+**Execution** (main process, `commandService.ts`): the file is `spawn`ed directly
+(relying on its shebang) with the form's values as positional args, `cwd` set to
+the commands directory, and the app environment plus `TODAILY_COMMANDS_DIR` /
+`TODAILY_DATE` / `TODAILY_VAULT_ROOT`. A run is killed after 15s. The directory is
+re-read from settings on every call, so a directory change needs no restart.
+
+**Contract**: the command prints JSON to stdout describing one or more *actions*;
+the main process only parses the JSON (a non-zero exit, a timeout, or unparseable
+output is an error surfaced as a toast). The renderer validates the parsed value
+into actions (`domain/commandActions.ts`, the source of truth for the schema) and
+dispatches each through the **existing mutators** — App stays the sole mutation
+owner that talks only to `store`. The accepted shapes are a single action object,
+an array, or `{ "actions": [...] }`. First-cut actions:
+
+- `{ "action": "append-log", "body": "<markdown>" }` — append a Timeline note.
+- `{ "action": "create-meeting", "items": [{ "title": "<t>", "notes": "<md>", "star": true }, …] }`
+  — register one meeting per `items` entry in the day-scoped Meetings list
+  (`notes` and `star` optional per entry).
+
+The union is open — `create-item` and others can be added later without changing
+the transport.
+
+---
+
 ## Non-goals
 
 - Multi-user, accounts, real-time sync, sharing.

@@ -18,6 +18,7 @@
 // harmless and `persist()` is skipped when nothing changed.
 
 import {
+  commandRanEntry,
   curatedSystemEntries,
   meetingDoneEntry,
   meetingTagsEntry,
@@ -244,6 +245,14 @@ export class ItemService {
     this.state.logs.push(entry);
     this.persist();
     return clone(entry);
+  }
+
+  // Append a standalone `command.run` system line (SPEC#commands).
+  async logCommandRun(message: string): Promise<void> {
+    const at = now();
+    this.ensureSession(at);
+    this.state.logs.push(commandRanEntry(message, at));
+    this.persist();
   }
 
   // Edit a user note. System entries are immutable — an id that resolves to a

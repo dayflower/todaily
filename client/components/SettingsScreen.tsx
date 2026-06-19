@@ -19,6 +19,8 @@ interface Props {
   onClose: () => void;
   /** Pop the OS folder picker and persist the chosen vault root. */
   onChangeVault: () => void;
+  /** Pop the OS folder picker and persist the chosen slash-commands directory. */
+  onChangeCommandsDir: () => void;
   /** Persist a renderer-owned settings patch (applies immediately). */
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
 }
@@ -105,9 +107,11 @@ export function SettingsScreen({
   loading,
   onClose,
   onChangeVault,
+  onChangeCommandsDir,
   onUpdateSettings,
 }: Props) {
   const vaultRoot = settings?.vaultRoot ?? null;
+  const commandsDir = settings?.commandsDir ?? null;
   const hintBar = settings?.hintBar ?? true;
   const spellCheck = settings?.spellCheck ?? false;
   // The composer's resolved send/newline pair, and the reply pair (which matches
@@ -190,6 +194,52 @@ export function SettingsScreen({
                 <p className="text-xs text-slate-400">
                   Changing the folder does not move existing files and takes
                   effect after a restart.
+                </p>
+              </section>
+
+              <section className="space-y-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-700">
+                    Commands folder
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    A directory of executable scripts you can run from the
+                    command palette (
+                    <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
+                      {isMac ? "⌘K" : "Ctrl+K"}
+                    </kbd>
+                    ). Each script prints JSON describing what to do (append a
+                    log entry, register a meeting). Leave unset to turn the
+                    feature off.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <div className="min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+                    {commandsDir ? (
+                      <span className="block truncate font-mono text-slate-700">
+                        {commandsDir}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">Not set (disabled)</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onChangeCommandsDir}
+                    className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <FolderOpen size={16} /> Change…
+                  </button>
+                </div>
+
+                <p className="text-xs text-slate-400">
+                  Scripts must be executable and have a shebang. Declare a name,
+                  description, and arguments with{" "}
+                  <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
+                    @todaily.*
+                  </kbd>{" "}
+                  comments.
                 </p>
               </section>
 

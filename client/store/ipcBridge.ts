@@ -14,8 +14,10 @@ import type {
 import type {
   AppSettings,
   ArchivedRef,
+  CommandRunResult,
   ExportSummary,
   SessionState,
+  SlashCommand,
   TagCount,
   TagSearchResult,
   WikiRef,
@@ -34,6 +36,7 @@ export interface TodaiilyBridge {
   // Activity log (SPEC#timeline / SPEC#timeline).
   timeline(): Promise<LogEntry[]>;
   appendLog(body: string): Promise<LogEntry>;
+  logCommandRun(message: string): Promise<void>;
   editLog(id: string, body: string): Promise<LogEntry>;
   removeLog(id: string): Promise<void>;
   appendLogReply(parentId: string, body: string): Promise<LogEntry>;
@@ -68,6 +71,11 @@ export interface TodaiilyBridge {
   getSettings(): Promise<AppSettings>;
   setVaultRoot(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
+  setCommandsDir(): Promise<AppSettings>;
+
+  // Slash commands (SPEC#commands).
+  listCommands(): Promise<SlashCommand[]>;
+  runCommand(name: string, args: string[]): Promise<CommandRunResult>;
 
   // Standalone Wiki pages (SPEC#wiki).
   getWiki(name: string): Promise<WikiPage | null>;

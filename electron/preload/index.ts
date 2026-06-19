@@ -38,6 +38,8 @@ const bridge: TodaiilyBridge = {
   // Activity log (SPEC#timeline / SPEC#timeline).
   timeline: () => ipcRenderer.invoke("todaily:timeline"),
   appendLog: (body: string) => ipcRenderer.invoke("todaily:log-append", body),
+  logCommandRun: (message: string) =>
+    ipcRenderer.invoke("todaily:log-command-run", message),
   editLog: (id: string, body: string) =>
     ipcRenderer.invoke("todaily:log-edit", id, body),
   removeLog: (id: string) => ipcRenderer.invoke("todaily:log-remove", id),
@@ -72,6 +74,11 @@ const bridge: TodaiilyBridge = {
   setVaultRoot: () => ipcRenderer.invoke("todaily:set-vault-root"),
   updateSettings: (patch: Partial<AppSettings>) =>
     ipcRenderer.invoke("todaily:update-settings", patch),
+  setCommandsDir: () => ipcRenderer.invoke("todaily:set-commands-dir"),
+  // Slash commands (SPEC#commands).
+  listCommands: () => ipcRenderer.invoke("todaily:commands-list"),
+  runCommand: (name: string, args: string[]) =>
+    ipcRenderer.invoke("todaily:command-run", name, args),
   // Standalone Wiki pages (SPEC#wiki).
   getWiki: (name: string) => ipcRenderer.invoke("todaily:wiki-get", name),
   saveWiki: (page: WikiPage) => ipcRenderer.invoke("todaily:wiki-save", page),

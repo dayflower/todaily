@@ -10,6 +10,7 @@ import {
   useState,
 } from "react";
 import type { ComposerHandle } from "../components/Composer";
+import type { MeetingDraft } from "../domain/commandActions";
 import { type CommentOps, makeCommentOps } from "../domain/comments";
 import { parseMessage, renameWithTags } from "../domain/parseMessage";
 import { moveTopLevel, sortDoneToBottom } from "../domain/selectors";
@@ -177,8 +178,9 @@ export interface TodaylyData {
   removeNoteReply: (parentId: string, replyId: string) => void;
   // Daily notes.
   saveDailyNotes: (body: string) => void;
-  // Meeting mutators.
-  addMeetingsList: (titles: string[]) => void;
+  // Meeting mutators. `addMeetingsList` takes plain titles (the registration
+  // popover) or richer drafts with optional notes (slash commands).
+  addMeetingsList: (input: ReadonlyArray<string | MeetingDraft>) => void;
   patchMeeting: (id: string, change: Partial<MeetingItem>) => void;
   changeMeetingNotes: (id: string, notes: string) => void;
   addMeetingTag: (id: string, tag: string) => void;
@@ -875,14 +877,45 @@ export function useTodaylyData({
   );
 
   // Meetings (right-pane Meetings list) -------------------------------------
-  // Append new meetings from the popover draft. Not optimistic — the store mints
-  // ids — so reconcile with the authoritative list it returns.
+  // Append new meetings. Accepts plain titles (the registration popover) or
+  // drafts carrying optional notes / starred (slash commands). Not optimistic —
+  // the store mints ids — so reconcile with the authoritative list it returns;
+  // any drafts with extra fields get a follow-up `updateMeeting` against the
+  // newly-created rows (the store appends them in order, so they're the tail of
+  // the returned list).
   const addMeetingsList = useCallback(
-    (titles: string[]) => {
+    (input: ReadonlyArray<string | MeetingDraft>) => {
+      const drafts: MeetingDraft[] = input.map((x) =>
+        typeof x === "string" ? { title: x } : x,
+      );
+      const titles = drafts.map((d) => d.title);
       if (titles.length === 0) return;
       store
         .addMeetings(titles)
-        .then(setMeetings)
+        .then((list) => {
+          setMeetings(list);
+          const added = list.slice(list.length - drafts.length);
+          const patches = drafts
+            .map((d, i) => {
+              const patch: Partial<MeetingItem> = {};
+              if (d.notes && d.notes.trim() !== "") patch.notes = d.notes;
+              // Only flip to starred (rows are created un-starred).
+              if (d.starred) patch.starred = true;
+              return { id: added[i]?.id, patch };
+            })
+            .filter(
+              (u): u is { id: string; patch: Partial<MeetingItem> } =>
+                !!u.id && Object.keys(u.patch).length > 0,
+            );
+          if (patches.length === 0) return;
+          return Promise.all(
+            patches.map((u) => store.updateMeeting(u.id, u.patch)),
+          ).then((updated) => {
+            setMeetings((ms) =>
+              ms.map((m) => updated.find((u) => u.id === m.id) ?? m),
+            );
+          });
+        })
         .catch((err) => {
           console.error("Todaily: add meetings failed", err);
           notify("Could not add meetings.", "error");

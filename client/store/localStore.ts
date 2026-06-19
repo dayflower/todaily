@@ -9,11 +9,13 @@
 import type {
   AppSettings,
   ArchivedRef,
+  CommandRunResult,
   ExportSummary,
   LogEntry,
   MeetingItem,
   NewTaskItem,
   SessionState,
+  SlashCommand,
   TagCount,
   TagSearchResult,
   TaskItem,
@@ -63,6 +65,21 @@ export class LocalStore implements TodoClient {
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
     return Promise.resolve({ vaultRoot: null, enterToSend: true, ...patch });
   }
+  setCommandsDir(): Promise<AppSettings> {
+    return Promise.resolve({ vaultRoot: null, enterToSend: true });
+  }
+  // Slash commands (SPEC#commands) — spec'd out with the rest of the demo.
+  listCommands(): Promise<SlashCommand[]> {
+    return Promise.resolve([]);
+  }
+  runCommand(_name: string, _args: string[]): Promise<CommandRunResult> {
+    return Promise.resolve({
+      ok: false,
+      output: null,
+      error: SPEC_OUT,
+      stderr: null,
+    });
+  }
   // Standalone Wiki pages (SPEC#wiki) — spec'd out with the rest of the demo.
   getWiki(_name: string): Promise<WikiPage | null> {
     return Promise.reject(new Error(SPEC_OUT));
@@ -90,6 +107,9 @@ export class LocalStore implements TodoClient {
     return Promise.reject(new Error(SPEC_OUT));
   }
   appendLog(_body: string): Promise<LogEntry> {
+    return Promise.reject(new Error(SPEC_OUT));
+  }
+  logCommandRun(_message: string): Promise<void> {
     return Promise.reject(new Error(SPEC_OUT));
   }
   editLog(_id: string, _body: string): Promise<LogEntry> {

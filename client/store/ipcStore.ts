@@ -17,8 +17,10 @@ import type { TodaiilyBridge } from "./ipcBridge";
 import type {
   AppSettings,
   ArchivedRef,
+  CommandRunResult,
   ExportSummary,
   SessionState,
+  SlashCommand,
   TagCount,
   TagSearchResult,
   TodoClient,
@@ -74,6 +76,9 @@ export class IpcStore implements TodoClient {
   }
   appendLog(body: string): Promise<LogEntry> {
     return bridge().appendLog(body);
+  }
+  logCommandRun(message: string): Promise<void> {
+    return bridge().logCommandRun(message);
   }
   editLog(id: string, body: string): Promise<LogEntry> {
     return bridge().editLog(id, body);
@@ -145,6 +150,16 @@ export class IpcStore implements TodoClient {
   }
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
     return bridge().updateSettings(patch);
+  }
+  setCommandsDir(): Promise<AppSettings> {
+    return bridge().setCommandsDir();
+  }
+  // Slash commands (SPEC#commands).
+  listCommands(): Promise<SlashCommand[]> {
+    return bridge().listCommands();
+  }
+  runCommand(name: string, args: string[]): Promise<CommandRunResult> {
+    return bridge().runCommand(name, args);
   }
   // Standalone Wiki pages (SPEC#wiki).
   getWiki(name: string): Promise<WikiPage | null> {

@@ -124,6 +124,7 @@ export interface UseKeyboardNavigationArgs {
   newMeeting: () => void;
   newWikiPage: () => void;
   openSettings: () => void;
+  togglePalette: () => void;
   endOfDay: () => void;
   backToBoard: () => void;
   // Shared App-owned state the dispatcher touches (kept in App because other
@@ -215,6 +216,7 @@ export function useKeyboardNavigation(
     newMeeting,
     newWikiPage,
     openSettings,
+    togglePalette,
     endOfDay,
     backToBoard,
     setEditingItemId,
@@ -711,6 +713,9 @@ export function useKeyboardNavigation(
         case ShortcutId.SettingsOpen:
           openSettings();
           break;
+        case ShortcutId.CommandPalette:
+          togglePalette();
+          break;
         case ShortcutId.EndOfDay:
           confirm({
             title: "End of day?",
@@ -736,6 +741,7 @@ export function useKeyboardNavigation(
       newMeeting,
       newWikiPage,
       openSettings,
+      togglePalette,
       endOfDay,
       setBoardCollapsed,
       setArchived,

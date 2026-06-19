@@ -304,6 +304,22 @@ export function wikiTagsEntry(
   };
 }
 
+// A standalone system entry recording a slash-command run (SPEC#commands). Not
+// tied to any entity (like `wikiCreatedEntry`, it is pushed only to the day-scoped
+// Timeline `logs[]`, not an entity's own `logs[]`): the caller hands the
+// pre-rendered message (success/failure + any stderr). No link / subject.
+export function commandRanEntry(message: string, at: string): SystemLogEntry {
+  return {
+    kind: "system",
+    id: newString(),
+    createdAt: at,
+    type: "command.run",
+    message,
+    link: null,
+    subjectTitle: null,
+  };
+}
+
 // Whether two tag sets differ (order-insensitive). Exposed so stores can guard
 // their `*.tags` emit the same way `curatedSystemEntries` does for items.
 export function tagsChanged(prev: string[], next: string[]): boolean {

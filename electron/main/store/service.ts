@@ -122,6 +122,10 @@ export class TodoService implements TodoStore {
     return this.items.appendLog(body);
   }
 
+  logCommandRun(message: string): Promise<void> {
+    return this.items.logCommandRun(message);
+  }
+
   editLog(id: string, body: string): Promise<LogEntry> {
     return this.items.editLog(id, body);
   }

@@ -51,6 +51,10 @@ export interface TodoStore {
   timeline(): Promise<LogEntry[]>;
   // Append a user note; the store mints the id / `createdAt`.
   appendLog(body: string): Promise<LogEntry>;
+  // Append a standalone `command.run` system line to the day-scoped Timeline
+  // (SPEC#commands) — the immutable record of a slash command's outcome. The
+  // message is pre-rendered by the caller (success/failure + any stderr).
+  logCommandRun(message: string): Promise<void>;
   editLog(id: string, body: string): Promise<LogEntry>;
   // Physical delete for the first cut (SPEC#non-goals).
   removeLog(id: string): Promise<void>;
@@ -201,6 +205,47 @@ export interface AppSettings {
   // than a small display). `x`/`y` absent → let the OS center the window.
   windowBounds?: { x?: number; y?: number; width: number; height: number };
   windowMaximized?: boolean;
+  // Directory of user-provided executable "slash command" scripts (SPEC#commands).
+  // `null` / absent = the feature is off (the Command palette shows a hint to
+  // configure it). Picked via a folder picker in Settings, like `vaultRoot`.
+  // Has no effect in modes without a filesystem (memory / `local`).
+  commandsDir?: string | null;
+}
+
+// One declared argument of a slash command, parsed from its `@todaily.arg`
+// metadata comments (SPEC#commands). `name` labels the input, `type` is the
+// input kind (only "text" for the first cut), `placeholder` is an optional hint
+// shown in the field. Order in `SlashCommand.args` is the argv order.
+export interface SlashCommandArg {
+  name: string;
+  type: string;
+  placeholder: string | null;
+}
+
+// A runnable slash command discovered in the commands directory (SPEC#commands).
+// `name` is the command identifier shown/typed in the palette (its
+// `@todaily.title`, defaulting to the filename without extension); `description`
+// is the optional one-line `@todaily.description`; `args` are the declared
+// positional inputs (empty = free-form / none). The on-disk path stays in the
+// main process — the renderer runs a command by `name`.
+export interface SlashCommand {
+  name: string;
+  description: string | null;
+  args: SlashCommandArg[];
+}
+
+// The structured result of running a slash command (SPEC#commands). On success
+// `output` is the JSON value parsed from the script's stdout (the renderer
+// validates it into actions via `domain/commandActions`); `null` when the script
+// printed nothing. On failure (non-zero exit, timeout, unreadable directory, or
+// invalid JSON) `ok` is false and `error` carries a human-readable reason.
+// `stderr` is whatever the script wrote to stderr (trimmed/capped), regardless
+// of exit code, so the renderer can fold it into the run's system-log entry.
+export interface CommandRunResult {
+  ok: boolean;
+  output: unknown;
+  error: string | null;
+  stderr: string | null;
 }
 
 // Summary returned by the end-of-day daily-log export (SPEC#timeline / SPEC#timeline).
@@ -278,6 +323,19 @@ export interface TodoClient extends TodoStore {
   getSettings(): Promise<AppSettings>;
   setVaultRoot(): Promise<AppSettings>;
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>;
+  // Pop a folder picker (main) and persist the chosen slash-commands directory,
+  // returning the updated settings (SPEC#commands). Mirrors `setVaultRoot`; a
+  // no-op returning the current settings in modes without a filesystem.
+  setCommandsDir(): Promise<AppSettings>;
+
+  // Slash commands (SPEC#commands): external executable scripts the user keeps in
+  // `commandsDir`, surfaced in the ⌘K Command palette. `listCommands` scans the
+  // directory (executable files only) and parses each one's `@todaily.*`
+  // metadata; `runCommand` executes one by `name` with the given positional
+  // `args`, capturing its stdout JSON as a `CommandRunResult`. In modes without a
+  // filesystem `listCommands` resolves to `[]` and `runCommand` returns a failure.
+  listCommands(): Promise<SlashCommand[]>;
+  runCommand(name: string, args: string[]): Promise<CommandRunResult>;
 
   // Standalone Wiki pages (SPEC#wiki). Addressed by `name` (the `[[Name]]`
   // wikilink target) and backed by `wiki/<slug>.md` in the vault. `getWiki`

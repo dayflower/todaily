@@ -108,6 +108,7 @@ export const ShortcutId = {
   StarToggle: "star.toggle",
   HideDoneToggle: "hidedone.toggle",
   SettingsOpen: "settings.open",
+  CommandPalette: "command.palette",
   EndOfDay: "eod",
   HelpToggle: "help.toggle",
   Back: "back",
@@ -261,6 +262,12 @@ export const SHORTCUTS: ShortcutDef[] = [
     label: "Open settings",
     group: "App",
     combo: { key: ",", mod: true },
+  },
+  {
+    id: ShortcutId.CommandPalette,
+    label: "Run a command",
+    group: "App",
+    combo: { key: "k", mod: true },
   },
   {
     id: ShortcutId.EndOfDay,

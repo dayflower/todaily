@@ -20,6 +20,7 @@ import type {
 import type { AppSettings } from "../../client/store/types";
 import { notify } from "./integrations/notifications";
 import type { SettingsStore } from "./settings";
+import { listCommands, runCommand } from "./store/commandService";
 import type { TodoService } from "./store/service";
 
 // Tell every renderer to re-sync after main mutated the data itself (SPEC#storage /
@@ -75,6 +76,12 @@ export function registerIpc(
   ipcMain.handle("todaily:timeline", () => service.timeline());
   ipcMain.handle("todaily:log-append", (_e, body: string) =>
     service.appendLog(body),
+  );
+  // Standalone `command.run` system line (SPEC#commands) — renderer-driven like
+  // the log channels, so no store-changed broadcast (the renderer re-reads the
+  // timeline itself after running a command).
+  ipcMain.handle("todaily:log-command-run", (_e, message: string) =>
+    service.logCommandRun(message),
   );
   ipcMain.handle("todaily:log-edit", (_e, id: string, body: string) =>
     service.editLog(id, body),
@@ -194,6 +201,30 @@ export function registerIpc(
   // Renderer-owned preference patch (e.g. `enterToSend`); applies immediately.
   ipcMain.handle("todaily:update-settings", (_e, patch: Partial<AppSettings>) =>
     settings.update(patch),
+  );
+  // Pick the slash-commands directory (mirrors set-vault-root). Unlike the vault
+  // root this takes effect immediately — the command handlers re-read the
+  // directory from settings on every call. `null` if the picker is cancelled.
+  ipcMain.handle("todaily:set-commands-dir", async () => {
+    const dir = await pickFolder();
+    if (!dir) return settings.load();
+    return settings.update({ commandsDir: dir });
+  });
+
+  // --- Slash commands (SPEC#commands) ------------------------------------
+  // Discover + run external executable scripts from the configured directory.
+  // The directory (and vault root, passed to the child as a context env var) are
+  // resolved from settings per call, so changing the directory needs no restart.
+  ipcMain.handle("todaily:commands-list", async () => {
+    const { commandsDir } = await settings.load();
+    return listCommands(commandsDir);
+  });
+  ipcMain.handle(
+    "todaily:command-run",
+    async (_e, name: string, args: string[]) => {
+      const { commandsDir, vaultRoot } = await settings.load();
+      return runCommand(commandsDir, vaultRoot, name, args);
+    },
   );
 
   // --- Standalone Wiki pages, backed by the file tree (SPEC#wiki) ---------

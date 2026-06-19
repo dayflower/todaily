@@ -3,6 +3,7 @@ import "./index.css";
 import { ArchivedView } from "./components/ArchivedView";
 import { BoardPane } from "./components/BoardPane";
 import { ColdView } from "./components/ColdView";
+import { CommandPalette } from "./components/CommandPalette";
 import type { ComposerHandle } from "./components/Composer";
 import { DailyNotesPage } from "./components/DailyNotesPage";
 import { DayGreeting } from "./components/DayGreeting";
@@ -28,6 +29,7 @@ import { DayAnchorProvider } from "./contexts/DayAnchorContext";
 import { PaneLayoutProvider } from "./contexts/PaneLayoutContext";
 import { ReplySendKeyProvider } from "./contexts/ReplySendKeyContext";
 import { SpellCheckProvider } from "./contexts/SpellCheckContext";
+import { type CommandAction, validateActions } from "./domain/commandActions";
 import type { Filters } from "./domain/selectors";
 import type { Horizon, ItemOps, MainMode, NoteOps, View } from "./domain/types";
 import { localDayKey } from "./domain/util";
@@ -190,6 +192,9 @@ export function App() {
   // Settings modal: `settingsOpen` toggles the
   // dialog; its contents (`settings`) are loaded on demand by `useLazyRouteData`.
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // The ⌘K Command palette (SPEC#commands): runs an external script the user
+  // keeps in the configured commands directory. Renderer-only state.
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   // Remember the last list/kanban view so leaving the all-horizons board
   // returns to whichever board the user was last on.
@@ -630,6 +635,101 @@ export function App() {
     [notify, setSettings],
   );
 
+  // Pick the slash-commands directory from the settings page (SPEC#commands).
+  // Unlike the vault root this applies immediately (the main process re-reads the
+  // directory per command), so just store the merged result back.
+  const changeCommandsDir = useCallback(() => {
+    store
+      .setCommandsDir()
+      .then(setSettings)
+      .catch((err) => {
+        console.error("Todaily: set commands dir failed", err);
+        notify("Could not change the commands folder.", "error");
+      });
+  }, [notify, setSettings]);
+
+  // Apply one validated command action through the existing mutators, so App
+  // stays the sole mutation owner that talks only to `store` (SPEC#commands).
+  const dispatchCommandAction = useCallback(
+    (action: CommandAction) => {
+      if (action.action === "append-log") {
+        // A literal note to the Timeline (not the composer's task-parsing path).
+        store
+          .appendLog(action.body)
+          .then(() => refreshTimeline())
+          .catch((err) => {
+            console.error("Todaily: command append-log failed", err);
+            notify("Could not append the log entry.", "error");
+          });
+      } else if (action.action === "create-meeting") {
+        // Reuse the Meetings add (titles + optional per-item notes); reveal the
+        // pane so the result shows.
+        setMeetingsVisible(true);
+        addMeetingsList(action.items);
+      }
+    },
+    [refreshTimeline, notify, addMeetingsList, setMeetingsVisible],
+  );
+
+  // Record a command's outcome as a `command.run` system-log line (SPEC#commands)
+  // and refresh the timeline so it shows. Best-effort — a logging failure must
+  // not mask the command's own result.
+  const recordCommandRun = useCallback(
+    (message: string) => {
+      store
+        .logCommandRun(message)
+        .then(() => refreshTimeline())
+        .catch((err) => console.error("Todaily: log command run failed", err));
+    },
+    [refreshTimeline],
+  );
+
+  // Run a palette command (SPEC#commands): execute it via the store, validate the
+  // JSON it printed into actions, dispatch them, write a system-log line for the
+  // run (success/failure + any stderr), and toast a short status. Resolves `true`
+  // when the palette should close. App owns this (not the palette) to keep all
+  // mutation here.
+  const runPaletteCommand = useCallback(
+    async (name: string, args: string[]): Promise<boolean> => {
+      let result: Awaited<ReturnType<typeof store.runCommand>>;
+      try {
+        result = await store.runCommand(name, args);
+      } catch (err) {
+        console.error("Todaily: run command failed", err);
+        notify("Could not run the command.", "error");
+        recordCommandRun(`Command “${name}” could not be run.`);
+        return false;
+      }
+      // A failed run (non-zero exit, timeout, bad JSON): log the reason + stderr.
+      if (!result.ok) {
+        const reason = result.error ?? "unknown error";
+        notify(reason, "error");
+        const lines = [`Command “${name}” failed: ${reason}`];
+        if (result.stderr) lines.push(result.stderr);
+        recordCommandRun(lines.join("\n"));
+        return false;
+      }
+      // A successful run: dispatch the valid actions, note any rejected ones.
+      const { valid, errors } = validateActions(result.output);
+      for (const action of valid) dispatchCommandAction(action);
+      const summary =
+        valid.length > 0
+          ? `applied ${valid.length} action${valid.length > 1 ? "s" : ""}`
+          : "no actions";
+      const lines = [`Ran command “${name}” — ${summary}.`];
+      if (errors.length > 0) lines.push(...errors);
+      if (result.stderr) lines.push(result.stderr);
+      recordCommandRun(lines.join("\n"));
+      if (errors.length > 0) notify(errors.join(" "), "error");
+      else notify(`Ran “${name}” — ${summary}.`);
+      // Close unless the command produced only errors and applied nothing.
+      return errors.length === 0 || valid.length > 0;
+    },
+    [notify, dispatchCommandAction, recordCommandRun],
+  );
+
+  const togglePalette = useCallback(() => setPaletteOpen((o) => !o), []);
+
   const toggleExpand = useCallback((id: string) => {
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -879,6 +979,7 @@ export function App() {
     newMeeting,
     newWikiPage: wiki.newWikiPage,
     openSettings,
+    togglePalette,
     endOfDay,
     backToBoard,
     setEditingItemId,
@@ -1130,6 +1231,7 @@ export function App() {
                       loading={settingsLoading}
                       onClose={() => setSettingsOpen(false)}
                       onChangeVault={changeVault}
+                      onChangeCommandsDir={changeCommandsDir}
                       onUpdateSettings={updateSettings}
                     />
                   </div>
@@ -1483,6 +1585,20 @@ export function App() {
               {hintBarVisible && <HintBar region={hintRegion} />}
               {/* Keyboard-shortcut cheat sheet (⌘?), a `fixed` overlay above everything. */}
               {showHelp && <ShortcutHelp onClose={() => setShowHelp(false)} />}
+              {/* ⌘K Command palette (SPEC#commands), a `fixed` overlay. Jumping to
+          Settings to configure the directory closes the palette first. */}
+              {paletteOpen && (
+                <CommandPalette
+                  configured={!!settings?.commandsDir}
+                  listCommands={store.listCommands}
+                  onRun={runPaletteCommand}
+                  onClose={() => setPaletteOpen(false)}
+                  onConfigure={() => {
+                    setPaletteOpen(false);
+                    openSettings();
+                  }}
+                />
+              )}
               {/* Transient toast — `fixed`, so it renders at the root regardless of the
           active route (incl. settings, which spans the main + Meetings area). */}
               {toastEl}

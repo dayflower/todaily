@@ -7,6 +7,7 @@
 // is the only renderer-facing change left (SPEC#storage). Becomes test-only later.
 
 import {
+  commandRanEntry,
   curatedSystemEntries,
   meetingDoneEntry,
   meetingTagsEntry,
@@ -31,9 +32,11 @@ import { seedItems } from "../mock/data";
 import type {
   AppSettings,
   ArchivedRef,
+  CommandRunResult,
   ExportSummary,
   NewTaskItem,
   SessionState,
+  SlashCommand,
   TagCount,
   TagSearchResult,
   TodoClient,
@@ -220,6 +223,14 @@ export class MemoryStore implements TodoClient {
     return clone(entry);
   }
 
+  // Append a standalone `command.run` system line (SPEC#commands), parity with
+  // TodoService.
+  async logCommandRun(message: string): Promise<void> {
+    const at = now();
+    this.ensureSession(at);
+    this.logs.push(commandRanEntry(message, at));
+  }
+
   // Edit a user note; system entries are immutable (rejected).
   async editLog(id: string, body: string): Promise<LogEntry> {
     const entry = this.logs.find((l) => l.id === id);
@@ -380,6 +391,25 @@ export class MemoryStore implements TodoClient {
   async updateSettings(patch: Partial<AppSettings>): Promise<AppSettings> {
     this.settings = { ...this.settings, ...patch, vaultRoot: null };
     return { ...this.settings };
+  }
+  // No filesystem in memory mode, so there's no commands directory to pick.
+  async setCommandsDir(): Promise<AppSettings> {
+    return { ...this.settings };
+  }
+
+  // Slash commands (SPEC#commands) need a filesystem + child processes, neither
+  // of which exists here — so there are no commands to list, and running one
+  // reports the mode can't.
+  async listCommands(): Promise<SlashCommand[]> {
+    return [];
+  }
+  async runCommand(_name: string, _args: string[]): Promise<CommandRunResult> {
+    return {
+      ok: false,
+      output: null,
+      error: "Commands are not available in this mode.",
+      stderr: null,
+    };
   }
 
   // Standalone Wiki pages (SPEC#wiki) — kept in memory (no vault), mirroring the
