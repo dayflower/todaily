@@ -3,8 +3,8 @@ import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useEffect,
-  useRef,
 } from "react";
+import { useStickToBottom } from "../hooks/useStickToBottom";
 import { ResizeHandle } from "./ResizeHandle";
 import { Tooltip } from "./Tooltip";
 
@@ -50,16 +50,18 @@ export function CommentsPane({
   onToggleCollapsed,
   active = false,
 }: Props) {
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const { scrollRef, pinToBottom } = useStickToBottom<HTMLDivElement>();
 
   // Auto-scroll to the newest comment whenever the list changes, we switch pages,
-  // or the pane is (re)opened (mirrors the activity log). Skipped while collapsed
-  // — the content stays mounted to animate, but its height is clipped to 0.
+  // or the pane is (re)opened (mirrors the activity log). The hook keeps the view
+  // pinned as the new comment's read-only Markdown body finishes laying out (it
+  // grows a tick after mount, so a one-shot scroll would stop short of a
+  // multi-line comment). Skipped while collapsed — the content stays mounted to
+  // animate, but its height is clipped to 0.
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll on each change / re-open
   useEffect(() => {
     if (collapsed) return;
-    const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    pinToBottom();
   }, [resetKey, count, collapsed]);
 
   return (

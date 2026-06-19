@@ -4,9 +4,9 @@ import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useEffect,
-  useRef,
 } from "react";
 import type { ActivityLogEntry, LogEntry } from "../domain/types";
+import { useStickToBottom } from "../hooks/useStickToBottom";
 import { formatTime } from "../lib/visuals";
 import type { ComposerKeyPair } from "../store/types";
 import { Composer, type ComposerHandle } from "./Composer";
@@ -171,16 +171,17 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
     },
     composerRef,
   ) {
-    const scrollRef = useRef<HTMLDivElement>(null);
+    const { scrollRef, pinToBottom } = useStickToBottom<HTMLDivElement>();
 
     // Auto-scroll to the newest entry whenever the timeline grows / changes, or
-    // the pane is re-opened (the scroll node only exists while expanded).
-    // `timeline` / `collapsed` are deliberate trigger deps (the body reads only
-    // the DOM node).
+    // the pane is re-opened (the scroll node only exists while expanded). The
+    // hook keeps the view pinned to the bottom as the new entry's read-only
+    // Markdown body finishes laying out (it grows a tick after mount, so a
+    // one-shot scroll would stop short of a multi-line line). `timeline` /
+    // `collapsed` are deliberate trigger deps (the body reads only the DOM node).
     // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll on each timeline change / re-open
     useEffect(() => {
-      const el = scrollRef.current;
-      if (el) el.scrollTop = el.scrollHeight;
+      pinToBottom();
     }, [timeline, collapsed]);
 
     // What the log region holds (independent of the collapse animation, which is
