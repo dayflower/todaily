@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useConfirm } from "../contexts/ConfirmContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { meetingHasContent } from "../domain/meetingMarkdown";
 import { parseMeetingLines } from "../domain/parseMeetings";
@@ -226,6 +227,7 @@ function MeetingRow({
   drag,
 }: MeetingRowProps) {
   const spellCheck = useSpellCheck();
+  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(meeting.title);
 
@@ -344,8 +346,13 @@ function MeetingRow({
           <Tooltip label="Delete meeting">
             <button
               type="button"
-              onClick={() => {
-                if (window.confirm(`Delete "${meeting.title}"?`))
+              onClick={async () => {
+                if (
+                  await confirm({
+                    title: `Delete "${meeting.title}"?`,
+                    tone: "danger",
+                  })
+                )
                   onDelete(meeting.id);
               }}
               className="grid size-5 cursor-pointer place-items-center rounded text-slate-400 hover:bg-slate-300/60 hover:text-red-600"

@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
+import { useConfirm } from "../contexts/ConfirmContext";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
@@ -116,6 +117,7 @@ export function DetailPage({
     usePaneLayout();
   const dayAnchor = useDayAnchor();
   const spellCheck = useSpellCheck();
+  const confirm = useConfirm();
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(item.title);
   // Free-text due date editing (SPEC#due) — same click-to-edit / commit-on-blur
@@ -326,8 +328,13 @@ export function DetailPage({
             <Tooltip label="Delete item">
               <button
                 type="button"
-                onClick={() => {
-                  if (window.confirm(`Delete "${item.title}"?`)) {
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: `Delete "${item.title}"?`,
+                      tone: "danger",
+                    })
+                  ) {
                     itemOps.onDelete(item.id);
                     onBack();
                   }

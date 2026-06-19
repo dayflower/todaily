@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanup, render } from "vitest-browser-react";
 import { App } from "../App";
+import { ConfirmProvider } from "../contexts/ConfirmContext";
 
 // Characterization (golden-master) tests for the keyboard navigation wired up by
 // useKeyboardNavigation characterization tests. They drive the REAL <App /> in a
@@ -57,7 +58,11 @@ afterEach(() => cleanup());
 // starting state: the composer auto-focuses on launch (the single capture
 // surface), so every test begins with the composer as the active region.
 async function renderApp() {
-  const screen = await render(<App />);
+  const screen = await render(
+    <ConfirmProvider>
+      <App />
+    </ConfirmProvider>,
+  );
   await expect
     .element(screen.getByText("Send back the manuscript review"))
     .toBeVisible();

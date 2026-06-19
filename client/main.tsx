@@ -6,6 +6,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { ConfirmProvider } from "./contexts/ConfirmContext";
 
 const elem = document.getElementById("root");
 if (!elem) {
@@ -14,6 +15,8 @@ if (!elem) {
 
 createRoot(elem).render(
   <StrictMode>
-    <App />
+    <ConfirmProvider>
+      <App />
+    </ConfirmProvider>
   </StrictMode>,
 );

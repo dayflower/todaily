@@ -7,6 +7,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
+import { useConfirm } from "../contexts/ConfirmContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { isMac } from "../lib/platform";
 import { formatDate } from "../lib/visuals";
@@ -216,6 +217,7 @@ interface WikiRowProps {
 // One page row: a leading page icon, the name (click → page), the last-modified
 // time, and a hover-revealed delete (mirrors the MeetingPane row affordances).
 function WikiRow({ page, onOpen, onDelete }: WikiRowProps) {
+  const confirm = useConfirm();
   return (
     <li className="group flex items-center gap-2 rounded px-2 py-1.5 hover:bg-slate-100">
       <FileText size={15} className="shrink-0 text-slate-400" />
@@ -242,8 +244,13 @@ function WikiRow({ page, onOpen, onDelete }: WikiRowProps) {
       <Tooltip label="Delete page">
         <button
           type="button"
-          onClick={() => {
-            if (window.confirm(`Delete wiki page "${page.name}"?`))
+          onClick={async () => {
+            if (
+              await confirm({
+                title: `Delete wiki page "${page.name}"?`,
+                tone: "danger",
+              })
+            )
               onDelete(page.name);
           }}
           className="grid size-6 shrink-0 cursor-pointer place-items-center rounded text-slate-400 opacity-0 transition-opacity hover:bg-slate-200 hover:text-red-600 group-hover:opacity-100"

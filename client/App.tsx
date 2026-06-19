@@ -23,6 +23,7 @@ import { TimelinePane } from "./components/TimelinePane";
 import { TitleBar } from "./components/TitleBar";
 import { WikiListPage } from "./components/WikiListPage";
 import { WikiPage } from "./components/WikiPage";
+import { useConfirm } from "./contexts/ConfirmContext";
 import { DayAnchorProvider } from "./contexts/DayAnchorContext";
 import { PaneLayoutProvider } from "./contexts/PaneLayoutContext";
 import { ReplySendKeyProvider } from "./contexts/ReplySendKeyContext";
@@ -123,6 +124,9 @@ export function App() {
 
   // Transient notification (write-failure rollback, end-of-day result). Auto-clears.
   const { toast, notify } = useToast();
+  // In-app confirm dialog (replaces window.confirm) for the recovery / overwrite
+  // prompts below; the per-row delete confirms live in their own components.
+  const confirm = useConfirm();
 
   // Pull the full dataset (items + timeline) from the store into state — used
   // for the initial load and to re-sync after a main-initiated mutation (SPEC
@@ -544,11 +548,13 @@ export function App() {
   // left archived (by design). Resolves to `false` when there is nothing to undo.
   // Confirm first — it's a recovery action whose effect isn't obvious from the
   // rail icon (matches the window.confirm pattern used for deletes).
-  const undoEndOfDay = useCallback(() => {
+  const undoEndOfDay = useCallback(async () => {
     if (
-      !window.confirm(
-        "Undo end of day?\n\nThis restores today's activity log, meetings, and daily notes. Archived items stay archived.",
-      )
+      !(await confirm({
+        title: "Undo end of day?",
+        body: "This restores today's activity log, meetings, and daily notes. Archived items stay archived.",
+        confirmLabel: "Undo",
+      }))
     )
       return;
     store
@@ -566,7 +572,7 @@ export function App() {
         console.error("Todaily: undo end-of-day failed", err);
         notify("Undo failed.", "error");
       });
-  }, [refresh, notify]);
+  }, [refresh, notify, confirm]);
 
   // Start a fresh working-day session. If today's daily log
   // already exists, confirm first — a new session would overwrite it at the next
@@ -574,16 +580,18 @@ export function App() {
   const startDay = useCallback(async () => {
     if (await store.dailyLogExists()) {
       if (
-        !window.confirm(
-          "A daily log for today already exists.\n\nStarting a new day will overwrite it at the next end of day. Continue?",
-        )
+        !(await confirm({
+          title: "A daily log for today already exists.",
+          body: "Starting a new day will overwrite it at the next end of day. Continue?",
+          confirmLabel: "Start day",
+        }))
       )
         return;
     }
     await store.startDay();
     setLastEodSummary(null);
     await refresh();
-  }, [refresh]);
+  }, [refresh, confirm]);
 
   // Settings: the gear opens the settings modal.
   const openSettings = useCallback(() => setSettingsOpen(true), []);

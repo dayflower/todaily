@@ -1,5 +1,6 @@
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useState } from "react";
+import { useConfirm } from "../contexts/ConfirmContext";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { type CommentOps, isCommentEntry } from "../domain/comments";
@@ -121,6 +122,7 @@ export function WikiPage({
   const { subPaneCollapsed, toggleBottom, meetingsVisible, toggleMeetings } =
     usePaneLayout();
   const spellCheck = useSpellCheck();
+  const confirm = useConfirm();
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(name);
 
@@ -182,8 +184,14 @@ export function WikiPage({
           <Tooltip label="Delete page">
             <button
               type="button"
-              onClick={() => {
-                if (window.confirm(`Delete wiki page "${name}"?`)) onDelete();
+              onClick={async () => {
+                if (
+                  await confirm({
+                    title: `Delete wiki page "${name}"?`,
+                    tone: "danger",
+                  })
+                )
+                  onDelete();
               }}
               className="shrink-0 cursor-pointer rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
             >

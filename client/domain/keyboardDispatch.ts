@@ -45,7 +45,7 @@ export type Region =
 // propagates); every other action is consumed (returns true). `consume` is a
 // consumed no-op (e.g. a clamped arrow, or an edit key on a read-only / system
 // line). The confirm-bearing actions (delete*) carry only the target — the
-// executor owns the `window.confirm` prompt and the title lookup.
+// executor owns the confirm-dialog prompt and the title lookup.
 export type KeyAction =
   | { type: "none" }
   | { type: "consume" }

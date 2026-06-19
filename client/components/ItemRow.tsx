@@ -19,6 +19,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { type CSSProperties, useState } from "react";
+import { useConfirm } from "../contexts/ConfirmContext";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import type { SubStat } from "../domain/selectors";
@@ -126,6 +127,7 @@ export function ItemRow({
   menuSignal,
 }: Props) {
   const spellCheck = useSpellCheck();
+  const confirm = useConfirm();
   const done = item.status === "done";
   // Per-control keyboard open signals: only the targeted menu on this row sees a
   // bumped counter; the rest stay at 0 (never open).
@@ -433,8 +435,14 @@ export function ItemRow({
             label: "Delete",
             icon: Trash2,
             danger: true,
-            onSelect: () => {
-              if (window.confirm(`Delete "${item.title}"?`)) onDelete(item.id);
+            onSelect: async () => {
+              if (
+                await confirm({
+                  title: `Delete "${item.title}"?`,
+                  tone: "danger",
+                })
+              )
+                onDelete(item.id);
             },
           },
         ]}

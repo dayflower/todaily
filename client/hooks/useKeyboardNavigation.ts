@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useConfirm, useConfirmOpen } from "../contexts/ConfirmContext";
 import {
   crossColumn,
   cycleOrder,
@@ -331,6 +332,12 @@ export function useKeyboardNavigation(
   // open — read live by `cyclePane` in the capture phase.
   const showHelpRef = useRef(showHelp);
   showHelpRef.current = showHelp;
+  // The confirm dialog (replacing window.confirm) also traps Tab, so cyclePane
+  // stands down while it's up — same rationale as showHelp / settingsOpen.
+  const confirm = useConfirm();
+  const confirmOpen = useConfirmOpen();
+  const confirmOpenRef = useRef(confirmOpen);
+  confirmOpenRef.current = confirmOpen;
   const boardCursorOrderRef = useRef<string[]>([]);
   const prevTimelineOrderRef = useRef<string[]>([]);
   const prevMeetingOrderRef = useRef<string[]>([]);
@@ -490,7 +497,12 @@ export function useKeyboardNavigation(
     (dir: 1 | -1): boolean => {
       // A modal overlay owns Tab while it's up (it traps focus) — let Tab cycle
       // within it, not across the panes behind it.
-      if (showHelpRef.current || settingsOpenRef.current) return false;
+      if (
+        showHelpRef.current ||
+        settingsOpenRef.current ||
+        confirmOpenRef.current
+      )
+        return false;
       if (caretInListItem()) return false;
       // Intra-pane Tab on an overlay route: walk the Main pane's own focusables
       // in DOM order; only step OUT to the adjacent pane at the ends.
@@ -700,13 +712,13 @@ export function useKeyboardNavigation(
           openSettings();
           break;
         case ShortcutId.EndOfDay:
-          if (
-            window.confirm(
-              "End of day: export the activity log, clear it, and archive done items?",
-            )
-          ) {
-            endOfDay();
-          }
+          confirm({
+            title: "End of day?",
+            body: "Export the activity log, clear it, and archive done items.",
+            confirmLabel: "End day",
+          }).then((ok) => {
+            if (ok) endOfDay();
+          });
           break;
         case ShortcutId.HelpToggle:
           setShowHelp((s) => !s);
@@ -730,6 +742,7 @@ export function useKeyboardNavigation(
       setFilters,
       setShowHelp,
       lastBoardView,
+      confirm,
     ],
   );
 
@@ -860,11 +873,14 @@ export function useKeyboardNavigation(
           setReplyingLogId(action.id);
           break;
         case "removeNote":
-          if (window.confirm("Delete this note?")) removeNote(action.id);
+          confirm({ title: "Delete this note?", tone: "danger" }).then(
+            (ok) => ok && removeNote(action.id),
+          );
           break;
         case "removeNoteReply":
-          if (window.confirm("Delete this reply?"))
-            removeNoteReply(action.parentId, action.id);
+          confirm({ title: "Delete this reply?", tone: "danger" }).then(
+            (ok) => ok && removeNoteReply(action.parentId, action.id),
+          );
           break;
         case "openMeeting":
           openMeeting(action.id);
@@ -877,8 +893,10 @@ export function useKeyboardNavigation(
           break;
         case "deleteMeeting": {
           const m = meetingsRef.current.find((x) => x.id === action.id);
-          if (m && window.confirm(`Delete "${m.title}"?`))
-            deleteMeeting(action.id);
+          if (m)
+            confirm({ title: `Delete "${m.title}"?`, tone: "danger" }).then(
+              (ok) => ok && deleteMeeting(action.id),
+            );
           break;
         }
         case "editComment":
@@ -888,12 +906,16 @@ export function useKeyboardNavigation(
           setCommentReplyingId(action.id);
           break;
         case "removeComment":
-          if (window.confirm("Delete this comment?"))
-            removeActiveCommentRef.current(action.id);
+          confirm({ title: "Delete this comment?", tone: "danger" }).then(
+            (ok) => ok && removeActiveCommentRef.current(action.id),
+          );
           break;
         case "removeCommentReply":
-          if (window.confirm("Delete this reply?"))
-            removeActiveCommentReplyRef.current(action.parentId, action.id);
+          confirm({ title: "Delete this reply?", tone: "danger" }).then(
+            (ok) =>
+              ok &&
+              removeActiveCommentReplyRef.current(action.parentId, action.id),
+          );
           break;
         case "changeStatus":
           changeStatus(action.id, action.status);
@@ -912,8 +934,10 @@ export function useKeyboardNavigation(
           break;
         case "deleteItem": {
           const it = itemsRef.current.find((x) => x.id === action.id);
-          if (it && window.confirm(`Delete "${it.title}"?`))
-            deleteItem(action.id);
+          if (it)
+            confirm({ title: `Delete "${it.title}"?`, tone: "danger" }).then(
+              (ok) => ok && deleteItem(action.id),
+            );
           break;
         }
         case "openMenu":
@@ -955,6 +979,7 @@ export function useKeyboardNavigation(
       setCursorId,
       itemsRef,
       meetingsRef,
+      confirm,
     ],
   );
 
