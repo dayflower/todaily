@@ -510,8 +510,14 @@ runs arbitrary executables the user placed there — single-user / local by desi
 matching the rest of the app).
 
 The **Command palette** (⌘K, `CommandPalette.tsx`) lists every executable file in
-that directory, filters as you type, and runs the selected one. A command that
-declares arguments first collects them in a small form (argv order).
+that directory **and its subdirectories**, filters as you type, and runs the
+selected one. A command that declares arguments first collects them in a small
+form (argv order).
+
+A command in a subdirectory is named by its path relative to `commandsDir` with
+the extension dropped and separators normalised to `/` — so `foo/bar.sh` is the
+command `foo/bar`, not `bar`. (`@todaily.title` still overrides the display name
+when present.) Recursion ignores symlinked directories, so there is no loop risk.
 
 **Metadata** (optional, Raycast-style) is read from the file's head comments —
 any line, after a leading `#` / `//` / `--` / `;` / `rem` marker is stripped,
@@ -546,6 +552,21 @@ an array, or `{ "actions": [...] }`. First-cut actions:
 
 The union is open — `create-item` and others can be added later without changing
 the transport.
+
+**Built-in commands (future direction).** Today every palette entry is an
+*external* executable from `commandsDir`. The palette is meant to grow into the
+app's single command surface: alongside user scripts it should also host
+**built-in commands** — first-class app operations like "add a Task item",
+"start the day", or "open Settings" — that run **in-process** (straight through
+the existing mutators) rather than spawning anything. The intended shape when it
+lands: built-ins and external commands coexist in one filtered list (likely
+visually grouped or namespaced, e.g. a leading `>` for built-ins so they never
+collide with a `foo/bar` script name); a built-in declares its args the same way
+an external command does (so the same argument form is reused); and selecting one
+dispatches the same `commandActions` it would emit. This keeps the palette's
+"pick → optionally fill args → dispatch an action" flow uniform across both
+sources. **Not built yet** — recording the intent so the discovery, naming, and
+action plumbing stay friendly to it.
 
 ---
 

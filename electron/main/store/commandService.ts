@@ -16,7 +16,7 @@
 
 import { spawn } from "node:child_process";
 import { open } from "node:fs/promises";
-import { basename, extname, join } from "node:path";
+import { extname, join, sep } from "node:path";
 import type {
   CommandRunResult,
   SlashCommand,
@@ -104,19 +104,25 @@ async function readHead(path: string): Promise<string | null> {
   }
 }
 
-// Scan `dir` for executable files and build a command entry for each. A binary
-// (or a script without metadata) falls back to its filename as the command name,
-// no description, and free-form (no declared) args.
+// Scan `dir` (recursively) for executable files and build a command entry for
+// each. A binary (or a script without metadata) falls back to its path-derived
+// name, no description, and free-form (no declared) args. A file in a
+// subdirectory is named by its path relative to the commands directory with the
+// extension dropped and separators normalised to `/`, so `foo/bar.sh` is the
+// command `foo/bar` (SPEC#commands).
 async function scan(dir: string | null | undefined): Promise<CommandEntry[]> {
   if (!dir) return [];
   const entries: CommandEntry[] = [];
-  for (const name of await readdirIfExists(dir)) {
-    const path = join(dir, name);
+  // `recursive` returns paths relative to `dir` (with the platform separator);
+  // Node doesn't follow symlinked directories, so there's no loop risk.
+  for (const rel of await readdirIfExists(dir, { recursive: true })) {
+    const path = join(dir, rel);
     const st = await statIfExists(path);
     if (!st?.isFile() || !isExecutable(st.mode)) continue;
     const head = await readHead(path);
     const meta = head ? parseMetadata(head) : null;
-    const fallbackName = basename(name, extname(name));
+    const relNoExt = rel.slice(0, rel.length - extname(rel).length);
+    const fallbackName = relNoExt.split(sep).join("/");
     entries.push({
       path,
       command: {

@@ -224,10 +224,11 @@ export interface SlashCommandArg {
 
 // A runnable slash command discovered in the commands directory (SPEC#commands).
 // `name` is the command identifier shown/typed in the palette (its
-// `@todaily.title`, defaulting to the filename without extension); `description`
-// is the optional one-line `@todaily.description`; `args` are the declared
-// positional inputs (empty = free-form / none). The on-disk path stays in the
-// main process — the renderer runs a command by `name`.
+// `@todaily.title`, defaulting to the path relative to the commands directory
+// with the extension dropped — so `foo/bar.sh` defaults to `foo/bar`);
+// `description` is the optional one-line `@todaily.description`; `args` are the
+// declared positional inputs (empty = free-form / none). The on-disk path stays
+// in the main process — the renderer runs a command by `name`.
 export interface SlashCommand {
   name: string;
   description: string | null;
