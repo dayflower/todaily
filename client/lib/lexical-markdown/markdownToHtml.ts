@@ -12,7 +12,7 @@ export interface MarkdownToHtmlOptions {
   /**
    * Toggle individual Markdown syntax features, matching
    * `LexicalMarkdownEditor`'s `features` prop. Omitted keys fall back to
-   * defaults (everything except `horizontalRule`).
+   * defaults (every feature is enabled).
    */
   features?: Partial<MarkdownFeatureFlags>;
   /**

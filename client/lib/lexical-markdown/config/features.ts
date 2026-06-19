@@ -24,7 +24,7 @@ export const DEFAULT_MARKDOWN_FEATURES: MarkdownFeatureFlags = {
   bold: true,
   italic: true,
   strikethrough: true,
-  horizontalRule: false,
+  horizontalRule: true,
   blockquote: true,
 };
 

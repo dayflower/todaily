@@ -99,7 +99,7 @@ export interface LexicalMarkdownEditorProps {
   languageAliases?: LanguageAliases;
   /**
    * Toggle individual Markdown syntax features. Omitted keys fall back to
-   * defaults (everything except `horizontalRule` is enabled).
+   * defaults (every feature is enabled).
    */
   features?: Partial<MarkdownFeatureFlags>;
   /**
