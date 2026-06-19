@@ -210,7 +210,7 @@ export const SHORTCUTS: ShortcutDef[] = [
     id: ShortcutId.MeetingsToggle,
     label: "Show / hide the Meeting pane",
     group: "Panes",
-    combo: { key: "k", mod: true, shift: true },
+    combo: { key: "g", mod: true, shift: true },
   },
   {
     id: ShortcutId.ComposerFocus,
