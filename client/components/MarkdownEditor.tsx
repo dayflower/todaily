@@ -256,6 +256,10 @@ export function MarkdownEditor({
         onChange={onChange ?? noop}
         editable={editable}
         namespace="todaily-md"
+        // Reverse the default link gesture: a plain click opens the URL in the
+        // browser, cmd/ctrl+click edits the link. A plain click only opens on a
+        // genuine click (not a drag/selection), so selecting across a link is safe.
+        linkClickBehavior="open"
         classNames={CLASS_NAMES}
         prismLanguages={PRISM_LANGUAGES}
         className="outline-none lexical-md__content"

@@ -144,8 +144,9 @@
 /* ---------- markdown auto link (bare URL) ---------- */
 /* etude-lexical-markdown decorates a bare `scheme://…` URL with a span carrying
  * data-markdown-auto-link + this class. Its child text IS the URL (no collapsed
- * [label](url) view like md-link), so styling is just the link color; the URL
- * stays editable and cmd/ctrl+click opens it (MarkdownAutoLinkPlugin). */
+ * [label](url) view like md-link), so styling is just the link color. Todaily
+ * runs the editor with linkClickBehavior="open", so a plain click opens the URL
+ * and cmd/ctrl+click edits it (MarkdownAutoLinkPlugin). */
 .md-auto-link {
   color: #2563eb;
   cursor: text;
@@ -153,10 +154,12 @@
   text-underline-offset: 2px;
 }
 
-/* Only while a link-activation modifier (Cmd/Ctrl) is held does a click open
-   the URL, so only then hint at it with a pointer cursor. The library toggles
-   `data-mod-pressed` on the editor root while the modifier is held (its
-   useModifierCursorState hook). Both link kinds open on cmd/ctrl+click. */
+/* Hint that a hovered link is clickable with a pointer cursor whenever the
+   open-click gesture is armed. The library toggles `data-mod-pressed` on the
+   editor root whenever that gesture is armed (its useModifierCursorState hook).
+   With Todaily's linkClickBehavior="open" a plain click opens, so the gesture is
+   armed by default (pointer at all times) and clears while Cmd/Ctrl — which now
+   edits — is held, falling back to the base `cursor: text`. Both link kinds. */
 [data-mod-pressed] .md-auto-link:hover,
 [data-mod-pressed] .md-link:hover {
   cursor: pointer;

@@ -4,7 +4,7 @@ This directory is a vendored copy of the `src/` of
 [dayflower/etude-lexical-markdown](https://github.com/dayflower/etude-lexical-markdown)
 (MIT — see [LICENSE](./LICENSE)).
 
-- Source commit: `96f9fd7` (v0.4.0)
+- Source commit: `229b39c` (v0.5.0)
 - Test files (`*.test.ts`, `*.browser.test.tsx`) were omitted.
 - Upstream surface added since v0.1.2 (all byte-for-byte upstream): HTML export —
   the `editorRef` prop (+ `EditorRefPlugin`) on `LexicalMarkdownEditor`,
@@ -31,6 +31,16 @@ This directory is a vendored copy of the `src/` of
   keys `[data-mod-pressed] .md-auto-link:hover` / `.md-link:hover { cursor:
   pointer }` off it (this replaced a Todaily-side `useModifierKeyClass` workaround
   that toggled a `.mod-key` class on `<html>`, removed when syncing to v0.4.0).
+- Upstream surface added in v0.5.0 (byte-for-byte upstream): the
+  `linkClickBehavior` prop (`"edit" | "open"`, default `"edit"`) on
+  `LexicalMarkdownEditor`, threaded as `clickBehavior` into both link plugins, the
+  new `plugins/linkClickBehavior.ts` helper (gesture selection + drag-safety
+  guard), and the `useModifierCursorState` hook now taking the behavior so it arms
+  `data-mod-pressed` by default in `"open"` mode. `"open"` swaps the gestures: a
+  plain click opens the URL (only on a genuine click, not a drag/selection) and
+  cmd/ctrl+click edits. Todaily DOES consume this: `MarkdownEditor.tsx` passes
+  `linkClickBehavior="open"`, and `client/index.css`'s `[data-mod-pressed]`
+  cursor rules work unchanged (the hook inverts the attribute's resting state).
 - Local changes (the only ones):
   1. `LexicalMarkdownEditor` / `createInitialConfig` gained an `editable` prop
      for read-only rendering (comments, the Archived view).
