@@ -305,7 +305,11 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
           // to the composer, not the sub pane.
           data-pane="sub"
           className={[
-            "grid transition-[grid-template-rows] duration-200 ease-out",
+            // White body below the slate-50 header — the cue that tells this pane
+            // apart from the near-identical Comments pane (tinted slate-50 all
+            // over). Only the content (not the header / board area above) is white,
+            // so no white strip leaks above the header. Clipped to 0 when collapsed.
+            "grid bg-white transition-[grid-template-rows] duration-200 ease-out",
             fill && !collapsed ? "min-h-0 flex-1" : "shrink-0",
             collapsed ? "grid-rows-[0fr]" : "grid-rows-[1fr]",
           ].join(" ")}

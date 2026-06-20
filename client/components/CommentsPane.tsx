@@ -67,6 +67,9 @@ export function CommentsPane({
   return (
     <section
       data-pane="sub"
+      // Tinted body (slate-50) — the cue that tells this pane apart from the
+      // near-identical Timeline pane, whose body is plain white (only the header
+      // keeps the slate tint there). SPEC-agnostic visual nicety.
       className="flex shrink-0 flex-col border-t border-slate-200 bg-slate-50"
     >
       {/* Draggable body ↔ comments boundary — only while expanded (a collapsed
