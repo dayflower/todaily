@@ -7,10 +7,12 @@ export const STATUS_STYLE: Record<
   Status,
   { dot: string; chip: string; column: string }
 > = {
+  // Amber keeps `inbox` clearly apart from the muted slate of `dropped`, which
+  // otherwise reads as the same neutral grey.
   inbox: {
-    dot: "bg-slate-400",
-    chip: "bg-slate-100 text-slate-600",
-    column: "border-slate-300",
+    dot: "bg-amber-500",
+    chip: "bg-amber-100 text-amber-700",
+    column: "border-amber-400",
   },
   ongoing: {
     dot: "bg-sky-500",
@@ -18,14 +20,14 @@ export const STATUS_STYLE: Record<
     column: "border-sky-400",
   },
   doing: {
-    dot: "bg-violet-500",
-    chip: "bg-violet-100 text-violet-700",
-    column: "border-violet-500",
+    dot: "bg-indigo-500",
+    chip: "bg-indigo-100 text-indigo-700",
+    column: "border-indigo-500",
   },
   waiting: {
-    dot: "bg-amber-500",
-    chip: "bg-amber-100 text-amber-700",
-    column: "border-amber-400",
+    dot: "bg-fuchsia-500",
+    chip: "bg-fuchsia-100 text-fuchsia-700",
+    column: "border-fuchsia-400",
   },
   done: {
     dot: "bg-emerald-500",
