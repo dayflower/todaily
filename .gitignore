@@ -44,3 +44,6 @@ __screenshots__
 
 # Electron build output (electron-vite)
 out
+
+# Static web demo build output (vite.web.config.ts, npm run build:web)
+dist-web

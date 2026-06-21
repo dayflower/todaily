@@ -30,6 +30,9 @@
   "scripts": {
     "dev": "electron-vite dev --no-clear-screen",
     "build": "electron-vite build",
+    "dev:web": "vite --config vite.web.config.ts",
+    "build:web": "vite build --config vite.web.config.ts",
+    "preview:web": "vite preview --config vite.web.config.ts",
     "preview": "electron-vite preview",
     "start": "electron-vite preview",
     "gen:icons": "node scripts/generate-icons.mjs",
