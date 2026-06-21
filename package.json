@@ -19,7 +19,7 @@
       "resources/*.png"
     ],
     "mac": {
-      "icon": "build/icon.icns",
+      "icon": "icons/app.icon",
       "category": "public.app-category.productivity",
       "target": [
         "dmg",

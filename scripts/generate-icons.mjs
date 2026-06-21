@@ -3,8 +3,11 @@
 // source changes — the outputs are committed, so packaging and dev work without
 // re-running this. Cross-platform: no iconutil/sips dependency.
 //
+// The macOS app icon is the hand-authored Icon Composer bundle icons/app.icon
+// (Liquid Glass); electron-builder runs actool on it and generates the fallback
+// .icns itself, so this script does not produce an .icns.
+//
 // Outputs:
-//   build/icon.icns                  macOS app icon (electron-builder mac.icon)
 //   build/icon.ico                   Windows app icon (kept for future use)
 //   resources/icon.png               runtime dock / window icon (512px)
 //   resources/trayTemplate.png       macOS menu-bar template icon (22px)
@@ -13,7 +16,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { IconIcns, IconIco } from "@shockpkg/icon-encoder";
+import { IconIco } from "@shockpkg/icon-encoder";
 import sharp from "sharp";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -33,8 +36,8 @@ const png = (src, size) =>
 // macOS app icons follow Apple's icon grid: the artwork fills ~80% of the canvas
 // with a transparent margin, otherwise the Dock renders it larger than other
 // apps. The source icons/app.png is full-bleed (iOS-style), so inset it here for
-// the macOS-facing outputs (.icns + the dock icon.png). Windows/.ico keeps the
-// full-bleed art.
+// the dev dock icon.png (the packaged app uses icons/app.icon). Windows/.ico
+// keeps the full-bleed art.
 const MAC_CONTENT_RATIO = 0.82;
 const pngMacApp = (size) => insetOnCanvas(png(APP, Math.round(size * MAC_CONTENT_RATIO)), size);
 
@@ -47,30 +50,11 @@ const insetOnCanvas = async (artPromise, size) =>
     .png()
     .toBuffer();
 
-// PNG-based ICNS entries: OSType → pixel size.
-const ICNS_MAP = [
-  ["ic07", 128],
-  ["ic08", 256],
-  ["ic09", 512],
-  ["ic10", 1024],
-  ["ic11", 32],
-  ["ic12", 64],
-  ["ic13", 256],
-  ["ic14", 512],
-];
 const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256];
 
 async function main() {
   await mkdir(resolve(root, "build"), { recursive: true });
   await mkdir(resolve(root, "resources"), { recursive: true });
-
-  // build/icon.icns (TOC included, as modern icons do)
-  const icns = new IconIcns();
-  icns.toc = true;
-  for (const [osType, size] of ICNS_MAP) {
-    await icns.addFromPng(await pngMacApp(size), [osType]);
-  }
-  await writeFile(resolve(root, "build/icon.icns"), icns.encode());
 
   // build/icon.ico (png=null lets the encoder pick PNG/BMP per size)
   const ico = new IconIco();
@@ -91,7 +75,7 @@ async function main() {
   );
 
   console.log(
-    "Generated: build/icon.icns, build/icon.ico, resources/icon.png, resources/trayTemplate.png, resources/trayTemplate@2x.png",
+    "Generated: build/icon.ico, resources/icon.png, resources/trayTemplate.png, resources/trayTemplate@2x.png",
   );
 }
 
