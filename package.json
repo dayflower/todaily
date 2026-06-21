@@ -3,11 +3,38 @@
   "version": "0.1.0",
   "private": true,
   "main": "out/main/index.js",
+  "build": {
+    "appId": "com.dayflower.todaily",
+    "productName": "Todaily",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "out/**",
+      "resources/**",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "resources/*.png"
+    ],
+    "mac": {
+      "icon": "build/icon.icns",
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg",
+        "zip"
+      ]
+    }
+  },
   "scripts": {
     "dev": "electron-vite dev --no-clear-screen",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "start": "electron-vite preview",
+    "gen:icons": "node scripts/generate-icons.mjs",
+    "pack": "electron-vite build && electron-builder --dir",
+    "dist": "electron-vite build && electron-builder",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
@@ -37,6 +64,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.16",
+    "@shockpkg/icon-encoder": "^3.2.3",
     "@tailwindcss/vite": "^4.3.0",
     "@types/node": "^25.9.2",
     "@types/prismjs": "^1.26.6",
@@ -46,8 +74,10 @@
     "@vitest/browser": "^4.1.8",
     "@vitest/browser-playwright": "^4.1.8",
     "electron": "^42.3.3",
+    "electron-builder": "^26.15.3",
     "electron-vite": "^5.0.0",
     "playwright": "^1.60.0",
+    "sharp": "^0.35.2",
     "typescript": "^6.0.3",
     "vite": "^8.0.16",
     "vitest": "^4.1.8",

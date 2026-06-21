@@ -6,12 +6,12 @@
 // the caller via `TrayHandlers`; this module only builds the icon + menu.
 
 import { app, Menu, nativeImage, Tray } from "electron";
-
-// A 16×16 template icon (three checklist bars), embedded as a data URL so no
-// asset-copy step is needed and it resolves identically in dev and the packaged
-// app. Marked as a template image so macOS tints it for light/dark menu bars.
-const ICON_DATA_URL =
-  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAG0lEQVR4nGNgGFbgP4mY+gYMPBgNg9EwIBsAAE67R7k8PFkuAAAAAElFTkSuQmCC";
+// Generated from icons/tray.svg by `npm run gen:icons` (22px, the menu-bar
+// height, + a `@2x` 44px sibling that macOS auto-selects on Retina).
+// `?asset&asarUnpack` resolves to an
+// on-disk path in dev and the packaged app. The `Template` filename suffix marks
+// it as a template image so macOS tints it for light/dark menu bars.
+import trayIcon from "../../../resources/trayTemplate.png?asset&asarUnpack";
 
 export interface TrayHandlers {
   // Bring the window forward (creating it if it was closed), then focus it.
@@ -21,7 +21,7 @@ export interface TrayHandlers {
 }
 
 export function createTray(handlers: TrayHandlers): Tray {
-  const icon = nativeImage.createFromDataURL(ICON_DATA_URL);
+  const icon = nativeImage.createFromPath(trayIcon);
   icon.setTemplateImage(true);
 
   const tray = new Tray(icon);

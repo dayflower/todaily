@@ -1,6 +1,10 @@
 import { join } from "node:path";
 import { app, BrowserWindow, screen, shell, type Tray } from "electron";
 import type { AppSettings } from "../../client/store/types";
+// Generated from icons/app.png by `npm run gen:icons`. `?asset&asarUnpack`
+// resolves to an on-disk path in both dev and the packaged app (kept outside the
+// asar so nativeImage / dock.setIcon can read it).
+import appIcon from "../../resources/icon.png?asset&asarUnpack";
 import {
   registerQuickCapture,
   unregisterShortcuts,
@@ -117,6 +121,9 @@ function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     ...initial,
     show: false,
+    // Window / taskbar icon on Windows & Linux (ignored on macOS, which uses the
+    // bundle's .icns / the dock icon set below).
+    icon: appIcon,
     // On macOS, hide the native titlebar so the renderer can paint a unified
     // primary-colored bar across the top (see <TitleBar>). `hiddenInset` keeps
     // the traffic-light buttons but drops the OS chrome; `trafficLightPosition`
@@ -237,6 +244,10 @@ if (!gotLock) {
   app.on("second-instance", () => showWindow());
 
   app.whenReady().then(async () => {
+    // macOS dock icon. The packaged app uses the bundle's .icns, so this mainly
+    // covers `npm run dev` (where there is no bundle); harmless either way.
+    if (process.platform === "darwin") app.dock?.setIcon(appIcon);
+
     // Boot the persisted store before opening the window. `data.json` lives in
     // the OS app-data dir; absent on first run, the service starts empty (SPEC#persistence).
     const userData = app.getPath("userData");
