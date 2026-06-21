@@ -11,50 +11,15 @@
 // into each service, so the on-disk blob shape has a single source of truth rather
 // than being re-spelled at every call site.
 
-import type {
-  LogEntry,
-  MeetingItem,
-  TaskItem,
-} from "../../../client/domain/types";
+import type { Persist, StoreState } from "../../../client/domain/storeCore";
 import type { FileStore, PersistedBlob } from "./fileStore";
 
-export interface StoreState {
-  items: TaskItem[];
-  // The unified, day-scoped activity log (schema 5): one
-  // append-ordered array holding both `user` notes and `system` milestone lines.
-  // Mirrored to the daily file and cleared at end-of-day.
-  logs: LogEntry[];
-  // The day-scoped Meetings list (schema 4). Mirrored to `meeting/YYYYMM/` files
-  // and cleared at end-of-day, like `logs`.
-  meetings: MeetingItem[];
-  // The day's free-form Markdown document. Exported as lede
-  // prose into the daily file and cleared at end-of-day, like `logs`.
-  notes: string;
-  // When the current working-day session started: the working day
-  // is derived from this (not `new Date()`), so end-of-day targets the session's
-  // day even across midnight. Persisted (defended with `?? null`); set by the
-  // first day-scoped mutation (`ensureSession`) or explicit `startDay`, cleared at
-  // end-of-day.
-  sessionStartedAt: string | null;
-  // The local `YYYY-MM-DD` finalized by the most recent end-of-day (in-memory
-  // only — lost on relaunch, by design): used to disable a same-day `Start day`
-  // until the working day has rolled over. NOT persisted.
-  lastSessionDay: string | null;
-  // Undo-end-of-day snapshot (session-only, in-memory): the day-scoped streams
-  // (`logs` / `meetings` / `notes`) captured just before the most recent
-  // `endOfDay` cleared them, so `undoEndOfDay` can put them back. NOT persisted
-  // — it lives only for this process, holds only the last EOD, and is dropped
-  // once consumed. Archived items are intentionally NOT snapshotted (undo never
-  // un-archives — by design).
-  undoSnapshot: {
-    logs: LogEntry[];
-    meetings: MeetingItem[];
-    notes: string;
-  } | null;
-}
-
-// A debounced, atomic write-through of the day's persisted streams.
-export type Persist = () => void;
+// `StoreState` / `Persist` now live in the shared mutation core
+// (client/domain/storeCore.ts) so the renderer's in-memory store and this main
+// process share one definition. Re-exported here so existing main-side imports
+// (`./storeState`) keep working; the blob hydration + persist wiring below stay
+// here because they are fs / on-disk-blob coupled.
+export type { Persist, StoreState };
 
 // Hydrate the shared state from a loaded blob. `lastSessionDay` / `undoSnapshot`
 // are in-memory only, so they always start cleared.

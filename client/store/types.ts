@@ -8,9 +8,13 @@ import type {
   MeetingItem,
   NewMeetingItem,
   NewTaskItem,
+  SessionState,
   SystemLogEntry,
+  TagCount,
+  TagSearchResult,
   TaskItem,
   WikiPage,
+  WikiRef,
 } from "../domain/types";
 
 export type {
@@ -19,9 +23,16 @@ export type {
   MeetingItem,
   NewMeetingItem,
   NewTaskItem,
+  // Store-shared value types now live in client/domain/types.ts (so the shared
+  // mutation core can use them without depending on client/store). Re-exported
+  // here so existing `client/store/types` import paths keep working.
+  SessionState,
   SystemLogEntry,
+  TagCount,
+  TagSearchResult,
   TaskItem,
   WikiPage,
+  WikiRef,
 };
 
 export interface TodoStore {
@@ -113,23 +124,6 @@ export interface TodoStore {
   listTags(): Promise<TagCount[]>;
 }
 
-// One row of the Tags index (SPEC#tags): a tag and how many things carry it.
-export interface TagCount {
-  tag: string;
-  count: number;
-}
-
-// The result of a cross-cutting tag search (SPEC#tags), grouped by kind so the
-// renderer can render labelled sections, each row linking to its own page. Wiki
-// hits are the lightweight `WikiRef` (name + mtime); the rest carry the full
-// record the list rows need.
-export interface TagSearchResult {
-  items: TaskItem[]; // active items whose `tags[]` includes the tag
-  wiki: WikiRef[]; // wiki pages whose `tags:` frontmatter includes the tag
-  meetings: MeetingItem[]; // day-scoped meetings whose `tags[]` includes the tag
-  notes: ActivityLogEntry[]; // day-scoped log notes whose body mentions `#tag`
-}
-
 // A lightweight reference to an archived item, read from `todo/archived.md`
 // Archived items leave the working-set JSON, so the
 // Archived view (SPEC#persistence) lists these index rows instead of full `TaskItem`s; the full
@@ -141,16 +135,6 @@ export interface ArchivedRef {
   title: string;
   archivedAt: string; // ISO
   path: string; // vault-relative path to the per-item Markdown file
-}
-
-// A lightweight reference to a standalone Wiki page, for the Wiki index view
-// (SPEC#wiki). Produced by a cheap recursive scan of `wiki/**/*.md` — only the
-// page `name` (derived from the file path, so it round-trips back to the file
-// via `vault.wikiPath`) and `updatedAt` (file mtime); the body is NOT read. The
-// full page is fetched on demand via `getWiki(name)` when one is opened.
-export interface WikiRef {
-  name: string;
-  updatedAt: string; // ISO (file mtime)
 }
 
 // One selectable Enter-family key combo for the composer / reply send & newline
@@ -274,16 +258,6 @@ export interface ExportSummary {
   // `completedAt − createdAt`), with that span in whole days. `null` when nothing
   // was completed today.
   longestDone: { title: string; days: number } | null;
-}
-
-// The working-day session: the renderer reads this to drive
-// the empty-state greeting (morning vs. just-after-EOD) and the `Start day`
-// affordance. Distinct from the day-scoped streams — it persists `startedAt` in
-// the blob, while `canUndoEndOfDay` / `lastSessionDay` are session-only (main).
-export interface SessionState {
-  startedAt: string | null; // ISO; null = no session yet
-  canUndoEndOfDay: boolean; // an EOD this session can still be undone
-  lastSessionDay: string | null; // YYYY-MM-DD finalized by the last EOD (session-only)
 }
 
 // What `App.tsx` actually talks to: the storage interface (above) plus the two

@@ -322,3 +322,46 @@ export const HORIZON_LABEL: Record<Horizon, string> = {
   cold: "Cold",
   archived: "Archived",
 };
+
+// --- Store-shared value types (used by the mutation core + the storage seam) ---
+//
+// These live here (not in client/store/types.ts) because the shared mutation
+// core (client/domain/storeCore.ts) returns/consumes them, and the core must
+// stay free of any `client/store` dependency. `client/store/types.ts` re-exports
+// them so existing import paths keep working.
+
+// A lightweight reference to a standalone Wiki page, for the Wiki index view
+// (SPEC#wiki). Only the page `name` (round-trips back to its file via
+// `vault.wikiPath`) and `updatedAt` (file mtime); the body is NOT read. The full
+// page is fetched on demand via `getWiki(name)` when one is opened.
+export interface WikiRef {
+  name: string;
+  updatedAt: string; // ISO (file mtime)
+}
+
+// One row of the Tags index (SPEC#tags): a tag and how many things carry it.
+export interface TagCount {
+  tag: string;
+  count: number;
+}
+
+// The result of a cross-cutting tag search (SPEC#tags), grouped by kind so the
+// renderer can render labelled sections, each row linking to its own page. Wiki
+// hits are the lightweight `WikiRef` (name + mtime); the rest carry the full
+// record the list rows need.
+export interface TagSearchResult {
+  items: TaskItem[]; // active items whose `tags[]` includes the tag
+  wiki: WikiRef[]; // wiki pages whose `tags:` frontmatter includes the tag
+  meetings: MeetingItem[]; // day-scoped meetings whose `tags[]` includes the tag
+  notes: ActivityLogEntry[]; // day-scoped log notes whose body mentions `#tag`
+}
+
+// The working-day session: the renderer reads this to drive the empty-state
+// greeting (morning vs. just-after-EOD) and the `Start day` affordance. Distinct
+// from the day-scoped streams — it persists `startedAt` in the blob, while
+// `canUndoEndOfDay` / `lastSessionDay` are session-only.
+export interface SessionState {
+  startedAt: string | null; // ISO; null = no session yet
+  canUndoEndOfDay: boolean; // an EOD this session can still be undone
+  lastSessionDay: string | null; // YYYY-MM-DD finalized by the last EOD (session-only)
+}
