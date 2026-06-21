@@ -5,10 +5,10 @@ import {
   NotebookPen,
   Plus,
   Settings,
-  Sun,
   Sunset,
   Tags,
 } from "lucide-react";
+import appIcon from "../assets/app-icon.png";
 import type { MainMode } from "../domain/types";
 import { isMacPlatform, ShortcutId, shortcutLabel } from "../lib/shortcuts";
 import { Tooltip } from "./Tooltip";
@@ -77,18 +77,28 @@ export function Rail({
           it, so the Todo/Notes switch sits near the top of the rail rather than
           floating in the middle. */}
       <div className="flex flex-col items-center gap-4">
-        {/* App mark: a static dark brand badge, not a button. The square holds
-            its place in the rail; on hover the badge slides out to the right,
-            revealing the "todaily" name (the icon stays put). */}
+        {/* App mark: the real app icon (the full-bleed Liquid Glass art) is the
+            resting brand mark at the top of the rail — shown alone, with no
+            backing. On hover a dark pill grows rightward from behind the icon's
+            centre to reveal the "todaily" name; only its right end is rounded, the
+            left edge tucks under the icon. At rest the pill is zero-width, so none
+            of the dark backing shows and the icon's own squircle stays clean. */}
         <div className="group relative size-9">
-          <div className="absolute top-0 left-0 z-50 flex h-9 w-9 items-center overflow-hidden rounded-lg bg-slate-900 text-white shadow-sm transition-all duration-300 ease-out group-hover:w-32 group-hover:shadow-lg">
-            <span className="grid size-9 shrink-0 place-items-center">
-              <Sun size={20} />
-            </span>
-            <span className="whitespace-nowrap pr-3 font-medium text-sm">
+          {/* The pill starts at the icon's horizontal centre (left-1/2) and is
+              clipped to zero width at rest, expanding on hover. Right-only rounding
+              gives the emerging-from-the-icon look. */}
+          <div className="absolute top-0 left-1/2 z-40 flex h-9 w-0 items-center overflow-hidden rounded-r-lg bg-slate-900 text-white transition-all duration-300 ease-out group-hover:w-[6rem] group-hover:shadow-lg">
+            <span className="whitespace-nowrap pr-3 pl-8 font-semibold text-sm">
               todaily
             </span>
           </div>
+          <img
+            src={appIcon}
+            alt=""
+            aria-hidden="true"
+            className="absolute top-0 left-0 z-50 size-9"
+            draggable={false}
+          />
         </div>
         {/* View toggle (including the Wiki index): pick the main
             column view — the TODO board, the daily-notes document, or the
