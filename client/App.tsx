@@ -4,6 +4,7 @@ import { ArchivedView } from "./components/ArchivedView";
 import { BoardPane } from "./components/BoardPane";
 import { ColdView } from "./components/ColdView";
 import { CommandPalette } from "./components/CommandPalette";
+import type { CommentPaneProps } from "./components/CommentsRegion";
 import type { ComposerHandle } from "./components/Composer";
 import { DailyNotesPage } from "./components/DailyNotesPage";
 import { DayGreeting } from "./components/DayGreeting";
@@ -1003,6 +1004,40 @@ export function App() {
     lastBoardView,
   });
 
+  // The comment-pane state + callbacks App hands identically to every note
+  // surface (item / meeting / wiki), bundled into one `commentPane` prop so the
+  // three overlay branches stay in lock-step (mirrors `itemOps` / `noteOps`).
+  // Only `commentOps` differs per surface and stays a separate prop.
+  const commentPane = useMemo<CommentPaneProps>(
+    () => ({
+      commentCursorId: cursorRegion === "comments" ? commentCursorId : null,
+      onCommentCursorTo: cursorToComment,
+      commentEditingId,
+      onCommentEditingDone: () => setCommentEditingId(null),
+      commentReplyingId,
+      onCommentReplyingDone: () => setCommentReplyingId(null),
+      commentsActive: activeRegion === "comments",
+      onComposerArrowUp: composerArrowUp,
+      onComposerFocus: composerFocused,
+      subPaneHeight: subPaneResize.size,
+      onResizeSubPane: subPaneResize.onPointerDown,
+    }),
+    [
+      cursorRegion,
+      commentCursorId,
+      commentEditingId,
+      setCommentEditingId,
+      commentReplyingId,
+      setCommentReplyingId,
+      activeRegion,
+      cursorToComment,
+      composerArrowUp,
+      composerFocused,
+      subPaneResize.size,
+      subPaneResize.onPointerDown,
+    ],
+  );
+
   // The built-in commands shown alongside the user's scripts in the ⌘K palette
   // (SPEC#commands) — the Layer-1 shortcut actions plus the palette-only horizon
   // jumps. Stable per platform; the labels/key hints come from the registry.
@@ -1303,27 +1338,9 @@ export function App() {
                             itemOps={itemOps}
                             noteOps={noteOps}
                             commentOps={commentOpsForItem(detailItem.id)}
-                            commentCursorId={
-                              cursorRegion === "comments"
-                                ? commentCursorId
-                                : null
-                            }
-                            onCommentCursorTo={cursorToComment}
-                            commentEditingId={commentEditingId}
-                            onCommentEditingDone={() =>
-                              setCommentEditingId(null)
-                            }
-                            commentReplyingId={commentReplyingId}
-                            onCommentReplyingDone={() =>
-                              setCommentReplyingId(null)
-                            }
-                            commentsActive={activeRegion === "comments"}
-                            onComposerArrowUp={composerArrowUp}
-                            onComposerFocus={composerFocused}
+                            commentPane={commentPane}
                             onRestore={restoreItem}
                             readOnly={detailItem.horizon === "archived"}
-                            subPaneHeight={subPaneResize.size}
-                            onResizeSubPane={subPaneResize.onPointerDown}
                           />
                         </div>
                       ) : wikiName ? (
@@ -1339,25 +1356,7 @@ export function App() {
                             onAddTag={wiki.onAddTag}
                             onRemoveTag={wiki.onRemoveTag}
                             commentOps={wiki.commentOps}
-                            commentCursorId={
-                              cursorRegion === "comments"
-                                ? commentCursorId
-                                : null
-                            }
-                            onCommentCursorTo={cursorToComment}
-                            commentEditingId={commentEditingId}
-                            onCommentEditingDone={() =>
-                              setCommentEditingId(null)
-                            }
-                            commentReplyingId={commentReplyingId}
-                            onCommentReplyingDone={() =>
-                              setCommentReplyingId(null)
-                            }
-                            commentsActive={activeRegion === "comments"}
-                            onComposerArrowUp={composerArrowUp}
-                            onComposerFocus={composerFocused}
-                            subPaneHeight={subPaneResize.size}
-                            onResizeSubPane={subPaneResize.onPointerDown}
+                            commentPane={commentPane}
                           />
                         </div>
                       ) : meetingId ? (
@@ -1370,25 +1369,7 @@ export function App() {
                             onAddTag={addMeetingTag}
                             onRemoveTag={removeMeetingTag}
                             commentOps={commentOpsForMeeting(meetingId)}
-                            commentCursorId={
-                              cursorRegion === "comments"
-                                ? commentCursorId
-                                : null
-                            }
-                            onCommentCursorTo={cursorToComment}
-                            commentEditingId={commentEditingId}
-                            onCommentEditingDone={() =>
-                              setCommentEditingId(null)
-                            }
-                            commentReplyingId={commentReplyingId}
-                            onCommentReplyingDone={() =>
-                              setCommentReplyingId(null)
-                            }
-                            commentsActive={activeRegion === "comments"}
-                            onComposerArrowUp={composerArrowUp}
-                            onComposerFocus={composerFocused}
-                            subPaneHeight={subPaneResize.size}
-                            onResizeSubPane={subPaneResize.onPointerDown}
+                            commentPane={commentPane}
                           />
                         </div>
                       ) : tagName ? (

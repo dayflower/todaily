@@ -8,12 +8,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { type PointerEvent as ReactPointerEvent, useState } from "react";
+import { useState } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
-import { type CommentOps, isCommentEntry } from "../domain/comments";
+import type { CommentOps } from "../domain/comments";
 import {
   HORIZON_LABEL,
   HORIZON_PICK_ORDER,
@@ -23,9 +23,7 @@ import {
 } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { ageLabel, formatDate } from "../lib/visuals";
-import { CommentList } from "./CommentList";
-import { CommentsPane } from "./CommentsPane";
-import { Composer } from "./Composer";
+import { type CommentPaneProps, CommentsRegion } from "./CommentsRegion";
 import { CopyButton } from "./CopyButton";
 import { DoneCheckbox } from "./DoneCheckbox";
 import { ItemRow } from "./ItemRow";
@@ -63,28 +61,8 @@ interface Props {
   onRestore: (id: string) => void;
   /** Archived items render read-only — view notes without un-archiving. */
   readOnly?: boolean;
-  /** The keyboard-cursored comment/reply id, or null (App owns the comments region). */
-  commentCursorId?: string | null;
-  /** Clicking a comment/reply moves the keyboard cursor onto it. */
-  onCommentCursorTo?: (id: string) => void;
-  /** The `e`-key edit target (a comment or reply), or null. */
-  commentEditingId?: string | null;
-  /** Clear the keyboard edit target once a comment/reply editor closes. */
-  onCommentEditingDone?: () => void;
-  /** The `r`-key reply target (a top-level comment id), or null. */
-  commentReplyingId?: string | null;
-  /** Clear the keyboard reply target once the composer closes. */
-  onCommentReplyingDone?: () => void;
-  /** Whether the comments region is active — underlines the Comments header. */
-  commentsActive?: boolean;
-  /** ↑ at the comment composer's first line — jump the cursor to the newest comment. */
-  onComposerArrowUp?: () => void;
-  /** Focus entered the comment composer — App leaves the comments region (ring clears). */
-  onComposerFocus?: () => void;
-  /** Height (px) of the Comments pane, set by the draggable boundary. */
-  subPaneHeight: number;
-  /** Begins a Sub pane drag (from `useDragResize`). */
-  onResizeSubPane: (e: ReactPointerEvent) => void;
+  /** The comment-pane state + callbacks App shares across note surfaces. */
+  commentPane: CommentPaneProps;
 }
 
 // Full-page detail view (mirrors MeetingPage's fixed-header / scrolling-body /
@@ -103,20 +81,9 @@ export function DetailPage({
   commentOps,
   onRestore,
   readOnly = false,
-  commentCursorId = null,
-  onCommentCursorTo,
-  commentEditingId = null,
-  onCommentEditingDone,
-  commentReplyingId = null,
-  onCommentReplyingDone,
-  commentsActive = false,
-  onComposerArrowUp,
-  onComposerFocus,
-  subPaneHeight,
-  onResizeSubPane,
+  commentPane,
 }: Props) {
-  const { subPaneCollapsed, toggleBottom, meetingsVisible, toggleMeetings } =
-    usePaneLayout();
+  const { meetingsVisible, toggleMeetings } = usePaneLayout();
   const dayAnchor = useDayAnchor();
   const spellCheck = useSpellCheck();
   const confirm = useConfirm();
@@ -579,47 +546,16 @@ export function DetailPage({
         </div>
       </div>
 
-      {/* Bottom Comments pane: a fixed-height (~30vh), collapsible
-          activity-log-style region that scrolls independently of the detail
-          above it, with the composer pinned at its bottom. Comments are
-          bottom-aligned (newest near the composer) and auto-scrolled, mirroring
-          the activity log. */}
-      <CommentsPane
-        count={item.logs.filter(isCommentEntry).length}
+      {/* Bottom Comments pane — shared across the item / meeting / wiki note
+          surfaces (see CommentsRegion). */}
+      <CommentsRegion
+        {...commentPane}
+        logs={item.logs}
+        commentOps={commentOps}
         resetKey={item.id}
-        subPaneHeight={subPaneHeight}
-        onResizeSubPane={onResizeSubPane}
-        collapsed={subPaneCollapsed}
-        onToggleCollapsed={toggleBottom}
-        active={commentsActive}
-        composer={
-          // Pinned composer. Reuses the activity-log Composer so comment entry
-          // matches the timeline: Enter sends, Shift+Enter inserts a newline.
-          // Keyed per item so switching items resets the draft. Omitted when
-          // the item is read-only (archived).
-          readOnly ? undefined : (
-            <Composer
-              key={`comment-composer-${item.id}`}
-              onSend={commentOps.onAddComment}
-              onArrowUpAtTop={onComposerArrowUp}
-              onFocus={onComposerFocus}
-              placeholder="Add a comment…  (Enter to send)"
-            />
-          )
-        }
-      >
-        <CommentList
-          logs={item.logs}
-          commentOps={commentOps}
-          readOnly={readOnly}
-          commentCursorId={commentCursorId}
-          onCommentCursorTo={onCommentCursorTo}
-          commentEditingId={commentEditingId}
-          onCommentEditingDone={onCommentEditingDone}
-          commentReplyingId={commentReplyingId}
-          onCommentReplyingDone={onCommentReplyingDone}
-        />
-      </CommentsPane>
+        composerKey={`comment-composer-${item.id}`}
+        readOnly={readOnly}
+      />
     </div>
   );
 }

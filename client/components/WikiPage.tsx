@@ -1,15 +1,13 @@
 import { ArrowLeft, Trash2 } from "lucide-react";
-import { type PointerEvent as ReactPointerEvent, useState } from "react";
+import { useState } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
-import { type CommentOps, isCommentEntry } from "../domain/comments";
+import type { CommentOps } from "../domain/comments";
 import type { WikiPage as WikiPageModel } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate } from "../lib/visuals";
-import { CommentList } from "./CommentList";
-import { CommentsPane } from "./CommentsPane";
-import { Composer } from "./Composer";
+import { type CommentPaneProps, CommentsRegion } from "./CommentsRegion";
 import { CopyButton } from "./CopyButton";
 import { CopyTextButton } from "./CopyTextButton";
 import { MarkdownEditor } from "./MarkdownEditor";
@@ -34,28 +32,8 @@ interface Props {
   onRemoveTag: (tag: string) => void;
   /** The Comments-pane callback bundle (add / edit / remove, comment + reply). */
   commentOps: CommentOps;
-  /** The keyboard-cursored comment/reply id, or null (App owns the comments region). */
-  commentCursorId?: string | null;
-  /** Clicking a comment/reply moves the keyboard cursor onto it. */
-  onCommentCursorTo?: (id: string) => void;
-  /** The `e`-key edit target (a comment or reply), or null. */
-  commentEditingId?: string | null;
-  /** Clear the keyboard edit target once a comment/reply editor closes. */
-  onCommentEditingDone?: () => void;
-  /** The `r`-key reply target (a top-level comment id), or null. */
-  commentReplyingId?: string | null;
-  /** Clear the keyboard reply target once the composer closes. */
-  onCommentReplyingDone?: () => void;
-  /** Whether the comments region is active — underlines the Comments header. */
-  commentsActive?: boolean;
-  /** ↑ at the comment composer's first line — jump the cursor to the newest comment. */
-  onComposerArrowUp?: () => void;
-  /** Focus entered the comment composer — App leaves the comments region (ring clears). */
-  onComposerFocus?: () => void;
-  /** Height (px) of the Comments pane, set by the draggable boundary. */
-  subPaneHeight: number;
-  /** Begins a Sub pane drag (from `useDragResize`). */
-  onResizeSubPane: (e: ReactPointerEvent) => void;
+  /** The comment-pane state + callbacks App shares across note surfaces. */
+  commentPane: CommentPaneProps;
 }
 
 // A fixed (non-scrolling) top bar: the back button, a splitter, and a small
@@ -110,20 +88,9 @@ export function WikiPage({
   onAddTag,
   onRemoveTag,
   commentOps,
-  commentCursorId = null,
-  onCommentCursorTo,
-  commentEditingId = null,
-  onCommentEditingDone,
-  commentReplyingId = null,
-  onCommentReplyingDone,
-  commentsActive = false,
-  onComposerArrowUp,
-  onComposerFocus,
-  subPaneHeight,
-  onResizeSubPane,
+  commentPane,
 }: Props) {
-  const { subPaneCollapsed, toggleBottom, meetingsVisible, toggleMeetings } =
-    usePaneLayout();
+  const { meetingsVisible, toggleMeetings } = usePaneLayout();
   const spellCheck = useSpellCheck();
   const confirm = useConfirm();
   const [editingName, setEditingName] = useState(false);
@@ -248,38 +215,15 @@ export function WikiPage({
         )}
       </div>
 
-      {/* Bottom Comments pane: a fixed-height, collapsible activity-log-style
-          region with the composer pinned at its bottom (mirrors MeetingPage /
-          the item DetailPage). */}
-      <CommentsPane
-        count={logs.filter(isCommentEntry).length}
+      {/* Bottom Comments pane — shared across the item / meeting / wiki note
+          surfaces (see CommentsRegion). */}
+      <CommentsRegion
+        {...commentPane}
+        logs={logs}
+        commentOps={commentOps}
         resetKey={name}
-        subPaneHeight={subPaneHeight}
-        onResizeSubPane={onResizeSubPane}
-        collapsed={subPaneCollapsed}
-        onToggleCollapsed={toggleBottom}
-        active={commentsActive}
-        composer={
-          <Composer
-            key={`wiki-comment-composer-${name}`}
-            onSend={commentOps.onAddComment}
-            onArrowUpAtTop={onComposerArrowUp}
-            onFocus={onComposerFocus}
-            placeholder="Add a comment…  (Enter to send)"
-          />
-        }
-      >
-        <CommentList
-          logs={logs}
-          commentOps={commentOps}
-          commentCursorId={commentCursorId}
-          onCommentCursorTo={onCommentCursorTo}
-          commentEditingId={commentEditingId}
-          onCommentEditingDone={onCommentEditingDone}
-          commentReplyingId={commentReplyingId}
-          onCommentReplyingDone={onCommentReplyingDone}
-        />
-      </CommentsPane>
+        composerKey={`wiki-comment-composer-${name}`}
+      />
     </div>
   );
 }

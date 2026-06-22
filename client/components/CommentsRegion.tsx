@@ -1,0 +1,116 @@
+import type { PointerEvent as ReactPointerEvent } from "react";
+import { usePaneLayout } from "../contexts/PaneLayoutContext";
+import { type CommentOps, isCommentEntry } from "../domain/comments";
+import type { EntryLog } from "../domain/types";
+import { CommentList } from "./CommentList";
+import { CommentsPane } from "./CommentsPane";
+import { Composer } from "./Composer";
+
+/**
+ * The comment-pane prop bundle App owns and hands identically to every note
+ * surface (item / meeting / wiki). Mirrors the `itemOps` / `noteOps` bundles —
+ * App builds it once and spreads it into each page, which forwards it here.
+ * Lives in a component file (not `domain/`) because it carries a React type.
+ */
+export interface CommentPaneProps {
+  /** The keyboard-cursored comment/reply id, or null (App owns the comments region). */
+  commentCursorId?: string | null;
+  /** Clicking a comment/reply moves the keyboard cursor onto it. */
+  onCommentCursorTo?: (id: string) => void;
+  /** The `e`-key edit target (a comment or reply), or null. */
+  commentEditingId?: string | null;
+  /** Clear the keyboard edit target once a comment/reply editor closes. */
+  onCommentEditingDone?: () => void;
+  /** The `r`-key reply target (a top-level comment id), or null. */
+  commentReplyingId?: string | null;
+  /** Clear the keyboard reply target once the composer closes. */
+  onCommentReplyingDone?: () => void;
+  /** Whether the comments region is active — underlines the Comments header. */
+  commentsActive?: boolean;
+  /** ↑ at the comment composer's first line — jump the cursor to the newest comment. */
+  onComposerArrowUp?: () => void;
+  /** Focus entered the comment composer — App leaves the comments region (ring clears). */
+  onComposerFocus?: () => void;
+  /** Height (px) of the Comments pane, set by the draggable boundary. */
+  subPaneHeight: number;
+  /** Begins a Sub pane drag (from `useDragResize`). */
+  onResizeSubPane: (e: ReactPointerEvent) => void;
+}
+
+interface Props extends CommentPaneProps {
+  /** The entity's activity log — its comment entries make the thread. */
+  logs: EntryLog[];
+  /** The Comments-pane callback bundle, pre-bound to this entity by App. */
+  commentOps: CommentOps;
+  /** Identity of the current page; CommentsPane re-scrolls on switch. */
+  resetKey: string;
+  /** Composer `key` — switching it resets the draft when the page changes. */
+  composerKey: string;
+  /** Read-only surface (archived item) — omits the composer, hides edit actions. */
+  readOnly?: boolean;
+}
+
+// The bottom Comments pane shared by the item / meeting / wiki note surfaces:
+// a fixed-height (~30vh), collapsible activity-log-style region that scrolls
+// independently of the body above it, with the composer pinned at its bottom.
+// Comments are bottom-aligned (newest near the composer) and auto-scrolled,
+// mirroring the activity log. The three surfaces differ only in their entity
+// (logs / commentOps / keys); everything else is identical, so they share this.
+export function CommentsRegion({
+  logs,
+  commentOps,
+  resetKey,
+  composerKey,
+  readOnly = false,
+  commentCursorId,
+  onCommentCursorTo,
+  commentEditingId,
+  onCommentEditingDone,
+  commentReplyingId,
+  onCommentReplyingDone,
+  commentsActive,
+  onComposerArrowUp,
+  onComposerFocus,
+  subPaneHeight,
+  onResizeSubPane,
+}: Props) {
+  const { subPaneCollapsed, toggleBottom } = usePaneLayout();
+  return (
+    <CommentsPane
+      count={logs.filter(isCommentEntry).length}
+      resetKey={resetKey}
+      subPaneHeight={subPaneHeight}
+      onResizeSubPane={onResizeSubPane}
+      collapsed={subPaneCollapsed}
+      onToggleCollapsed={toggleBottom}
+      active={commentsActive}
+      composer={
+        // Pinned composer. Reuses the activity-log Composer so comment entry
+        // matches the timeline: Enter sends, Shift+Enter inserts a newline.
+        // Keyed per entity so switching pages resets the draft. Omitted when
+        // the surface is read-only (archived).
+        readOnly ? undefined : (
+          <Composer
+            key={composerKey}
+            onSend={commentOps.onAddComment}
+            onArrowUpAtTop={onComposerArrowUp}
+            onFocus={onComposerFocus}
+            placeholder="Add a comment…  (Enter to send)"
+          />
+        )
+      }
+    >
+      <CommentList
+        logs={logs}
+        commentOps={commentOps}
+        readOnly={readOnly}
+        commentCursorId={commentCursorId}
+        onCommentCursorTo={onCommentCursorTo}
+        commentEditingId={commentEditingId}
+        onCommentEditingDone={onCommentEditingDone}
+        commentReplyingId={commentReplyingId}
+        onCommentReplyingDone={onCommentReplyingDone}
+      />
+    </CommentsPane>
+  );
+}
