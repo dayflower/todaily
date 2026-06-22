@@ -95,8 +95,6 @@ const bridge: TodaiilyBridge = {
   dailyLogExists: () => ipcRenderer.invoke("todaily:daily-exists"),
   onFocusCapture: (cb: () => void) => subscribe("todaily:focus-capture", cb),
   onStoreChanged: (cb: () => void) => subscribe("todaily:store-changed", cb),
-  onExternalChange: (cb: () => void) =>
-    subscribe("todaily:external-change", cb),
 };
 
 contextBridge.exposeInMainWorld("todaily", bridge);

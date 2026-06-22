@@ -95,5 +95,4 @@ export interface TodaiilyBridge {
   // unsubscribe fn so React effects can clean up without leaking listeners.
   onFocusCapture(cb: () => void): () => void;
   onStoreChanged(cb: () => void): () => void;
-  onExternalChange(cb: () => void): () => void;
 }
