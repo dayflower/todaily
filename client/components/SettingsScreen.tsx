@@ -7,7 +7,7 @@ import {
   resolveComposerKeys,
   resolveReplyKeys,
 } from "../lib/composerKeys";
-import { isMac } from "../lib/platform";
+import { isMacPlatform } from "../lib/shortcuts";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import type { AppSettings, ComposerKey } from "../store/types";
 import { Tooltip } from "./Tooltip";
@@ -16,6 +16,10 @@ interface Props {
   /** The loaded settings, or null while loading. */
   settings: AppSettings | null;
   loading: boolean;
+  // Whether the store is backed by a real filesystem + OS folder picker (only the
+  // Electron `ipc` store). The Vault / Commands folder sections are hidden when
+  // false (the web / test builds), where picking a folder is a no-op.
+  hasFileSystem: boolean;
   onClose: () => void;
   /** Pop the OS folder picker and persist the chosen vault root. */
   onChangeVault: () => void;
@@ -33,11 +37,13 @@ function KeyChips({
   selected,
   onToggle,
   lockedKey,
+  isMac,
 }: {
   label: string;
   selected: ComposerKey[];
   onToggle: (key: ComposerKey) => void;
   lockedKey?: ComposerKey;
+  isMac: boolean;
 }) {
   return (
     <div className="flex items-center gap-2 text-sm">
@@ -49,7 +55,11 @@ function KeyChips({
           return (
             <label
               key={key}
-              className={`inline-flex min-w-[3rem] cursor-pointer items-center justify-center rounded-md border px-3 py-1.5 text-lg transition-colors ${
+              // macOS renders modifier glyphs (⌘ ⇧ ⌥), which read better large;
+              // the spelled-out names off macOS sit at the regular label size.
+              className={`inline-flex min-w-[3rem] cursor-pointer items-center justify-center rounded-md border px-3 py-1.5 transition-colors ${
+                isMac ? "text-lg" : "text-sm"
+              } ${
                 checked
                   ? "border-primary-400 bg-primary-50 text-primary-700"
                   : "border-slate-200 text-slate-500 hover:bg-slate-50"
@@ -105,11 +115,15 @@ function toggledSet(
 export function SettingsScreen({
   settings,
   loading,
+  hasFileSystem,
   onClose,
   onChangeVault,
   onChangeCommandsDir,
   onUpdateSettings,
 }: Props) {
+  // UA-aware (not the Electron-only `platform.isMac`) so the composer-key chips
+  // read as ⌘⏎ / ⇧⏎ on a macOS browser too, matching the desktop build.
+  const isMac = isMacPlatform();
   const vaultRoot = settings?.vaultRoot ?? null;
   const commandsDir = settings?.commandsDir ?? null;
   const hintBar = settings?.hintBar ?? true;
@@ -159,89 +173,97 @@ export function SettingsScreen({
             <div className="text-sm text-slate-400">Loading…</div>
           ) : (
             <div className="space-y-8">
-              <section className="space-y-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-700">
-                    Vault folder
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    The root directory for the Markdown file tree (tasks, daily
-                    logs, and wiki pages).
-                  </p>
-                </div>
+              {/* Vault / Commands folders need a filesystem + OS folder picker;
+                  hide them in the web / test builds where they're no-ops. */}
+              {hasFileSystem && (
+                <>
+                  <section className="space-y-3">
+                    <div>
+                      <h2 className="text-sm font-semibold text-slate-700">
+                        Vault folder
+                      </h2>
+                      <p className="mt-1 text-sm text-slate-500">
+                        The root directory for the Markdown file tree (tasks,
+                        daily logs, and wiki pages).
+                      </p>
+                    </div>
 
-                <div className="flex items-center gap-3">
-                  <div className="min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-                    {vaultRoot ? (
-                      <span className="block truncate font-mono text-slate-700">
-                        {vaultRoot}
-                      </span>
-                    ) : (
-                      <span className="text-slate-400">
-                        Not set (using default)
-                      </span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onChangeVault}
-                    className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    <FolderOpen size={16} /> Change…
-                  </button>
-                </div>
+                    <div className="flex items-center gap-3">
+                      <div className="min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+                        {vaultRoot ? (
+                          <span className="block truncate font-mono text-slate-700">
+                            {vaultRoot}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">
+                            Not set (using default)
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={onChangeVault}
+                        className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <FolderOpen size={16} /> Change…
+                      </button>
+                    </div>
 
-                <p className="text-xs text-slate-400">
-                  Changing the folder does not move existing files and takes
-                  effect after a restart.
-                </p>
-              </section>
+                    <p className="text-xs text-slate-400">
+                      Changing the folder does not move existing files and takes
+                      effect after a restart.
+                    </p>
+                  </section>
 
-              <section className="space-y-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-700">
-                    Commands folder
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    A directory of executable scripts you can run from the
-                    command palette (
-                    <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
-                      {isMac ? "⌘K" : "Ctrl+K"}
-                    </kbd>
-                    ). Each script prints JSON describing what to do (append a
-                    log entry, register a meeting). Leave unset to turn the
-                    feature off.
-                  </p>
-                </div>
+                  <section className="space-y-3">
+                    <div>
+                      <h2 className="text-sm font-semibold text-slate-700">
+                        Commands folder
+                      </h2>
+                      <p className="mt-1 text-sm text-slate-500">
+                        A directory of executable scripts you can run from the
+                        command palette (
+                        <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
+                          {isMac ? "⌘K" : "Ctrl+K"}
+                        </kbd>
+                        ). Each script prints JSON describing what to do (append
+                        a log entry, register a meeting). Leave unset to turn
+                        the feature off.
+                      </p>
+                    </div>
 
-                <div className="flex items-center gap-3">
-                  <div className="min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-                    {commandsDir ? (
-                      <span className="block truncate font-mono text-slate-700">
-                        {commandsDir}
-                      </span>
-                    ) : (
-                      <span className="text-slate-400">Not set (disabled)</span>
-                    )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={onChangeCommandsDir}
-                    className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    <FolderOpen size={16} /> Change…
-                  </button>
-                </div>
+                    <div className="flex items-center gap-3">
+                      <div className="min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+                        {commandsDir ? (
+                          <span className="block truncate font-mono text-slate-700">
+                            {commandsDir}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">
+                            Not set (disabled)
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={onChangeCommandsDir}
+                        className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <FolderOpen size={16} /> Change…
+                      </button>
+                    </div>
 
-                <p className="text-xs text-slate-400">
-                  Scripts must be executable and have a shebang. Declare a name,
-                  description, and arguments with{" "}
-                  <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
-                    @todaily.*
-                  </kbd>{" "}
-                  comments.
-                </p>
-              </section>
+                    <p className="text-xs text-slate-400">
+                      Scripts must be executable and have a shebang. Declare a
+                      name, description, and arguments with{" "}
+                      <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
+                        @todaily.*
+                      </kbd>{" "}
+                      comments.
+                    </p>
+                  </section>
+                </>
+              )}
 
               <section className="space-y-3">
                 <div>
@@ -258,6 +280,7 @@ export function SettingsScreen({
                 <div className="space-y-2">
                   <KeyChips
                     label="Send"
+                    isMac={isMac}
                     selected={composerKeys.send}
                     lockedKey={
                       composerKeys.send.length === 1
@@ -271,6 +294,7 @@ export function SettingsScreen({
                   />
                   <KeyChips
                     label="Insert newline"
+                    isMac={isMac}
                     selected={composerKeys.newline}
                     onToggle={(key) => {
                       const next = toggledSet(composerKeys.newline, key, false);
@@ -339,6 +363,7 @@ export function SettingsScreen({
                     <div className="ml-6 space-y-2 border-l-2 border-slate-100 pl-3 pt-1">
                       <KeyChips
                         label="Send"
+                        isMac={isMac}
                         selected={replyKeys.send}
                         lockedKey={
                           replyKeys.send.length === 1
@@ -352,6 +377,7 @@ export function SettingsScreen({
                       />
                       <KeyChips
                         label="Insert newline"
+                        isMac={isMac}
                         selected={replyKeys.newline}
                         onToggle={(key) => {
                           const next = toggledSet(

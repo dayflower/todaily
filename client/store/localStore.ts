@@ -59,6 +59,7 @@ interface PersistedBlob {
 }
 
 export class LocalStore implements TodoClient {
+  readonly hasFileSystem = false;
   // Same shape as MemoryStore: the shared working set + the pure mutation core
   // over it. Here `persist` flushes to localStorage instead of being a no-op.
   private readonly state: StoreState;

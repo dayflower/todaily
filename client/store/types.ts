@@ -289,6 +289,12 @@ export interface TodoClient extends TodoStore {
   getArchived(id: string): Promise<TaskItem | null>;
   restore(id: string): Promise<TaskItem>;
 
+  // Whether this mode is backed by a real filesystem with an OS folder picker
+  // (only the Electron `ipc` store). Gates UI that is meaningless otherwise — the
+  // Vault / Commands folder settings, whose `setVaultRoot` / `setCommandsDir` are
+  // no-ops in the filesystem-less `memory` / `local` modes.
+  readonly hasFileSystem: boolean;
+
   // Settings. `getSettings` reads the persisted
   // settings; `setVaultRoot` pops a folder picker (main) and persists the chosen
   // root, returning the updated settings. `updateSettings` persists a partial

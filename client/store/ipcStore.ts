@@ -51,6 +51,7 @@ function bridge(): TodaiilyBridge {
 }
 
 export class IpcStore implements TodoClient {
+  readonly hasFileSystem = true;
   list(): Promise<TaskItem[]> {
     return bridge().list();
   }

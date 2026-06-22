@@ -38,6 +38,7 @@ import type {
 } from "./types";
 
 export class MemoryStore implements TodoClient {
+  readonly hasFileSystem = false;
   // The shared working set + the pure mutation core over it (persist is a no-op:
   // memory mode never writes). Held by reference so this class can read/clear the
   // session-only fields (`lastSessionDay`) the core's `clearDay` doesn't own.

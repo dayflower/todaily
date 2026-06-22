@@ -1260,6 +1260,7 @@ export function App() {
                     <SettingsScreen
                       settings={settings}
                       loading={settingsLoading}
+                      hasFileSystem={store.hasFileSystem}
                       onClose={() => setSettingsOpen(false)}
                       onChangeVault={changeVault}
                       onChangeCommandsDir={changeCommandsDir}
