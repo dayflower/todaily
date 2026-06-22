@@ -40,9 +40,4 @@ export class EnvSettings implements SettingsApi {
     await this.inner.update(rest);
     return this.load();
   }
-
-  // No-op: the vault root is fixed by the environment (read-only in Settings).
-  async setVaultRoot(): Promise<AppSettings> {
-    return this.load();
-  }
 }

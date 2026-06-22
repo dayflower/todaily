@@ -16,7 +16,6 @@ import { atomicWrite } from "./store/atomicWrite";
 export interface SettingsApi {
   load(): Promise<AppSettings>;
   update(patch: Partial<AppSettings>): Promise<AppSettings>;
-  setVaultRoot(root: string): Promise<AppSettings>;
 }
 
 export class SettingsStore implements SettingsApi {
@@ -40,14 +39,9 @@ export class SettingsStore implements SettingsApi {
     return { ...this.defaults, ...(JSON.parse(raw) as Partial<AppSettings>) };
   }
 
-  // Persist a new vault root, returning the updated settings.
-  async setVaultRoot(root: string): Promise<AppSettings> {
-    return this.update({ vaultRoot: root });
-  }
-
   // Persist a partial patch over the current settings, returning the merged
-  // result. The generic writer behind the renderer-owned preferences (e.g.
-  // `enterToSend`); `setVaultRoot` is just a typed shorthand for it.
+  // result. The generic writer behind both the renderer-owned preferences (e.g.
+  // `enterToSend`) and main-driven path changes (`vaultRoot` / `commandsDir`).
   async update(patch: Partial<AppSettings>): Promise<AppSettings> {
     const next: AppSettings = { ...(await this.load()), ...patch };
     await atomicWrite(this.path, JSON.stringify(next, null, 2));

@@ -19,7 +19,7 @@ import {
   type OpenDialogOptions,
 } from "electron";
 import { type DispatchContext, dispatch } from "../../backend/dispatch";
-import type { SettingsStore } from "../../backend/settings";
+import type { SettingsApi } from "../../backend/settings";
 import type { TodoService } from "../../backend/store/service";
 import { notify } from "./integrations/notifications";
 
@@ -58,10 +58,7 @@ async function pickFolder(): Promise<string | null> {
     : result.filePaths[0];
 }
 
-export function registerIpc(
-  service: TodoService,
-  settings: SettingsStore,
-): void {
+export function registerIpc(service: TodoService, settings: SettingsApi): void {
   // Electron always persists to the local filesystem — never the S3 backend.
   const ctx: DispatchContext = { service, settings, storageMode: "fs" };
 
@@ -110,7 +107,7 @@ export function registerIpc(
   ipcMain.handle("todaily:set-vault-root", async () => {
     const root = await pickFolder();
     if (!root) return settings.load();
-    return settings.setVaultRoot(root);
+    return settings.update({ vaultRoot: root });
   });
 
   // Pick the slash-commands directory (mirrors set-vault-root). Unlike the vault
