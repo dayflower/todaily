@@ -12,6 +12,6 @@
 // and Wiki page IO live in FileTreeService / PipelineService, which TodoService
 // composes alongside it.
 
-import { StoreCore } from "../../../client/domain/storeCore";
+import { StoreCore } from "../../client/domain/storeCore";
 
 export class ItemService extends StoreCore {}

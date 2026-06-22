@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { MeetingItem } from "../../../client/domain/types";
+import type { MeetingItem } from "../../client/domain/types";
 import { emptyBlob, type PersistedBlob } from "./fileStore";
 import { makeStoreState } from "./storeState";
 

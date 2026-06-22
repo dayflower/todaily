@@ -11,7 +11,7 @@
 // into each service, so the on-disk blob shape has a single source of truth rather
 // than being re-spelled at every call site.
 
-import type { Persist, StoreState } from "../../../client/domain/storeCore";
+import type { Persist, StoreState } from "../../client/domain/storeCore";
 import type { FileStore, PersistedBlob } from "./fileStore";
 
 // `StoreState` / `Persist` now live in the shared mutation core

@@ -1,11 +1,11 @@
 // `@aws-sdk/client-s3` implementation of the `ObjectStore` seam.
 //
 // THE ONLY file that imports the AWS SDK. Everything above it talks to the
-// SDK-agnostic `ObjectStore` interface (electron/main/store/objectStore.ts) via
+// SDK-agnostic `ObjectStore` interface (backend/store/objectStore.ts) via
 // `ObjectStoreBlobs`, so a different client (a fork, MinIO's own SDK, a fake) is a
 // sibling of this file, not a rewrite.
 //
-// It lives under server/ (not electron/main/store/, where the backend-neutral
+// It lives under server/ (not backend/store/, where the backend-neutral
 // store layer lives) because only the Node server ever selects an object-store
 // backend — the Electron app always persists to the local filesystem. Same split
 // as SettingsApi (electron/) vs its server-only EnvSettings impl (server/).
@@ -28,7 +28,7 @@ import type {
   ObjectEntry,
   ObjectMeta,
   ObjectStore,
-} from "../electron/main/store/objectStore";
+} from "../backend/store/objectStore";
 
 export interface AwsS3Config {
   bucket: string;

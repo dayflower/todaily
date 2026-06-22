@@ -9,9 +9,9 @@
 // carries (e.g. authored in Obsidian) is preserved — Todaily only ever manages
 // the `tags:` line and the comments section.
 
-import type { WikiPage } from "../../../client/domain/types";
-import { parseWiki, serializeWiki } from "../../../client/domain/wikiMarkdown";
-import type { WikiRef } from "../../../client/store/types";
+import type { WikiPage } from "../../client/domain/types";
+import { parseWiki, serializeWiki } from "../../client/domain/wikiMarkdown";
+import type { WikiRef } from "../../client/store/types";
 import type { Blobs } from "./blobs";
 import type { Vault } from "./vault";
 

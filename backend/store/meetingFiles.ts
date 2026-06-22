@@ -7,8 +7,8 @@
 // facing export of the day's notes. A given day's meeting is written once (at
 // EOD) to its creation-month-pinned key, so no stale-rename cleanup is needed.
 
-import { serializeMeeting } from "../../../client/domain/meetingMarkdown";
-import type { MeetingItem } from "../../../client/domain/types";
+import { serializeMeeting } from "../../client/domain/meetingMarkdown";
+import type { MeetingItem } from "../../client/domain/types";
 import type { Blobs } from "./blobs";
 import type { Vault } from "./vault";
 

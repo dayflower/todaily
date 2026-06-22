@@ -6,9 +6,9 @@ import { defineConfig } from "vitest/config";
 // Two projects, filtered by `--project <name>`:
 //
 // - "node": fast unit tests on Node — the suites under client/ cover the pure
-//   domain and store logic (no DOM), and the suites under electron/ cover the
-//   main-process store (fs persistence, service). This is the CI default
-//   (`npm test`), kept Chrome-free.
+//   domain and store logic (no DOM), and the suites under backend/ cover the
+//   Electron-free persistence backend (fs persistence, service). This is the CI
+//   default (`npm test`), kept Chrome-free.
 // - "browser": renderer DOM/focus behavior in a real browser (`npm run
 //   test:browser`, local only) — used for the keyboard-navigation
 //   characterization tests. Runs on the locally installed Google Chrome via
@@ -22,7 +22,7 @@ export default defineConfig({
       {
         test: {
           name: "node",
-          include: ["client/**/*.test.ts", "electron/**/*.test.ts"],
+          include: ["client/**/*.test.ts", "backend/**/*.test.ts"],
           environment: "node",
         },
       },

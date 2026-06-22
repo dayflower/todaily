@@ -15,8 +15,8 @@ import type {
   NewTaskItem,
   TaskItem,
   WikiPage,
-} from "../../client/domain/types";
-import type { AppSettings } from "../../client/store/types";
+} from "../client/domain/types";
+import type { AppSettings } from "../client/store/types";
 import type { SettingsApi } from "./settings";
 import { listCommands, runCommand } from "./store/commandService";
 import type { TodoService } from "./store/service";

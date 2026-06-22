@@ -2,7 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import type { ArchivedRef } from "../../../client/store/types";
+import type { ArchivedRef } from "../../client/store/types";
 import {
   appendArchived,
   readArchivedIndex,

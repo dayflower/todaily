@@ -8,7 +8,7 @@
 //
 // Row grammar: `- <archivedAt> [<title>](<relative-path>) <!-- <id> -->`
 
-import type { ArchivedRef } from "../../../client/store/types";
+import type { ArchivedRef } from "../../client/store/types";
 import type { Blobs } from "./blobs";
 import type { Vault } from "./vault";
 

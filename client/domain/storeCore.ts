@@ -3,7 +3,7 @@
 // working-day session, and the undo snapshot). It depends only on the shared
 // `StoreState` + the injected `persist` — no filesystem, no React/DOM — so it is
 // pure TS that BOTH the renderer (`client/store/memoryStore.ts`) and the Electron
-// main process (`electron/main/store/itemService.ts` extends it) share, giving
+// backend (`backend/store/itemService.ts` extends it) share, giving
 // "same behavior in every mode" by construction rather than by two hand-kept
 // copies.
 //

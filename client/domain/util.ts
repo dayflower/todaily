@@ -1,7 +1,7 @@
 // Shared low-level utilities.
 //
 // Helpers that were triplicated across store/memoryStore.ts /
-// electron/main/store/service.ts / electron/main/export/dailyLog.ts (and a fourth
+// backend/store/service.ts / backend/export/dailyLog.ts (and a fourth
 // localDayKey copy in components/DayGreeting.tsx). Centralized here so changes to
 // the clone strategy or the day-key format have a single source of truth.
 //

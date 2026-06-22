@@ -18,7 +18,7 @@ import type {
   LogEntry,
   MeetingItem,
   TaskItem,
-} from "../../../client/domain/types";
+} from "../../client/domain/types";
 import type { Blobs } from "./blobs";
 
 // The on-disk shape (SPEC#persistence). `logs` is the unified activity-log union (user

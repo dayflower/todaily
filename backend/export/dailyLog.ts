@@ -30,15 +30,15 @@
 // whole. `day` is the working day (from the persisted session): it only names the
 // `# heading` and the filename, never scopes the content.
 
-import { buildTimeline } from "../../../client/domain/timeline";
-import { entryToMarkdown } from "../../../client/domain/timelineMarkdown";
+import { buildTimeline } from "../../client/domain/timeline";
+import { entryToMarkdown } from "../../client/domain/timelineMarkdown";
 import type {
   LogEntry,
   LogType,
   MeetingItem,
   TaskItem,
-} from "../../../client/domain/types";
-import { localDayKey } from "../../../client/domain/util";
+} from "../../client/domain/types";
+import { localDayKey } from "../../client/domain/util";
 import type { Blobs } from "../store/blobs";
 
 // Alias text for an Obsidian `[[stem|alias]]` wikilink: flatten newlines and

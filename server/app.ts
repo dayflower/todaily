@@ -4,7 +4,7 @@
 // transports never drift. The renderer's HttpStore is the only client.
 
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { type DispatchContext, dispatch } from "../electron/main/dispatch";
+import { type DispatchContext, dispatch } from "../backend/dispatch";
 
 // The two channels the dispatch table omits because they diverge by transport.
 // Over HTTP the folders are environment-controlled and read-only, so both are

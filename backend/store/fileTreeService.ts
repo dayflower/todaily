@@ -8,9 +8,9 @@
 // touch only files (plus, for Wiki, they report back whether a write was a real
 // create / delete so the facade can log the matching milestone via ItemService).
 
-import type { TaskItem, WikiPage } from "../../../client/domain/types";
-import { clone } from "../../../client/domain/util";
-import type { ArchivedRef, WikiRef } from "../../../client/store/types";
+import type { TaskItem, WikiPage } from "../../client/domain/types";
+import { clone } from "../../client/domain/util";
+import type { ArchivedRef, WikiRef } from "../../client/store/types";
 import { readArchivedIndex } from "./archivedIndex";
 import type { Blobs } from "./blobs";
 import { readItemFileByPath } from "./itemFiles";

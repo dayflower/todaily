@@ -1,5 +1,10 @@
 import { join } from "node:path";
 import { app, BrowserWindow, screen, shell, type Tray } from "electron";
+import { SettingsStore } from "../../backend/settings";
+import { FsBlobs } from "../../backend/store/blobs";
+import { FileStore } from "../../backend/store/fileStore";
+import { TodoService } from "../../backend/store/service";
+import { Vault } from "../../backend/store/vault";
 import type { AppSettings } from "../../client/store/types";
 // Generated from icons/app.png by `npm run gen:icons`. `?asset&asarUnpack`
 // resolves to an on-disk path in both dev and the packaged app (kept outside the
@@ -11,11 +16,6 @@ import {
 } from "./integrations/shortcuts";
 import { createTray } from "./integrations/tray";
 import { registerIpc } from "./ipc";
-import { SettingsStore } from "./settings";
-import { FsBlobs } from "./store/blobs";
-import { FileStore } from "./store/fileStore";
-import { TodoService } from "./store/service";
-import { Vault } from "./store/vault";
 
 // Electron shell. Creates one BrowserWindow and loads the renderer — the Vite
 // dev server in development, the built index.html otherwise.

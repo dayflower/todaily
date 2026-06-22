@@ -42,17 +42,24 @@ npx biome check      # lint + format check (add --write to apply fixes)
 ```
 client/              # React renderer (Vite root)
   domain/            # pure TS: model + selectors + milestone/timeline/parse logic
-                     #   + Markdown codecs — imported by BOTH renderer and main
-  store/             # storage abstraction (TodoStore/TodoClient) + ipc/memory/local impls
+                     #   + Markdown codecs — imported by renderer AND backend
+  store/             # storage abstraction (TodoStore/TodoClient) + ipc/http/memory/local impls
   components/        # views, panes, pills, MarkdownEditor
   hooks/             # data, routing, keyboard hooks
   lexical-*/         # Todaily editor extensions ([[wikilink]], #hashtag)
   lib/               # hqid7 ids, the vendored Lexical editor, helpers
+backend/             # Electron-free backend, shared by Electron main and the Node server
+  store/             # persistence services, the JSON store, vault + Markdown file IO,
+                     #   Blobs/ObjectStore seams
+  export/dailyLog.ts # daily-log Markdown export (end-of-day)
+  settings.ts        # settings persistence + the SettingsApi the dispatch table needs
+  dispatch.ts        # environment-neutral channel table — IPC and HTTP both dispatch through it
 electron/
-  main/store/        # persistence services, the JSON store, vault + Markdown file IO
-  main/ipc.ts        # todaily:* IPC handlers → services
+  main/index.ts      # boot: wires FsBlobs + SettingsStore + TodoService, then ipc
+  main/ipc.ts        # todaily:* IPC handlers → backend dispatch / service
   main/integrations/ # tray, global hotkey, notifications
   preload/           # contextBridge → the whitelisted window.todaily bridge
+server/              # Node local HTTP server target — embeds the same backend/
 notes/SPEC.md        # canonical design — start here
 ```
 

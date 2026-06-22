@@ -6,8 +6,8 @@
 // slug file is removed before the new one is written (best effort), and a lookup
 // can always recover a file by scanning for its id.
 
-import { parseItem, serializeItem } from "../../../client/domain/itemMarkdown";
-import type { TaskItem } from "../../../client/domain/types";
+import { parseItem, serializeItem } from "../../client/domain/itemMarkdown";
+import type { TaskItem } from "../../client/domain/types";
 import type { Blobs } from "./blobs";
 import type { Vault } from "./vault";
 

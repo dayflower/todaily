@@ -2,7 +2,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import type { TaskItem } from "../../../client/domain/types";
+import type { TaskItem } from "../../client/domain/types";
 import { FsBlobs } from "./blobs";
 import { FileStore, type PersistedBlob } from "./fileStore";
 

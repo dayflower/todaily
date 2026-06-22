@@ -8,7 +8,7 @@ import type {
   MeetingItem,
   SystemLogEntry,
   TaskItem,
-} from "../../../client/domain/types";
+} from "../../client/domain/types";
 import { FsBlobs } from "../store/blobs";
 import { exportDailyLog } from "./dailyLog";
 

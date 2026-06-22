@@ -5,7 +5,7 @@
 // service.endOfDay.test.ts against the full facade.
 
 import { describe, expect, test } from "vitest";
-import type { MeetingItem, NewTaskItem } from "../../../client/domain/types";
+import type { MeetingItem, NewTaskItem } from "../../client/domain/types";
 import { emptyBlob } from "./fileStore";
 import { ItemService } from "./itemService";
 import { makeStoreState, type StoreState } from "./storeState";

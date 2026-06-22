@@ -16,7 +16,7 @@
 // Local time is used for path day-keys (matching `localDayKey` in timeline.ts);
 // the ISO timestamps stored *inside* the file keep their original offset.
 
-import type { MeetingItem, TaskItem } from "../../../client/domain/types";
+import type { MeetingItem, TaskItem } from "../../client/domain/types";
 
 function pad(n: number): string {
   return `${n}`.padStart(2, "0");

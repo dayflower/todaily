@@ -1,6 +1,7 @@
 {
-  // Node project: Electron main + preload, and the electron-vite config itself.
-  // No DOM; Node globals (__dirname, process) come from @types/node.
+  // Node project: the Electron-free backend, the Electron main + preload, the
+  // Node server, and the build configs. No DOM; Node globals (__dirname,
+  // process) come from @types/node.
   "compilerOptions": {
     "composite": true,
     "lib": ["ESNext"],
@@ -19,6 +20,7 @@
   },
 
   "include": [
+    "backend",
     "electron",
     "server",
     "electron.vite.config.ts",

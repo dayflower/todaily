@@ -7,7 +7,7 @@
 // `Vault` / `TodoService` are resolved once at boot (documented first cut).
 
 import { readFile } from "node:fs/promises";
-import type { AppSettings } from "../../client/store/types";
+import type { AppSettings } from "../client/store/types";
 import { atomicWrite } from "./store/atomicWrite";
 
 // The settings surface the dispatch table depends on, factored out so the

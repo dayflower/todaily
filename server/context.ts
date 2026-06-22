@@ -25,12 +25,12 @@
 //                            explicit credentials (omit to use the AWS chain)
 
 import { join, resolve } from "node:path";
-import type { DispatchContext, StorageMode } from "../electron/main/dispatch";
-import type { Blobs } from "../electron/main/store/blobs";
-import { FsBlobs } from "../electron/main/store/blobs";
-import { FileStore } from "../electron/main/store/fileStore";
-import { TodoService } from "../electron/main/store/service";
-import { Vault } from "../electron/main/store/vault";
+import type { DispatchContext, StorageMode } from "../backend/dispatch";
+import type { Blobs } from "../backend/store/blobs";
+import { FsBlobs } from "../backend/store/blobs";
+import { FileStore } from "../backend/store/fileStore";
+import { TodoService } from "../backend/store/service";
+import { Vault } from "../backend/store/vault";
 import { EnvSettings } from "./envSettings";
 
 // What each backend resolves to: the two `Blobs` roots (data.json + the vault),
@@ -75,7 +75,7 @@ async function s3Backend(): Promise<Backend> {
   // Lazy import keeps `@aws-sdk/client-s3` out of the fs-mode runtime entirely.
   const { AwsS3ObjectStore } = await import("./awsS3");
   const { ObjectStoreBlobs } = await import(
-    "../electron/main/store/objectStoreBlobs"
+    "../backend/store/objectStoreBlobs"
   );
   const store = new AwsS3ObjectStore({
     bucket,

@@ -1,7 +1,7 @@
 // IPC layer (SPEC#storage).
 //
 // Registers one `ipcMain.handle` per invoke channel. The environment-neutral
-// channels come from the shared dispatch table (electron/main/dispatch.ts) that
+// channels come from the shared dispatch table (backend/dispatch.ts) that
 // the Node HTTP server consumes too, so a new verb is one row there and both
 // transports get it. Handlers stay thin — marshalling only; all logic (diffing,
 // events, guards, atomic writes) lives in the service. The preload bridge
@@ -18,10 +18,10 @@ import {
   ipcMain,
   type OpenDialogOptions,
 } from "electron";
-import { type DispatchContext, dispatch } from "./dispatch";
+import { type DispatchContext, dispatch } from "../../backend/dispatch";
+import type { SettingsStore } from "../../backend/settings";
+import type { TodoService } from "../../backend/store/service";
 import { notify } from "./integrations/notifications";
-import type { SettingsStore } from "./settings";
-import type { TodoService } from "./store/service";
 
 // Channels the table skips: handled by the bespoke registrations below.
 const TRANSPORT_SPECIFIC = new Set([

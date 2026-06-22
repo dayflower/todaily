@@ -9,11 +9,11 @@
 import {
   curatedSystemEntries,
   toItemSystemEntry,
-} from "../../../client/domain/events";
-import { meetingHasContent } from "../../../client/domain/meetingMarkdown";
-import { type TaskItem, TERMINAL_STATUSES } from "../../../client/domain/types";
-import { clone, localDayKey, now } from "../../../client/domain/util";
-import type { ArchivedRef, ExportSummary } from "../../../client/store/types";
+} from "../../client/domain/events";
+import { meetingHasContent } from "../../client/domain/meetingMarkdown";
+import { type TaskItem, TERMINAL_STATUSES } from "../../client/domain/types";
+import { clone, localDayKey, now } from "../../client/domain/util";
+import type { ArchivedRef, ExportSummary } from "../../client/store/types";
 import { exportDailyLog } from "../export/dailyLog";
 import {
   appendArchived,

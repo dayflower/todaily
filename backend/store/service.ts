@@ -20,7 +20,7 @@ import {
   tagsChanged,
   toItemSystemEntry,
   wikiTagsEntry,
-} from "../../../client/domain/events";
+} from "../../client/domain/events";
 import type {
   LogEntry,
   MeetingItem,
@@ -28,8 +28,8 @@ import type {
   SystemLogEntry,
   TaskItem,
   WikiPage,
-} from "../../../client/domain/types";
-import { now } from "../../../client/domain/util";
+} from "../../client/domain/types";
+import { now } from "../../client/domain/util";
 import type {
   ArchivedRef,
   ExportSummary,
@@ -38,7 +38,7 @@ import type {
   TagSearchResult,
   TodoStore,
   WikiRef,
-} from "../../../client/store/types";
+} from "../../client/store/types";
 import type { Blobs } from "./blobs";
 import type { FileStore, PersistedBlob } from "./fileStore";
 import { FileTreeService } from "./fileTreeService";

@@ -6,9 +6,9 @@
 // renderer-owned preference that still persists, so this wraps a real
 // file-backed SettingsStore for those and just overrides the two paths on read.
 
+import type { SettingsApi } from "../backend/settings";
+import { SettingsStore } from "../backend/settings";
 import type { AppSettings } from "../client/store/types";
-import type { SettingsApi } from "../electron/main/settings";
-import { SettingsStore } from "../electron/main/settings";
 
 export class EnvSettings implements SettingsApi {
   private readonly inner: SettingsStore;

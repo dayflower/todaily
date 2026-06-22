@@ -2,7 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import type { WikiPage } from "../../../client/domain/types";
+import type { WikiPage } from "../../client/domain/types";
 import { type Blobs, FsBlobs } from "./blobs";
 import { Vault } from "./vault";
 import {

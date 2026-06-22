@@ -21,7 +21,7 @@ import type {
   CommandRunResult,
   SlashCommand,
   SlashCommandArg,
-} from "../../../client/store/types";
+} from "../../client/store/types";
 import { readdirIfExists, statIfExists } from "./fsHelpers";
 
 // Kill a command that runs too long (a hung script must not wedge the palette).
