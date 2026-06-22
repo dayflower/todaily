@@ -1,0 +1,320 @@
+import {
+  Archive,
+  ArrowUpFromLine,
+  ChevronRight,
+  Star,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useState } from "react";
+import { useConfirm } from "../contexts/ConfirmContext";
+import { useDayAnchor } from "../contexts/DayAnchorContext";
+import { useSpellCheck } from "../contexts/SpellCheckContext";
+import type { ItemOps, NoteOps, TaskItem } from "../domain/types";
+import { ageLabel, formatDate } from "../lib/visuals";
+import { DoneCheckbox } from "./DoneCheckbox";
+import { HorizonPicker } from "./HorizonPicker";
+import { MarkdownEditor } from "./MarkdownEditor";
+import { SizePill } from "./SizePill";
+import { StarButton } from "./StarButton";
+import { StatusPill } from "./StatusPill";
+import { TagInput } from "./TagInput";
+import { Tooltip } from "./Tooltip";
+
+interface Props {
+  item: TaskItem;
+  parent: TaskItem | null;
+  onPromote: (id: string) => void;
+  onOpen: (id: string) => void;
+  // Delete returns to the board, so the band needs the back action.
+  onBack: () => void;
+  itemOps: ItemOps;
+  noteOps: NoteOps;
+  readOnly?: boolean;
+}
+
+// Fixed title band of the detail page: breadcrumb, star + title, tags, meta, the
+// status/horizon/size/due controls, and the supplementary description. Owns the
+// click-to-edit state for the title and due fields. Stays put while the body
+// below scrolls.
+export function DetailTitleBand({
+  item,
+  parent,
+  onPromote,
+  onOpen,
+  onBack,
+  itemOps,
+  noteOps,
+  readOnly = false,
+}: Props) {
+  const dayAnchor = useDayAnchor();
+  const spellCheck = useSpellCheck();
+  const confirm = useConfirm();
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(item.title);
+  // Free-text due date editing (SPEC#due) — same click-to-edit / commit-on-blur
+  // pattern as the title; the store normalises a blank draft back to `null`.
+  const [editingDue, setEditingDue] = useState(false);
+  const [dueDraft, setDueDraft] = useState(item.due ?? "");
+
+  const startEditTitle = () => {
+    setTitleDraft(item.title);
+    setEditingTitle(true);
+  };
+  const commitTitle = () => {
+    const t = titleDraft.trim();
+    if (t && t !== item.title) itemOps.onRename(item.id, t);
+    setEditingTitle(false);
+  };
+
+  const startEditDue = () => {
+    setDueDraft(item.due ?? "");
+    setEditingDue(true);
+  };
+  const commitDue = () => {
+    const next = dueDraft.trim();
+    if (next !== (item.due ?? "")) itemOps.onChangeDue(item.id, next || null);
+    setEditingDue(false);
+  };
+  const clearDue = () => {
+    if (item.due) itemOps.onChangeDue(item.id, null);
+    setDueDraft("");
+    setEditingDue(false);
+  };
+
+  return (
+    <div className="shrink-0 space-y-3 border-b border-slate-200 px-6 pt-5 pb-3">
+      {readOnly && (
+        <div className="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-500">
+          <Archive size={14} className="shrink-0" />
+          Archived{" "}
+          {item.archivedAt && (
+            <span title={formatDate(item.archivedAt)}>
+              {ageLabel(item.archivedAt, dayAnchor ?? undefined)}{" "}
+            </span>
+          )}
+          — read-only. Restore it to edit again.
+        </div>
+      )}
+
+      {parent && (
+        <nav className="flex items-center gap-1 text-sm text-slate-400">
+          <button
+            type="button"
+            onClick={() => onOpen(parent.id)}
+            className="cursor-pointer truncate text-slate-500 hover:text-slate-700 hover:underline"
+          >
+            {parent.title}
+          </button>
+          <ChevronRight size={14} className="shrink-0" />
+          <span className="truncate text-slate-400">{item.title}</span>
+          {/* Detach this subtask into a top-level item (SPEC#sub-todos). */}
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={() => onPromote(item.id)}
+              title="Promote to top level"
+              className="ml-1 flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-xs text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            >
+              <ArrowUpFromLine size={12} /> Promote
+            </button>
+          )}
+        </nav>
+      )}
+
+      {/* Title row: star + title (left, single-line truncated) with the
+          trash action right-aligned. */}
+      <div className="flex items-center gap-3">
+        {readOnly ? (
+          <Star
+            size={16}
+            className={item.starred ? "text-amber-400" : "text-slate-200"}
+            fill={item.starred ? "currentColor" : "none"}
+          />
+        ) : (
+          <StarButton
+            on={item.starred}
+            onToggle={() => itemOps.onToggleStar(item.id)}
+          />
+        )}
+        {/* checkbox: quick done toggle, mirroring ItemRow */}
+        <DoneCheckbox
+          done={item.status === "done"}
+          dropped={item.status === "dropped"}
+          readOnly={readOnly}
+          onToggle={() => itemOps.onToggleDone(item.id)}
+        />
+        {editingTitle && !readOnly ? (
+          <input
+            // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
+            autoFocus
+            spellCheck={spellCheck}
+            value={titleDraft}
+            onChange={(e) => setTitleDraft(e.target.value)}
+            onBlur={commitTitle}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                commitTitle();
+              if (e.key === "Escape") setEditingTitle(false);
+            }}
+            className="flex-1 rounded border border-primary-300 px-1 text-2xl font-semibold text-slate-800 focus:outline-none"
+          />
+        ) : (
+          <h1
+            onClick={readOnly ? undefined : startEditTitle}
+            title={readOnly ? item.title : "Click to rename"}
+            className={[
+              "flex-1 truncate rounded border border-transparent px-1 text-2xl font-semibold text-slate-800",
+              readOnly ? "" : "cursor-text hover:border-slate-200",
+            ].join(" ")}
+          >
+            {item.title}
+          </h1>
+        )}
+        {/* No copy button (the board is the source of truth) — just delete,
+            which removes the item and returns to the board. Hidden when the
+            item is read-only (archived items use Restore instead). */}
+        {!readOnly && (
+          <Tooltip label="Delete item">
+            <button
+              type="button"
+              onClick={async () => {
+                if (
+                  await confirm({
+                    title: `Delete "${item.title}"?`,
+                    tone: "danger",
+                  })
+                ) {
+                  itemOps.onDelete(item.id);
+                  onBack();
+                }
+              }}
+              className="shrink-0 cursor-pointer rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
+            >
+              <Trash2 size={16} />
+            </button>
+          </Tooltip>
+        )}
+      </div>
+
+      {/* tags */}
+      <TagInput
+        tags={item.tags}
+        onAdd={(t) => itemOps.onAddTag(item.id, t)}
+        onRemove={(t) => itemOps.onRemoveTag(item.id, t)}
+        readOnly={readOnly}
+        size="sm"
+        className="flex flex-wrap items-center gap-2"
+      />
+
+      {/* controls */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex items-center gap-2 text-xs text-slate-400">
+          Status
+          <StatusPill
+            status={item.status}
+            readOnly={readOnly}
+            onChange={(s) => itemOps.onChangeStatus(item.id, s)}
+          />
+        </div>
+
+        <div className="flex items-center gap-2 text-xs text-slate-400">
+          Horizon
+          <HorizonPicker
+            horizon={item.horizon}
+            readOnly={readOnly}
+            onChange={(h) => itemOps.onChangeHorizon(item.id, h)}
+          />
+        </div>
+
+        <div className="flex items-center gap-2 text-xs text-slate-400">
+          Size
+          <SizePill
+            size={item.size}
+            readOnly={readOnly}
+            onChange={(s) => itemOps.onChangeSize(item.id, s)}
+          />
+        </div>
+
+        {/* Due: a free-text label (SPEC#due), not a structured date. Click to
+            edit; an empty value clears it. Read-only items just show the text. */}
+        <div className="flex items-center gap-2 text-xs text-slate-400">
+          Due
+          {readOnly ? (
+            <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
+              {item.due || "—"}
+            </span>
+          ) : editingDue ? (
+            <span className="relative inline-flex items-center">
+              <input
+                // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the due chip
+                autoFocus
+                spellCheck={spellCheck}
+                value={dueDraft}
+                placeholder="e.g. next Fri"
+                onChange={(e) => setDueDraft(e.target.value)}
+                onBlur={commitDue}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing)
+                    commitDue();
+                  if (e.key === "Escape") setEditingDue(false);
+                }}
+                className="w-32 rounded border border-primary-300 py-0.5 pr-6 pl-1.5 text-xs text-slate-700 focus:outline-none"
+              />
+              {dueDraft && (
+                <button
+                  type="button"
+                  aria-label="Clear due"
+                  // Keep focus on the input so its onBlur (commit) doesn't fire
+                  // before the click clears the value.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={clearDue}
+                  className="absolute right-1 flex items-center text-slate-400 transition-colors hover:text-slate-600"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={startEditDue}
+              className={[
+                "cursor-text rounded px-2 py-0.5 text-xs font-medium transition-colors hover:bg-slate-100",
+                item.due ? "text-slate-600" : "text-slate-400",
+              ].join(" ")}
+            >
+              {item.due || "Add due…"}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Description: supplementary info, borderless and muted — not a
+          labelled section. Sits below the controls. A subtle hover background
+          hints it's editable (Notes, being an obvious document body, doesn't
+          need the cue). */}
+      <MarkdownEditor
+        key={`description-${item.id}`}
+        value={item.description}
+        editable={!readOnly}
+        onChange={(md) => noteOps.onChangeDescription(item.id, md)}
+        placeholder="Add a description…"
+        minHeight="1.75rem"
+        maxHeight="4.5rem"
+        bordered={false}
+        padding={readOnly ? undefined : "px-2 py-1"}
+        textClassName="text-sm text-slate-500"
+        className={
+          readOnly ? "" : "-mx-2 rounded transition-colors hover:bg-slate-50"
+        }
+      />
+
+      {/* Created/Updated on its own muted line — the title band's last line. */}
+      <div className="text-right text-xs text-slate-400">
+        Created {formatDate(item.createdAt)} · Updated{" "}
+        {formatDate(item.updatedAt)}
+      </div>
+    </div>
+  );
+}
