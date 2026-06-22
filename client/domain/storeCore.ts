@@ -36,6 +36,7 @@ import { bodyHasTag, bodyTags } from "./parseMessage";
 import { buildTimeline } from "./timeline";
 import type {
   ActivityLogEntry,
+  EntryLog,
   LogEntry,
   MeetingItem,
   NewTaskItem,
@@ -132,6 +133,19 @@ export class StoreCore {
     return it ? clone(it) : null;
   }
 
+  // Dual-write a milestone: the full `SystemLogEntry`s land in the day-scoped
+  // Timeline `logs[]`, and their lighter `ItemSystemEntry` twins land in the
+  // subject's own durable `logs[]` (SPEC#timeline). The single place the
+  // dual-write invariant is enforced — `create` / `update` / `updateMeeting`
+  // all route through here.
+  private dualWrite(
+    entries: SystemLogEntry[],
+    subject: { logs: EntryLog[] },
+  ): void {
+    this.state.logs.push(...entries);
+    subject.logs.push(...entries.map(toItemSystemEntry));
+  }
+
   async create(input: NewTaskItem): Promise<TaskItem> {
     const at = now();
     this.ensureSession(at);
@@ -149,12 +163,7 @@ export class StoreCore {
     if (item.status === "dropped" && !item.droppedAt) item.droppedAt = at;
     this.guardParent(item.id, item.parentId);
     this.state.items.push(item);
-    // Dual-write the curated milestones: the full entries to the day-scoped
-    // Timeline, and their lighter twins to the item's own durable `logs[]`
-    // (SPEC#timeline).
-    const sys = curatedSystemEntries(null, item, at);
-    this.state.logs.push(...sys);
-    item.logs.push(...sys.map(toItemSystemEntry));
+    this.dualWrite(curatedSystemEntries(null, item, at), item);
     this.persist();
     return clone(item);
   }
@@ -210,12 +219,9 @@ export class StoreCore {
         next.droppedAt = null;
     }
     this.state.items[idx] = next;
-    // Dual-write (see `create`): full entries to the Timeline, lighter twins to
-    // the item's durable `logs[]`. `next.logs` already carries `prev`'s entries
-    // (or the patch's, when the renderer sent a comment edit), so append in place.
-    const sys = curatedSystemEntries(prev, next, at);
-    this.state.logs.push(...sys);
-    next.logs.push(...sys.map(toItemSystemEntry));
+    // `next.logs` already carries `prev`'s entries (or the patch's, when the
+    // renderer sent a comment edit), so `dualWrite` appends in place.
+    this.dualWrite(curatedSystemEntries(prev, next, at), next);
     this.persist();
     return clone(next);
   }
@@ -436,16 +442,12 @@ export class StoreCore {
     // neither it nor the log, so the milestone is recorded exactly once.
     if (next.done && !prev.done && next.completedAt == null) {
       next.completedAt = at;
-      const done = meetingDoneEntry(next, at);
-      this.state.logs.push(done);
-      next.logs.push(toItemSystemEntry(done));
+      this.dualWrite([meetingDoneEntry(next, at)], next);
     }
     // A tag-set change is a milestone too (mirrors `item.tags` in
     // `curatedSystemEntries`): dual-write it to the Timeline and the meeting's log.
     if (tagsChanged(prev.tags, next.tags)) {
-      const tags = meetingTagsEntry(next, next.tags, at);
-      this.state.logs.push(tags);
-      next.logs.push(toItemSystemEntry(tags));
+      this.dualWrite([meetingTagsEntry(next, next.tags, at)], next);
     }
     this.state.meetings[idx] = next;
     this.persist();
