@@ -51,19 +51,27 @@ export interface LazyRouteData {
   setWikiList: Dispatch<SetStateAction<WikiRef[]>>;
   wikiListLoading: boolean;
   refreshWikiList: () => Promise<void>;
-  // Settings — `setSettings` is exposed for the vault/setting mutators in App.
+  // Settings — `setSettings` is exposed for the Composer key derivation in App;
+  // the settings mutators (which reconcile via `setSettings`) live here too.
   settings: AppSettings | null;
   setSettings: Dispatch<SetStateAction<AppSettings | null>>;
   settingsLoading: boolean;
+  /** Pick the vault folder (takes effect next launch); reconciles + toasts. */
+  changeVault: () => void;
+  /** Persist a renderer-owned settings patch (applies immediately). */
+  updateSettings: (patch: Partial<AppSettings>) => void;
+  /** Pick the slash-commands directory (applies immediately). */
+  changeCommandsDir: () => void;
 }
 
 // All the on-demand store reads that hang off a route or a mode's visibility
 // (SPEC#wiki / SPEC#tags): the archived index
 // + an archived item's detail, the standalone Wiki page, the tag-search results,
 // the Tags / Wiki indexes, and the Settings contents. This hook owns the state
-// and the loaders; the optimistic write mutators (which call `store.save*` and
-// reconcile via `setWikiPage` / `setWikiList` / `setSettings`) stay in App, so
-// those setters are returned.
+// and the loaders; the Wiki write mutators (which call `store.save*` and
+// reconcile via `setWikiPage` / `setWikiList`) stay in App, so those setters are
+// returned. The settings mutators are the exception — they reconcile only via
+// the local `setSettings`, so they live here alongside the state they own.
 export function useLazyRouteData({
   detailId,
   wikiName,
@@ -282,6 +290,53 @@ export function useLazyRouteData({
     };
   }, [settingsOpen, notify]);
 
+  // Pick the vault folder from the settings page. The change takes effect on the
+  // next launch (the main process binds the vault at boot), so the toast says
+  // so. A no-op in modes without a filesystem.
+  const changeVault = useCallback(() => {
+    store
+      .setVaultRoot()
+      .then((next) => {
+        setSettings(next);
+        if (next.vaultRoot) {
+          notify(`Vault folder set to ${next.vaultRoot} (restart to apply).`);
+        }
+      })
+      .catch((err) => {
+        console.error("Todaily: set vault root failed", err);
+        notify("Could not change the vault folder.", "error");
+      });
+  }, [notify]);
+
+  // Persist a renderer-owned settings patch (e.g. the Enter key assignment).
+  // Unlike the vault root this applies immediately, so we just store the merged
+  // result back into local state.
+  const updateSettings = useCallback(
+    (patch: Partial<AppSettings>) => {
+      store
+        .updateSettings(patch)
+        .then(setSettings)
+        .catch((err) => {
+          console.error("Todaily: update settings failed", err);
+          notify("Could not save the setting.", "error");
+        });
+    },
+    [notify],
+  );
+
+  // Pick the slash-commands directory from the settings page (SPEC#commands).
+  // Unlike the vault root this applies immediately (the main process re-reads the
+  // directory per command), so just store the merged result back.
+  const changeCommandsDir = useCallback(() => {
+    store
+      .setCommandsDir()
+      .then(setSettings)
+      .catch((err) => {
+        console.error("Todaily: set commands dir failed", err);
+        notify("Could not change the commands folder.", "error");
+      });
+  }, [notify]);
+
   return {
     archivedRefs,
     setArchivedRefs,
@@ -301,5 +356,8 @@ export function useLazyRouteData({
     settings,
     setSettings,
     settingsLoading,
+    changeVault,
+    updateSettings,
+    changeCommandsDir,
   };
 }
