@@ -10,7 +10,6 @@ import {
 // The three call sites — CodeHighlightingPlugin (flat offset), codeBlockOps
 // (line/offset), useReassembleCodeBlock (line/offset) — keep their own
 // coordinate models and restore targets but delegate these repeated idioms.
-// See notes/REFACTOR.ja.md #1.
 
 // Sum of the rendered text length of `nodes`. Line breaks contribute their own
 // `getTextContentSize()` (1), matching how the call sites measure offsets.

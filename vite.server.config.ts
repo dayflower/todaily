@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { defineConfig } from "vite";
 
-// Bundle the Node local server (notes/MULTI-TARGET.ja.md phase A) into a single
+// Bundle the Node local server into a single
 // runnable file. An SSR/Node target so Node built-ins stay external and
 // `node dist-server/main.js` just works. Reuses the Electron-free persistence
 // services (electron/main/store/*) and the shared dispatch table.

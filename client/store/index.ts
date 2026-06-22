@@ -1,7 +1,7 @@
 // Build-time store selection (SPEC#storage). A `define`d constant picks the impl;
 // no runtime branching cost. The Electron build bakes in `ipc` (the real,
 // persisted store behind the preload bridge); `http` talks to the Node local
-// server over fetch (notes/MULTI-TARGET.ja.md phase A); `local` is the
+// server over fetch; `local` is the
 // localStorage demo; and `memory` is the in-memory store used by tests/dev and
 // the fallback under runners without the define (e.g. vitest). Keeping this
 // indirection is the whole point — App.tsx imports `store`, never a concrete class.

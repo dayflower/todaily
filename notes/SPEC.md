@@ -23,9 +23,6 @@ Sources of truth referenced throughout:
 Code comments reference sections here as `SPEC#anchor` (e.g. `SPEC#persistence`),
 matching the headings below.
 
-> This English document is canonical. A Japanese translation is in
-> [SPEC.ja.md](SPEC.ja.md), which may lag; on any conflict, this file wins.
-
 ---
 
 ## Concept

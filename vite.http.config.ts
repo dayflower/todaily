@@ -3,7 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-// Renderer build for the Node local server (notes/MULTI-TARGET.ja.md phase A).
+// Renderer build for the Node local server.
 // Mirrors vite.web.config.ts but bakes `TODAILY_STORAGE=http` (the fetch-backed
 // HttpStore) and outputs to dist-http/, which server/main.ts serves statically.
 // This same config drives the HMR dev server (scripts/dev-server.mjs) via Vite's

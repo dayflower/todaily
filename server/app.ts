@@ -1,6 +1,6 @@
-// The HTTP API handler for the Node local server (notes/MULTI-TARGET.ja.md
-// phase A). One endpoint — `POST /api` with a `{ channel, args }` body — routed
-// through the same shared dispatch table the Electron IPC layer uses, so the two
+// The HTTP API handler for the Node local server. One endpoint — `POST /api`
+// with a `{ channel, args }` body — routed through the same shared dispatch
+// table the Electron IPC layer uses, so the two
 // transports never drift. The renderer's HttpStore is the only client.
 
 import type { IncomingMessage, ServerResponse } from "node:http";

@@ -1,4 +1,4 @@
-// Object-storage abstraction (notes/MULTI-TARGET.ja.md phase 3).
+// Object-storage abstraction.
 //
 // One async interface keyed by vault-relative forward-slash keys — exactly the
 // strings stored as links inside `archived.md` and produced by `Vault`. It is

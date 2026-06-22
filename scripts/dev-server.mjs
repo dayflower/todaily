@@ -1,4 +1,4 @@
-// HMR dev server for the Node local target (notes/MULTI-TARGET.ja.md phase A).
+// HMR dev server for the Node local target.
 //
 // One process serves both sides at the same origin, so the renderer's relative
 // `/api` fetches just work and there is no proxy to configure:

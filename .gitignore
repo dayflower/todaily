@@ -48,7 +48,7 @@ out
 # Static web demo build output (vite.web.config.ts, npm run build:web)
 dist-web
 
-# Node local server build outputs (notes/MULTI-TARGET.ja.md phase A)
+# Node local server build outputs
 dist-http
 dist-server
 

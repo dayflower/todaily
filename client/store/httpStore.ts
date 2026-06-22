@@ -1,5 +1,4 @@
-// HttpStore — the renderer's TodoClient for `http` mode (the Node local server,
-// notes/MULTI-TARGET.ja.md phase A).
+// HttpStore — the renderer's TodoClient for `http` mode (the Node local server).
 //
 // Each method is a one-liner over `POST /api`: the same channel names the IPC
 // bridge uses, sent as `{ channel, args }` to the Node server, which dispatches
@@ -7,7 +6,7 @@
 // server, so a relative `/api` works in both the built and the HMR-dev setups.
 //
 // No push channels: a single local instance only changes data through these
-// calls (notes/MULTI-TARGET.ja.md "SSE / プッシュは不要"), so `subscribe` is fed
+// calls (no server-pushed changes), so `subscribe` is fed
 // locally — the main-initiated-looking actions (end-of-day / undo / restore)
 // notify subscribers right after they resolve, and `onFocusCapture` is a no-op
 // (no global hotkey in the browser).

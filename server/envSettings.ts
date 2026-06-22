@@ -1,5 +1,4 @@
-// Environment-variable-backed settings for the Node local server
-// (notes/MULTI-TARGET.ja.md phase A).
+// Environment-variable-backed settings for the Node local server.
 //
 // The desktop app picks the vault / commands folders with a native dialog; the
 // server has none, so those two paths come from environment variables instead and

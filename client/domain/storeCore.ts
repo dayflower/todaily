@@ -458,7 +458,7 @@ export class StoreCore {
   // nothing to unlink. A meeting that already survived an end-of-day has been
   // cleared from `meetings[]` and is no longer reachable here — its exported
   // `meeting/YYYYMM/*.md` is a finalized artifact and is intentionally left in
-  // place (cleanup of finalized files is out of scope; see notes/IDEA.ja.md).
+  // place (cleanup of finalized files is out of scope).
   async removeMeeting(id: string): Promise<void> {
     const before = this.state.meetings.length;
     this.state.meetings = this.state.meetings.filter((m) => m.id !== id);

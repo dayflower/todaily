@@ -1,6 +1,6 @@
 // LocalStore — localStorage-backed demo store (SPEC#storage).
 //
-// The GitHub Pages demo (notes/MULTI-TARGET.ja.md, phase C): a working SPA with
+// The GitHub Pages demo: a working SPA with
 // no server, no vault, no Electron. It is `MemoryStore` plus localStorage
 // persistence — the same shared pure core (client/domain/storeCore.ts) the
 // Electron main process uses, so "same behavior in every mode" holds by

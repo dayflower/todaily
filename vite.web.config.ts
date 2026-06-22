@@ -3,7 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-// Static web build for the GitHub Pages demo (notes/MULTI-TARGET.ja.md, phase C).
+// Static web build for the GitHub Pages demo.
 // electron-vite always emits the three Electron bundles (main / preload /
 // renderer), so the browser-only demo gets its own plain Vite config that builds
 // just the renderer with `TODAILY_STORAGE=local` (the localStorage-backed
