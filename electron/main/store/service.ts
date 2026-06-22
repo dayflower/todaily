@@ -274,16 +274,26 @@ export class TodoService implements TodoStore {
   }
 
   // Cross-cutting tag search (SPEC#tags): in-memory matches (active items, the
-  // day's meetings + logs) merged with the wiki file scan.
-  async searchTag(tag: string): Promise<TagSearchResult> {
-    const wiki = this.fileTree ? await this.fileTree.searchWikiByTag(tag) : [];
+  // day's meetings + logs) merged with the wiki file scan. `includeWiki: false`
+  // drops the wiki scan — the S3 mode passes it because that scan would GET every
+  // wiki object on each query; the in-memory matches, which cost no IO, are kept.
+  async searchTag(
+    tag: string,
+    opts: { includeWiki?: boolean } = {},
+  ): Promise<TagSearchResult> {
+    const useWiki = opts.includeWiki ?? true;
+    const wiki =
+      useWiki && this.fileTree ? await this.fileTree.searchWikiByTag(tag) : [];
     return this.items.searchTag(tag, wiki);
   }
 
   // Every distinct tag with its count (SPEC#tags), backing the Tags index. Same
-  // sources as `searchTag`, with the wiki tag lists folded into the aggregation.
-  async listTags(): Promise<TagCount[]> {
-    const extra = this.fileTree ? await this.fileTree.collectWikiTags() : [];
+  // sources as `searchTag`, with the wiki tag lists folded into the aggregation;
+  // `includeWiki: false` drops the wiki scan (see `searchTag`).
+  async listTags(opts: { includeWiki?: boolean } = {}): Promise<TagCount[]> {
+    const useWiki = opts.includeWiki ?? true;
+    const extra =
+      useWiki && this.fileTree ? await this.fileTree.collectWikiTags() : [];
     return this.items.listTags(extra);
   }
 

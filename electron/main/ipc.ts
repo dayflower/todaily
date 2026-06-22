@@ -62,7 +62,8 @@ export function registerIpc(
   service: TodoService,
   settings: SettingsStore,
 ): void {
-  const ctx: DispatchContext = { service, settings };
+  // Electron always persists to the local filesystem — never the S3 backend.
+  const ctx: DispatchContext = { service, settings, storageMode: "fs" };
 
   // Bulk-register every environment-neutral channel from the shared table.
   for (const [channel, handler] of Object.entries(dispatch)) {

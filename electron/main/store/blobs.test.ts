@@ -1,15 +1,18 @@
-// `Blobs` contract test (notes/MULTI-TARGET.ja.md phase 3).
+// `Blobs` contract test.
 //
 // One shared suite run against every backend, proving the abstraction is
 // genuinely swappable — the same store logic works on whichever `Blobs` it is
-// handed. `FsBlobs` (a tmp dir) and `MemoryBlobs` are exercised here; a future
-// S3 backend can join the same `runBlobsContract` list.
+// handed. `FsBlobs` (a tmp dir), `MemoryBlobs`, and `ObjectStoreBlobs` over an
+// in-memory `ObjectStore` (the object-store adapter, exercised without a network)
+// are all run against the identical contract.
 
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { type Blobs, FsBlobs, MemoryBlobs } from "./blobs";
+import { MemoryObjectStore } from "./objectStore";
+import { ObjectStoreBlobs } from "./objectStoreBlobs";
 
 function runBlobsContract(name: string, make: () => Promise<Blobs>): void {
   describe(`Blobs contract: ${name}`, () => {
@@ -85,3 +88,10 @@ runBlobsContract("FsBlobs", async () => {
 });
 
 runBlobsContract("MemoryBlobs", async () => new MemoryBlobs());
+
+// The object-store adapter: vault keys → object keys over a (here in-memory) store.
+// A non-empty prefix is used so the key mapping is genuinely exercised.
+runBlobsContract(
+  "ObjectStoreBlobs over MemoryObjectStore",
+  async () => new ObjectStoreBlobs(new MemoryObjectStore(), "vault/"),
+);

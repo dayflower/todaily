@@ -1,4 +1,4 @@
-// Production entry for the Node local server (notes/MULTI-TARGET.ja.md phase A).
+// Production entry for the Node local server.
 //
 // Serves the pre-built renderer (dist-http, `npm run build:http`) as static files
 // and routes `POST /api` to the shared dispatch table. localhost-only by default;
@@ -89,6 +89,24 @@ async function main(): Promise<void> {
   server.listen(PORT, HOST, () => {
     console.log(`[todaily] http server listening on http://${HOST}:${PORT}`);
   });
+
+  // Flush any pending debounced write before exiting, so a Ctrl-C (or a
+  // container stop) never loses the last edits. Matters most for the S3 backend,
+  // whose coarser debounce leaves a wider window of unwritten state. Idempotent
+  // across both signals.
+  let shuttingDown = false;
+  const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[todaily] ${signal} received — flushing pending writes`);
+    server.close();
+    ctx.service
+      .flush()
+      .catch((err) => console.error("[todaily] flush on exit failed", err))
+      .finally(() => process.exit(0));
+  };
+  process.on("SIGINT", () => shutdown("SIGINT"));
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
 }
 
 main().catch((err) => {

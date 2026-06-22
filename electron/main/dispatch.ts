@@ -1,4 +1,4 @@
-// Shared transport dispatch table (SPEC#storage, notes/MULTI-TARGET.ja.md phase A).
+// Shared transport dispatch table (SPEC#storage).
 //
 // One "channel name → service method" map that BOTH transports iterate: the
 // Electron IPC layer (electron/main/ipc.ts) and the Node HTTP server
@@ -21,12 +21,20 @@ import type { SettingsApi } from "./settings";
 import { listCommands, runCommand } from "./store/commandService";
 import type { TodoService } from "./store/service";
 
-// What a dispatch handler needs: the authoritative service and the settings
-// store. `settings` is typed against the SettingsApi interface so the Node server
-// can pass its environment-variable-backed implementation.
+// Where the store's data lives. The two transports that have a single backend
+// (Electron `ipc`, Node `fs`) report "fs"; the Node S3 backend reports "s3",
+// which gates the two behaviors the multi-instance (S3) mode drops: the
+// wiki-scanning half of tag search, and passing a (now meaningless) local vault
+// path to slash commands.
+export type StorageMode = "fs" | "s3";
+
+// What a dispatch handler needs: the authoritative service, the settings store,
+// and the storage mode. `settings` is typed against the SettingsApi interface so
+// the Node server can pass its environment-variable-backed implementation.
 export interface DispatchContext {
   service: TodoService;
   settings: SettingsApi;
+  storageMode: StorageMode;
 }
 
 type Handler = (ctx: DispatchContext, args: unknown[]) => unknown;
@@ -112,9 +120,17 @@ export const dispatch: Record<string, Handler> = {
     const { commandsDir } = await settings.load();
     return listCommands(commandsDir);
   },
-  "todaily:command-run": async ({ settings }, [name, args]) => {
+  "todaily:command-run": async ({ settings, storageMode }, [name, args]) => {
     const { commandsDir, vaultRoot } = await settings.load();
-    return runCommand(commandsDir, vaultRoot, name as string, args as string[]);
+    // In S3 mode the vault is an object store, so a local TODAILY_VAULT_ROOT path
+    // is meaningless — withhold it; only JSON-action commands are supported then.
+    const cmdVaultRoot = storageMode === "s3" ? null : vaultRoot;
+    return runCommand(
+      commandsDir,
+      cmdVaultRoot,
+      name as string,
+      args as string[],
+    );
   },
 
   // Standalone Wiki pages (SPEC#wiki).
@@ -127,8 +143,11 @@ export const dispatch: Record<string, Handler> = {
   "todaily:wiki-remove": ({ service }, [name]) =>
     service.removeWiki(name as string),
 
-  // Cross-cutting tag search + index (SPEC#tags).
-  "todaily:search-tag": ({ service }, [tag]) =>
-    service.searchTag(tag as string),
-  "todaily:list-tags": ({ service }) => service.listTags(),
+  // Cross-cutting tag search + index (SPEC#tags). In S3 mode the wiki file scan
+  // is dropped (it would GET every wiki object per query); the in-memory matches
+  // — active items, the day's meetings + logs — are kept.
+  "todaily:search-tag": ({ service, storageMode }, [tag]) =>
+    service.searchTag(tag as string, { includeWiki: storageMode !== "s3" }),
+  "todaily:list-tags": ({ service, storageMode }) =>
+    service.listTags({ includeWiki: storageMode !== "s3" }),
 };
