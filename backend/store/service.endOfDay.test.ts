@@ -214,7 +214,7 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     expect(await service.listMeetings()).toHaveLength(0);
     expect(await service.getDailyNotes()).toBe("");
 
-    expect(service.canUndoEndOfDay()).toBe(true);
+    expect((await service.getSessionState()).canUndoEndOfDay).toBe(true);
     expect(await service.undoEndOfDay()).toBe(true);
 
     // The day's streams are back…
@@ -232,7 +232,7 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     expect((await readArchivedIndex(blobs, vault)).map((r) => r.id)).toEqual([
       done.id,
     ]);
-    expect(service.canUndoEndOfDay()).toBe(false);
+    expect((await service.getSessionState()).canUndoEndOfDay).toBe(false);
   });
 
   test("undoEndOfDay returns false with no snapshot, and merges activity added after EOD", async () => {
@@ -259,7 +259,7 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
   test("an empty-day EOD leaves nothing to undo", async () => {
     const { service } = await openService();
     await service.endOfDay();
-    expect(service.canUndoEndOfDay()).toBe(false);
+    expect((await service.getSessionState()).canUndoEndOfDay).toBe(false);
     expect(await service.undoEndOfDay()).toBe(false);
   });
 

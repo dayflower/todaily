@@ -226,12 +226,13 @@ describe("TodoService", () => {
     expect([...ats].sort()).toEqual(ats);
   });
 
-  test("clearDay clears the day's logs and events but keeps items", async () => {
+  test("EOD (no vault) clears the day's logs and events but keeps items", async () => {
     const { service } = await openService();
     await service.create(newItem({ title: "Keep me" }));
     await service.appendLog("a note");
 
-    service.clearDay();
+    // No vault → EOD takes the clearDay-only path (no file export).
+    expect(await service.endOfDay()).toBeNull();
 
     expect(await service.list()).toHaveLength(1);
     // Both day-scoped streams are gone.
@@ -254,11 +255,11 @@ describe("TodoService", () => {
     expect(await reopened.getDailyNotes()).toBe("today's reflections");
   });
 
-  test("clearDay also resets the daily notes (day-scoped)", async () => {
+  test("EOD (no vault) also resets the daily notes (day-scoped)", async () => {
     const { service } = await openService();
     await service.saveDailyNotes("some prose");
 
-    service.clearDay();
+    expect(await service.endOfDay()).toBeNull();
 
     expect(await service.getDailyNotes()).toBe("");
   });

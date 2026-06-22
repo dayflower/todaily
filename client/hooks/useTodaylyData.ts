@@ -131,7 +131,6 @@ export interface TodaylyData {
   refresh: () => Promise<void>;
   refreshTimeline: () => Promise<void>;
   // Item mutators.
-  patch: (id: string, change: Partial<TaskItem>) => void;
   changeStatus: (id: string, status: Status) => void;
   changeHorizon: (id: string, h: Horizon) => void;
   promoteItem: (id: string) => void;
@@ -148,12 +147,6 @@ export interface TodaylyData {
   toggleDone: (id: string) => void;
   renameItem: (id: string, title: string) => void;
   deleteItem: (id: string) => void;
-  repositionItem: (
-    id: string,
-    change: Partial<TaskItem>,
-    beforeId: string | null,
-    afterId: string | null,
-  ) => void;
   moveCard: (
     id: string,
     toStatus: Status,
@@ -182,7 +175,6 @@ export interface TodaylyData {
   // Meeting mutators. `addMeetingsList` takes plain titles (the registration
   // popover) or richer drafts with optional notes (slash commands).
   addMeetingsList: (input: ReadonlyArray<string | MeetingDraft>) => void;
-  patchMeeting: (id: string, change: Partial<MeetingItem>) => void;
   changeMeetingNotes: (id: string, notes: string) => void;
   addMeetingTag: (id: string, tag: string) => void;
   removeMeetingTag: (id: string, tag: string) => void;
@@ -1046,7 +1038,6 @@ export function useTodaylyData({
     meetingsRef,
     refresh,
     refreshTimeline,
-    patch,
     changeStatus,
     changeHorizon,
     promoteItem,
@@ -1061,7 +1052,6 @@ export function useTodaylyData({
     toggleDone,
     renameItem,
     deleteItem,
-    repositionItem,
     moveCard,
     moveHorizon,
     reorder,
@@ -1076,7 +1066,6 @@ export function useTodaylyData({
     removeNoteReply,
     saveDailyNotes,
     addMeetingsList,
-    patchMeeting,
     changeMeetingNotes,
     addMeetingTag,
     removeMeetingTag,

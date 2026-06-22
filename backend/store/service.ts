@@ -204,15 +204,6 @@ export class TodoService implements TodoStore {
     return this.pipeline.endOfDay();
   }
 
-  // Clear the day's streams without a file export (the no-vault path / tests).
-  clearDay(): void {
-    this.items.clearDay();
-  }
-
-  canUndoEndOfDay(): boolean {
-    return this.items.canUndoEndOfDay();
-  }
-
   undoEndOfDay(): Promise<boolean> {
     return this.items.undoEndOfDay();
   }
