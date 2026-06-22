@@ -1,10 +1,11 @@
-import { ChevronDown } from "lucide-react";
 import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
   useEffect,
 } from "react";
 import { useStickToBottom } from "../hooks/useStickToBottom";
+import { CollapseChevron } from "./CollapseChevron";
+import { CollapsiblePaneBody } from "./CollapsiblePaneBody";
 import { ResizeHandle } from "./ResizeHandle";
 import { Tooltip } from "./Tooltip";
 
@@ -92,12 +93,7 @@ export function CommentsPane({
             active ? "border-primary-400" : "border-transparent"
           }`}
         >
-          {/* One chevron that rotates between down (open) and right (closed),
-              so the toggle animates instead of swapping glyphs. */}
-          <ChevronDown
-            size={14}
-            className={`shrink-0 transition-transform duration-200 ${collapsed ? "-rotate-90" : ""}`}
-          />
+          <CollapseChevron collapsed={collapsed} />
           Comments
           {count > 0 && (
             <span className="rounded-full bg-slate-200 px-1.5 text-[10px] font-medium normal-case tabular-nums text-slate-500">
@@ -107,38 +103,23 @@ export function CommentsPane({
         </button>
       </Tooltip>
 
-      {/* Collapsible body. The content stays mounted and a grid row animates
-          between 0fr (closed) and 1fr (open) — clipped by the overflow-hidden
-          child — so the pane slides open/shut instead of snapping. The expanded
-          height is the draggable `subPaneHeight`, carried on the inner flex box. */}
-      <div
-        className={`grid transition-[grid-template-rows] duration-200 ease-out ${
-          collapsed ? "grid-rows-[0fr]" : "grid-rows-[1fr]"
-        }`}
-      >
+      {/* Collapsible body. The expanded height is the draggable `subPaneHeight`,
+          carried on the inner flex box; the slide-open/shut animation lives in
+          the shared CollapsiblePaneBody envelope. */}
+      <CollapsiblePaneBody collapsed={collapsed}>
         <div
-          // `inert` while closed: the content stays mounted (so it can animate)
-          // but drops out of tab order and pointer interaction, matching the
-          // old unmount behaviour.
-          inert={collapsed || undefined}
-          className={`min-h-0 overflow-hidden transition-opacity duration-200 ${
-            collapsed ? "opacity-0" : "opacity-100"
-          }`}
+          style={{ height: subPaneHeight }}
+          className="flex min-h-0 flex-col"
         >
           <div
-            style={{ height: subPaneHeight }}
-            className="flex min-h-0 flex-col"
+            ref={scrollRef}
+            className="min-h-0 flex-1 overflow-y-auto px-2 py-2"
           >
-            <div
-              ref={scrollRef}
-              className="min-h-0 flex-1 overflow-y-auto px-2 py-2"
-            >
-              {children}
-            </div>
-            {composer}
+            {children}
           </div>
+          {composer}
         </div>
-      </div>
+      </CollapsiblePaneBody>
     </section>
   );
 }

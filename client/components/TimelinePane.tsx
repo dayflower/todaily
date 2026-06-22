@@ -1,4 +1,4 @@
-import { Captions, CaptionsOff, ChevronDown } from "lucide-react";
+import { Captions, CaptionsOff } from "lucide-react";
 import {
   forwardRef,
   type ReactNode,
@@ -9,6 +9,8 @@ import type { ActivityLogEntry, LogEntry } from "../domain/types";
 import { useStickToBottom } from "../hooks/useStickToBottom";
 import { formatTime } from "../lib/visuals";
 import type { ComposerKeyPair } from "../store/types";
+import { CollapseChevron } from "./CollapseChevron";
+import { CollapsiblePaneBody } from "./CollapsiblePaneBody";
 import { Composer, type ComposerHandle } from "./Composer";
 import { ResizeHandle } from "./ResizeHandle";
 import { SystemLine } from "./SystemLine";
@@ -252,12 +254,7 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                     // the label renders "ACTIVITY" like the other panes' headers.
                     className="flex cursor-pointer items-center gap-1.5 uppercase tracking-wide hover:text-slate-600"
                   >
-                    {/* One chevron that rotates between down (open) and right
-                        (closed) so the toggle animates rather than swapping. */}
-                    <ChevronDown
-                      size={14}
-                      className={`shrink-0 transition-transform duration-200 ${collapsed ? "-rotate-90" : ""}`}
-                    />
+                    <CollapseChevron collapsed={collapsed} />
                     Activity
                   </button>
                 </Tooltip>
@@ -299,133 +296,125 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
             the overflow-hidden child — so the pane slides shut instead of
             snapping (mirrors the CommentsPane). Expanded, it's `subPaneHeight` tall
             (or fills the column when `fill`); the board above absorbs the change. */}
-        <div
-          // The log region (timeline list) is the Sub pane; the nested Composer
-          // carries its own `data-pane="composer"`, so a click there still maps
-          // to the composer, not the sub pane.
-          data-pane="sub"
+        {/* The log region (timeline list) is the Sub pane (`data-pane="sub"`);
+            the nested Composer carries its own `data-pane="composer"`, so a click
+            there still maps to the composer, not the sub pane. White body below
+            the slate-50 header — the cue that tells this pane apart from the
+            near-identical Comments pane (tinted slate-50 all over). Only the
+            content (not the header / board area above) is white, so no white strip
+            leaks above the header. The slide-open/shut animation lives in the
+            shared CollapsiblePaneBody envelope. */}
+        <CollapsiblePaneBody
+          collapsed={collapsed}
+          dataPane="sub"
           className={[
-            // White body below the slate-50 header — the cue that tells this pane
-            // apart from the near-identical Comments pane (tinted slate-50 all
-            // over). Only the content (not the header / board area above) is white,
-            // so no white strip leaks above the header. Clipped to 0 when collapsed.
-            "grid bg-white transition-[grid-template-rows] duration-200 ease-out",
+            "bg-white",
             fill && !collapsed ? "min-h-0 flex-1" : "shrink-0",
-            collapsed ? "grid-rows-[0fr]" : "grid-rows-[1fr]",
           ].join(" ")}
         >
           <div
-            // `inert` while closed: the content stays mounted (to animate) but
-            // drops out of tab order and pointer interaction.
-            inert={collapsed || undefined}
-            className={`min-h-0 overflow-hidden transition-opacity duration-200 ${
-              collapsed ? "opacity-0" : "opacity-100"
-            }`}
+            className="flex min-h-0 flex-col"
+            // Fixed-height pane (List / Notes) → the draggable height; filling
+            // (board collapsed) → 100% of the flex-1 row; a maximized lens has
+            // no timeline, so the composer just sizes itself (auto).
+            style={
+              fixedHeight
+                ? { height: subPaneHeight }
+                : fill
+                  ? { height: "100%" }
+                  : undefined
+            }
           >
-            <div
-              className="flex min-h-0 flex-col"
-              // Fixed-height pane (List / Notes) → the draggable height; filling
-              // (board collapsed) → 100% of the flex-1 row; a maximized lens has
-              // no timeline, so the composer just sizes itself (auto).
-              style={
-                fixedHeight
-                  ? { height: subPaneHeight }
-                  : fill
-                    ? { height: "100%" }
-                    : undefined
-              }
-            >
-              {hasTimeline && (
-                <div className="relative min-h-0 flex-1">
-                  <div
-                    ref={scrollRef}
-                    className="absolute inset-0 overflow-y-auto px-2 py-2"
-                  >
-                    {timeline.length === 0 ? (
-                      (emptyState ?? (
-                        <div className="grid h-full place-items-center text-slate-400">
-                          <p className="text-sm">No activity yet.</p>
-                        </div>
-                      ))
-                    ) : (
-                      // Bottom-aligned (Slack-style): a short timeline sits just above
-                      // the composer; once it overflows the region it scrolls normally.
-                      <ul className="flex min-h-full flex-col justify-end space-y-0.5">
-                        {timeline.map((entry, i) => {
-                          // Collapse the time gutter when this entry shares its minute
-                          // with the one above it, so a burst of activity reads as a
-                          // single block instead of repeating the same HH:MM.
-                          const showTime =
-                            i === 0 ||
-                            formatTime(entry.createdAt) !==
-                              formatTime(timeline[i - 1].createdAt);
-                          if (entry.kind === "activity") {
-                            return (
-                              <LogBubble
-                                key={`user-${entry.id}`}
-                                entry={entry}
-                                showTime={showTime}
-                                onEdit={onEditLog}
-                                onRemove={onRemoveLog}
-                                onAddReply={onAddReply}
-                                onEditReply={onEditReply}
-                                onRemoveReply={onRemoveReply}
-                                cursorId={cursorId}
-                                onCursorTo={onCursorTo}
-                                editingId={editingLogId}
-                                onForceEditDone={onEditingLogDone}
-                                replyingId={replyingLogId}
-                                onForceReplyDone={onReplyingLogDone}
-                              />
-                            );
-                          }
-                          // System message lines (item milestones + meeting
-                          // completions): read-only, italic, linking via
-                          // `entry.link.kind` to the item / meeting page.
-                          // Merge a run of consecutive system lines into one gray
-                          // block: `space-y-0.5` puts the inter-row gap on each item's
-                          // margin-bottom (a white seam), so drop it (`mb-0`) when the
-                          // next line is also a system entry. The per-line breathing
-                          // room then comes from padding (`py-1.25`) inside the gray,
-                          // so the block stays continuous with no seam.
-                          const nextIsSystem =
-                            i < timeline.length - 1 &&
-                            timeline[i + 1].kind === "system";
+            {hasTimeline && (
+              <div className="relative min-h-0 flex-1">
+                <div
+                  ref={scrollRef}
+                  className="absolute inset-0 overflow-y-auto px-2 py-2"
+                >
+                  {timeline.length === 0 ? (
+                    (emptyState ?? (
+                      <div className="grid h-full place-items-center text-slate-400">
+                        <p className="text-sm">No activity yet.</p>
+                      </div>
+                    ))
+                  ) : (
+                    // Bottom-aligned (Slack-style): a short timeline sits just above
+                    // the composer; once it overflows the region it scrolls normally.
+                    <ul className="flex min-h-full flex-col justify-end space-y-0.5">
+                      {timeline.map((entry, i) => {
+                        // Collapse the time gutter when this entry shares its minute
+                        // with the one above it, so a burst of activity reads as a
+                        // single block instead of repeating the same HH:MM.
+                        const showTime =
+                          i === 0 ||
+                          formatTime(entry.createdAt) !==
+                            formatTime(timeline[i - 1].createdAt);
+                        if (entry.kind === "activity") {
                           return (
-                            <SystemLine
-                              key={`system-${entry.id}`}
+                            <LogBubble
+                              key={`user-${entry.id}`}
                               entry={entry}
                               showTime={showTime}
-                              mergeDown={nextIsSystem}
+                              onEdit={onEditLog}
+                              onRemove={onRemoveLog}
+                              onAddReply={onAddReply}
+                              onEditReply={onEditReply}
+                              onRemoveReply={onRemoveReply}
                               cursorId={cursorId}
                               onCursorTo={onCursorTo}
-                              onOpenItem={onOpenItem}
-                              onOpenMeeting={onOpenMeeting}
-                              onOpenWiki={onOpenWiki}
+                              editingId={editingLogId}
+                              onForceEditDone={onEditingLogDone}
+                              replyingId={replyingLogId}
+                              onForceReplyDone={onReplyingLogDone}
                             />
                           );
-                        })}
-                      </ul>
-                    )}
-                  </div>
+                        }
+                        // System message lines (item milestones + meeting
+                        // completions): read-only, italic, linking via
+                        // `entry.link.kind` to the item / meeting page.
+                        // Merge a run of consecutive system lines into one gray
+                        // block: `space-y-0.5` puts the inter-row gap on each item's
+                        // margin-bottom (a white seam), so drop it (`mb-0`) when the
+                        // next line is also a system entry. The per-line breathing
+                        // room then comes from padding (`py-1.25`) inside the gray,
+                        // so the block stays continuous with no seam.
+                        const nextIsSystem =
+                          i < timeline.length - 1 &&
+                          timeline[i + 1].kind === "system";
+                        return (
+                          <SystemLine
+                            key={`system-${entry.id}`}
+                            entry={entry}
+                            showTime={showTime}
+                            mergeDown={nextIsSystem}
+                            cursorId={cursorId}
+                            onCursorTo={onCursorTo}
+                            onOpenItem={onOpenItem}
+                            onOpenMeeting={onOpenMeeting}
+                            onOpenWiki={onOpenWiki}
+                          />
+                        );
+                      })}
+                    </ul>
+                  )}
                 </div>
-              )}
-              {/* Pinned composer — the capture surface (List / Kanban / Horizon
+              </div>
+            )}
+            {/* Pinned composer — the capture surface (List / Kanban / Horizon
                   / Notes). It stays mounted while collapsed (clipped by the grid
                   above) so the pane can animate shut around it. */}
-              <Composer
-                ref={composerRef}
-                onSend={onSend}
-                todoCapture={!!onAddTodo}
-                onAddTodo={onAddTodo}
-                keys={composerKeys}
-                autoFocus={autoFocusComposer}
-                onArrowUpAtTop={onComposerArrowUp}
-                onFocus={onComposerFocus}
-              />
-            </div>
+            <Composer
+              ref={composerRef}
+              onSend={onSend}
+              todoCapture={!!onAddTodo}
+              onAddTodo={onAddTodo}
+              keys={composerKeys}
+              autoFocus={autoFocusComposer}
+              onArrowUpAtTop={onComposerArrowUp}
+              onFocus={onComposerFocus}
+            />
           </div>
-        </div>
+        </CollapsiblePaneBody>
       </section>
     );
   },
