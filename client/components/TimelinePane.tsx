@@ -11,8 +11,8 @@ import { formatTime } from "../lib/visuals";
 import type { ComposerKeyPair } from "../store/types";
 import { Composer, type ComposerHandle } from "./Composer";
 import { ResizeHandle } from "./ResizeHandle";
+import { SystemLine } from "./SystemLine";
 import { ThreadLine } from "./ThreadLine";
-import { TimeGutter } from "./TimeGutter";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
@@ -379,17 +379,9 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                               />
                             );
                           }
-                          // System message lines (item milestones + meeting completions):
-                          // read-only, italic, linking via `entry.link.kind` to the item
-                          // / meeting page. A null link is not clickable (subject gone).
-                          const link = entry.link;
-                          const onClick = !link
-                            ? undefined
-                            : link.kind === "meeting"
-                              ? () => onOpenMeeting(link.id)
-                              : link.kind === "wiki"
-                                ? () => onOpenWiki(link.id)
-                                : () => onOpenItem(link.id);
+                          // System message lines (item milestones + meeting
+                          // completions): read-only, italic, linking via
+                          // `entry.link.kind` to the item / meeting page.
                           // Merge a run of consecutive system lines into one gray
                           // block: `space-y-0.5` puts the inter-row gap on each item's
                           // margin-bottom (a white seam), so drop it (`mb-0`) when the
@@ -400,47 +392,17 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                             i < timeline.length - 1 &&
                             timeline[i + 1].kind === "system";
                           return (
-                            <li
+                            <SystemLine
                               key={`system-${entry.id}`}
-                              data-log-cursor-id={entry.id}
-                              // Clicking the line (its padding, not the link button,
-                              // which navigates) moves the timeline cursor here.
-                              onClick={
-                                onCursorTo
-                                  ? () => onCursorTo(entry.id)
-                                  : undefined
-                              }
-                              className={`flex items-baseline gap-2 px-2 py-1.25 text-sm ${
-                                entry.id === cursorId
-                                  ? "bg-primary-50/60 ring-1 ring-primary-300"
-                                  : "bg-slate-100/70 hover:bg-slate-200/70"
-                              } ${nextIsSystem ? "mb-0" : ""}`}
-                            >
-                              <TimeGutter
-                                at={entry.createdAt}
-                                show={showTime}
-                              />
-                              {onClick ? (
-                                <button
-                                  type="button"
-                                  onClick={onClick}
-                                  className="min-w-0 cursor-pointer truncate text-left text-slate-500 italic hover:text-slate-700 hover:underline"
-                                  title={
-                                    entry.link?.kind === "meeting"
-                                      ? "Open meeting"
-                                      : entry.link?.kind === "wiki"
-                                        ? "Open wiki page"
-                                        : "Open item"
-                                  }
-                                >
-                                  {entry.message}
-                                </button>
-                              ) : (
-                                <span className="min-w-0 truncate text-slate-500 italic">
-                                  {entry.message}
-                                </span>
-                              )}
-                            </li>
+                              entry={entry}
+                              showTime={showTime}
+                              mergeDown={nextIsSystem}
+                              cursorId={cursorId}
+                              onCursorTo={onCursorTo}
+                              onOpenItem={onOpenItem}
+                              onOpenMeeting={onOpenMeeting}
+                              onOpenWiki={onOpenWiki}
+                            />
                           );
                         })}
                       </ul>

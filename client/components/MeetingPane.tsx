@@ -26,6 +26,7 @@ import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { meetingHasContent } from "../domain/meetingMarkdown";
 import { parseMeetingLines } from "../domain/parseMeetings";
 import type { MeetingItem } from "../domain/types";
+import { DoneCheckbox } from "./DoneCheckbox";
 import { useHoverPopover } from "./HoverCard";
 import type { DragProps } from "./ItemRow";
 import { StarButton } from "./StarButton";
@@ -278,22 +279,11 @@ function MeetingRow({
         onToggle={() => onToggleStar(meeting.id)}
       />
 
-      <Tooltip label={meeting.done ? "Mark as not done" : "Mark as done"}>
-        <button
-          type="button"
-          onClick={() => onToggleDone(meeting.id)}
-          className={[
-            "grid size-4 shrink-0 cursor-pointer place-items-center rounded border-2 transition-colors duration-150 active:scale-90",
-            meeting.done
-              ? "border-primary-500 bg-primary-500 text-white"
-              : "border-slate-300 hover:border-slate-400",
-          ].join(" ")}
-        >
-          {meeting.done && (
-            <Check size={11} strokeWidth={3} className="animate-check-pop" />
-          )}
-        </button>
-      </Tooltip>
+      <DoneCheckbox
+        done={meeting.done}
+        size="sm"
+        onToggle={() => onToggleDone(meeting.id)}
+      />
 
       {editing ? (
         <input

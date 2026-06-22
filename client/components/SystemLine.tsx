@@ -1,33 +1,100 @@
 import type { ItemSystemEntry } from "../domain/types";
 import { TimeGutter } from "./TimeGutter";
 
-// A read-only system milestone line in the Comments pane (item / meeting / wiki
-// detail). The per-entity twin of the Timeline pane's system line — same italic
-// gray styling and gray block (SPEC#timeline) — but never clickable: the entity's
-// `logs[]` is a human-readable history, and a system entry's `link` is lossy
-// across reloads (SPEC#persistence). Not a keyboard cursor stop (the comment
-// subset drives navigation), so it carries no cursor attribute.
+// A system milestone line (item milestones + meeting completions), shared by the
+// Timeline pane and the per-entity Comments pane. Same italic gray styling and
+// merged gray block (SPEC#timeline) across both.
+//
+// Two modes, selected by whether timeline handlers are supplied:
+//   - Comment mode (CommentList): read-only, never clickable, no cursor stop.
+//     The entity's `logs[]` is a human-readable history and a system entry's
+//     `link` is lossy across reloads (SPEC#persistence), so it carries neither a
+//     navigation button nor a `data-log-cursor-id`.
+//   - Timeline mode (TimelinePane): clicking the line moves the timeline cursor
+//     (`onCursorTo`); the message becomes a button that navigates via
+//     `entry.link.kind` to the item / meeting / wiki page (a null link is not
+//     clickable — its subject is gone).
 
 interface SystemLineProps {
   entry: ItemSystemEntry;
   /** Hide the timestamp when this line shares its minute with the one above. */
   showTime: boolean;
   /** Drop the inter-row gap when the next line is also a system entry, so a run
-   *  of milestones reads as one continuous gray block (mirrors TimelinePane). */
+   *  of milestones reads as one continuous gray block. */
   mergeDown: boolean;
+  // Timeline mode (CommentList omits all of these):
+  /** Current timeline cursor id, for highlighting this line when selected. */
+  cursorId?: string | null;
+  /** Move the timeline cursor to this entry (also marks the line as a cursor stop). */
+  onCursorTo?: (id: string) => void;
+  /** Open a linked item's detail page. */
+  onOpenItem?: (id: string) => void;
+  /** Open a linked meeting's notes page. */
+  onOpenMeeting?: (id: string) => void;
+  /** Open a linked wiki page by name. */
+  onOpenWiki?: (name: string) => void;
 }
 
-export function SystemLine({ entry, showTime, mergeDown }: SystemLineProps) {
+export function SystemLine({
+  entry,
+  showTime,
+  mergeDown,
+  cursorId,
+  onCursorTo,
+  onOpenItem,
+  onOpenMeeting,
+  onOpenWiki,
+}: SystemLineProps) {
+  const interactive = !!onCursorTo;
+  const link = entry.link;
+  const onClick =
+    !interactive || !link
+      ? undefined
+      : link.kind === "meeting"
+        ? () => onOpenMeeting?.(link.id)
+        : link.kind === "wiki"
+          ? () => onOpenWiki?.(link.id)
+          : () => onOpenItem?.(link.id);
+
   return (
     <li
-      className={`flex items-baseline gap-2 rounded-sm bg-slate-100/70 px-2 py-1.25 text-sm ${
-        mergeDown ? "mb-0" : ""
-      }`}
+      data-log-cursor-id={interactive ? entry.id : undefined}
+      // Clicking the line (its padding, not the link button, which navigates)
+      // moves the timeline cursor here.
+      onClick={onCursorTo ? () => onCursorTo(entry.id) : undefined}
+      className={
+        interactive
+          ? `flex items-baseline gap-2 px-2 py-1.25 text-sm ${
+              entry.id === cursorId
+                ? "bg-primary-50/60 ring-1 ring-primary-300"
+                : "bg-slate-100/70 hover:bg-slate-200/70"
+            } ${mergeDown ? "mb-0" : ""}`
+          : `flex items-baseline gap-2 rounded-sm bg-slate-100/70 px-2 py-1.25 text-sm ${
+              mergeDown ? "mb-0" : ""
+            }`
+      }
     >
       <TimeGutter at={entry.createdAt} show={showTime} />
-      <span className="min-w-0 truncate text-slate-500 italic">
-        {entry.message}
-      </span>
+      {onClick ? (
+        <button
+          type="button"
+          onClick={onClick}
+          className="min-w-0 cursor-pointer truncate text-left text-slate-500 italic hover:text-slate-700 hover:underline"
+          title={
+            link?.kind === "meeting"
+              ? "Open meeting"
+              : link?.kind === "wiki"
+                ? "Open wiki page"
+                : "Open item"
+          }
+        >
+          {entry.message}
+        </button>
+      ) : (
+        <span className="min-w-0 truncate text-slate-500 italic">
+          {entry.message}
+        </span>
+      )}
     </li>
   );
 }

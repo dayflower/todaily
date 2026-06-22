@@ -2,7 +2,6 @@ import {
   Archive,
   ArrowLeft,
   ArrowUpFromLine,
-  Check,
   ChevronRight,
   RotateCcw,
   Star,
@@ -20,15 +19,15 @@ import {
   HORIZON_PICK_ORDER,
   type ItemOps,
   type NoteOps,
-  STATUS_LABEL,
   type TaskItem,
 } from "../domain/types";
 import { isMac } from "../lib/platform";
-import { ageLabel, formatDate, SIZE_LABEL, STATUS_STYLE } from "../lib/visuals";
+import { ageLabel, formatDate } from "../lib/visuals";
 import { CommentList } from "./CommentList";
 import { CommentsPane } from "./CommentsPane";
 import { Composer } from "./Composer";
 import { CopyButton } from "./CopyButton";
+import { DoneCheckbox } from "./DoneCheckbox";
 import { ItemRow } from "./ItemRow";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
@@ -260,50 +259,12 @@ export function DetailPage({
             />
           )}
           {/* checkbox: quick done toggle, mirroring ItemRow */}
-          {readOnly ? (
-            <span
-              className={[
-                "size-5 shrink-0 rounded border-2 grid place-items-center",
-                item.status === "done"
-                  ? "bg-primary-500 border-primary-500 text-white"
-                  : "border-slate-300",
-              ].join(" ")}
-            >
-              {item.status === "done" && <Check size={14} strokeWidth={3} />}
-            </span>
-          ) : (
-            <Tooltip
-              label={
-                item.status === "dropped"
-                  ? "Dropped"
-                  : item.status === "done"
-                    ? "Mark as not done"
-                    : "Mark as done"
-              }
-            >
-              <button
-                type="button"
-                disabled={item.status === "dropped"}
-                onClick={() => itemOps.onToggleDone(item.id)}
-                className={[
-                  "size-5 shrink-0 rounded border-2 grid place-items-center transition-colors duration-150",
-                  item.status === "done"
-                    ? "cursor-pointer bg-primary-500 border-primary-500 text-white active:scale-90"
-                    : item.status === "dropped"
-                      ? "cursor-not-allowed border-slate-200 bg-slate-50"
-                      : "cursor-pointer border-slate-300 hover:border-slate-400 active:scale-90",
-                ].join(" ")}
-              >
-                {item.status === "done" && (
-                  <Check
-                    size={14}
-                    strokeWidth={3}
-                    className="animate-check-pop"
-                  />
-                )}
-              </button>
-            </Tooltip>
-          )}
+          <DoneCheckbox
+            done={item.status === "done"}
+            dropped={item.status === "dropped"}
+            readOnly={readOnly}
+            onToggle={() => itemOps.onToggleDone(item.id)}
+          />
           {editingTitle && !readOnly ? (
             <input
               // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
@@ -371,21 +332,11 @@ export function DetailPage({
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 text-xs text-slate-400">
             Status
-            {readOnly ? (
-              <span
-                className={[
-                  "rounded px-2 py-0.5 text-xs font-medium",
-                  STATUS_STYLE[item.status].chip,
-                ].join(" ")}
-              >
-                {STATUS_LABEL[item.status]}
-              </span>
-            ) : (
-              <StatusPill
-                status={item.status}
-                onChange={(s) => itemOps.onChangeStatus(item.id, s)}
-              />
-            )}
+            <StatusPill
+              status={item.status}
+              readOnly={readOnly}
+              onChange={(s) => itemOps.onChangeStatus(item.id, s)}
+            />
           </div>
 
           <div className="flex items-center gap-2 text-xs text-slate-400">
@@ -434,16 +385,11 @@ export function DetailPage({
 
           <div className="flex items-center gap-2 text-xs text-slate-400">
             Size
-            {readOnly ? (
-              <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
-                {item.size ? SIZE_LABEL[item.size] : "—"}
-              </span>
-            ) : (
-              <SizePill
-                size={item.size}
-                onChange={(s) => itemOps.onChangeSize(item.id, s)}
-              />
-            )}
+            <SizePill
+              size={item.size}
+              readOnly={readOnly}
+              onChange={(s) => itemOps.onChangeSize(item.id, s)}
+            />
           </div>
 
           {/* Due: a free-text label (SPEC#due), not a structured date. Click to
@@ -561,14 +507,7 @@ export function DetailPage({
                   key={c.id}
                   className="flex items-center gap-2 px-2 py-1.5 text-sm"
                 >
-                  <span
-                    className={[
-                      "rounded px-2 py-0.5 text-xs font-medium",
-                      STATUS_STYLE[c.status].chip,
-                    ].join(" ")}
-                  >
-                    {STATUS_LABEL[c.status]}
-                  </span>
+                  <StatusPill status={c.status} readOnly />
                   <span
                     className={
                       c.status === "done" || c.status === "dropped"
