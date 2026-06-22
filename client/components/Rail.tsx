@@ -87,8 +87,8 @@ export function Rail({
           {/* The pill starts at the icon's horizontal centre (left-1/2) and is
               clipped to zero width at rest, expanding on hover. Right-only rounding
               gives the emerging-from-the-icon look. */}
-          <div className="absolute top-0 left-1/2 z-40 flex h-9 w-0 items-center overflow-hidden rounded-r-lg bg-slate-900 text-white transition-all duration-300 ease-out group-hover:w-[6rem] group-hover:shadow-lg">
-            <span className="whitespace-nowrap pr-3 pl-8 font-semibold text-sm">
+          <div className="absolute top-0 left-1/2 z-40 flex h-9 w-0 items-center overflow-hidden rounded-r-lg bg-primary-100 text-primary-700 transition-all duration-300 ease-out group-hover:w-[6rem] group-hover:shadow-lg">
+            <span className="select-none whitespace-nowrap pr-3 pl-8 font-semibold text-sm">
               todaily
             </span>
           </div>
