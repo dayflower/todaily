@@ -1,17 +1,21 @@
-// Vault path resolver.
+// Vault key factory.
 //
-// Given a root directory, resolves every path in the Markdown file tree. The
-// layout pins each per-item file to its **creation month** (todo/YYYYMM/), so
+// Resolves every entry in the Markdown file tree to a **vault-relative,
+// forward-slash key** (no root, no leading slash) — the unit the `Blobs`
+// abstraction is keyed by, and exactly the string stored as a link inside
+// `archived.md`. A concrete root (a local directory, an S3 prefix) lives in the
+// `Blobs` backend, not here, so the same `Vault` works for every backend.
+//
+// The layout pins each per-item file to its **creation month** (todo/YYYYMM/), so
 // archive/restore never moves a file — it is index-only. `id` (frontmatter) is
 // the canonical identity; the filename is a best-effort human label, so a title
 // rename is tolerated (resolve by id on read). The filename is day-precision
 // (YYYYMMDD <slug>), so two items created the same day with the same title share
-// a path — the later write wins (single-user, same-day same-title is rare).
+// a key — the later write wins (single-user, same-day same-title is rare).
 //
 // Local time is used for path day-keys (matching `localDayKey` in timeline.ts);
 // the ISO timestamps stored *inside* the file keep their original offset.
 
-import { join, relative, sep } from "node:path";
 import type { MeetingItem, TaskItem } from "../../../client/domain/types";
 
 function pad(n: number): string {
@@ -55,12 +59,10 @@ export function slug(title: string): string {
 }
 
 export class Vault {
-  constructor(readonly root: string) {}
-
   // The month folder a per-item file lives in (creation month, local time).
   itemMonthDir(item: TaskItem): string {
     const { year, month } = localParts(item.createdAt);
-    return join(this.root, "todo", `${year}${month}`);
+    return `todo/${year}${month}`;
   }
 
   // The Obsidian wikilink target for an item's per-item file: the filename stem
@@ -72,20 +74,20 @@ export class Vault {
     return `${stamp} ${slug(item.title)}`;
   }
 
-  // <root>/todo/YYYYMM/<YYYYMMDD> <slug>.md (creation local day).
+  // todo/YYYYMM/<YYYYMMDD> <slug>.md (creation local day).
   itemPath(item: TaskItem): string {
-    return join(this.itemMonthDir(item), `${this.itemLinkTarget(item)}.md`);
+    return `${this.itemMonthDir(item)}/${this.itemLinkTarget(item)}.md`;
   }
 
   archivedIndexPath(): string {
-    return join(this.root, "todo", "archived.md");
+    return "todo/archived.md";
   }
 
   // The month folder a per-meeting file lives in (creation month, local time) —
   // mirrors `itemMonthDir`, under `meeting/` instead of `todo/`.
   meetingMonthDir(meeting: MeetingItem): string {
     const { year, month } = localParts(meeting.createdAt);
-    return join(this.root, "meeting", `${year}${month}`);
+    return `meeting/${year}${month}`;
   }
 
   // The Obsidian wikilink target (filename stem, no dir / `.md`) for a meeting's
@@ -95,17 +97,14 @@ export class Vault {
     return `${stamp} ${slug(meeting.title)}`;
   }
 
-  // <root>/meeting/YYYYMM/<YYYYMMDD> <slug>.md (creation local day).
+  // meeting/YYYYMM/<YYYYMMDD> <slug>.md (creation local day).
   meetingPath(meeting: MeetingItem): string {
-    return join(
-      this.meetingMonthDir(meeting),
-      `${this.meetingLinkTarget(meeting)}.md`,
-    );
+    return `${this.meetingMonthDir(meeting)}/${this.meetingLinkTarget(meeting)}.md`;
   }
 
   // The standalone Wiki directory (SPEC#wiki).
   wikiDir(): string {
-    return join(this.root, "wiki");
+    return "wiki";
   }
 
   // <root>/wiki/<...dirs>/<file>.md. A `/` in the page name is a directory
@@ -122,30 +121,18 @@ export class Vault {
       .filter((s) => s !== "")
       .map((s) => slug(s));
     if (segments.length === 0) segments.push("untitled");
-    const file = segments.pop() as string;
-    return join(this.wikiDir(), ...segments, `${file}.md`);
+    return `${this.wikiDir()}/${segments.join("/")}.md`;
   }
 
   // The directory holding a given day's daily log.
   dailyDir(day: Date): string {
     const { year, month } = dayParts(day);
-    return join(this.root, "daily", `${year}${month}`);
+    return `daily/${year}${month}`;
   }
 
-  // <root>/daily/YYYYMM/YYYYMMDD.md (local day).
+  // daily/YYYYMM/YYYYMMDD.md (local day).
   dailyPath(day: Date): string {
     const { year, month, day: d } = dayParts(day);
-    return join(this.dailyDir(day), `${year}${month}${d}.md`);
-  }
-
-  // Resolve a vault-relative path (as stored in archived.md links) to absolute.
-  resolve(relPath: string): string {
-    return join(this.root, relPath);
-  }
-
-  // The vault-relative path of an absolute path, with forward slashes so the
-  // archived-index Markdown links are platform-independent.
-  relative(absPath: string): string {
-    return relative(this.root, absPath).split(sep).join("/");
+    return `${this.dailyDir(day)}/${year}${month}${d}.md`;
   }
 }

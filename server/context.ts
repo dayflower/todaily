@@ -9,6 +9,7 @@
 
 import { join, resolve } from "node:path";
 import type { DispatchContext } from "../electron/main/dispatch";
+import { FsBlobs } from "../electron/main/store/blobs";
 import { FileStore } from "../electron/main/store/fileStore";
 import { TodoService } from "../electron/main/store/service";
 import { Vault } from "../electron/main/store/vault";
@@ -33,12 +34,16 @@ export async function createContext(): Promise<DispatchContext> {
     { vaultRoot: null, enterToSend: true, hintBar: true },
   );
 
-  const fileStore = new FileStore(join(dataDir, "data.json"));
-  const vault = new Vault(vaultRoot);
-  const service = await TodoService.open(fileStore, vault);
+  // The JSON blob (data.json under dataDir) and the Markdown file tree (vault
+  // keys → files under vaultRoot) are separate `Blobs` roots.
+  const dataBlobs = new FsBlobs(dataDir);
+  const vaultBlobs = new FsBlobs(vaultRoot);
+  const fileStore = new FileStore(dataBlobs, "data.json");
+  const vault = new Vault();
+  const service = await TodoService.open(fileStore, vault, vaultBlobs);
 
   console.log(
-    `[todaily] http server store ready (${(await service.list()).length} items); vault ${vaultRoot}`,
+    `[todaily] http server store ready (${(await service.list()).length} items); vault ${vaultBlobs.label}`,
   );
 
   return { service, settings };

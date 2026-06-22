@@ -1,19 +1,36 @@
-import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { type Blobs, FsBlobs } from "./blobs";
 import { FileStore } from "./fileStore";
 import { TodoService } from "./service";
 import { Vault } from "./vault";
 
-async function openService(): Promise<{ service: TodoService; vault: Vault }> {
+async function openService(): Promise<{
+  service: TodoService;
+  blobs: FsBlobs;
+  vault: Vault;
+}> {
   const dir = await mkdtemp(join(tmpdir(), "todaily-meetings-"));
-  const vault = new Vault(join(dir, "vault"));
+  const vault = new Vault();
+  const dataBlobs = new FsBlobs(dir);
+  const vaultBlobs = new FsBlobs(join(dir, "vault"));
   const service = await TodoService.open(
-    new FileStore(join(dir, "data.json"), 1),
+    new FileStore(dataBlobs, "data.json", 1),
     vault,
+    vaultBlobs,
   );
-  return { service, vault };
+  return { service, blobs: vaultBlobs, vault };
+}
+
+// Read the single file written under a vault key prefix (e.g. a month dir).
+async function readOnlyFile(blobs: Blobs, prefix: string): Promise<string> {
+  const entries = await blobs.list(`${prefix}/`);
+  expect(entries).toHaveLength(1);
+  const body = await blobs.read(entries[0].key);
+  if (body === null) throw new Error("expected a file");
+  return body;
 }
 
 describe("TodoService meetings", () => {
@@ -123,7 +140,7 @@ describe("TodoService meetings", () => {
   });
 
   test("end-of-day mirrors meetings to files and clears the list", async () => {
-    const { service, vault } = await openService();
+    const { service, blobs, vault } = await openService();
     const [m] = await service.addMeetings(["Standup"]);
     await service.updateMeeting(m.id, { notes: "shipped the release" });
 
@@ -132,10 +149,7 @@ describe("TodoService meetings", () => {
     expect(summary.meetingCount).toBe(1);
 
     // A per-meeting file exists under meeting/YYYYMM/ with the notes.
-    const monthDir = vault.meetingMonthDir(m);
-    const files = await readdir(monthDir);
-    expect(files).toHaveLength(1);
-    const file = await readFile(join(monthDir, files[0]), "utf8");
+    const file = await readOnlyFile(blobs, vault.meetingMonthDir(m));
     expect(file).toContain("title: Standup");
     expect(file).toContain("shipped the release");
 
@@ -143,17 +157,13 @@ describe("TodoService meetings", () => {
     expect(await service.listMeetings()).toEqual([]);
 
     // The daily log links the meeting.
-    const dailyDir = vault.dailyDir(new Date());
-    const daily = await readFile(
-      join(dailyDir, (await readdir(dailyDir))[0]),
-      "utf8",
-    );
+    const daily = await readOnlyFile(blobs, vault.dailyDir(new Date()));
     expect(daily).toContain("## Meetings");
     expect(daily).toContain("Standup");
   });
 
   test("end-of-day skips writing a file for meetings with no notes/comments", async () => {
-    const { service, vault } = await openService();
+    const { service, blobs, vault } = await openService();
     const [empty, noted] = await service.addMeetings(["Empty", "Noted"]);
     // `empty` stays a bare title (done alone doesn't make content); `noted` gets a body.
     await service.updateMeeting(empty.id, { done: true });
@@ -164,10 +174,8 @@ describe("TodoService meetings", () => {
     // Only the meeting with content is mirrored to a file.
     expect(summary.meetingCount).toBe(1);
 
-    const files = await readdir(vault.meetingMonthDir(noted));
-    expect(files).toHaveLength(1);
-    expect(
-      await readFile(join(vault.meetingMonthDir(noted), files[0]), "utf8"),
-    ).toContain("title: Noted");
+    expect(await readOnlyFile(blobs, vault.meetingMonthDir(noted))).toContain(
+      "title: Noted",
+    );
   });
 });

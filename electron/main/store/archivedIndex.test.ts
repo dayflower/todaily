@@ -8,11 +8,12 @@ import {
   readArchivedIndex,
   removeArchived,
 } from "./archivedIndex";
+import { FsBlobs } from "./blobs";
 import { Vault } from "./vault";
 
-async function tmpVault(): Promise<Vault> {
+async function tmpVault(): Promise<{ blobs: FsBlobs; vault: Vault }> {
   const dir = await mkdtemp(join(tmpdir(), "todaily-archived-"));
-  return new Vault(dir);
+  return { blobs: new FsBlobs(dir), vault: new Vault() };
 }
 
 const ref = (over: Partial<ArchivedRef> = {}): ArchivedRef => ({
@@ -25,53 +26,55 @@ const ref = (over: Partial<ArchivedRef> = {}): ArchivedRef => ({
 
 describe("archivedIndex", () => {
   test("append → read round-trips a row", async () => {
-    const vault = await tmpVault();
-    await appendArchived(vault, ref());
-    const rows = await readArchivedIndex(vault);
+    const { blobs, vault } = await tmpVault();
+    await appendArchived(blobs, vault, ref());
+    const rows = await readArchivedIndex(blobs, vault);
     expect(rows).toEqual([ref()]);
   });
 
   test("newest-archived first (prepend)", async () => {
-    const vault = await tmpVault();
+    const { blobs, vault } = await tmpVault();
     await appendArchived(
+      blobs,
       vault,
       ref({ id: "a", archivedAt: "2026-06-01T00:00:00Z" }),
     );
     await appendArchived(
+      blobs,
       vault,
       ref({ id: "b", archivedAt: "2026-06-02T00:00:00Z" }),
     );
-    const ids = (await readArchivedIndex(vault)).map((r) => r.id);
+    const ids = (await readArchivedIndex(blobs, vault)).map((r) => r.id);
     expect(ids).toEqual(["b", "a"]);
   });
 
   test("append is idempotent on id (rewrites, never duplicates)", async () => {
-    const vault = await tmpVault();
-    await appendArchived(vault, ref({ id: "x", title: "First" }));
-    await appendArchived(vault, ref({ id: "x", title: "Second" }));
-    const rows = await readArchivedIndex(vault);
+    const { blobs, vault } = await tmpVault();
+    await appendArchived(blobs, vault, ref({ id: "x", title: "First" }));
+    await appendArchived(blobs, vault, ref({ id: "x", title: "Second" }));
+    const rows = await readArchivedIndex(blobs, vault);
     expect(rows).toHaveLength(1);
     expect(rows[0].title).toBe("Second");
   });
 
   test("remove drops a row by id", async () => {
-    const vault = await tmpVault();
-    await appendArchived(vault, ref({ id: "a" }));
-    await appendArchived(vault, ref({ id: "b" }));
-    await removeArchived(vault, "a");
-    const ids = (await readArchivedIndex(vault)).map((r) => r.id);
+    const { blobs, vault } = await tmpVault();
+    await appendArchived(blobs, vault, ref({ id: "a" }));
+    await appendArchived(blobs, vault, ref({ id: "b" }));
+    await removeArchived(blobs, vault, "a");
+    const ids = (await readArchivedIndex(blobs, vault)).map((r) => r.id);
     expect(ids).toEqual(["b"]);
   });
 
   test("reading a missing index yields an empty list", async () => {
-    const vault = await tmpVault();
-    expect(await readArchivedIndex(vault)).toEqual([]);
+    const { blobs, vault } = await tmpVault();
+    expect(await readArchivedIndex(blobs, vault)).toEqual([]);
   });
 
   test("a title with a bracket does not break parsing", async () => {
-    const vault = await tmpVault();
-    await appendArchived(vault, ref({ id: "z", title: "fix [bug]" }));
-    const rows = await readArchivedIndex(vault);
+    const { blobs, vault } = await tmpVault();
+    await appendArchived(blobs, vault, ref({ id: "z", title: "fix [bug]" }));
+    const rows = await readArchivedIndex(blobs, vault);
     expect(rows).toHaveLength(1);
     expect(rows[0].id).toBe("z");
   });

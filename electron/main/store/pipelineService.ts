@@ -20,20 +20,22 @@ import {
   readArchivedIndex,
   removeArchived,
 } from "./archivedIndex";
+import type { Blobs } from "./blobs";
 import { readItemFileByPath, writeItemFile } from "./itemFiles";
 import type { ItemService } from "./itemService";
 import { writeMeetingFile } from "./meetingFiles";
 import type { Persist, StoreState } from "./storeState";
 import type { Vault } from "./vault";
 
-// The minimal index row for an archived item. Falls
-// back to `updatedAt` when an archived item has no `archivedAt` stamped.
+// The minimal index row for an archived item. The item's key is already the
+// vault-relative path stored as the link. Falls back to `updatedAt` when an
+// archived item has no `archivedAt` stamped.
 function toArchivedRef(vault: Vault, item: TaskItem): ArchivedRef {
   return {
     id: item.id,
     title: item.title,
     archivedAt: item.archivedAt ?? item.updatedAt,
-    path: vault.relative(vault.itemPath(item)),
+    path: vault.itemPath(item),
   };
 }
 
@@ -41,6 +43,9 @@ export class PipelineService {
   constructor(
     private readonly state: StoreState,
     private readonly persist: Persist,
+    // The vault + its backend travel together: both present (a configured vault)
+    // or both null (the memory/test fallback, which skips file mirroring).
+    private readonly blobs: Blobs | null,
     private readonly vault: Vault | null,
     private readonly items: ItemService,
   ) {}
@@ -77,11 +82,12 @@ export class PipelineService {
     const workedMinutes = startedAt
       ? Math.round((Date.now() - new Date(startedAt).getTime()) / 60000)
       : null;
-    if (!this.vault) {
+    if (!this.vault || !this.blobs) {
       this.items.clearDay();
       return null;
     }
     const vault = this.vault;
+    const blobs = this.blobs;
     const todayKey = localDayKey(day);
 
     // Feel-good "what you got done today" stats for the post-EOD greeting,
@@ -174,13 +180,14 @@ export class PipelineService {
           : localDayKey(new Date(it.updatedAt)) === todayKey ||
             touchedToday.has(it.id);
       if (changedThisSession) {
-        await writeItemFile(vault, it);
+        await writeItemFile(blobs, vault, it);
         itemFileCount += 1;
       }
     }
 
     // Step 2 — daily activity log.
     const itemCount = await exportDailyLog(
+      blobs,
       this.state.logs,
       this.state.items,
       this.state.meetings,
@@ -199,8 +206,8 @@ export class PipelineService {
         horizon: "archived",
         archivedAt: it.archivedAt ?? at,
       };
-      await writeItemFile(vault, archived);
-      await appendArchived(vault, toArchivedRef(vault, archived));
+      await writeItemFile(blobs, vault, archived);
+      await appendArchived(blobs, vault, toArchivedRef(vault, archived));
       itemFileCount += 1;
     }
     this.state.items = this.state.items.filter((it) => !archiveIds.has(it.id));
@@ -211,7 +218,7 @@ export class PipelineService {
     let meetingCount = 0;
     for (const meeting of this.state.meetings) {
       if (!meetingHasContent(meeting)) continue;
-      await writeMeetingFile(vault, meeting);
+      await writeMeetingFile(blobs, vault, meeting);
       meetingCount += 1;
     }
 
@@ -219,7 +226,7 @@ export class PipelineService {
     this.items.clearDay();
 
     return {
-      dir: vault.root,
+      dir: blobs.label,
       itemCount,
       fileCount: 1,
       archivedCount: toArchive.length,
@@ -238,11 +245,15 @@ export class PipelineService {
   // not preserved (archive is index-only now), so it lands on `someday` — a
   // neutral active horizon to re-triage (Phase 6.2) — with `archivedAt` cleared.
   async restore(id: string): Promise<TaskItem> {
-    if (!this.vault) throw new Error("TodoService.restore: no vault");
-    const ref = (await readArchivedIndex(this.vault)).find((r) => r.id === id);
+    if (!this.vault || !this.blobs)
+      throw new Error("TodoService.restore: no vault");
+    const blobs = this.blobs;
+    const ref = (await readArchivedIndex(blobs, this.vault)).find(
+      (r) => r.id === id,
+    );
     if (!ref)
       throw new Error(`TodoService.restore: unknown archived item ${id}`);
-    const item = await readItemFileByPath(this.vault, ref.path);
+    const item = await readItemFileByPath(blobs, ref.path);
     if (!item) throw new Error(`TodoService.restore: file missing for ${id}`);
     const at = now();
     // Restore pushes an `item.restored` entry into the day-scoped `logs[]`, so it
@@ -260,8 +271,8 @@ export class PipelineService {
     // file is written) and the full entry into the day-scoped Timeline.
     const sys = curatedSystemEntries(item, restored, at);
     restored.logs.push(...sys.map(toItemSystemEntry));
-    await removeArchived(this.vault, id);
-    await writeItemFile(this.vault, restored); // keep the mirror current
+    await removeArchived(blobs, this.vault, id);
+    await writeItemFile(blobs, this.vault, restored); // keep the mirror current
     this.state.items.push(restored);
     this.state.logs.push(...sys);
     this.persist();

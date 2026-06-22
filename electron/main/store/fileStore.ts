@@ -1,26 +1,25 @@
-// JSON persistence for the `ipc` mode (SPEC#persistence).
+// JSON persistence for the `ipc` / `http` modes (SPEC#persistence).
 //
-// One namespaced blob (`{ items, logs, meetings, notes }`) lives in a single
-// file. The store loads it on start, the service mutates it in memory, and this
-// writes it back. Writes are:
-//   - atomic — serialize to `<path>.tmp`, fsync, then `rename` over `<path>`, so
-//     a crash mid-write never leaves a half-written `data.json` (rename is atomic
-//     on the same filesystem);
+// One namespaced blob (`{ items, logs, meetings, notes }`) lives at a single
+// `Blobs` key. The store loads it on start, the service mutates it in memory,
+// and this writes it back. Writes are:
+//   - atomic — the backend's `write` is atomic (fs: temp→fsync→rename, so a crash
+//     mid-write never leaves a half-written `data.json`);
 //   - debounced — bursts of edits collapse into one write after a quiet window.
 //
 // There is no schema version or migration: the latest shape is the only truth.
 // A breaking change means recreating the data, not migrating it — so `load`
 // trusts whatever it parses and a corrupt file is a hard error.
 //
-// Pure Node (fs only); shares the blob shape with the future `local` demo (SPEC#storage).
+// Backend-agnostic (talks only to `Blobs`); shares the blob shape with the
+// `local` demo (SPEC#storage).
 
 import type {
   LogEntry,
   MeetingItem,
   TaskItem,
 } from "../../../client/domain/types";
-import { atomicWrite } from "./atomicWrite";
-import { readIfExists } from "./fsHelpers";
+import type { Blobs } from "./blobs";
 
 // The on-disk shape (SPEC#persistence). `logs` is the unified activity-log union (user
 // + system entries) and `meetings` is the day-scoped right-pane list — both
@@ -54,25 +53,27 @@ export function emptyBlob(): PersistedBlob {
 }
 
 export class FileStore {
-  private readonly path: string;
+  private readonly blobs: Blobs;
+  private readonly key: string;
   private readonly debounceMs: number;
 
   // Latest blob awaiting a write, plus the debounce timer and the in-flight
   // write promise. A single chain serializes writes so two flushes can't race
-  // onto the same temp file.
+  // onto the same key.
   private pending: PersistedBlob | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private writing: Promise<void> = Promise.resolve();
 
-  constructor(path: string, debounceMs = 300) {
-    this.path = path;
+  constructor(blobs: Blobs, key: string, debounceMs = 300) {
+    this.blobs = blobs;
+    this.key = key;
     this.debounceMs = debounceMs;
   }
 
-  // Load the blob, or start empty if the file does not exist yet. A malformed
-  // file is a hard error — better to surface it than silently discard data.
+  // Load the blob, or start empty if the key does not exist yet. A malformed
+  // blob is a hard error — better to surface it than silently discard data.
   async load(): Promise<PersistedBlob> {
-    const raw = await readIfExists(this.path);
+    const raw = await this.blobs.read(this.key);
     if (raw === null) return emptyBlob();
     return JSON.parse(raw) as PersistedBlob;
   }
@@ -98,7 +99,7 @@ export class FileStore {
     const blob = this.pending;
     this.pending = null;
     this.writing = this.writing.then(() =>
-      atomicWrite(this.path, JSON.stringify(blob, null, 2)),
+      this.blobs.write(this.key, JSON.stringify(blob, null, 2)),
     );
     return this.writing;
   }

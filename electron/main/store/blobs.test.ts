@@ -1,0 +1,87 @@
+// `Blobs` contract test (notes/MULTI-TARGET.ja.md phase 3).
+//
+// One shared suite run against every backend, proving the abstraction is
+// genuinely swappable — the same store logic works on whichever `Blobs` it is
+// handed. `FsBlobs` (a tmp dir) and `MemoryBlobs` are exercised here; a future
+// S3 backend can join the same `runBlobsContract` list.
+
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, test } from "vitest";
+import { type Blobs, FsBlobs, MemoryBlobs } from "./blobs";
+
+function runBlobsContract(name: string, make: () => Promise<Blobs>): void {
+  describe(`Blobs contract: ${name}`, () => {
+    test("read of an absent key is null", async () => {
+      const blobs = await make();
+      expect(await blobs.read("nope.md")).toBeNull();
+    });
+
+    test("write → read round-trips identically", async () => {
+      const blobs = await make();
+      await blobs.write("a/b.md", "hello\nworld");
+      expect(await blobs.read("a/b.md")).toBe("hello\nworld");
+    });
+
+    test("write overwrites in place", async () => {
+      const blobs = await make();
+      await blobs.write("x.md", "one");
+      await blobs.write("x.md", "two");
+      expect(await blobs.read("x.md")).toBe("two");
+    });
+
+    test("remove deletes; removing an absent key is a no-op", async () => {
+      const blobs = await make();
+      await blobs.write("gone.md", "bye");
+      await blobs.remove("gone.md");
+      expect(await blobs.read("gone.md")).toBeNull();
+      await expect(blobs.remove("never.md")).resolves.toBeUndefined();
+    });
+
+    test("stat is null when absent, present with an mtime after a write", async () => {
+      const blobs = await make();
+      expect(await blobs.stat("s.md")).toBeNull();
+      await blobs.write("s.md", "data");
+      const s = await blobs.stat("s.md");
+      expect(s).not.toBeNull();
+      expect(s?.mtime).toBeInstanceOf(Date);
+    });
+
+    test("list returns files under the prefix only, with metadata", async () => {
+      const blobs = await make();
+      await blobs.write("wiki/one.md", "1");
+      await blobs.write("wiki/sub/two.md", "2");
+      await blobs.write("todo/elsewhere.md", "x");
+      const keys = (await blobs.list("wiki/")).map((e) => e.key).sort();
+      expect(keys).toEqual(["wiki/one.md", "wiki/sub/two.md"]);
+      const entry = (await blobs.list("wiki/")).find(
+        (e) => e.key === "wiki/one.md",
+      );
+      expect(entry?.mtime).toBeInstanceOf(Date);
+    });
+
+    test("list of an absent prefix is empty", async () => {
+      const blobs = await make();
+      expect(await blobs.list("ghost/")).toEqual([]);
+    });
+
+    test("a later write reports an mtime ≥ an earlier one", async () => {
+      const blobs = await make();
+      await blobs.write("t.md", "first");
+      const a = await blobs.stat("t.md");
+      await blobs.write("t.md", "second");
+      const b = await blobs.stat("t.md");
+      expect(b?.mtime.getTime()).toBeGreaterThanOrEqual(
+        a?.mtime.getTime() ?? 0,
+      );
+    });
+  });
+}
+
+runBlobsContract("FsBlobs", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "todaily-blobs-"));
+  return new FsBlobs(dir);
+});
+
+runBlobsContract("MemoryBlobs", async () => new MemoryBlobs());

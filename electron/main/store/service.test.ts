@@ -3,14 +3,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { NewTaskItem } from "../../../client/domain/types";
+import { FsBlobs } from "./blobs";
 import { FileStore } from "./fileStore";
 import { TodoService } from "./service";
 
-async function openService(): Promise<{ service: TodoService; path: string }> {
+async function openService(): Promise<{
+  service: TodoService;
+  blobs: FsBlobs;
+}> {
   const dir = await mkdtemp(join(tmpdir(), "todaily-service-"));
-  const path = join(dir, "data.json");
-  const service = await TodoService.open(new FileStore(path, 1));
-  return { service, path };
+  const blobs = new FsBlobs(dir);
+  const service = await TodoService.open(new FileStore(blobs, "data.json", 1));
+  return { service, blobs };
 }
 
 const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
@@ -46,11 +50,13 @@ describe("TodoService", () => {
   });
 
   test("data survives a restart (flush, then reopen the same file)", async () => {
-    const { service, path } = await openService();
+    const { service, blobs } = await openService();
     await service.create(newItem({ title: "Persisted" }));
     await service.flush();
 
-    const reopened = await TodoService.open(new FileStore(path, 1));
+    const reopened = await TodoService.open(
+      new FileStore(blobs, "data.json", 1),
+    );
     const items = await reopened.list();
     expect(items).toHaveLength(1);
     expect(items[0].title).toBe("Persisted");
@@ -142,14 +148,16 @@ describe("TodoService", () => {
   });
 
   test("appendLog / editLog / removeLog CRUD a note and persists it", async () => {
-    const { service, path } = await openService();
+    const { service, blobs } = await openService();
     const entry = await service.appendLog("hello");
     expect(entry.kind === "activity" && entry.editedAt).toBeNull();
     await service.editLog(entry.id, "hello again");
     await service.flush();
 
     // The note survives a restart.
-    const reopened = await TodoService.open(new FileStore(path, 1));
+    const reopened = await TodoService.open(
+      new FileStore(blobs, "data.json", 1),
+    );
     let tl = await reopened.timeline();
     const note = tl.find((e) => e.kind === "activity");
     expect(note?.kind === "activity" && note.body).toBe("hello again");
@@ -160,7 +168,7 @@ describe("TodoService", () => {
   });
 
   test("note replies CRUD and persist across a restart", async () => {
-    const { service, path } = await openService();
+    const { service, blobs } = await openService();
     const note = await service.appendLog("parent");
     const withReply = await service.appendLogReply(note.id, "a reply");
     const replyId =
@@ -170,7 +178,9 @@ describe("TodoService", () => {
     await service.flush();
 
     // The reply survives a restart.
-    const reopened = await TodoService.open(new FileStore(path, 1));
+    const reopened = await TodoService.open(
+      new FileStore(blobs, "data.json", 1),
+    );
     let parent = (await reopened.timeline()).find((e) => e.id === note.id);
     expect(parent?.kind === "activity" && parent.replies[0].body).toBe(
       "edited reply",
@@ -230,7 +240,7 @@ describe("TodoService", () => {
   });
 
   test("getDailyNotes / saveDailyNotes round-trip and persist across a restart", async () => {
-    const { service, path } = await openService();
+    const { service, blobs } = await openService();
     expect(await service.getDailyNotes()).toBe("");
 
     const saved = await service.saveDailyNotes("today's reflections");
@@ -238,7 +248,9 @@ describe("TodoService", () => {
     expect(await service.getDailyNotes()).toBe("today's reflections");
     await service.flush();
 
-    const reopened = await TodoService.open(new FileStore(path, 1));
+    const reopened = await TodoService.open(
+      new FileStore(blobs, "data.json", 1),
+    );
     expect(await reopened.getDailyNotes()).toBe("today's reflections");
   });
 

@@ -12,6 +12,7 @@ import {
 import { createTray } from "./integrations/tray";
 import { registerIpc } from "./ipc";
 import { SettingsStore } from "./settings";
+import { FsBlobs } from "./store/blobs";
 import { FileStore } from "./store/fileStore";
 import { TodoService } from "./store/service";
 import { Vault } from "./store/vault";
@@ -262,7 +263,12 @@ if (!gotLock) {
       hintBar: true,
     });
     const loaded = await settings.load();
-    const vault = new Vault(loaded.vaultRoot ?? join(userData, "vault"));
+    const vaultRoot = loaded.vaultRoot ?? join(userData, "vault");
+    const vault = new Vault();
+    // The file-tree backend (vault keys → files under vaultRoot) and the JSON
+    // blob backend (data.json under userData) are separate `Blobs` roots.
+    const vaultBlobs = new FsBlobs(vaultRoot);
+    const dataBlobs = new FsBlobs(userData);
 
     // Hydrate the cached window state so the first `createWindow` (below) can
     // restore the user's last size/position synchronously.
@@ -270,10 +276,10 @@ if (!gotLock) {
     savedBounds = loaded.windowBounds ?? null;
     savedMaximized = loaded.windowMaximized ?? false;
 
-    const fileStore = new FileStore(dataPath);
-    service = await TodoService.open(fileStore, vault);
+    const fileStore = new FileStore(dataBlobs, "data.json");
+    service = await TodoService.open(fileStore, vault, vaultBlobs);
     console.log(
-      `[todaily] store ready at ${dataPath} (${(await service.list()).length} items); vault ${vault.root}`,
+      `[todaily] store ready at ${dataPath} (${(await service.list()).length} items); vault ${vaultBlobs.label}`,
     );
 
     // Bind the IPC channels before opening the window so the renderer's first

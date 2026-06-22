@@ -9,15 +9,17 @@ import type {
   SystemLogEntry,
   TaskItem,
 } from "../../../client/domain/types";
+import { FsBlobs } from "../store/blobs";
 import { exportDailyLog } from "./dailyLog";
 
-async function tmpDir(): Promise<string> {
-  return mkdtemp(join(tmpdir(), "todaily-daily-"));
+async function tmpDir(): Promise<{ blobs: FsBlobs; dir: string }> {
+  const dir = await mkdtemp(join(tmpdir(), "todaily-daily-"));
+  return { blobs: new FsBlobs(dir), dir };
 }
 
-// The daily file path the tests write to (mirrors the vault convention loosely;
-// exportDailyLog now takes a resolved file path).
-const dailyFile = (dir: string): string => join(dir, "2026-06-06.md");
+// The daily key the tests write to (mirrors the vault convention loosely;
+// exportDailyLog takes a vault-relative key over a `Blobs` backend).
+const DAILY_KEY = "2026-06-06.md";
 
 // Build a local-time instant on the reference day so the timeline's local-day
 // filter (and the HH:MM prefix) are deterministic regardless of the host TZ.
@@ -77,8 +79,9 @@ const item = (over: Partial<TaskItem> = {}): TaskItem => ({
 
 describe("exportDailyLog", () => {
   test("writes a YYYY-MM-DD.md with time-prefixed, chronological entries", async () => {
-    const dir = await tmpDir();
+    const { blobs, dir } = await tmpDir();
     const count = await exportDailyLog(
+      blobs,
       [
         sys({ createdAt: at(9, 0) }),
         note({ id: "l1", body: "morning thoughts", createdAt: at(9, 30) }),
@@ -86,7 +89,7 @@ describe("exportDailyLog", () => {
       [item()],
       [],
       "",
-      dailyFile(dir),
+      DAILY_KEY,
       linkTarget,
       meetingLinkTarget,
       DAY,
@@ -108,8 +111,9 @@ describe("exportDailyLog", () => {
   });
 
   test("lists items created today as wikilinks under Created", async () => {
-    const dir = await tmpDir();
+    const { blobs, dir } = await tmpDir();
     await exportDailyLog(
+      blobs,
       [
         sys({
           type: "item.created",
@@ -120,7 +124,7 @@ describe("exportDailyLog", () => {
       [item({ id: "i1", title: "Buy milk" })],
       [],
       "",
-      dailyFile(dir),
+      DAILY_KEY,
       linkTarget,
       meetingLinkTarget,
       DAY,
@@ -130,8 +134,9 @@ describe("exportDailyLog", () => {
   });
 
   test("lists items marked Done today as wikilinks under Completed", async () => {
-    const dir = await tmpDir();
+    const { blobs, dir } = await tmpDir();
     await exportDailyLog(
+      blobs,
       [
         sys({
           type: "item.done",
@@ -144,7 +149,7 @@ describe("exportDailyLog", () => {
       [item({ id: "i2", title: "Ship release", status: "done" })],
       [],
       "",
-      dailyFile(dir),
+      DAILY_KEY,
       linkTarget,
       meetingLinkTarget,
       DAY,
@@ -154,8 +159,9 @@ describe("exportDailyLog", () => {
   });
 
   test("neutralizes ] and | in the wikilink alias", async () => {
-    const dir = await tmpDir();
+    const { blobs, dir } = await tmpDir();
     await exportDailyLog(
+      blobs,
       [
         sys({
           type: "item.created",
@@ -166,7 +172,7 @@ describe("exportDailyLog", () => {
       [item({ id: "i3", title: "fix [a] | b" })],
       [],
       "",
-      dailyFile(dir),
+      DAILY_KEY,
       linkTarget,
       meetingLinkTarget,
       DAY,
@@ -176,8 +182,9 @@ describe("exportDailyLog", () => {
   });
 
   test("falls back to subjectTitle (no link) for an item created then deleted today", async () => {
-    const dir = await tmpDir();
+    const { blobs, dir } = await tmpDir();
     await exportDailyLog(
+      blobs,
       [
         sys({
           type: "item.created",
@@ -189,7 +196,7 @@ describe("exportDailyLog", () => {
       [], // item no longer present — deleted same day
       [],
       "",
-      dailyFile(dir),
+      DAILY_KEY,
       linkTarget,
       meetingLinkTarget,
       DAY,
@@ -199,7 +206,7 @@ describe("exportDailyLog", () => {
   });
 
   test("lists the day's meetings as wikilinks under Meetings", async () => {
-    const dir = await tmpDir();
+    const { blobs, dir } = await tmpDir();
     const meeting = (over: Partial<MeetingItem> = {}): MeetingItem => ({
       id: "m1",
       title: "Standup",
@@ -214,11 +221,12 @@ describe("exportDailyLog", () => {
       ...over,
     });
     await exportDailyLog(
+      blobs,
       [],
       [],
       [meeting({ id: "m1", title: "Standup" })],
       "",
-      dailyFile(dir),
+      DAILY_KEY,
       linkTarget,
       meetingLinkTarget,
       DAY,
@@ -228,13 +236,14 @@ describe("exportDailyLog", () => {
   });
 
   test("renders _None._ under empty Created / Completed sections", async () => {
-    const dir = await tmpDir();
+    const { blobs, dir } = await tmpDir();
     await exportDailyLog(
+      blobs,
       [note({ body: "just a note" })],
       [],
       [],
       "",
-      dailyFile(dir),
+      DAILY_KEY,
       linkTarget,
       meetingLinkTarget,
       DAY,
@@ -245,13 +254,14 @@ describe("exportDailyLog", () => {
   });
 
   test("indents continuation lines of a multi-line note under the bullet", async () => {
-    const dir = await tmpDir();
+    const { blobs, dir } = await tmpDir();
     await exportDailyLog(
+      blobs,
       [note({ body: "line one\nline two" })],
       [],
       [],
       "",
-      dailyFile(dir),
+      DAILY_KEY,
       linkTarget,
       meetingLinkTarget,
       DAY,
@@ -261,13 +271,14 @@ describe("exportDailyLog", () => {
   });
 
   test("renders _No activity._ for an empty day", async () => {
-    const dir = await tmpDir();
+    const { blobs, dir } = await tmpDir();
     const count = await exportDailyLog(
+      blobs,
       [],
       [item()],
       [],
       "",
-      dailyFile(dir),
+      DAILY_KEY,
       linkTarget,
       meetingLinkTarget,
       DAY,
@@ -278,13 +289,14 @@ describe("exportDailyLog", () => {
   });
 
   test("emits the day's notes as lede prose before ## Created", async () => {
-    const dir = await tmpDir();
+    const { blobs, dir } = await tmpDir();
     await exportDailyLog(
+      blobs,
       [],
       [],
       [],
       "Today's reflection.\n\nSecond paragraph with a [[wikilink]].",
-      dailyFile(dir),
+      DAILY_KEY,
       linkTarget,
       meetingLinkTarget,
       DAY,
@@ -300,13 +312,14 @@ describe("exportDailyLog", () => {
   });
 
   test("omits the notes block entirely when notes are empty (or blank)", async () => {
-    const dir = await tmpDir();
+    const { blobs, dir } = await tmpDir();
     await exportDailyLog(
+      blobs,
       [],
       [],
       [],
       "   \n  ",
-      dailyFile(dir),
+      DAILY_KEY,
       linkTarget,
       meetingLinkTarget,
       DAY,
@@ -320,12 +333,13 @@ describe("exportDailyLog", () => {
     // The bug this fixes: a session started on 6/9 whose EOD runs at
     // 6/10 must still export every 6/9 entry. `day` = 6/10 (the working day's
     // file/heading) no longer drops the prior-day entries.
-    const dir = await tmpDir();
+    const { blobs } = await tmpDir();
     const nextDay = new Date(2026, 5, 10, 4, 0);
     const yesterdayCreate = new Date(2026, 5, 9, 22, 0).toISOString();
     const yesterdayDone = new Date(2026, 5, 9, 23, 30).toISOString();
     const nextDayNote = new Date(2026, 5, 10, 1, 0).toISOString();
     const count = await exportDailyLog(
+      blobs,
       [
         sys({
           id: "s-create",
@@ -345,14 +359,14 @@ describe("exportDailyLog", () => {
       [item({ id: "i1", title: "Buy milk", status: "done" })],
       [],
       "",
-      join(dir, "20260610.md"),
+      "20260610.md",
       linkTarget,
       meetingLinkTarget,
       nextDay,
     );
     // All three entries survive into the Activity section.
     expect(count).toBe(3);
-    const md = await readFile(join(dir, "20260610.md"), "utf8");
+    const md = await blobs.read("20260610.md");
     // The heading/filename come from `day` (the working day = 6/10)…
     expect(md).toContain("# 2026-06-10");
     // …but 6/9's Created / Completed rows and the activity are all kept.

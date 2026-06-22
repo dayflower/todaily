@@ -3,11 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { TaskItem } from "../../../client/domain/types";
+import { FsBlobs } from "./blobs";
 import { FileStore, type PersistedBlob } from "./fileStore";
 
-async function tmpFile(): Promise<string> {
+const KEY = "data.json";
+
+// A fresh tmp dir backing an `FsBlobs`, plus the absolute path of `data.json`
+// for the raw-disk assertions.
+async function tmpStore(): Promise<{ blobs: FsBlobs; path: string }> {
   const dir = await mkdtemp(join(tmpdir(), "todaily-filestore-"));
-  return join(dir, "data.json");
+  return { blobs: new FsBlobs(dir), path: join(dir, KEY) };
 }
 
 const item = (over: Partial<TaskItem> = {}): TaskItem => ({
@@ -42,7 +47,8 @@ const blob = (items: TaskItem[]): PersistedBlob => ({
 
 describe("FileStore", () => {
   test("load on a missing file starts empty", async () => {
-    const fs = new FileStore(await tmpFile());
+    const { blobs } = await tmpStore();
+    const fs = new FileStore(blobs, KEY);
     expect(await fs.load()).toEqual({
       items: [],
       logs: [],
@@ -53,18 +59,18 @@ describe("FileStore", () => {
   });
 
   test("save + flush round-trips through disk", async () => {
-    const path = await tmpFile();
-    const fs = new FileStore(path);
+    const { blobs } = await tmpStore();
+    const fs = new FileStore(blobs, KEY);
     fs.save(blob([item({ id: "a", title: "Hello" })]));
     await fs.flush();
-    const reloaded = await new FileStore(path).load();
+    const reloaded = await new FileStore(blobs, KEY).load();
     expect(reloaded.items).toHaveLength(1);
     expect(reloaded.items[0].title).toBe("Hello");
   });
 
   test("the written file is valid, complete JSON (atomic, no temp leftover)", async () => {
-    const path = await tmpFile();
-    const fs = new FileStore(path);
+    const { blobs, path } = await tmpStore();
+    const fs = new FileStore(blobs, KEY);
     fs.save(blob([item({ id: "a" })]));
     await fs.flush();
     // Parsing the real file must succeed (a partial write would throw).
@@ -75,8 +81,8 @@ describe("FileStore", () => {
   });
 
   test("meetings round-trip through disk", async () => {
-    const path = await tmpFile();
-    const fs = new FileStore(path);
+    const { blobs } = await tmpStore();
+    const fs = new FileStore(blobs, KEY);
     fs.save({
       items: [],
       logs: [],
@@ -98,15 +104,15 @@ describe("FileStore", () => {
       sessionStartedAt: null,
     });
     await fs.flush();
-    const reloaded = await new FileStore(path).load();
+    const reloaded = await new FileStore(blobs, KEY).load();
     expect(reloaded.meetings).toHaveLength(1);
     expect(reloaded.meetings[0].title).toBe("Standup");
     expect(reloaded.meetings[0].notes).toBe("notes");
   });
 
   test("daily notes round-trip through disk", async () => {
-    const path = await tmpFile();
-    const fs = new FileStore(path);
+    const { blobs } = await tmpStore();
+    const fs = new FileStore(blobs, KEY);
     fs.save({
       items: [],
       logs: [],
@@ -115,13 +121,13 @@ describe("FileStore", () => {
       sessionStartedAt: null,
     });
     await fs.flush();
-    const reloaded = await new FileStore(path).load();
+    const reloaded = await new FileStore(blobs, KEY).load();
     expect(reloaded.notes).toBe("today's reflections");
   });
 
   test("logs round-trip through disk", async () => {
-    const path = await tmpFile();
-    const fs = new FileStore(path);
+    const { blobs } = await tmpStore();
+    const fs = new FileStore(blobs, KEY);
     fs.save({
       items: [],
       logs: [
@@ -149,7 +155,7 @@ describe("FileStore", () => {
       sessionStartedAt: null,
     });
     await fs.flush();
-    const reloaded = await new FileStore(path).load();
+    const reloaded = await new FileStore(blobs, KEY).load();
     expect(reloaded.logs).toHaveLength(2);
     const [user, system] = reloaded.logs;
     expect(user.kind === "activity" && user.body).toBe("a note");
@@ -157,24 +163,25 @@ describe("FileStore", () => {
   });
 
   test("debounce collapses a burst into the last blob", async () => {
-    const path = await tmpFile();
-    const fs = new FileStore(path, 5);
+    const { blobs } = await tmpStore();
+    const fs = new FileStore(blobs, KEY, 5);
     fs.save(blob([item({ id: "a", title: "first" })]));
     fs.save(blob([item({ id: "a", title: "second" })]));
     fs.save(blob([item({ id: "a", title: "third" })]));
     await fs.flush();
-    const reloaded = await new FileStore(path).load();
+    const reloaded = await new FileStore(blobs, KEY).load();
     expect(reloaded.items[0].title).toBe("third");
   });
 
   test("flush is a no-op when nothing is pending", async () => {
-    const fs = new FileStore(await tmpFile());
+    const { blobs } = await tmpStore();
+    const fs = new FileStore(blobs, KEY);
     await expect(fs.flush()).resolves.toBeUndefined();
   });
 
   test("a corrupt file is a hard error, not silent data loss", async () => {
-    const path = await tmpFile();
+    const { blobs, path } = await tmpStore();
     await writeFile(path, "{ not json", "utf8");
-    await expect(new FileStore(path).load()).rejects.toThrow();
+    await expect(new FileStore(blobs, KEY).load()).rejects.toThrow();
   });
 });

@@ -9,8 +9,7 @@
 // Row grammar: `- <archivedAt> [<title>](<relative-path>) <!-- <id> -->`
 
 import type { ArchivedRef } from "../../../client/store/types";
-import { atomicWrite } from "./atomicWrite";
-import { readIfExists } from "./fsHelpers";
+import type { Blobs } from "./blobs";
 import type { Vault } from "./vault";
 
 const HEADER = "# Archived";
@@ -34,8 +33,11 @@ function parseRow(line: string): ArchivedRef | null {
   return { archivedAt: m[1], title: m[2], path: m[3], id: m[4] };
 }
 
-export async function readArchivedIndex(vault: Vault): Promise<ArchivedRef[]> {
-  const raw = await readIfExists(vault.archivedIndexPath());
+export async function readArchivedIndex(
+  blobs: Blobs,
+  vault: Vault,
+): Promise<ArchivedRef[]> {
+  const raw = await blobs.read(vault.archivedIndexPath());
   if (raw === null) return [];
   const refs: ArchivedRef[] = [];
   for (const line of raw.split("\n")) {
@@ -45,27 +47,36 @@ export async function readArchivedIndex(vault: Vault): Promise<ArchivedRef[]> {
   return refs;
 }
 
-async function writeIndex(vault: Vault, refs: ArchivedRef[]): Promise<void> {
+async function writeIndex(
+  blobs: Blobs,
+  vault: Vault,
+  refs: ArchivedRef[],
+): Promise<void> {
   const body = [HEADER, "", ...refs.map(rowFor), ""].join("\n");
-  await atomicWrite(vault.archivedIndexPath(), body);
+  await blobs.write(vault.archivedIndexPath(), body);
 }
 
 // Prepend a row (newest-first). Idempotent on `id`: re-archiving the same item
 // rewrites its row rather than duplicating it (cheap insurance for
 // partial-failure re-runs).
 export async function appendArchived(
+  blobs: Blobs,
   vault: Vault,
   ref: ArchivedRef,
 ): Promise<void> {
-  const existing = (await readArchivedIndex(vault)).filter(
+  const existing = (await readArchivedIndex(blobs, vault)).filter(
     (r) => r.id !== ref.id,
   );
-  await writeIndex(vault, [ref, ...existing]);
+  await writeIndex(blobs, vault, [ref, ...existing]);
 }
 
 // Drop an item's row (used by restore). No-op if it is not present.
-export async function removeArchived(vault: Vault, id: string): Promise<void> {
-  const existing = await readArchivedIndex(vault);
+export async function removeArchived(
+  blobs: Blobs,
+  vault: Vault,
+  id: string,
+): Promise<void> {
+  const existing = await readArchivedIndex(blobs, vault);
   const next = existing.filter((r) => r.id !== id);
-  if (next.length !== existing.length) await writeIndex(vault, next);
+  if (next.length !== existing.length) await writeIndex(blobs, vault, next);
 }

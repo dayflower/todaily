@@ -39,7 +39,7 @@ import type {
   TaskItem,
 } from "../../../client/domain/types";
 import { localDayKey } from "../../../client/domain/util";
-import { atomicWrite } from "../store/atomicWrite";
+import type { Blobs } from "../store/blobs";
 
 // Alias text for an Obsidian `[[stem|alias]]` wikilink: flatten newlines and
 // neutralize `]` / `|`, which would otherwise close the link or split the alias.
@@ -85,18 +85,18 @@ function pushSection(body: string[], heading: string, rows: string[]): void {
   body.push("");
 }
 
-// Render the day's record to the resolved `filePath` (its directory is created
-// if needed; written atomically) and return the number of timeline entries
-// written (the Activity section's size, used for the export summary). The caller
-// owns the path convention — under the vault that is `daily/YYYYMM/
-// YYYYMMDD.md`. The file's `# heading` stays the readable
-// `YYYY-MM-DD` day key.
+// Render the day's record to `dailyKey` via `blobs` (written atomically by the
+// backend) and return the number of timeline entries written (the Activity
+// section's size, used for the export summary). The caller owns the key
+// convention — under the vault that is `daily/YYYYMM/YYYYMMDD.md`. The file's
+// `# heading` stays the readable `YYYY-MM-DD` day key.
 export async function exportDailyLog(
+  blobs: Blobs,
   logs: LogEntry[],
   items: TaskItem[],
   meetings: MeetingItem[],
   notes: string,
-  filePath: string,
+  dailyKey: string,
   linkTarget: (item: TaskItem) => string,
   meetingLinkTarget: (meeting: MeetingItem) => string,
   day: Date = new Date(),
@@ -142,6 +142,6 @@ export async function exportDailyLog(
     for (const entry of timeline) body.push(entryToMarkdown(entry));
   }
 
-  await atomicWrite(filePath, `${body.join("\n")}\n`);
+  await blobs.write(dailyKey, `${body.join("\n")}\n`);
   return timeline.length;
 }

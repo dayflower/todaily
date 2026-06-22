@@ -1,21 +1,41 @@
-import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { NewTaskItem } from "../../../client/domain/types";
 import { readArchivedIndex } from "./archivedIndex";
+import { type Blobs, FsBlobs } from "./blobs";
 import { FileStore } from "./fileStore";
 import { TodoService } from "./service";
 import { Vault } from "./vault";
 
-async function openService(): Promise<{ service: TodoService; vault: Vault }> {
+async function openService(): Promise<{
+  service: TodoService;
+  blobs: FsBlobs;
+  vault: Vault;
+}> {
   const dir = await mkdtemp(join(tmpdir(), "todaily-eod-"));
-  const vault = new Vault(join(dir, "vault"));
+  const vault = new Vault();
+  const dataBlobs = new FsBlobs(dir);
+  const vaultBlobs = new FsBlobs(join(dir, "vault"));
   const service = await TodoService.open(
-    new FileStore(join(dir, "data.json"), 1),
+    new FileStore(dataBlobs, "data.json", 1),
     vault,
+    vaultBlobs,
   );
-  return { service, vault };
+  return { service, blobs: vaultBlobs, vault };
+}
+
+// Read the single daily-log file written under daily/YYYYMM/ for `day`.
+async function readDaily(
+  blobs: Blobs,
+  vault: Vault,
+  day: Date,
+): Promise<string> {
+  const [entry] = await blobs.list(`${vault.dailyDir(day)}/`);
+  const body = entry ? await blobs.read(entry.key) : null;
+  if (body === null) throw new Error("expected a daily-log file");
+  return body;
 }
 
 const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
@@ -39,7 +59,7 @@ const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
 
 describe("TodoService.endOfDay (file-tree pipeline)", () => {
   test("the four steps: mirror, daily log, archive, clear", async () => {
-    const { service, vault } = await openService();
+    const { service, blobs, vault } = await openService();
     const done = await service.create(
       newItem({ title: "Finished", status: "done" }),
     );
@@ -51,20 +71,17 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
 
     // Step 3: the done item is archived (gone from JSON, present in the index).
     expect((await service.list()).map((i) => i.title)).toEqual(["Active"]);
-    const refs = await readArchivedIndex(vault);
+    const refs = await readArchivedIndex(blobs, vault);
     expect(refs.map((r) => r.id)).toEqual([done.id]);
     expect(summary.archivedCount).toBe(1);
 
     // Step 1: per-item files exist for the active (mirrored) + done (archived).
     expect(summary.itemFileCount).toBe(2);
-    const archivedFile = await readFile(vault.resolve(refs[0].path), "utf8");
+    const archivedFile = await blobs.read(refs[0].path);
     expect(archivedFile).toContain("horizon: archived");
 
     // Step 2: a daily log was written under daily/YYYYMM/.
-    const dailyDir = vault.dailyDir(new Date());
-    const dailyFiles = await readdir(dailyDir);
-    expect(dailyFiles).toHaveLength(1);
-    const daily = await readFile(join(dailyDir, dailyFiles[0]), "utf8");
+    const daily = await readDaily(blobs, vault, new Date());
     expect(daily).toContain("a note for today");
 
     // Step 4: the day's logs + events are cleared.
@@ -108,7 +125,7 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
   });
 
   test("a done top-level item archives together with ALL its children", async () => {
-    const { service, vault } = await openService();
+    const { service, blobs, vault } = await openService();
     const parent = await service.create(
       newItem({ title: "Parent", status: "done" }),
     );
@@ -125,7 +142,7 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
 
     expect(summary.archivedCount).toBe(3);
     expect(await service.list()).toEqual([]);
-    const archivedIds = (await readArchivedIndex(vault))
+    const archivedIds = (await readArchivedIndex(blobs, vault))
       .map((r) => r.id)
       .sort();
     expect(archivedIds).toEqual([parent.id, doneChild.id, openChild.id].sort());
@@ -144,16 +161,12 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
   });
 
   test("exports the daily notes as lede prose, then clears them", async () => {
-    const { service, vault } = await openService();
+    const { service, blobs, vault } = await openService();
     await service.saveDailyNotes("Today's reflection.");
 
     await service.endOfDay();
 
-    const dailyDir = vault.dailyDir(new Date());
-    const daily = await readFile(
-      join(dailyDir, (await readdir(dailyDir))[0]),
-      "utf8",
-    );
+    const daily = await readDaily(blobs, vault, new Date());
     // The prose lands before the auto-generated ## Created section.
     expect(daily).toContain("Today's reflection.");
     expect(daily.indexOf("Today's reflection.")).toBeLessThan(
@@ -187,7 +200,7 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
   });
 
   test("undoEndOfDay restores the day's logs / meetings / notes (but not archived items)", async () => {
-    const { service, vault } = await openService();
+    const { service, blobs, vault } = await openService();
     const done = await service.create(
       newItem({ title: "Finished", status: "done" }),
     );
@@ -216,7 +229,7 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     expect(await service.getDailyNotes()).toBe("Today's reflection.");
     // …but the archived item stays archived (undo never un-archives).
     expect((await service.list()).map((i) => i.title)).toEqual([]);
-    expect((await readArchivedIndex(vault)).map((r) => r.id)).toEqual([
+    expect((await readArchivedIndex(blobs, vault)).map((r) => r.id)).toEqual([
       done.id,
     ]);
     expect(service.canUndoEndOfDay()).toBe(false);
@@ -285,7 +298,7 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
   });
 
   test("a title-only edit in a later session is mirrored (session-based, not calendar)", async () => {
-    const { service, vault } = await openService();
+    const { service, blobs, vault } = await openService();
     // Session 1: create an item, then end the day (clears the session).
     const created = await service.create(newItem({ title: "Carryover" }));
     await service.endOfDay();
@@ -298,12 +311,9 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     if (!summary) throw new Error("expected a summary");
     expect(summary.itemFileCount).toBe(1);
     // The mirrored file reflects the rename.
-    const monthDir = vault.itemMonthDir({
-      ...created,
-      title: "Renamed",
-    });
-    const files = await readdir(monthDir);
-    expect(files.some((f) => f.includes("Renamed"))).toBe(true);
+    const monthDir = vault.itemMonthDir({ ...created, title: "Renamed" });
+    const keys = (await blobs.list(`${monthDir}/`)).map((e) => e.key);
+    expect(keys.some((k) => k.includes("Renamed"))).toBe(true);
   });
 
   test("ExportSummary carries the day's done-today stats", async () => {
@@ -338,16 +348,12 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
   });
 
   test("re-running EOD with no activity writes an empty daily log and clears nothing extra", async () => {
-    const { service, vault } = await openService();
+    const { service, blobs, vault } = await openService();
     await service.endOfDay(); // first run (no items)
     const summary = await service.endOfDay();
     if (!summary) throw new Error("expected a summary");
     expect(summary.archivedCount).toBe(0);
-    const dailyDir = vault.dailyDir(new Date());
-    const daily = await readFile(
-      join(dailyDir, (await readdir(dailyDir))[0]),
-      "utf8",
-    );
+    const daily = await readDaily(blobs, vault, new Date());
     expect(daily).toContain("_No activity._");
   });
 });

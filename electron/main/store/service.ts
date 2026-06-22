@@ -39,6 +39,7 @@ import type {
   TodoStore,
   WikiRef,
 } from "../../../client/store/types";
+import type { Blobs } from "./blobs";
 import type { FileStore, PersistedBlob } from "./fileStore";
 import { FileTreeService } from "./fileTreeService";
 import { ItemService } from "./itemService";
@@ -62,28 +63,35 @@ export class TodoService implements TodoStore {
   private constructor(
     private readonly file: FileStore,
     blob: PersistedBlob,
-    // The Markdown file tree. Optional so non-Electron
-    // callers / tests that don't exercise the file tree can omit it; when null,
-    // EOD file mirroring is skipped.
+    // The Markdown file tree + its backend. Optional so non-Electron callers /
+    // tests that don't exercise the file tree can omit them; when null, EOD file
+    // mirroring is skipped. They travel together — both present or both null.
     vault: Vault | null = null,
+    blobs: Blobs | null = null,
   ) {
     this.state = makeStoreState(blob);
     this.persist = makePersist(file, this.state);
     this.items = new ItemService(this.state, this.persist);
-    this.fileTree = vault ? new FileTreeService(vault) : null;
+    this.fileTree = vault && blobs ? new FileTreeService(blobs, vault) : null;
     this.pipeline = new PipelineService(
       this.state,
       this.persist,
+      blobs,
       vault,
       this.items,
     );
   }
 
   // Load the persisted blob into a fresh service. The unified `logs[]` orders by
-  // insertion + a stable sort, so no numeric ordinal seeding is needed.
-  static async open(file: FileStore, vault?: Vault): Promise<TodoService> {
+  // insertion + a stable sort, so no numeric ordinal seeding is needed. `vault`
+  // and `blobs` (the file-tree backend) are passed together or not at all.
+  static async open(
+    file: FileStore,
+    vault?: Vault,
+    blobs?: Blobs,
+  ): Promise<TodoService> {
     const blob = await file.load();
-    return new TodoService(file, blob, vault ?? null);
+    return new TodoService(file, blob, vault ?? null, blobs ?? null);
   }
 
   // --- Items ---------------------------------------------------------------

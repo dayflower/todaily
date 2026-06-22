@@ -8,12 +8,11 @@
 // touch only files (plus, for Wiki, they report back whether a write was a real
 // create / delete so the facade can log the matching milestone via ItemService).
 
-import { stat } from "node:fs/promises";
 import type { TaskItem, WikiPage } from "../../../client/domain/types";
 import { clone } from "../../../client/domain/util";
 import type { ArchivedRef, WikiRef } from "../../../client/store/types";
 import { readArchivedIndex } from "./archivedIndex";
-import { statIfExists } from "./fsHelpers";
+import type { Blobs } from "./blobs";
 import { readItemFileByPath } from "./itemFiles";
 import type { Vault } from "./vault";
 import {
@@ -27,27 +26,32 @@ import {
 } from "./wikiFiles";
 
 export class FileTreeService {
-  constructor(private readonly vault: Vault) {}
+  constructor(
+    private readonly blobs: Blobs,
+    private readonly vault: Vault,
+  ) {}
 
   // --- Archived items, sourced from the file tree ------------------------
 
   // The `archived.md` index rows (newest-archived first, as stored).
   async archivedRefs(): Promise<ArchivedRef[]> {
-    return readArchivedIndex(this.vault);
+    return readArchivedIndex(this.blobs, this.vault);
   }
 
   // Read one full archived item from its per-item file (read-only DetailPage).
   async getArchived(id: string): Promise<TaskItem | null> {
-    const ref = (await readArchivedIndex(this.vault)).find((r) => r.id === id);
+    const ref = (await readArchivedIndex(this.blobs, this.vault)).find(
+      (r) => r.id === id,
+    );
     if (!ref) return null;
-    return readItemFileByPath(this.vault, ref.path);
+    return readItemFileByPath(this.blobs, ref.path);
   }
 
   // Whether a daily-log file already exists for the current calendar day — so
   // `Start day` can warn before a new session would overwrite it at the next EOD
   // (SPEC#model). Uses `new Date()` (the picker's "today"), not the session day.
   async dailyLogExists(): Promise<boolean> {
-    return (await statIfExists(this.vault.dailyPath(new Date()))) !== null;
+    return (await this.blobs.stat(this.vault.dailyPath(new Date()))) !== null;
   }
 
   // --- Standalone Wiki pages, backed by the file tree (SPEC#wiki) -----------
@@ -67,22 +71,17 @@ export class FileTreeService {
     name: string,
     page: WikiPage,
   ): Promise<WikiPage> {
-    try {
-      const s = await stat(this.vault.wikiPath(name));
-      const updatedAt = s.mtime.toISOString();
-      const birth = s.birthtime.getTime();
-      const createdAt =
-        birth > 0 && birth <= s.mtime.getTime()
-          ? s.birthtime.toISOString()
-          : updatedAt;
-      return { ...page, createdAt, updatedAt };
-    } catch {
-      return page;
-    }
+    const s = await this.blobs.stat(this.vault.wikiPath(name));
+    if (s === null) return page; // removed mid-flight
+    const updatedAt = s.mtime.toISOString();
+    // `birthtime` is null on backends without a creation time (S3, the in-memory
+    // double); fall back to mtime so createdAt is never later than the last edit.
+    const createdAt = s.birthtime ? s.birthtime.toISOString() : updatedAt;
+    return { ...page, createdAt, updatedAt };
   }
 
   async getWiki(name: string): Promise<WikiPage | null> {
-    const page = await readWikiByName(this.vault, name);
+    const page = await readWikiByName(this.blobs, this.vault, name);
     if (!page) return null;
     return this.withWikiTimestamps(name, page);
   }
@@ -95,27 +94,27 @@ export class FileTreeService {
     page: WikiPage,
   ): Promise<{ existed: boolean; saved: WikiPage }> {
     const existed =
-      (await statIfExists(this.vault.wikiPath(page.name))) !== null;
-    await writeWikiFile(this.vault, page);
+      (await this.blobs.stat(this.vault.wikiPath(page.name))) !== null;
+    await writeWikiFile(this.blobs, this.vault, page);
     const saved = await this.withWikiTimestamps(page.name, clone(page));
     return { existed, saved };
   }
 
-  // List every wiki page (the Wiki index, SPEC#wiki): a cheap recursive scan of
+  // List every wiki page (the Wiki index, SPEC#wiki): a cheap scan of
   // `wiki/**/*.md` (names + mtime only, no body read).
   async listWiki(): Promise<WikiRef[]> {
-    return listWikiFiles(this.vault);
+    return listWikiFiles(this.blobs, this.vault);
   }
 
   // Wiki hits for the cross-cutting tag search (SPEC#tags): the pages whose
   // `tags:` frontmatter includes `tag` (case-insensitive), as `WikiRef`s.
   async searchWikiByTag(tag: string): Promise<WikiRef[]> {
-    return searchWikiFilesByTag(this.vault, tag);
+    return searchWikiFilesByTag(this.blobs, this.vault, tag);
   }
 
   // Every wiki page's tag list, for the Tags index aggregation (SPEC#tags).
   async collectWikiTags(): Promise<string[][]> {
-    return collectWikiTags(this.vault);
+    return collectWikiTags(this.blobs, this.vault);
   }
 
   // Rename a page: move its file to the slug of `page.name` and write `page`
@@ -123,7 +122,7 @@ export class FileTreeService {
   // occupies the target (no clobber). Wikilink references elsewhere are left
   // unchanged (dangling, Obsidian-style) — there is no vault-wide rewrite.
   async renameWiki(from: string, page: WikiPage): Promise<WikiPage> {
-    await renameWikiFile(this.vault, from, page);
+    await renameWikiFile(this.blobs, this.vault, from, page);
     return clone(page);
   }
 
@@ -131,8 +130,8 @@ export class FileTreeService {
   // never-saved page deletes silently (matching removeWikiFile's no-op), and the
   // facade logs `wiki.deleted` only when something was really removed.
   async deleteWiki(name: string): Promise<boolean> {
-    const existed = (await statIfExists(this.vault.wikiPath(name))) !== null;
-    await removeWikiFile(this.vault, name);
+    const existed = (await this.blobs.stat(this.vault.wikiPath(name))) !== null;
+    await removeWikiFile(this.blobs, this.vault, name);
     return existed;
   }
 }

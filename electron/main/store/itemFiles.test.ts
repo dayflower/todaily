@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { TaskItem } from "../../../client/domain/types";
+import { FsBlobs } from "./blobs";
 import {
   findItemFileById,
   readItemFileByPath,
@@ -10,9 +11,9 @@ import {
 } from "./itemFiles";
 import { Vault } from "./vault";
 
-async function tmpVault(): Promise<Vault> {
+async function tmpVault(): Promise<{ blobs: FsBlobs; vault: Vault }> {
   const dir = await mkdtemp(join(tmpdir(), "todaily-itemfiles-"));
-  return new Vault(dir);
+  return { blobs: new FsBlobs(dir), vault: new Vault() };
 }
 
 const item = (over: Partial<TaskItem> = {}): TaskItem => ({
@@ -40,37 +41,33 @@ const item = (over: Partial<TaskItem> = {}): TaskItem => ({
 
 describe("itemFiles", () => {
   test("write → read by path is identity (modulo comment ids)", async () => {
-    const vault = await tmpVault();
+    const { blobs, vault } = await tmpVault();
     const it = item();
-    await writeItemFile(vault, it);
-    const rel = vault.relative(vault.itemPath(it));
-    const read = await readItemFileByPath(vault, rel);
+    await writeItemFile(blobs, vault, it);
+    const read = await readItemFileByPath(blobs, vault.itemPath(it));
     expect(read).toEqual(it);
   });
 
   test("a title rename removes the old slug file", async () => {
-    const vault = await tmpVault();
+    const { blobs, vault } = await tmpVault();
     const it = item({ title: "Old title" });
-    await writeItemFile(vault, it);
+    await writeItemFile(blobs, vault, it);
     const renamed = { ...it, title: "New title" };
-    await writeItemFile(vault, renamed);
+    await writeItemFile(blobs, vault, renamed);
     // Only the renamed file resolves; the id is still findable.
-    const found = await findItemFileById(vault, it.id);
+    const found = await findItemFileById(blobs, vault, it.id);
     expect(found).toBe(vault.itemPath(renamed));
-    const read = await readItemFileByPath(
-      vault,
-      vault.relative(vault.itemPath(renamed)),
-    );
+    const read = await readItemFileByPath(blobs, vault.itemPath(renamed));
     expect(read?.title).toBe("New title");
   });
 
   test("findItemFileById returns null when absent", async () => {
-    const vault = await tmpVault();
-    expect(await findItemFileById(vault, "ghost")).toBeNull();
+    const { blobs, vault } = await tmpVault();
+    expect(await findItemFileById(blobs, vault, "ghost")).toBeNull();
   });
 
   test("readItemFileByPath returns null for a missing file", async () => {
-    const vault = await tmpVault();
-    expect(await readItemFileByPath(vault, "todo/nope.md")).toBeNull();
+    const { blobs } = await tmpVault();
+    expect(await readItemFileByPath(blobs, "todo/nope.md")).toBeNull();
   });
 });
