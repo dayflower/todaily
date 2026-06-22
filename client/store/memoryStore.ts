@@ -39,6 +39,8 @@ import type {
 
 export class MemoryStore implements TodoClient {
   readonly hasFileSystem = false;
+  // No filesystem, so no editable folders (the Settings sections are hidden).
+  readonly pathsEditable = false;
   // The shared working set + the pure mutation core over it (persist is a no-op:
   // memory mode never writes). Held by reference so this class can read/clear the
   // session-only fields (`lastSessionDay`) the core's `clearDay` doesn't own.

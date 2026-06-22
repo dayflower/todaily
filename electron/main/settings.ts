@@ -10,7 +10,16 @@ import { readFile } from "node:fs/promises";
 import type { AppSettings } from "../../client/store/types";
 import { atomicWrite } from "./store/atomicWrite";
 
-export class SettingsStore {
+// The settings surface the dispatch table depends on, factored out so the
+// Node-server build can swap in an environment-variable-backed implementation
+// (server/envSettings.ts) without pulling the file-backed SettingsStore.
+export interface SettingsApi {
+  load(): Promise<AppSettings>;
+  update(patch: Partial<AppSettings>): Promise<AppSettings>;
+  setVaultRoot(root: string): Promise<AppSettings>;
+}
+
+export class SettingsStore implements SettingsApi {
   constructor(
     private readonly path: string,
     private readonly defaults: AppSettings,

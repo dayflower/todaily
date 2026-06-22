@@ -18,5 +18,12 @@
     "noFallthroughCasesInSwitch": true
   },
 
-  "include": ["electron", "electron.vite.config.ts", "vitest.config.ts"]
+  "include": [
+    "electron",
+    "server",
+    "electron.vite.config.ts",
+    "vite.http.config.ts",
+    "vite.server.config.ts",
+    "vitest.config.ts"
+  ]
 }

@@ -1261,6 +1261,7 @@ export function App() {
                       settings={settings}
                       loading={settingsLoading}
                       hasFileSystem={store.hasFileSystem}
+                      pathsEditable={store.pathsEditable}
                       onClose={() => setSettingsOpen(false)}
                       onChangeVault={changeVault}
                       onChangeCommandsDir={changeCommandsDir}

@@ -289,11 +289,17 @@ export interface TodoClient extends TodoStore {
   getArchived(id: string): Promise<TaskItem | null>;
   restore(id: string): Promise<TaskItem>;
 
-  // Whether this mode is backed by a real filesystem with an OS folder picker
-  // (only the Electron `ipc` store). Gates UI that is meaningless otherwise — the
-  // Vault / Commands folder settings, whose `setVaultRoot` / `setCommandsDir` are
-  // no-ops in the filesystem-less `memory` / `local` modes.
+  // Whether this mode is backed by a real filesystem (the Electron `ipc` store
+  // and the Node-server `http` store). Gates the Vault / Commands folder settings
+  // and the vault-backed Wiki / Archived features, all no-ops in the
+  // filesystem-less `memory` / `local` modes.
   readonly hasFileSystem: boolean;
+
+  // Whether the Vault / Commands folders can be changed from the UI (an OS folder
+  // picker). Only the Electron `ipc` store: the `http` store fixes them from
+  // environment variables (read-only in Settings), and the filesystem-less
+  // `memory` / `local` modes have no folders at all. Gates the "Change…" buttons.
+  readonly pathsEditable: boolean;
 
   // Settings. `getSettings` reads the persisted
   // settings; `setVaultRoot` pops a folder picker (main) and persists the chosen

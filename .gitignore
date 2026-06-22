@@ -47,3 +47,10 @@ out
 
 # Static web demo build output (vite.web.config.ts, npm run build:web)
 dist-web
+
+# Node local server build outputs (notes/MULTI-TARGET.ja.md phase A)
+dist-http
+dist-server
+
+# Default Node local server data dir (TODAILY_DATA_DIR)
+.todaily-data

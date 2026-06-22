@@ -52,6 +52,9 @@ function bridge(): TodaiilyBridge {
 
 export class IpcStore implements TodoClient {
   readonly hasFileSystem = true;
+  // The only store with an OS folder picker, so the Vault / Commands paths are
+  // editable here (the `http` store fixes them from env vars).
+  readonly pathsEditable = true;
   list(): Promise<TaskItem[]> {
     return bridge().list();
   }

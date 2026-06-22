@@ -16,10 +16,14 @@ interface Props {
   /** The loaded settings, or null while loading. */
   settings: AppSettings | null;
   loading: boolean;
-  // Whether the store is backed by a real filesystem + OS folder picker (only the
-  // Electron `ipc` store). The Vault / Commands folder sections are hidden when
-  // false (the web / test builds), where picking a folder is a no-op.
+  // Whether the store is backed by a real filesystem (the Electron `ipc` store
+  // and the Node-server `http` store). The Vault / Commands folder sections are
+  // hidden when false (the web / test builds), where picking a folder is a no-op.
   hasFileSystem: boolean;
+  // Whether those folders can be changed from the UI (an OS folder picker, the
+  // `ipc` store only). When false but hasFileSystem is true (the `http` store),
+  // the paths are shown read-only — they are fixed by environment variables.
+  pathsEditable: boolean;
   onClose: () => void;
   /** Pop the OS folder picker and persist the chosen vault root. */
   onChangeVault: () => void;
@@ -116,6 +120,7 @@ export function SettingsScreen({
   settings,
   loading,
   hasFileSystem,
+  pathsEditable,
   onClose,
   onChangeVault,
   onChangeCommandsDir,
@@ -200,18 +205,29 @@ export function SettingsScreen({
                           </span>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={onChangeVault}
-                        className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        <FolderOpen size={16} /> Change…
-                      </button>
+                      {pathsEditable && (
+                        <button
+                          type="button"
+                          onClick={onChangeVault}
+                          className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          <FolderOpen size={16} /> Change…
+                        </button>
+                      )}
                     </div>
 
                     <p className="text-xs text-slate-400">
-                      Changing the folder does not move existing files and takes
-                      effect after a restart.
+                      {pathsEditable ? (
+                        "Changing the folder does not move existing files and takes effect after a restart."
+                      ) : (
+                        <>
+                          Configured via the{" "}
+                          <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
+                            TODAILY_VAULT_ROOT
+                          </kbd>{" "}
+                          environment variable (read-only).
+                        </>
+                      )}
                     </p>
                   </section>
 
@@ -244,16 +260,27 @@ export function SettingsScreen({
                           </span>
                         )}
                       </div>
-                      <button
-                        type="button"
-                        onClick={onChangeCommandsDir}
-                        className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        <FolderOpen size={16} /> Change…
-                      </button>
+                      {pathsEditable && (
+                        <button
+                          type="button"
+                          onClick={onChangeCommandsDir}
+                          className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          <FolderOpen size={16} /> Change…
+                        </button>
+                      )}
                     </div>
 
                     <p className="text-xs text-slate-400">
+                      {!pathsEditable && (
+                        <>
+                          Configured via the{" "}
+                          <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
+                            TODAILY_COMMANDS_DIR
+                          </kbd>{" "}
+                          environment variable (read-only).{" "}
+                        </>
+                      )}
                       Scripts must be executable and have a shebang. Declare a
                       name, description, and arguments with{" "}
                       <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
