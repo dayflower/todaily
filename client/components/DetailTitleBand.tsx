@@ -6,11 +6,12 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import type { ItemOps, NoteOps, TaskItem } from "../domain/types";
+import { comboOf } from "../lib/composerKeys";
 import { ageLabel, formatDate } from "../lib/visuals";
 import { DoneCheckbox } from "./DoneCheckbox";
 import { HorizonPicker } from "./HorizonPicker";
@@ -81,6 +82,30 @@ export function DetailTitleBand({
     setDueDraft("");
     setEditingDue(false);
   };
+
+  // Cmd/Ctrl+Enter finishes the description: blur it and move the caret down to
+  // the Notes body (the natural next field). Plain Enter still inserts a
+  // newline. Deferred to a microtask so the focus move doesn't run mid Lexical
+  // command (mirrors Composer's ArrowUp exit). Stable identity keeps the
+  // editor's EnterKeyPlugin from re-registering each render.
+  const finishDescription = useCallback(
+    (event: KeyboardEvent | null): boolean => {
+      const combo = comboOf(event);
+      if (combo !== "cmd" && combo !== "ctrl") return false; // → newline
+      event?.preventDefault();
+      const active = document.activeElement as HTMLElement | null;
+      queueMicrotask(() => {
+        active?.blur();
+        document
+          .querySelector<HTMLElement>(
+            '[data-detail-notes] [contenteditable="true"]',
+          )
+          ?.focus();
+      });
+      return true;
+    },
+    [],
+  );
 
   return (
     <div className="shrink-0 space-y-3 border-b border-slate-200 px-6 pt-5 pb-3">
@@ -299,6 +324,7 @@ export function DetailTitleBand({
         value={item.description}
         editable={!readOnly}
         onChange={(md) => noteOps.onChangeDescription(item.id, md)}
+        onEnter={finishDescription}
         placeholder="Add a description…"
         minHeight="1.75rem"
         maxHeight="4.5rem"

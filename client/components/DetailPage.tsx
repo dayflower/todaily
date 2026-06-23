@@ -141,7 +141,10 @@ export function DetailPage({
             MeetingPage notes), headingless. The copy button floats at the
             top-right (absolutely positioned) rather than taking its own row, so
             the notes start right under the divider. */}
-        <div className="relative">
+        {/* `data-detail-notes` marks the Notes editor as the focus target for
+            the description's Cmd/Ctrl+Enter "finish" gesture (DetailTitleBand),
+            which moves the caret down into the body. */}
+        <div className="relative" data-detail-notes>
           <div className="absolute right-0 top-0 z-10">
             <CopyButton getMarkdown={() => item.notes} label="Copy notes" />
           </div>
