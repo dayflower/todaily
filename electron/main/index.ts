@@ -10,6 +10,7 @@ import type { AppSettings } from "../../client/store/types";
 // resolves to an on-disk path in both dev and the packaged app (kept outside the
 // asar so nativeImage / dock.setIcon can read it).
 import appIcon from "../../resources/icon.png?asset&asarUnpack";
+import { installAppMenu } from "./integrations/menu";
 import {
   registerQuickCapture,
   unregisterShortcuts,
@@ -285,6 +286,16 @@ if (!gotLock) {
     // Bind the IPC channels before opening the window so the renderer's first
     // `store.list()` invoke has a handler to hit (SPEC#storage).
     registerIpc(service, settings);
+
+    // Replace Electron's stock menu (its View menu advertises the runtime) with
+    // a minimal one; developer items appear only in dev or under TODAILY_DEVTOOLS=1.
+    // The macOS "Settings…" item asks the renderer to open its settings overlay.
+    installAppMenu({
+      openSettings: () => {
+        showWindow();
+        mainWindow?.webContents.send("todaily:open-settings");
+      },
+    });
 
     createWindow();
 

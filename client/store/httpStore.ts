@@ -248,4 +248,8 @@ export class HttpStore implements TodoClient {
   onFocusCapture(): () => void {
     return () => {};
   }
+  // No app menu in the browser.
+  onOpenSettings(): () => void {
+    return () => {};
+  }
 }

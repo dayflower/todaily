@@ -368,4 +368,10 @@ export interface TodoClient extends TodoStore {
   // focus its quick-capture input. Returns an unsubscribe fn. A no-op where there
   // is no global hotkey (the in-memory store, the `local` demo).
   onFocusCapture(onCapture: () => void): () => void;
+
+  // Subscribe to a main-initiated request to open the settings overlay (the
+  // macOS app-menu "Settings…" item, SPEC#storage `todaily:open-settings`).
+  // Returns an unsubscribe fn. A no-op where there is no app menu (the
+  // in-memory store, the `local` demo, the HTTP target).
+  onOpenSettings(onOpen: () => void): () => void;
 }

@@ -197,6 +197,9 @@ export function App() {
   // Settings modal: `settingsOpen` toggles the
   // dialog; its contents (`settings`) are loaded on demand by `useLazyRouteData`.
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // The gear (and the macOS app-menu "Settings…" item) open the settings modal.
+  // Defined here so `useTodaylyData` can subscribe it to the app-menu ping.
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
   // The ⌘K Command palette (SPEC#commands): runs an external script the user
   // keeps in the configured commands directory. Renderer-only state.
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -293,6 +296,7 @@ export function App() {
     setExpanded,
     composerRef,
     focusCapture,
+    openSettings,
   });
 
   // The slash-command runner (SPEC#commands) — owns the dispatch + run-logging
@@ -615,9 +619,6 @@ export function App() {
     setLastEodSummary(null);
     await refresh();
   }, [refresh, confirm]);
-
-  // Settings: the gear opens the settings modal.
-  const openSettings = useCallback(() => setSettingsOpen(true), []);
 
   const togglePalette = useCallback(() => setPaletteOpen((o) => !o), []);
 

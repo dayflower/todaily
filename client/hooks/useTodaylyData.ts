@@ -114,6 +114,8 @@ interface Params {
   composerRef: RefObject<ComposerHandle | null>;
   /** Global quick-capture handler, subscribed to alongside the store. */
   focusCapture: () => void;
+  /** App-menu "Settings…" handler, subscribed to alongside the store. */
+  openSettings: () => void;
 }
 
 export interface TodaylyData {
@@ -207,6 +209,7 @@ export function useTodaylyData({
   setExpanded,
   composerRef,
   focusCapture,
+  openSettings,
 }: Params): TodaylyData {
   const [items, setItems] = useState<TaskItem[]>([]);
   const [timeline, setTimeline] = useState<LogEntry[]>([]);
@@ -301,12 +304,14 @@ export function useTodaylyData({
       void refresh();
     });
     const unsubscribeCapture = store.onFocusCapture(focusCapture);
+    const unsubscribeSettings = store.onOpenSettings(openSettings);
     return () => {
       alive = false;
       unsubscribe();
       unsubscribeCapture();
+      unsubscribeSettings();
     };
-  }, [refresh, notify, focusCapture]);
+  }, [refresh, notify, focusCapture, openSettings]);
 
   // Persist a daily-notes edit. Optimistic like
   // `saveWiki`: the editor already holds the latest body (this onChange is

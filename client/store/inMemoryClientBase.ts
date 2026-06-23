@@ -301,4 +301,8 @@ export abstract class InMemoryClientBase implements TodoClient {
   onFocusCapture(_onCapture: () => void): () => void {
     return () => {};
   }
+  // No app menu without the Electron main process — nothing to subscribe to.
+  onOpenSettings(_onOpen: () => void): () => void {
+    return () => {};
+  }
 }

@@ -94,6 +94,7 @@ const bridge: TodaiilyBridge = {
   getSessionState: () => ipcRenderer.invoke("todaily:session-state"),
   dailyLogExists: () => ipcRenderer.invoke("todaily:daily-exists"),
   onFocusCapture: (cb: () => void) => subscribe("todaily:focus-capture", cb),
+  onOpenSettings: (cb: () => void) => subscribe("todaily:open-settings", cb),
   onStoreChanged: (cb: () => void) => subscribe("todaily:store-changed", cb),
 };
 

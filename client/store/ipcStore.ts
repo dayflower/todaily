@@ -205,4 +205,8 @@ export class IpcStore implements TodoClient {
   onFocusCapture(onCapture: () => void): () => void {
     return bridge().onFocusCapture(onCapture);
   }
+  // App-menu "Settings…" ping (SPEC#storage).
+  onOpenSettings(onOpen: () => void): () => void {
+    return bridge().onOpenSettings(onOpen);
+  }
 }
