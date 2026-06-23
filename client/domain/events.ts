@@ -89,8 +89,11 @@ function createdEntry(item: TaskItem, at: string): SystemLogEntry {
 // - both present, active → active horizon move → `item.horizon`, `Moved task
 //   '<title>' to <Horizon>`.
 // - both present, child → top level → `item.promoted`, `Promoted task '<title>'
-//   to top level` (the DetailPage / row "promote" action clears `parentId`; only
-//   the detach direction is logged — re-parenting is out of scope).
+//   to top level` (the DetailPage / row "promote" action clears `parentId`).
+// - both present, → nested under a parent (`parentId` set or changed to a
+//   non-null) → `item.nested`, `Made task '<title>' a subtask` (the detail
+//   page's parent picker). `curatedSystemEntries` only sees prev/next, not the
+//   parent record, so the message can't name the parent.
 export function curatedSystemEntries(
   prev: TaskItem | null,
   next: TaskItem | null,
@@ -195,8 +198,10 @@ export function curatedSystemEntries(
     });
   }
 
-  // Detach a subtask into a top-level item (the "promote" action). Only the
-  // child → top-level direction is a milestone; re-parenting is not built.
+  // Re-parenting milestones. Detach (child → top level) is the "promote"
+  // action; setting or changing a parent (→ non-null) is "nested". The parent's
+  // title isn't available here (only prev/next), so the nested message stays
+  // generic.
   if (prev.parentId !== null && next.parentId === null) {
     entries.push({
       kind: "system",
@@ -204,6 +209,16 @@ export function curatedSystemEntries(
       createdAt: at,
       type: "item.promoted",
       message: `Promoted task '${next.title}' to top level`,
+      link: { kind: "item", id: next.id },
+      subjectTitle: next.title,
+    });
+  } else if (next.parentId !== null && next.parentId !== prev.parentId) {
+    entries.push({
+      kind: "system",
+      id: newString(),
+      createdAt: at,
+      type: "item.nested",
+      message: `Made task '${next.title}' a subtask`,
       link: { kind: "item", id: next.id },
       subjectTitle: next.title,
     });

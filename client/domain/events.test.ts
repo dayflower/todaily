@@ -112,7 +112,6 @@ describe("curatedSystemEntries", () => {
       description: "changed",
       starred: true,
       size: "L",
-      parentId: "p1",
       notes: "changed",
       logs: [{ kind: "comment", id: "c1", body: "x", createdAt: AT }],
       updatedAt: "2026-06-07T00:00:00+09:00",
@@ -253,14 +252,29 @@ describe("curatedSystemEntries", () => {
     });
   });
 
-  test("assigning a parent (top level → child) emits nothing", () => {
-    expect(
-      curatedSystemEntries(
-        makeItem({ parentId: null }),
-        makeItem({ parentId: "p1" }),
-        AT,
-      ),
-    ).toEqual([]);
+  test("assigning a parent (top level → child) emits a single item.nested entry", () => {
+    const entries = curatedSystemEntries(
+      makeItem({ parentId: null }),
+      makeItem({ parentId: "p1" }),
+      AT,
+    );
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      type: "item.nested",
+      message: "Made task 'Title' a subtask",
+      link: { kind: "item", id: "i1" },
+      subjectTitle: "Title",
+    });
+  });
+
+  test("re-parenting (child → different parent) emits a single item.nested entry", () => {
+    const entries = curatedSystemEntries(
+      makeItem({ parentId: "p1" }),
+      makeItem({ parentId: "p2" }),
+      AT,
+    );
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ type: "item.nested" });
   });
 
   test("done + archived in one update emits both milestones", () => {

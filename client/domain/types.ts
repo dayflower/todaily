@@ -152,6 +152,7 @@ export type NewTaskItem = Omit<TaskItem, "id" | "createdAt" | "updatedAt">;
 export interface ItemOps {
   onChangeStatus: (id: string, s: Status) => void;
   onChangeHorizon: (id: string, h: Horizon) => void;
+  onChangeParent: (id: string, parentId: string | null) => void;
   onChangeSize: (id: string, s: Size) => void;
   onChangeDue: (id: string, due: string | null) => void;
   onToggleStar: (id: string) => void;
@@ -230,6 +231,7 @@ export type LogType =
   | "item.restored"
   | "item.horizon"
   | "item.promoted"
+  | "item.nested"
   | "item.tags"
   | "item.deleted"
   | "meeting.done"

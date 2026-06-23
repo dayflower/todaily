@@ -136,6 +136,7 @@ export interface TodaylyData {
   changeStatus: (id: string, status: Status) => void;
   changeHorizon: (id: string, h: Horizon) => void;
   promoteItem: (id: string) => void;
+  changeParent: (id: string, parentId: string | null) => void;
   changeSize: (id: string, size: Size) => void;
   changeDue: (id: string, due: string | null) => void;
   addTag: (id: string, tag: string) => void;
@@ -391,12 +392,27 @@ export function useTodaylyData({
     [patch],
   );
 
-  // Promote a subtask to a top-level item (SPEC#sub-todos): clear its `parentId`.
-  // status/horizon are already independent of the parent, so detaching is all
-  // it takes; the store logs an `item.promoted` milestone (events.ts).
-  const promoteItem = useMemo(
-    () => itemMutator(() => ({ parentId: null })),
+  // Re-parent an item (SPEC#sub-todos): set its `parentId` to another top-level
+  // item, or `null` to detach. The item keeps its own status/horizon — the board
+  // shows a child scheduled on a different horizon than its parent with a pill
+  // (selectors.boardTree), so we deliberately don't cascade the horizon here. The
+  // store's `guardParent` is the final defence: it rejects nesting onto a child
+  // or nesting an item that itself has children, and the optimistic `patch` rolls
+  // back on rejection. The renderer only offers valid targets (parentCandidates +
+  // the can-nest check) so a rejection only happens on a genuine concurrent edit.
+  const changeParent = useMemo(
+    () =>
+      itemMutator((it, parentId: string | null) =>
+        parentId === it.parentId ? null : { parentId },
+      ),
     [itemMutator],
+  );
+
+  // Promote a subtask to a top-level item (SPEC#sub-todos): the detach direction
+  // of `changeParent`. The store logs an `item.promoted` milestone (events.ts).
+  const promoteItem = useCallback(
+    (id: string) => changeParent(id, null),
+    [changeParent],
   );
 
   const changeSize = useMemo(() => fieldMutator("size"), [fieldMutator]);
@@ -1046,6 +1062,7 @@ export function useTodaylyData({
     changeStatus,
     changeHorizon,
     promoteItem,
+    changeParent,
     changeSize,
     changeDue,
     addTag,

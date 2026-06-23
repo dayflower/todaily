@@ -3,6 +3,7 @@ import {
   applyFilters,
   boardTree,
   horizonOccupancy,
+  parentCandidates,
   sortDoneToBottom,
   terminalItemIds,
 } from "./selectors";
@@ -100,6 +101,37 @@ describe("boardTree", () => {
       "c",
       "b",
     ]);
+  });
+});
+
+describe("parentCandidates", () => {
+  test("offers top-level items only, excluding the item itself", () => {
+    const items = [
+      item({ id: "a" }),
+      item({ id: "b" }),
+      item({ id: "child", parentId: "a" }),
+    ];
+    // For a top-level item: every OTHER top-level item, never a child.
+    expect(parentCandidates(items, "b").map((c) => c.id)).toEqual(["a"]);
+  });
+
+  test("an existing child can re-parent to other top-level items", () => {
+    const items = [
+      item({ id: "a" }),
+      item({ id: "b" }),
+      item({ id: "child", parentId: "a" }),
+    ];
+    // `child`'s current parent `a` stays a candidate (re-parenting is allowed);
+    // only top-level items are offered, self excluded.
+    expect(parentCandidates(items, "child").map((c) => c.id)).toEqual([
+      "a",
+      "b",
+    ]);
+  });
+
+  test("preserves the input order", () => {
+    const items = [item({ id: "x" }), item({ id: "y" }), item({ id: "z" })];
+    expect(parentCandidates(items, "y").map((c) => c.id)).toEqual(["x", "z"]);
   });
 });
 

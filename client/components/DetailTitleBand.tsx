@@ -1,11 +1,4 @@
-import {
-  Archive,
-  ArrowUpFromLine,
-  ChevronRight,
-  Star,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Archive, ChevronRight, Star, Trash2, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
@@ -16,6 +9,7 @@ import { ageLabel, formatDate } from "../lib/visuals";
 import { DoneCheckbox } from "./DoneCheckbox";
 import { HorizonPicker } from "./HorizonPicker";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { ParentPicker } from "./ParentPicker";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
@@ -25,7 +19,11 @@ import { Tooltip } from "./Tooltip";
 interface Props {
   item: TaskItem;
   parent: TaskItem | null;
-  onPromote: (id: string) => void;
+  // Valid re-parent targets (top-level items, self excluded) for the picker.
+  parentCandidates: TaskItem[];
+  // False when the item has subitems of its own — it can't be nested then
+  // (single-level sub-todos, SPEC#sub-todos), so the picker shows disabled.
+  canNest: boolean;
   onOpen: (id: string) => void;
   // Delete returns to the board, so the band needs the back action.
   onBack: () => void;
@@ -41,7 +39,8 @@ interface Props {
 export function DetailTitleBand({
   item,
   parent,
-  onPromote,
+  parentCandidates,
+  canNest,
   onOpen,
   onBack,
   itemOps,
@@ -122,27 +121,35 @@ export function DetailTitleBand({
         </div>
       )}
 
-      {parent && (
+      {/* Parent row: the breadcrumb to the parent (when nested) plus the parent
+          picker to set / change / clear it (SPEC#sub-todos). Editable items
+          always show the picker so a top-level item can be nested too; the
+          picker's "No parent" option is the detach (promote) action. */}
+      {(parent || !readOnly) && (
         <nav className="flex items-center gap-1 text-sm text-slate-400">
-          <button
-            type="button"
-            onClick={() => onOpen(parent.id)}
-            className="cursor-pointer truncate text-slate-500 hover:text-slate-700 hover:underline"
-          >
-            {parent.title}
-          </button>
-          <ChevronRight size={14} className="shrink-0" />
-          <span className="truncate text-slate-400">{item.title}</span>
-          {/* Detach this subtask into a top-level item (SPEC#sub-todos). */}
+          {parent ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onOpen(parent.id)}
+                className="cursor-pointer truncate text-slate-500 hover:text-slate-700 hover:underline"
+              >
+                {parent.title}
+              </button>
+              <ChevronRight size={14} className="shrink-0" />
+              <span className="truncate text-slate-400">{item.title}</span>
+            </>
+          ) : (
+            <span className="text-slate-400">Top level</span>
+          )}
           {!readOnly && (
-            <button
-              type="button"
-              onClick={() => onPromote(item.id)}
-              title="Promote to top level"
-              className="ml-1 flex shrink-0 cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 text-xs text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-            >
-              <ArrowUpFromLine size={12} /> Promote
-            </button>
+            <ParentPicker
+              currentParent={parent}
+              candidates={parentCandidates}
+              onSelect={(parentId) => itemOps.onChangeParent(item.id, parentId)}
+              disabled={!canNest}
+              disabledReason="Items with subitems can't be nested (single-level subtasks)."
+            />
           )}
         </nav>
       )}

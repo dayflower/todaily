@@ -30,7 +30,7 @@ import { DayAnchorProvider } from "./contexts/DayAnchorContext";
 import { PaneLayoutProvider } from "./contexts/PaneLayoutContext";
 import { ReplySendKeyProvider } from "./contexts/ReplySendKeyContext";
 import { SpellCheckProvider } from "./contexts/SpellCheckContext";
-import type { Filters } from "./domain/selectors";
+import { type Filters, parentCandidates } from "./domain/selectors";
 import type { Horizon, ItemOps, MainMode, NoteOps, View } from "./domain/types";
 import { localDayKey } from "./domain/util";
 import { useBoardDerivations } from "./hooks/useBoardDerivations";
@@ -251,6 +251,7 @@ export function App() {
     changeStatus,
     changeHorizon,
     promoteItem,
+    changeParent,
     changeSize,
     changeDue,
     addTag,
@@ -404,6 +405,7 @@ export function App() {
     () => ({
       onChangeStatus: changeStatus,
       onChangeHorizon: changeHorizon,
+      onChangeParent: changeParent,
       onChangeSize: changeSize,
       onChangeDue: changeDue,
       onToggleStar: toggleStar,
@@ -416,6 +418,7 @@ export function App() {
     [
       changeStatus,
       changeHorizon,
+      changeParent,
       changeSize,
       changeDue,
       toggleStar,
@@ -1217,6 +1220,10 @@ export function App() {
                             parent={detailParent}
                             subItems={items.filter(
                               (x) => x.parentId === detailItem.id,
+                            )}
+                            parentCandidates={parentCandidates(
+                              items,
+                              detailItem.id,
                             )}
                             onAddSubitem={addSubitem}
                             onPromote={promoteItem}

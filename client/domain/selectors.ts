@@ -86,6 +86,19 @@ export function childMap(items: TaskItem[]): Map<string, TaskItem[]> {
   return map;
 }
 
+// Valid re-parent targets for `itemId` (SPEC#sub-todos): top-level items only
+// (sub-todos nest a single level, so a parent must not itself be a child),
+// excluding the item itself. Whether `itemId` is *allowed* to be nested at all
+// (it must have no children of its own) is a separate check the caller makes —
+// this just lists who could be its parent. Preserves `items` order so the picker
+// mirrors the board. Archived items aren't in `items`, so they're already out.
+export function parentCandidates(
+  items: TaskItem[],
+  itemId: string,
+): TaskItem[] {
+  return items.filter((it) => it.id !== itemId && it.parentId === null);
+}
+
 export interface BoardNode {
   item: TaskItem;
   // A top-level node carries ALL its children (any horizon), so a Someday

@@ -14,6 +14,9 @@ interface Props {
   item: TaskItem;
   parent: TaskItem | null;
   subItems: TaskItem[];
+  /** Valid re-parent targets for this item (top-level items, self excluded) —
+   *  feeds the title band's parent picker (SPEC#sub-todos). */
+  parentCandidates: TaskItem[];
   // Add subitem(s) from the inline field — text is parsed by `subitemDrafts`
   // (bare line → one inbox subitem; `- [ ]` checklist → bulk, flattened).
   onAddSubitem: (parentId: string, text: string) => void;
@@ -48,6 +51,7 @@ export function DetailPage({
   item,
   parent,
   subItems,
+  parentCandidates,
   onAddSubitem,
   onPromote,
   onBack,
@@ -109,7 +113,10 @@ export function DetailPage({
       <DetailTitleBand
         item={item}
         parent={parent}
-        onPromote={onPromote}
+        parentCandidates={parentCandidates}
+        // An item with subitems of its own can't be nested — sub-todos are
+        // single-level (SPEC#sub-todos). The picker disables when this is false.
+        canNest={subItems.length === 0}
         onOpen={onOpen}
         onBack={onBack}
         itemOps={itemOps}
