@@ -315,8 +315,12 @@ export function ItemRow({
           editing, where the input already takes flex-1. */}
       {!editing && <div className="flex-1 self-stretch" />}
 
-      {/* meta: indicators → waiting → tags → size → horizon → age */}
-      <div className="flex items-center gap-2 text-xs text-slate-400">
+      {/* meta: indicators → waiting → tags → size → horizon → age.
+          shrink-0 so a long, truncated title only squeezes the title (it has
+          min-w-0) — never this block; otherwise the meta div shrinks below its
+          content and its non-shrinking children (the age) spill past its right
+          edge, misaligning the age column across rows. */}
+      <div className="flex shrink-0 items-center gap-2 text-xs text-slate-400">
         {hasDetail && (
           <span {...detailHover.triggerProps} className="shrink-0">
             <AlignLeft size={13} aria-label="has details" />
@@ -362,7 +366,7 @@ export function ItemRow({
           type="button"
           onClick={() => onOpen(item.id)}
           title={formatDate(item.createdAt)}
-          className="w-12 cursor-pointer rounded text-right hover:text-slate-600 hover:underline"
+          className="w-12 shrink-0 cursor-pointer whitespace-nowrap rounded text-right hover:text-slate-600 hover:underline"
         >
           {ageLabel(item.createdAt, dayAnchor ?? undefined)}
         </button>
