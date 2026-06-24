@@ -21,7 +21,6 @@ import {
   removeArchived,
 } from "./archivedIndex";
 import type { Blobs } from "./blobs";
-import { writeDailyTaskFile } from "./dailyTaskFiles";
 import { readItemFileByPath, writeItemFile } from "./itemFiles";
 import type { ItemService } from "./itemService";
 import type { Persist, StoreState } from "./storeState";
@@ -57,7 +56,8 @@ export class PipelineService {
   //   1. Mirror to per-item files every item changed today (updatedAt local-day
   //      is today, OR referenced by a today system log entry), plus every done
   //      item about to be archived (force-written so its file isn't stale).
-  //   2. Write daily/YYYYMM/YYYYMMDD.md from the day's timeline.
+  //   2. Write daily/YYYYMM/YYYYMMDD.md from the day's timeline, with the day's
+  //      daily tasks inlined as a section (no per-task files, SPEC#daily-tasks).
   //   3. Archive done items: write the final archived file + an archived.md row,
   //      then drop them from `items` (archive is index-only — no horizon mutation
   //      entry; `archivedAt` is stamped on the written file/row, SPEC#status-and-horizon).
@@ -185,7 +185,7 @@ export class PipelineService {
       }
     }
 
-    // Step 2 — daily activity log.
+    // Step 2 — daily activity log (the day's daily tasks are inlined into it).
     const itemCount = await exportDailyLog(
       blobs,
       this.state.logs,
@@ -194,7 +194,6 @@ export class PipelineService {
       this.state.notes,
       vault.dailyPath(day),
       (it) => vault.itemLinkTarget(it),
-      (m) => vault.dailyTaskLinkTarget(m),
       day,
     );
 
@@ -212,15 +211,12 @@ export class PipelineService {
     }
     this.state.items = this.state.items.filter((it) => !archiveIds.has(it.id));
 
-    // Step 3.5 — mirror the day's daily tasks to `dailyTask/YYYYMM/` files (their
-    // notes survive the day; the list itself is cleared in step 4). Skip
-    // dailyTasks with no notes/comments — a bare title + done isn't worth a file.
-    let dailyTaskCount = 0;
-    for (const dailyTask of this.state.dailyTasks) {
-      if (!dailyTaskHasContent(dailyTask)) continue;
-      await writeDailyTaskFile(blobs, vault, dailyTask);
-      dailyTaskCount += 1;
-    }
+    // The day's daily tasks were inlined into the daily log in step 2 (no
+    // per-task files). `dailyTaskCount` reports how many carried notes/comments
+    // worth a `###` subsection there (a bare title + done is only a checklist
+    // line), for the export summary.
+    const dailyTaskCount =
+      this.state.dailyTasks.filter(dailyTaskHasContent).length;
 
     // Step 4 — clear the day's streams and persist.
     this.items.clearDay();

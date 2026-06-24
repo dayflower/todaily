@@ -171,13 +171,14 @@ export interface NoteOps {
   onChangeNotes: (id: string, md: string) => void;
 }
 
-// A dailyTask in the day-scoped right-pane list. Each line of the registration
-// popover (markers like `- ` / `- [ ] ` stripped) becomes one DailyTask; the title
-// links to its notes page (long-form `notes` Markdown + threaded `comments`,
-// mirroring an item's note surface). Day-scoped — the end-of-day pipeline mirrors
-// each daily task to a `dailyTask/YYYYMM/<created> <title>.md` vault file and then
-// clears the day's list (like `logs`). `comments` reuses the item
-// CommentEntry shape; the store mints `id` and stamps `createdAt` / `updatedAt`.
+// A daily task in the day-scoped right-pane list (SPEC#daily-tasks). Each line of
+// the registration popover (markers like `- ` / `- [ ] ` stripped) becomes one
+// DailyTask; the title links to its notes page (long-form `notes` Markdown +
+// threaded `comments`, mirroring an item's note surface). Day-scoped — at end of
+// day the pipeline inlines each daily task into that day's `daily/YYYYMM/` log
+// (there are no per-task files) and then clears the day's list (like `logs`).
+// `comments` reuses the item CommentEntry shape; the store mints `id` and stamps
+// `createdAt` / `updatedAt`.
 export interface DailyTask {
   id: string;
   title: string;

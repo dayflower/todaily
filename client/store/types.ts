@@ -83,7 +83,7 @@ export interface TodoStore {
   removeLogReply(parentId: string, replyId: string): Promise<void>;
 
   // DailyTasks (right-pane Daily tasks list). Day-scoped like `logs`: the EOD pipeline
-  // mirrors each to a `dailyTask/YYYYMM/` file and clears the list. `addDailyTasks`
+  // inlines each into that day's daily log and clears the list. `addDailyTasks`
   // appends new daily tasks from the registration popover's titles (existing rows
   // untouched); `updateDailyTask` edits a daily task's `title` / `done` / `notes`
   // / `tags` / `comments`; `removeDailyTask` deletes one. Returns the full list
@@ -244,7 +244,7 @@ export interface ExportSummary {
   // these count that work for the toast.
   archivedCount: number; // done items moved to the archived index
   itemFileCount: number; // per-item Markdown files written / refreshed
-  dailyTaskCount: number; // per-daily-task Markdown files written (the day's daily tasks)
+  dailyTaskCount: number; // daily tasks with notes/comments inlined into the daily log
   // Minutes worked this session (now − sessionStartedAt), for the post-EOD
   // greeting. `null` for a session-less (zero-activity) EOD or a
   // mode that doesn't track a session.

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { serializeDailyTask } from "./dailyTaskMarkdown";
+import { dailyTaskHasContent } from "./dailyTaskMarkdown";
 import type { DailyTask } from "./types";
 
 const dailyTask = (over: Partial<DailyTask> = {}): DailyTask => ({
@@ -7,7 +7,7 @@ const dailyTask = (over: Partial<DailyTask> = {}): DailyTask => ({
   title: "Standup",
   done: false,
   completedAt: null,
-  notes: "Discussed the release.",
+  notes: "",
   starred: false,
   tags: [],
   logs: [],
@@ -16,62 +16,55 @@ const dailyTask = (over: Partial<DailyTask> = {}): DailyTask => ({
   ...over,
 });
 
-describe("serializeDailyTask", () => {
-  test("emits frontmatter, a Notes section, and a Comments section", () => {
-    const md = serializeDailyTask(dailyTask());
-    expect(md).toContain("id: m1");
-    expect(md).toContain("title: Standup");
-    expect(md).toContain("done: false");
-    expect(md).toContain("completedAt: null");
-    expect(md).toContain("starred: false");
-    expect(md).toContain("createdAt: 2026-06-08T09:00:00.000Z");
-    expect(md).toContain("updatedAt: 2026-06-08T09:30:00.000Z");
-    expect(md).toContain("## Notes");
-    expect(md).toContain("Discussed the release.");
-    expect(md).toContain("## Comments");
+describe("dailyTaskHasContent", () => {
+  test("a bare task (no notes, no comments) has no content", () => {
+    expect(dailyTaskHasContent(dailyTask())).toBe(false);
   });
 
-  test("emits tags inline, quoting ones that would break the [a, b] grammar", () => {
-    const md = serializeDailyTask(dailyTask({ tags: ["work", "q3 plan"] }));
-    expect(md).toContain('tags: [work, "q3 plan"]');
+  test("done / tags / starred alone do not count as content", () => {
+    expect(
+      dailyTaskHasContent(
+        dailyTask({ done: true, starred: true, tags: ["work"] }),
+      ),
+    ).toBe(false);
   });
 
-  test("quotes a title that would break the key: value grammar", () => {
-    const md = serializeDailyTask(dailyTask({ title: "Q3: planning" }));
-    expect(md).toContain('title: "Q3: planning"');
+  test("a system milestone alone does not count as content", () => {
+    expect(
+      dailyTaskHasContent(
+        dailyTask({
+          logs: [
+            {
+              kind: "system",
+              id: "s1",
+              createdAt: "2026-06-08T09:05:00.000Z",
+              message: "Completed daily task 'Standup'",
+            },
+          ],
+        }),
+      ),
+    ).toBe(false);
   });
 
-  test("renders comments as time-stamped bullets, multi-line indented", () => {
-    const md = serializeDailyTask(
-      dailyTask({
-        logs: [
-          {
-            id: "c1",
-            body: "line one\nline two",
-            createdAt: "2026-06-08T09:10:00.000Z",
-          },
-        ],
-      }),
-    );
-    expect(md).toContain("- 2026-06-08T09:10:00.000Z line one");
-    expect(md).toContain("\n  line two");
+  test("a non-blank notes body counts as content", () => {
+    expect(
+      dailyTaskHasContent(dailyTask({ notes: "Discussed release." })),
+    ).toBe(true);
   });
 
-  test("renders a system entry with the ℹ️ marker", () => {
-    const md = serializeDailyTask(
-      dailyTask({
-        logs: [
-          {
-            kind: "system",
-            id: "s1",
-            createdAt: "2026-06-08T09:05:00.000Z",
-            message: "Completed daily task 'Standup'",
-          },
-        ],
-      }),
-    );
-    expect(md).toContain(
-      "- 2026-06-08T09:05:00.000Z ℹ️ Completed daily task 'Standup'",
-    );
+  test("a human comment counts as content", () => {
+    expect(
+      dailyTaskHasContent(
+        dailyTask({
+          logs: [
+            {
+              id: "c1",
+              body: "Follow up with Bob",
+              createdAt: "2026-06-08T09:10:00.000Z",
+            },
+          ],
+        }),
+      ),
+    ).toBe(true);
   });
 });

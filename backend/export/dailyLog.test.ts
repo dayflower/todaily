@@ -28,10 +28,8 @@ function at(hour: number, minute: number): string {
 }
 const DAY = new Date(2026, 5, 6, 12, 0);
 
-// Stub wikilink-stem resolvers (the real ones are Vault.itemLinkTarget /
-// Vault.dailyTaskLinkTarget).
+// Stub wikilink-stem resolver (the real one is Vault.itemLinkTarget).
 const linkTarget = (it: TodoItem): string => `link-${it.id}`;
-const dailyTaskLinkTarget = (m: DailyTask): string => `mlink-${m.id}`;
 
 const note = (over: Partial<ActivityLogEntry> = {}): LogEntry => ({
   kind: "activity",
@@ -91,7 +89,6 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      dailyTaskLinkTarget,
       DAY,
     );
 
@@ -126,7 +123,6 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -151,7 +147,6 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -174,7 +169,6 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -198,41 +192,84 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     expect(md).toContain("## Created\n\n- Ephemeral task");
   });
 
-  test("lists the day's daily tasks as wikilinks under DailyTasks", async () => {
+  const dailyTask = (over: Partial<DailyTask> = {}): DailyTask => ({
+    id: "m1",
+    title: "Standup",
+    done: false,
+    completedAt: null,
+    notes: "",
+    starred: false,
+    tags: [],
+    logs: [],
+    createdAt: at(9, 0),
+    updatedAt: at(9, 0),
+    ...over,
+  });
+
+  test("inlines the day's daily tasks as a checklist under Daily tasks", async () => {
     const { blobs, dir } = await tmpDir();
-    const dailyTask = (over: Partial<DailyTask> = {}): DailyTask => ({
-      id: "m1",
-      title: "Standup",
-      done: false,
-      completedAt: null,
-      notes: "",
-      starred: false,
-      tags: [],
-      logs: [],
-      createdAt: at(9, 0),
-      updatedAt: at(9, 0),
-      ...over,
-    });
     await exportDailyLog(
       blobs,
       [],
       [],
-      [dailyTask({ id: "m1", title: "Standup" })],
+      [
+        dailyTask({ id: "m1", title: "Standup", done: true }),
+        dailyTask({ id: "m2", title: "Review PRs", done: false }),
+      ],
       "",
       DAILY_KEY,
       linkTarget,
-      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
-    expect(md).toContain("## DailyTasks\n\n- [[mlink-m1|Standup]]");
+    expect(md).toContain("## Daily tasks\n\n- [x] Standup\n- [ ] Review PRs\n");
+  });
+
+  test("inlines a `###` subsection with notes/comments for a task that has content", async () => {
+    const { blobs, dir } = await tmpDir();
+    await exportDailyLog(
+      blobs,
+      [],
+      [],
+      [
+        dailyTask({ id: "m1", title: "Bare", done: true }),
+        dailyTask({
+          id: "m2",
+          title: "1on1",
+          notes: "Discussed the roadmap.",
+          logs: [
+            {
+              id: "c1",
+              body: "Follow up next week",
+              createdAt: at(10, 0),
+            },
+          ],
+        }),
+      ],
+      "",
+      DAILY_KEY,
+      linkTarget,
+      DAY,
+    );
+    const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
+    // The checklist lists both; only the one with content gets a subsection.
+    expect(md).toContain("- [x] Bare\n- [ ] 1on1\n");
+    expect(md).toContain("### 1on1\n\nDiscussed the roadmap.\n");
+    expect(md).toContain("Follow up next week");
+    expect(md).not.toContain("### Bare");
+  });
+
+  test("renders _None._ under Daily tasks when the day had none", async () => {
+    const { blobs, dir } = await tmpDir();
+    await exportDailyLog(blobs, [], [], [], "", DAILY_KEY, linkTarget, DAY);
+    const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
+    expect(md).toContain("## Daily tasks\n\n_None._");
   });
 
   test("renders _None._ under empty Created / Completed sections", async () => {
@@ -245,7 +282,6 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -263,7 +299,6 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -280,7 +315,6 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      dailyTaskLinkTarget,
       DAY,
     );
     expect(count).toBe(0);
@@ -298,7 +332,6 @@ describe("exportDailyLog", () => {
       "Today's reflection.\n\nSecond paragraph with a [[wikilink]].",
       DAILY_KEY,
       linkTarget,
-      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -321,7 +354,6 @@ describe("exportDailyLog", () => {
       "   \n  ",
       DAILY_KEY,
       linkTarget,
-      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -361,7 +393,6 @@ describe("exportDailyLog", () => {
       "",
       "20260610.md",
       linkTarget,
-      dailyTaskLinkTarget,
       nextDay,
     );
     // All three entries survive into the Activity section.

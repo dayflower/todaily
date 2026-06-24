@@ -55,8 +55,8 @@ export interface StoreState {
   // append-ordered array holding both `user` notes and `system` milestone lines.
   // Mirrored to the daily file and cleared at end-of-day.
   logs: LogEntry[];
-  // The day-scoped Daily tasks list (schema 4). Mirrored to `dailyTask/YYYYMM/` files
-  // and cleared at end-of-day, like `logs`.
+  // The day-scoped Daily tasks list (schema 4). Inlined into the daily file and
+  // cleared at end-of-day, like `logs` (SPEC#daily-tasks).
   dailyTasks: DailyTask[];
   // The day's free-form Markdown document. Exported as lede
   // prose into the daily file and cleared at end-of-day, like `logs`.
@@ -455,12 +455,10 @@ export class StoreCore {
   }
 
   // Delete is JSON-only and never touches the file tree (matching `remove`
-  // above). DailyTask `.md` files are written **only** at end-of-day; deleting a
-  // dailyTask during the day removes it before any file exists, so there is
-  // nothing to unlink. A dailyTask that already survived an end-of-day has been
-  // cleared from `dailyTasks[]` and is no longer reachable here — its exported
-  // `dailyTask/YYYYMM/*.md` is a finalized artifact and is intentionally left in
-  // place (cleanup of finalized files is out of scope).
+  // above). Daily tasks have no per-task files; they are inlined into the daily
+  // log only at end-of-day, so deleting one during the day simply drops it from
+  // `dailyTasks[]` before any export exists. A daily task that already survived
+  // an end-of-day has been cleared from the list and is no longer reachable here.
   async removeDailyTask(id: string): Promise<void> {
     const before = this.state.dailyTasks.length;
     this.state.dailyTasks = this.state.dailyTasks.filter((m) => m.id !== id);

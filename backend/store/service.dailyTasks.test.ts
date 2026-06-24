@@ -141,30 +141,34 @@ describe("TodoService dailyTasks", () => {
     expect((await service.timeline()).filter(isDailyTaskDone)).toHaveLength(1);
   });
 
-  test("end-of-day mirrors dailyTasks to files and clears the list", async () => {
+  test("end-of-day inlines dailyTasks into the daily log and clears the list", async () => {
     const { service, blobs, vault } = await openService();
     const [m] = await service.addDailyTasks(["Standup"]);
-    await service.updateDailyTask(m.id, { notes: "shipped the release" });
+    await service.updateDailyTask(m.id, {
+      done: true,
+      notes: "shipped the release",
+    });
 
     const summary = await service.endOfDay();
     if (!summary) throw new Error("expected a summary with a vault");
+    // `dailyTaskCount` reports tasks that carried notes/comments (got a subsection).
     expect(summary.dailyTaskCount).toBe(1);
 
-    // A per-daily-task file exists under dailyTask/YYYYMM/ with the notes.
-    const file = await readOnlyFile(blobs, vault.dailyTaskMonthDir(m));
-    expect(file).toContain("title: Standup");
-    expect(file).toContain("shipped the release");
+    // There are no per-daily-task files — the daily log is the only record.
+    expect(await blobs.list("dailyTask/")).toEqual([]);
 
     // The day's list is cleared.
     expect(await service.listDailyTasks()).toEqual([]);
 
-    // The daily log links the dailyTask.
+    // The daily log inlines the dailyTask: a checklist line + a `###` subsection.
     const daily = await readOnlyFile(blobs, vault.dailyDir(new Date()));
-    expect(daily).toContain("## DailyTasks");
-    expect(daily).toContain("Standup");
+    expect(daily).toContain("## Daily tasks");
+    expect(daily).toContain("- [x] Standup");
+    expect(daily).toContain("### Standup");
+    expect(daily).toContain("shipped the release");
   });
 
-  test("end-of-day skips writing a file for dailyTasks with no notes/comments", async () => {
+  test("end-of-day counts only dailyTasks with notes/comments as recorded content", async () => {
     const { service, blobs, vault } = await openService();
     const [empty, noted] = await service.addDailyTasks(["Empty", "Noted"]);
     // `empty` stays a bare title (done alone doesn't make content); `noted` gets a body.
@@ -173,11 +177,14 @@ describe("TodoService dailyTasks", () => {
 
     const summary = await service.endOfDay();
     if (!summary) throw new Error("expected a summary with a vault");
-    // Only the dailyTask with content is mirrored to a file.
+    // Both appear in the checklist, but only the one with content is counted.
     expect(summary.dailyTaskCount).toBe(1);
 
-    expect(await readOnlyFile(blobs, vault.dailyTaskMonthDir(noted))).toContain(
-      "title: Noted",
-    );
+    const daily = await readOnlyFile(blobs, vault.dailyDir(new Date()));
+    expect(daily).toContain("- [x] Empty");
+    expect(daily).toContain("- [ ] Noted");
+    expect(daily).toContain("### Noted");
+    expect(daily).toContain("agenda");
+    expect(daily).not.toContain("### Empty");
   });
 });
