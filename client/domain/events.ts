@@ -311,6 +311,26 @@ export function dailyTaskTagsEntry(
   };
 }
 
+// The creation milestone for a Todo item promoted out of a Daily task. Typed
+// `item.created` (like any new item — so it lands in the daily log's Created
+// section and behaves uniformly downstream), but its message records the
+// promotion so the Timeline reads "this came from a daily task" rather than a
+// plain create (SPEC#daily-tasks).
+export function dailyTaskPromotedEntry(
+  item: TodoItem,
+  at: string,
+): SystemLogEntry {
+  return {
+    kind: "system",
+    id: newString(),
+    createdAt: at,
+    type: "item.created",
+    message: `Promoted daily task '${item.title}' to a Todo in ${HORIZON_LABEL[item.horizon]}`,
+    link: { kind: "item", id: item.id },
+    subjectTitle: item.title,
+  };
+}
+
 // The system entry for a wiki page's tag-set change (add / remove / clear). The
 // store diffs the saved page's `tags` against the page on disk and emits one only
 // when the set actually changed. A wiki page is addressed by name (see

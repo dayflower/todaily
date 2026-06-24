@@ -187,4 +187,75 @@ describe("TodoService dailyTasks", () => {
     expect(daily).toContain("agenda");
     expect(daily).not.toContain("### Empty");
   });
+
+  test("promoteDailyTask creates a Todo from the task and removes the task", async () => {
+    const { service } = await openService();
+    const [m] = await service.addDailyTasks(["Plan the offsite"]);
+    await service.updateDailyTask(m.id, {
+      notes: "venue + agenda",
+      starred: true,
+      tags: ["work"],
+    });
+
+    const item = await service.promoteDailyTask(m.id);
+
+    // The new Todo carries the task's content, landing as fresh active work.
+    expect(item.title).toBe("Plan the offsite");
+    expect(item.notes).toBe("venue + agenda");
+    expect(item.starred).toBe(true);
+    expect(item.tags).toEqual(["work"]);
+    expect(item.status).toBe("inbox");
+    expect(item.horizon).toBe("today");
+
+    // It is on the board, and the source daily task is gone.
+    expect((await service.list()).map((it) => it.id)).toContain(item.id);
+    expect(await service.listDailyTasks()).toEqual([]);
+
+    // The promotion surfaces as an `item.created`-typed milestone phrased as a promote.
+    const sys = (await service.timeline()).find(
+      (e) => e.kind === "system" && e.link?.id === item.id,
+    );
+    expect(sys?.kind === "system" && sys.type).toBe("item.created");
+    expect(sys?.kind === "system" && sys.message).toContain(
+      "Promoted daily task 'Plan the offsite'",
+    );
+  });
+
+  test("promoteDailyTask carries human comments but not system milestones", async () => {
+    const { service } = await openService();
+    const [m] = await service.addDailyTasks(["1on1"]);
+    // A daily task whose log holds one system milestone and one human comment.
+    await service.updateDailyTask(m.id, {
+      logs: [
+        {
+          kind: "system",
+          id: "s1",
+          createdAt: "2026-06-24T09:00:00.000Z",
+          message: "Completed daily task '1on1'",
+        },
+        {
+          id: "c1",
+          body: "follow up next week",
+          createdAt: "2026-06-24T09:05:00.000Z",
+        },
+      ],
+    });
+
+    const item = await service.promoteDailyTask(m.id);
+    const humans = item.logs.filter((e) => e.kind !== "system");
+    const systems = item.logs.filter((e) => e.kind === "system");
+    expect(humans).toHaveLength(1);
+    expect(humans[0].kind !== "system" && humans[0].body).toBe(
+      "follow up next week",
+    );
+    // The source's own system milestone does NOT carry over; the only system
+    // line on the new item is the promotion milestone the store dual-writes.
+    expect(systems).toHaveLength(1);
+    expect(systems.every((e) => e.message.startsWith("Promoted"))).toBe(true);
+  });
+
+  test("promoteDailyTask throws for an unknown id", async () => {
+    const { service } = await openService();
+    await expect(service.promoteDailyTask("nope")).rejects.toThrow();
+  });
 });

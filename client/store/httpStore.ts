@@ -159,6 +159,9 @@ export class HttpStore implements TodoClient {
   removeDailyTask(id: string): Promise<void> {
     return call("todaily:daily-task-remove", [id]) as Promise<void>;
   }
+  promoteDailyTask(id: string): Promise<TodoItem> {
+    return call("todaily:daily-task-promote", [id]) as Promise<TodoItem>;
+  }
   reorderDailyTasks(orderedIds: string[]): Promise<void> {
     return call("todaily:daily-tasks-reorder", [orderedIds]) as Promise<void>;
   }

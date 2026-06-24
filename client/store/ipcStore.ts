@@ -125,6 +125,9 @@ export class IpcStore implements TodoClient {
   removeDailyTask(id: string): Promise<void> {
     return bridge().removeDailyTask(id);
   }
+  promoteDailyTask(id: string): Promise<TodoItem> {
+    return bridge().promoteDailyTask(id);
+  }
   reorderDailyTasks(orderedIds: string[]): Promise<void> {
     return bridge().reorderDailyTasks(orderedIds);
   }

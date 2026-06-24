@@ -55,6 +55,7 @@ export interface TodaiilyBridge {
   addDailyTasks(titles: string[]): Promise<DailyTask[]>;
   updateDailyTask(id: string, patch: Partial<DailyTask>): Promise<DailyTask>;
   removeDailyTask(id: string): Promise<void>;
+  promoteDailyTask(id: string): Promise<TodoItem>;
   reorderDailyTasks(orderedIds: string[]): Promise<void>;
 
   // Daily notes (SPEC#timeline).

@@ -85,6 +85,8 @@ export const dispatch: Record<string, Handler> = {
     service.updateDailyTask(id as string, patch as Partial<DailyTask>),
   "todaily:daily-task-remove": ({ service }, [id]) =>
     service.removeDailyTask(id as string),
+  "todaily:daily-task-promote": ({ service }, [id]) =>
+    service.promoteDailyTask(id as string),
   "todaily:daily-tasks-reorder": ({ service }, [orderedIds]) =>
     service.reorderDailyTasks(orderedIds as string[]),
 

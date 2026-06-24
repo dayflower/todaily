@@ -61,6 +61,8 @@ const bridge: TodaiilyBridge = {
     ipcRenderer.invoke("todaily:daily-task-update", id, patch),
   removeDailyTask: (id: string) =>
     ipcRenderer.invoke("todaily:daily-task-remove", id),
+  promoteDailyTask: (id: string) =>
+    ipcRenderer.invoke("todaily:daily-task-promote", id),
   reorderDailyTasks: (orderedIds: string[]) =>
     ipcRenderer.invoke("todaily:daily-tasks-reorder", orderedIds),
   // Daily notes (SPEC#timeline).

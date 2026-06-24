@@ -285,6 +285,7 @@ export function App() {
     toggleDailyTaskStar,
     renameDailyTask,
     deleteDailyTask,
+    promoteDailyTask,
     reorderDailyTasks,
     onSend,
     onAddTodo,
@@ -704,6 +705,26 @@ export function App() {
     [],
   );
   const backToBoard = useCallback(() => navigate("#/"), []);
+
+  // Promote a daily task into a Todo item: confirm first (it's one-way and removes
+  // the daily task — SPEC#daily-tasks), then create + remove via the store and open
+  // the new item so the result is obvious.
+  const handlePromoteDailyTask = useCallback(
+    async (id: string) => {
+      const ok = await confirm({
+        title: "Promote to Todo?",
+        body: "This daily task becomes a Todo item in your Inbox / Today, carrying its notes, tags, and comments. The daily task is removed.",
+        confirmLabel: "Promote",
+      });
+      if (!ok) return;
+      const item = await promoteDailyTask(id);
+      if (item) {
+        notify("Promoted to Todo.");
+        navigate(`#/item/${item.id}`);
+      }
+    },
+    [confirm, promoteDailyTask, notify],
+  );
 
   // Selecting a main-column mode from the Rail always lands on that mode's main
   // view: leave any overlaying page (item / wiki / dailyTask detail) by returning
@@ -1260,6 +1281,7 @@ export function App() {
                             onBack={backToBoard}
                             onChangeNotes={changeDailyTaskNotes}
                             onToggleStar={toggleDailyTaskStar}
+                            onPromote={handlePromoteDailyTask}
                             onAddTag={addDailyTaskTag}
                             onRemoveTag={removeDailyTaskTag}
                             commentOps={commentOpsForDailyTask(dailyTaskId)}
@@ -1478,6 +1500,7 @@ export function App() {
                           onToggleStar={toggleDailyTaskStar}
                           onRename={renameDailyTask}
                           onDelete={deleteDailyTask}
+                          onPromote={handlePromoteDailyTask}
                           onReorder={reorderDailyTasks}
                           width={dailyTasksResize.size}
                           openRegisterSignal={dailyTaskRegisterSignal}

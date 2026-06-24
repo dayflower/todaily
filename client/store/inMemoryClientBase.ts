@@ -128,6 +128,9 @@ export abstract class InMemoryClientBase implements TodoClient {
   removeDailyTask(id: string): Promise<void> {
     return this.core.removeDailyTask(id);
   }
+  promoteDailyTask(id: string): Promise<TodoItem> {
+    return this.core.promoteDailyTask(id);
+  }
   reorderDailyTasks(orderedIds: string[]): Promise<void> {
     return this.core.reorderDailyTasks(orderedIds);
   }

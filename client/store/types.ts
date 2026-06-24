@@ -93,6 +93,11 @@ export interface TodoStore {
   addDailyTasks(titles: string[]): Promise<DailyTask[]>;
   updateDailyTask(id: string, patch: Partial<DailyTask>): Promise<DailyTask>;
   removeDailyTask(id: string): Promise<void>;
+  // Promote a daily task into a Todo item (SPEC#daily-tasks): mints a new item
+  // from the task's title / notes / tags / starred (landing in inbox / today,
+  // carrying its human comments) and removes the source daily task. Returns the
+  // new item so the renderer can open it. One-way — there is no demotion.
+  promoteDailyTask(id: string): Promise<TodoItem>;
   // Reorder dailyTasks to match `orderedIds` (mirrors `reorder` for tasks — a full
   // rewrite per drop is fine for a single user). DailyTasks are flat, so there is
   // no child-adjacency to preserve.

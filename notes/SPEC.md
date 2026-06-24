@@ -433,9 +433,16 @@ End of day, then cleared.
   of day" notice, not an error.
 - The daily-log inline is a **write-only export** — daily tasks are recreated fresh
   each day, never parsed back from the tree.
-- **Promotion (not built yet).** A Daily task that turns out to be a real project
-  is meant to be promotable into a Todo item (its title / notes / tags carry over);
-  the reverse (demoting a Todo item) is intentionally not planned.
+- **Promotion.** A Daily task that turns out to be a real project can be promoted
+  into a Todo item (`promoteDailyTask`): a new item is minted carrying the task's
+  `title` / `notes` / `tags` / `starred` and its **human** comments (the task's own
+  day-scoped system milestones do not carry over), landing as fresh active work
+  (`inbox` / `today`); the source daily task is then removed. The milestone is
+  dual-written as an `item.created` typed entry phrased as a promotion, so the new
+  item shows up in the daily log's Created section like any other. Reachable from
+  the Daily tasks pane row (↗) and the Daily task detail header; App confirms first
+  (one-way) and opens the new item. The reverse (demoting a Todo item) is
+  intentionally not supported.
 
 ---
 

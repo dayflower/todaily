@@ -26,6 +26,7 @@ import {
   commandRanEntry,
   curatedSystemEntries,
   dailyTaskDoneEntry,
+  dailyTaskPromotedEntry,
   dailyTaskTagsEntry,
   tagsChanged,
   toItemSystemEntry,
@@ -463,6 +464,47 @@ export class StoreCore {
     const before = this.state.dailyTasks.length;
     this.state.dailyTasks = this.state.dailyTasks.filter((m) => m.id !== id);
     if (this.state.dailyTasks.length !== before) this.persist();
+  }
+
+  // Promote a Daily task into a Todo item (SPEC#daily-tasks): mint a new item
+  // carrying the task's `title` / `notes` / `tags` / `starred`, landing it as
+  // fresh active work (`inbox` / `today`), then drop the source daily task — all
+  // in one persist. The task's **human** comments carry over to the new item's
+  // `logs[]` (its day-scoped system milestones do not — those belong to the day's
+  // Timeline). One `item.created`-typed milestone is dual-written, phrased as a
+  // promotion. Demotion (Todo → Daily task) is intentionally not supported.
+  async promoteDailyTask(id: string): Promise<TodoItem> {
+    const source = this.state.dailyTasks.find((m) => m.id === id);
+    if (!source)
+      throw new Error(`TodoService.promoteDailyTask: unknown dailyTask ${id}`);
+    const at = now();
+    this.ensureSession(at);
+    const item: TodoItem = {
+      id: newString(),
+      title: source.title,
+      description: "",
+      notes: source.notes,
+      // Carry the human comments; drop the day-scoped system milestones.
+      logs: clone(source.logs).filter((e) => e.kind !== "system"),
+      status: "inbox",
+      horizon: "today",
+      archivedAt: null,
+      waitingSince: null,
+      completedAt: null,
+      droppedAt: null,
+      starred: source.starred,
+      size: null,
+      due: null,
+      tags: clone(source.tags),
+      parentId: null,
+      createdAt: at,
+      updatedAt: at,
+    };
+    this.state.items.push(item);
+    this.dualWrite([dailyTaskPromotedEntry(item, at)], item);
+    this.state.dailyTasks = this.state.dailyTasks.filter((m) => m.id !== id);
+    this.persist();
+    return clone(item);
   }
 
   // Reorder dailyTasks to match `orderedIds`; ids absent from `orderedIds` keep

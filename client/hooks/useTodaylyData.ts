@@ -188,6 +188,7 @@ export interface TodaylyData {
   toggleDailyTaskStar: (id: string) => void;
   renameDailyTask: (id: string, title: string) => void;
   deleteDailyTask: (id: string) => void;
+  promoteDailyTask: (id: string) => Promise<TodoItem | null>;
   reorderDailyTasks: (dragId: string, targetId: string) => void;
   // Composer send pipeline.
   onSend: (markdown: string) => Promise<void>;
@@ -1033,6 +1034,27 @@ export function useTodaylyData({
     [notify],
   );
 
+  // Promote a daily task into a Todo item (SPEC#daily-tasks). A multi-entity
+  // mutation (create item + remove daily task + a milestone), so — like `onSend` —
+  // it awaits the store then does a full `refresh()` rather than juggling
+  // optimistic state. Returns the new item (or null on failure) so the caller can
+  // open it.
+  const promoteDailyTask = useCallback(
+    async (id: string): Promise<TodoItem | null> => {
+      try {
+        const item = await store.promoteDailyTask(id);
+        await refresh();
+        return item;
+      } catch (err) {
+        console.error("Todaily: promote dailyTask failed", err);
+        notify("Could not promote to Todo.", "error");
+        await refresh();
+        return null;
+      }
+    },
+    [refresh, notify],
+  );
+
   // Reorder dailyTasks by moving `dragId` to `targetId`'s slot (optimistic, like
   // `reorder` for tasks). DailyTasks are flat, so this is a plain array splice.
   const reorderDailyTasks = useCallback(
@@ -1103,6 +1125,7 @@ export function useTodaylyData({
     toggleDailyTaskStar,
     renameDailyTask,
     deleteDailyTask,
+    promoteDailyTask,
     reorderDailyTasks,
     onSend,
     onAddTodo,

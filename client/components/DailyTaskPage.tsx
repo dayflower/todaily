@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import type { CommentOps } from "../domain/comments";
 import type { DailyTask } from "../domain/types";
@@ -20,6 +20,8 @@ interface Props {
   onChangeNotes: (id: string, md: string) => void;
   /** Toggle the daily task's importance (star). */
   onToggleStar: (id: string) => void;
+  /** Promote this daily task into a Todo item (App confirms + opens the new item). */
+  onPromote: (id: string) => void;
   onAddTag: (id: string, tag: string) => void;
   onRemoveTag: (id: string, tag: string) => void;
   /** The Comments-pane callback bundle, pre-bound to this dailyTask by App. */
@@ -73,6 +75,7 @@ export function DailyTaskPage({
   onBack,
   onChangeNotes,
   onToggleStar,
+  onPromote,
   onAddTag,
   onRemoveTag,
   commentOps,
@@ -120,6 +123,14 @@ export function DailyTaskPage({
         >
           {dailyTask.title}
         </h1>
+        <button
+          type="button"
+          onClick={() => onPromote(dailyTask.id)}
+          className="flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-primary-600"
+        >
+          <ArrowUpRight size={14} />
+          Promote to Todo
+        </button>
         <CopyButton getMarkdown={() => dailyTask.notes} />
       </div>
       <TagInput

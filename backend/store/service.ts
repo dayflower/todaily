@@ -180,6 +180,10 @@ export class TodoService implements TodoStore {
     return this.items.removeDailyTask(id);
   }
 
+  promoteDailyTask(id: string): Promise<TodoItem> {
+    return this.items.promoteDailyTask(id);
+  }
+
   reorderDailyTasks(orderedIds: string[]): Promise<void> {
     return this.items.reorderDailyTasks(orderedIds);
   }
