@@ -1500,7 +1500,6 @@ export function App() {
                           onToggleStar={toggleDailyTaskStar}
                           onRename={renameDailyTask}
                           onDelete={deleteDailyTask}
-                          onPromote={handlePromoteDailyTask}
                           onReorder={reorderDailyTasks}
                           width={dailyTasksResize.size}
                           openRegisterSignal={dailyTaskRegisterSignal}

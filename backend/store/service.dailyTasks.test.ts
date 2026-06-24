@@ -245,9 +245,7 @@ describe("TodoService dailyTasks", () => {
     const humans = item.logs.filter((e) => e.kind !== "system");
     const systems = item.logs.filter((e) => e.kind === "system");
     expect(humans).toHaveLength(1);
-    expect(humans[0].kind !== "system" && humans[0].body).toBe(
-      "follow up next week",
-    );
+    expect(humans[0].body).toBe("follow up next week");
     // The source's own system milestone does NOT carry over; the only system
     // line on the new item is the promotion milestone the store dual-writes.
     expect(systems).toHaveLength(1);

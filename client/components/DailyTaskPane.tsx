@@ -12,7 +12,6 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
-  ArrowUpRight,
   Check,
   FileText,
   GripVertical,
@@ -47,8 +46,6 @@ interface Props {
   onRename: (id: string, title: string) => void;
   /** Delete a daily task. */
   onDelete: (id: string) => void;
-  /** Promote a daily task into a Todo item (App confirms + opens the new item). */
-  onPromote: (id: string) => void;
   /** Reorder dailyTasks: move `dragId` into `targetId`'s slot. */
   onReorder: (dragId: string, targetId: string) => void;
   /** Pane width (px), driven by the draggable boundary on its left edge. */
@@ -79,7 +76,6 @@ export function DailyTaskPane({
   onToggleStar,
   onRename,
   onDelete,
-  onPromote,
   onReorder,
   width,
   openRegisterSignal,
@@ -156,7 +152,6 @@ export function DailyTaskPane({
                     onToggleStar={onToggleStar}
                     onRename={onRename}
                     onDelete={onDelete}
-                    onPromote={onPromote}
                     isCursor={m.id === cursorId}
                   />
                 ))}
@@ -186,7 +181,6 @@ interface DailyTaskRowProps {
   onToggleStar: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onDelete: (id: string) => void;
-  onPromote: (id: string) => void;
   // Keyboard cursor: draw the ring on the cursored row.
   isCursor?: boolean;
   // dnd-kit sortable wiring, supplied by SortableDailyTaskRow.
@@ -230,7 +224,6 @@ function DailyTaskRow({
   onToggleStar,
   onRename,
   onDelete,
-  onPromote,
   isCursor,
   drag,
 }: DailyTaskRowProps) {
@@ -338,15 +331,6 @@ function DailyTaskRow({
               className="grid size-5 cursor-pointer place-items-center rounded text-slate-400 hover:bg-slate-300/60 hover:text-slate-600"
             >
               <Pencil size={12} />
-            </button>
-          </Tooltip>
-          <Tooltip label="Promote to Todo">
-            <button
-              type="button"
-              onClick={() => onPromote(dailyTask.id)}
-              className="grid size-5 cursor-pointer place-items-center rounded text-slate-400 hover:bg-slate-300/60 hover:text-primary-600"
-            >
-              <ArrowUpRight size={12} />
             </button>
           </Tooltip>
           <Tooltip label="Delete daily task">

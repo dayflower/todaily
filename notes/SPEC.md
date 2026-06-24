@@ -440,9 +440,9 @@ End of day, then cleared.
   (`inbox` / `today`); the source daily task is then removed. The milestone is
   dual-written as an `item.created` typed entry phrased as a promotion, so the new
   item shows up in the daily log's Created section like any other. Reachable from
-  the Daily tasks pane row (↗) and the Daily task detail header; App confirms first
-  (one-way) and opens the new item. The reverse (demoting a Todo item) is
-  intentionally not supported.
+  the Daily task detail header (↗ Promote to Todo); App confirms first (one-way)
+  and opens the new item. The reverse (demoting a Todo item) is intentionally not
+  supported.
 
 ---
 
