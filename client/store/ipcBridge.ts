@@ -5,8 +5,8 @@
 // two ever drift, the type error surfaces at build time.
 
 import type {
+  DailyTask,
   LogEntry,
-  MeetingItem,
   NewTodoItem,
   TodoItem,
   WikiPage,
@@ -49,13 +49,13 @@ export interface TodaiilyBridge {
   endOfDay(): Promise<ExportSummary | null>;
   undoEndOfDay(): Promise<boolean>;
 
-  // Meetings (right-pane Meetings list).
-  listMeetings(): Promise<MeetingItem[]>;
-  getMeeting(id: string): Promise<MeetingItem | null>;
-  addMeetings(titles: string[]): Promise<MeetingItem[]>;
-  updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem>;
-  removeMeeting(id: string): Promise<void>;
-  reorderMeetings(orderedIds: string[]): Promise<void>;
+  // DailyTasks (right-pane Daily tasks list).
+  listDailyTasks(): Promise<DailyTask[]>;
+  getDailyTask(id: string): Promise<DailyTask | null>;
+  addDailyTasks(titles: string[]): Promise<DailyTask[]>;
+  updateDailyTask(id: string, patch: Partial<DailyTask>): Promise<DailyTask>;
+  removeDailyTask(id: string): Promise<void>;
+  reorderDailyTasks(orderedIds: string[]): Promise<void>;
 
   // Daily notes (SPEC#timeline).
   getDailyNotes(): Promise<string>;

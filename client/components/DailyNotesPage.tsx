@@ -8,8 +8,8 @@ import type { LogEntry } from "../domain/types";
 import { isMac } from "../lib/platform";
 import type { ComposerKeyPair } from "../store/types";
 import type { ComposerHandle } from "./Composer";
+import { DailyTasksToggle } from "./DailyTasksToggle";
 import { MarkdownEditor } from "./MarkdownEditor";
-import { MeetingsToggle } from "./MeetingsToggle";
 import { TimelinePane } from "./TimelinePane";
 
 interface Props {
@@ -17,14 +17,14 @@ interface Props {
   value: string;
   /** Debounced autosave of the edited body (App round-trips to the store). */
   onChange: (body: string) => void;
-  // The Timeline pane shown at the bottom (mirrors the Meeting notes page's
+  // The Timeline pane shown at the bottom (mirrors the Daily task notes page's
   // Comments pane) — same props/handlers as the Todo-mode TimelinePane.
   timeline: LogEntry[];
   /** System-message visibility + toggle, forwarded to the embedded TimelinePane. */
   showSystemMessages?: boolean;
   onToggleSystemMessages?: () => void;
   onOpenItem: (id: string) => void;
-  onOpenMeeting: (id: string) => void;
+  onOpenDailyTask: (id: string) => void;
   onOpenWiki: (name: string) => void;
   onSend: (markdown: string) => void;
   onEditLog: (id: string, body: string) => void;
@@ -66,9 +66,9 @@ function todayLabel(): string {
   return `${y}-${mo}-${day}`;
 }
 
-// Full-page daily-notes view (Notion-style), modeled on MeetingPage: a fixed
+// Full-page daily-notes view (Notion-style), modeled on DailyTaskPage: a fixed
 // "Daily notes" header, today's date as the page title, a borderless long-form
-// Markdown body, and — like MeetingPage's Comments pane — the activity log +
+// Markdown body, and — like DailyTaskPage's Comments pane — the activity log +
 // composer pinned at the bottom. Shown in place of the bare activity log while
 // Notes mode is selected on the Rail (the Rail toggle is the switcher, so no
 // Back button). The composer ref is forwarded so the global quick-capture hotkey
@@ -82,7 +82,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       showSystemMessages,
       onToggleSystemMessages,
       onOpenItem,
-      onOpenMeeting,
+      onOpenDailyTask,
       onOpenWiki,
       onSend,
       onEditLog,
@@ -109,12 +109,12 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
     const {
       subPaneCollapsed,
       toggleBottom: onToggleActivity,
-      meetingsVisible,
-      toggleMeetings: onToggleMeetings,
+      dailyTasksVisible,
+      toggleDailyTasks: onToggleDailyTasks,
     } = usePaneLayout();
     return (
       <div className="flex h-full min-h-0 flex-col">
-        {/* Fixed (non-scrolling) header naming the page — mirrors MeetingPage.
+        {/* Fixed (non-scrolling) header naming the page — mirrors DailyTaskPage.
             On macOS the label lives in the unified titlebar (see TitleBar), so
             this in-pane header is dropped there. */}
         {!isMac && (
@@ -122,15 +122,15 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
               Daily notes
             </span>
-            <MeetingsToggle
-              visible={meetingsVisible}
-              onToggle={onToggleMeetings}
+            <DailyTasksToggle
+              visible={dailyTasksVisible}
+              onToggle={onToggleDailyTasks}
               className="ml-auto"
             />
           </div>
         )}
 
-        {/* Fixed title — today's date, like MeetingPage's meeting title. */}
+        {/* Fixed title — today's date, like DailyTaskPage's dailyTask title. */}
         <h1 className="shrink-0 px-6 pt-6 pb-2 text-2xl font-semibold text-slate-800">
           {todayLabel()}
         </h1>
@@ -158,7 +158,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
         {/* Bottom Timeline pane: a fixed-height region reusing the Todo-mode
             TimelinePane (timeline + pinned composer, which renders its own
             "Activity" header, top border, draggable boundary, and collapse
-            animation), mirroring MeetingPage's Comments pane. The composer ref is
+            animation), mirroring DailyTaskPage's Comments pane. The composer ref is
             forwarded to it. Collapsing it (via the "Activity" header chevron)
             slides the pane shut, maximizing the notes above. */}
         <TimelinePane
@@ -167,7 +167,7 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
           showSystemMessages={showSystemMessages}
           onToggleSystemMessages={onToggleSystemMessages}
           onOpenItem={onOpenItem}
-          onOpenMeeting={onOpenMeeting}
+          onOpenDailyTask={onOpenDailyTask}
           onOpenWiki={onOpenWiki}
           onSend={onSend}
           onEditLog={onEditLog}

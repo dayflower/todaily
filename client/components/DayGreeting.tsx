@@ -87,11 +87,14 @@ export function DayGreeting({ session, summary, onStartDay, onUndo }: Props) {
                 <b className="font-semibold">{summary.doneTaskCount}</b>{" "}
                 {summary.doneTaskCount === 1 ? "task" : "tasks"}.
               </Stat>
-              {summary.doneMeetingCount > 0 && (
+              {summary.doneDailyTaskCount > 0 && (
                 <Stat icon={<Users size={15} />}>
                   Wrapped up{" "}
-                  <b className="font-semibold">{summary.doneMeetingCount}</b>{" "}
-                  {summary.doneMeetingCount === 1 ? "meeting" : "meetings"}.
+                  <b className="font-semibold">{summary.doneDailyTaskCount}</b>{" "}
+                  {summary.doneDailyTaskCount === 1
+                    ? "daily-task"
+                    : "dailyTasks"}
+                  .
                 </Stat>
               )}
               {summary.longestDone && summary.longestDone.days >= 1 && (

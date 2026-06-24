@@ -27,10 +27,10 @@ import {
 import type { Filters } from "../domain/selectors";
 import type {
   CommentEntry,
+  DailyTask,
   Horizon,
   LogEntry,
   MainMode,
-  MeetingItem,
   Status,
   TodoItem,
   View,
@@ -48,7 +48,7 @@ export type { Region };
 // every mirror ref the window-level dispatcher reads, the Layer-1 (modifier) +
 // Layer-2 (single-key) dispatchers, pane cycling / crossing, and all the cursor
 // re-resolve / scroll / focus-tracking / route-settle effects. App passes in the
-// live derived orders, the data-hook mirrors (`itemsRef` / `meetingsRef`), the
+// live derived orders, the data-hook mirrors (`itemsRef` / `dailyTasksRef`), the
 // route / layout flags, and the action callbacks it owns (App stays the only
 // mutation owner — this hook only *calls* the passed-in mutators).
 export interface UseKeyboardNavigationArgs {
@@ -60,13 +60,13 @@ export interface UseKeyboardNavigationArgs {
   kanbanGridIds: string[][];
   visibleTimeline: LogEntry[];
   timelineOrder: string[];
-  meetingOrder: string[];
+  dailyTaskOrder: string[];
   commentOrder: string[];
   activeComments: CommentEntry[];
   // Data mirrors owned by the day-scoped data hook (App passes the refs so the
   // dispatcher reads the current record / snapshots for confirms).
   itemsRef: MutableRefObject<TodoItem[]>;
-  meetingsRef: MutableRefObject<MeetingItem[]>;
+  dailyTasksRef: MutableRefObject<DailyTask[]>;
   // The board cursor stays App-owned (the data hook's quickAdd, constructed
   // before this hook, seeds it) — passed in as state + setter (plan §135 note).
   cursorId: string | null;
@@ -81,21 +81,21 @@ export interface UseKeyboardNavigationArgs {
   cold: boolean;
   boardCollapsed: boolean;
   subPaneCollapsed: boolean;
-  meetingsVisible: boolean;
+  dailyTasksVisible: boolean;
   settingsOpen: boolean;
   showHelp: boolean;
   overlayRoute: boolean;
   commentSurface: boolean;
   commentsReadOnly: boolean;
   detailId: string | null;
-  meetingId: string | null;
+  dailyTaskId: string | null;
   wikiName: string | null;
   tagName: string | null;
   // Route-aware comment removers — App builds them (it owns persistWiki); the
   // hook mirrors them into refs the dispatcher reads (plan §132).
   removeActiveComment: (commentId: string) => void;
   removeActiveCommentReply: (commentId: string, replyId: string) => void;
-  // Layer-2 mutators (item / meeting / note) the dispatcher routes single keys to.
+  // Layer-2 mutators (item / dailyTask / note) the dispatcher routes single keys to.
   changeStatus: (id: string, status: Status) => void;
   moveCard: (
     id: string,
@@ -110,20 +110,20 @@ export interface UseKeyboardNavigationArgs {
   toggleExpand: (id: string) => void;
   removeNote: (id: string) => void;
   removeNoteReply: (parentId: string, replyId: string) => void;
-  openMeeting: (id: string) => void;
-  toggleMeetingDone: (id: string) => void;
-  toggleMeetingStar: (id: string) => void;
-  deleteMeeting: (id: string) => void;
+  openDailyTask: (id: string) => void;
+  toggleDailyTaskDone: (id: string) => void;
+  toggleDailyTaskStar: (id: string) => void;
+  deleteDailyTask: (id: string) => void;
   // Layer-1 shortcuts + navigation (App-owned).
   selectMode: (m: MainMode) => void;
   changeView: (v: View) => void;
   cycleHorizon: (dir: 1 | -1) => void;
   selectHorizon: (h: Horizon) => void;
   toggleBottom: () => void;
-  toggleMeetings: () => void;
+  toggleDailyTasks: () => void;
   focusComposer: () => void;
   quickAdd: () => Promise<void>;
-  newMeeting: () => void;
+  newDailyTask: () => void;
   newWikiPage: () => void;
   openSettings: () => void;
   togglePalette: () => void;
@@ -145,7 +145,7 @@ export interface KeyboardNavigation {
   activeRegion: Region | null;
   cursorRegion: Region | null;
   timelineCursorId: string | null;
-  meetingCursorId: string | null;
+  dailyTaskCursorId: string | null;
   commentCursorId: string | null;
   commentEditingId: string | null;
   setCommentEditingId: (id: string | null) => void;
@@ -174,11 +174,11 @@ export function useKeyboardNavigation(
     kanbanGridIds,
     visibleTimeline,
     timelineOrder,
-    meetingOrder,
+    dailyTaskOrder,
     commentOrder,
     activeComments,
     itemsRef,
-    meetingsRef,
+    dailyTasksRef,
     cursorId,
     setCursorId,
     railMode,
@@ -187,14 +187,14 @@ export function useKeyboardNavigation(
     cold,
     boardCollapsed,
     subPaneCollapsed,
-    meetingsVisible,
+    dailyTasksVisible,
     settingsOpen,
     showHelp,
     overlayRoute,
     commentSurface,
     commentsReadOnly,
     detailId,
-    meetingId,
+    dailyTaskId,
     wikiName,
     tagName,
     removeActiveComment,
@@ -208,19 +208,19 @@ export function useKeyboardNavigation(
     toggleExpand,
     removeNote,
     removeNoteReply,
-    openMeeting,
-    toggleMeetingDone,
-    toggleMeetingStar,
-    deleteMeeting,
+    openDailyTask,
+    toggleDailyTaskDone,
+    toggleDailyTaskStar,
+    deleteDailyTask,
     selectMode,
     changeView,
     cycleHorizon,
     selectHorizon,
     toggleBottom,
-    toggleMeetings,
+    toggleDailyTasks,
     focusComposer,
     quickAdd,
-    newMeeting,
+    newDailyTask,
     newWikiPage,
     openSettings,
     togglePalette,
@@ -249,8 +249,10 @@ export function useKeyboardNavigation(
   // in place.
   const [cursorVisible, setCursorVisible] = useState(false);
   const [timelineCursorId, setTimelineCursorId] = useState<string | null>(null);
-  const [meetingCursorId, setMeetingCursorId] = useState<string | null>(null);
-  // The cursor over the active overlay route's comment list (item / meeting /
+  const [dailyTaskCursorId, setDailyTaskCursorId] = useState<string | null>(
+    null,
+  );
+  // The cursor over the active overlay route's comment list (item / dailyTask /
   // wiki); an id, so it survives adds/removes. `null` until the first arrow.
   const [commentCursorId, setCommentCursorId] = useState<string | null>(null);
   // The comment / reply the `e` key opened for inline edit (mirrors editingLogId
@@ -312,8 +314,8 @@ export function useKeyboardNavigation(
     paneFocusHidden || !cursorVisible ? null : region;
   const timelineCursorIdRef = useRef(timelineCursorId);
   timelineCursorIdRef.current = timelineCursorId;
-  const meetingCursorIdRef = useRef(meetingCursorId);
-  meetingCursorIdRef.current = meetingCursorId;
+  const dailyTaskCursorIdRef = useRef(dailyTaskCursorId);
+  dailyTaskCursorIdRef.current = dailyTaskCursorId;
   const commentCursorIdRef = useRef(commentCursorId);
   commentCursorIdRef.current = commentCursorId;
   // The active overlay route's comment list + route-aware remove handlers, plus
@@ -323,7 +325,7 @@ export function useKeyboardNavigation(
   const removeActiveCommentRef = useRef(removeActiveComment);
   const removeActiveCommentReplyRef = useRef(removeActiveCommentReply);
   const commentsReadOnlyRef = useRef(commentsReadOnly);
-  // Whether the active route is a comment-bearing surface (item / meeting / wiki).
+  // Whether the active route is a comment-bearing surface (item / dailyTask / wiki).
   const commentSurfaceRef = useRef(commentSurface);
   const overlayRouteRef = useRef(overlayRoute);
   const prevCommentOrderRef = useRef<string[]>([]);
@@ -333,8 +335,8 @@ export function useKeyboardNavigation(
   timelineRef.current = visibleTimeline;
   const subPaneCollapsedRef = useRef(subPaneCollapsed);
   subPaneCollapsedRef.current = subPaneCollapsed;
-  const meetingsVisibleRef = useRef(meetingsVisible);
-  meetingsVisibleRef.current = meetingsVisible;
+  const dailyTasksVisibleRef = useRef(dailyTasksVisible);
+  dailyTasksVisibleRef.current = dailyTasksVisible;
   const settingsOpenRef = useRef(settingsOpen);
   settingsOpenRef.current = settingsOpen;
   // The help overlay traps Tab itself, so pane cycling must stand down while it's
@@ -349,7 +351,7 @@ export function useKeyboardNavigation(
   confirmOpenRef.current = confirmOpen;
   const boardCursorOrderRef = useRef<string[]>([]);
   const prevTimelineOrderRef = useRef<string[]>([]);
-  const prevMeetingOrderRef = useRef<string[]>([]);
+  const prevDailyTaskOrderRef = useRef<string[]>([]);
   const kanbanGridIdsRef = useRef<string[][]>([]);
   const kanbanRowMemoRef = useRef(0);
 
@@ -427,7 +429,7 @@ export function useKeyboardNavigation(
       cold: coldRef.current,
       view: viewRef.current,
       subPaneCollapsed: subPaneCollapsedRef.current,
-      meetingsVisible: meetingsVisibleRef.current,
+      dailyTasksVisible: dailyTasksVisibleRef.current,
       settingsOpen: settingsOpenRef.current,
       commentSurface: commentSurfaceRef.current,
     }),
@@ -444,8 +446,8 @@ export function useKeyboardNavigation(
     () => regionVisiblePure(visibilityFlags(), "timeline"),
     [visibilityFlags],
   );
-  const meetingsRegionVisible = useCallback(
-    () => regionVisiblePure(visibilityFlags(), "meeting"),
+  const dailyTasksRegionVisible = useCallback(
+    () => regionVisiblePure(visibilityFlags(), "daily-task"),
     [visibilityFlags],
   );
   const commentsVisible = useCallback(
@@ -509,15 +511,15 @@ export function useKeyboardNavigation(
       } else if (r === "timeline") {
         const id = pick(flattenTimelineOrder(timelineRef.current));
         if (id) setTimelineCursorId(id);
-      } else if (r === "meeting") {
-        const id = pick(meetingsRef.current.map((m) => m.id));
-        if (id) setMeetingCursorId(id);
+      } else if (r === "daily-task") {
+        const id = pick(dailyTasksRef.current.map((m) => m.id));
+        if (id) setDailyTaskCursorId(id);
       } else if (r === "comments") {
         const id = pick(flattenCommentOrder(commentsRef.current));
         if (id) setCommentCursorId(id);
       }
     },
-    [meetingsRef, setCursorId],
+    [dailyTasksRef, setCursorId],
   );
 
   // Tab / Shift+Tab cycle the visible panes (Phase C). Runs in the hook's capture
@@ -556,7 +558,7 @@ export function useKeyboardNavigation(
           // Stepped off the first / last control — fall through to the pane cycle.
         }
       }
-      // Tab cycles the four logical panes (Main / Sub / Composer / Meeting); the
+      // Tab cycles the four logical panes (Main / Sub / Composer / DailyTask); the
       // pure core picks the next visible one (with wrap), standing down when <2.
       const visible = cycleOrder(overlayRouteRef.current).filter(regionVisible);
       const next = pickCyclePane(visible, regionRef.current, dir);
@@ -586,9 +588,9 @@ export function useKeyboardNavigation(
       } else if (next === "timeline" && !timelineCursorIdRef.current) {
         const first = timelineRef.current[0]?.id;
         if (first) setTimelineCursorId(first);
-      } else if (next === "meeting" && !meetingCursorIdRef.current) {
-        const first = meetingsRef.current[0]?.id;
-        if (first) setMeetingCursorId(first);
+      } else if (next === "daily-task" && !dailyTaskCursorIdRef.current) {
+        const first = dailyTasksRef.current[0]?.id;
+        if (first) setDailyTaskCursorId(first);
       } else if (next === "comments" && !commentCursorIdRef.current) {
         // Seed the newest comment (bottom of the list, nearest the composer).
         const cs = commentsRef.current;
@@ -610,13 +612,13 @@ export function useKeyboardNavigation(
       mainPaneTabbables,
       enterPane,
       focusComposer,
-      meetingsRef,
+      dailyTasksRef,
       setCursorId,
     ],
   );
 
   // Move keyboard focus to the pane above / below the current one in the vertical
-  // center column (Main ↔ Sub ↔ Composer) — `dir` +1 down / -1 up. The Meeting
+  // center column (Main ↔ Sub ↔ Composer) — `dir` +1 down / -1 up. The DailyTask
   // pane is to the SIDE and the Kanban grid is 2-D, so neither joins this crossing.
   const crossPane = useCallback(
     (dir: 1 | -1): boolean => {
@@ -720,8 +722,8 @@ export function useKeyboardNavigation(
         case ShortcutId.FocusModeToggle:
           toggleBottom();
           break;
-        case ShortcutId.MeetingsToggle:
-          toggleMeetings();
+        case ShortcutId.DailyTasksToggle:
+          toggleDailyTasks();
           break;
         case ShortcutId.ComposerFocus:
           focusComposer();
@@ -731,8 +733,8 @@ export function useKeyboardNavigation(
           changeView("list"); // quick-add opens an inline editor in the list
           void quickAdd();
           break;
-        case ShortcutId.MeetingNew:
-          newMeeting();
+        case ShortcutId.DailyTaskNew:
+          newDailyTask();
           break;
         case ShortcutId.WikiNew:
           newWikiPage();
@@ -777,10 +779,10 @@ export function useKeyboardNavigation(
       cycleHorizon,
       selectHorizon,
       toggleBottom,
-      toggleMeetings,
+      toggleDailyTasks,
       focusComposer,
       quickAdd,
-      newMeeting,
+      newDailyTask,
       newWikiPage,
       openSettings,
       togglePalette,
@@ -794,14 +796,14 @@ export function useKeyboardNavigation(
     ],
   );
 
-  // Escape → close the topmost overlay (help → settings → a detail/wiki/meeting/
+  // Escape → close the topmost overlay (help → settings → a detail/wiki/dailyTask/
   // tag route), then "blur" the focused pane: hide its underline + cursor ring
   // while RETAINING which pane / cursor was focused. Returns true when consumed.
   const handleBack = useCallback((): boolean => {
     const action = decideBack({
       showHelp,
       settingsOpen,
-      hasOverlayRoute: !!(detailId || wikiName || meetingId || tagName),
+      hasOverlayRoute: !!(detailId || wikiName || dailyTaskId || tagName),
       paneFocusHidden,
     });
     switch (action.type) {
@@ -836,7 +838,7 @@ export function useKeyboardNavigation(
     settingsOpen,
     detailId,
     wikiName,
-    meetingId,
+    dailyTaskId,
     tagName,
     backToBoard,
     paneFocusHidden,
@@ -858,19 +860,19 @@ export function useKeyboardNavigation(
         cursorVisible: cursorVisibleRef.current,
         boardVisible: boardVisible(),
         timelineVisible: timelineVisible(),
-        meetingVisible: meetingsRegionVisible(),
+        dailyTaskVisible: dailyTasksRegionVisible(),
         commentsVisible: commentsVisible(),
         mainOverlayVisible: mainOverlayVisible(),
         boardCursorId: cursorIdRef.current,
         timelineCursorId: timelineCursorIdRef.current,
-        meetingCursorId: meetingCursorIdRef.current,
+        dailyTaskCursorId: dailyTaskCursorIdRef.current,
         commentCursorId: commentCursorIdRef.current,
         view: viewRef.current,
         boardOrder: boardOrderRef.current,
         kanbanGrid: kanbanGridIdsRef.current,
         kanbanRowMemo: kanbanRowMemoRef.current,
         timeline: timelineRef.current,
-        meetingIds: meetingsRef.current.map((m) => m.id),
+        dailyTaskIds: dailyTasksRef.current.map((m) => m.id),
         comments: commentsRef.current,
         commentsReadOnly: commentsReadOnlyRef.current,
       };
@@ -908,8 +910,8 @@ export function useKeyboardNavigation(
         case "setTimelineCursor":
           setTimelineCursorId(action.id);
           break;
-        case "setMeetingCursor":
-          setMeetingCursorId(action.id);
+        case "setDailyTaskCursor":
+          setDailyTaskCursorId(action.id);
           break;
         case "setCommentCursor":
           setCommentCursorId(action.id);
@@ -930,20 +932,20 @@ export function useKeyboardNavigation(
             (ok) => ok && removeNoteReply(action.parentId, action.id),
           );
           break;
-        case "openMeeting":
-          openMeeting(action.id);
+        case "openDailyTask":
+          openDailyTask(action.id);
           break;
-        case "toggleMeetingDone":
-          toggleMeetingDone(action.id);
+        case "toggleDailyTaskDone":
+          toggleDailyTaskDone(action.id);
           break;
-        case "toggleMeetingStar":
-          toggleMeetingStar(action.id);
+        case "toggleDailyTaskStar":
+          toggleDailyTaskStar(action.id);
           break;
-        case "deleteMeeting": {
-          const m = meetingsRef.current.find((x) => x.id === action.id);
+        case "deleteDailyTask": {
+          const m = dailyTasksRef.current.find((x) => x.id === action.id);
           if (m)
             confirm({ title: `Delete "${m.title}"?`, tone: "danger" }).then(
-              (ok) => ok && deleteMeeting(action.id),
+              (ok) => ok && deleteDailyTask(action.id),
             );
           break;
         }
@@ -1012,13 +1014,13 @@ export function useKeyboardNavigation(
       moveCard,
       removeNote,
       removeNoteReply,
-      openMeeting,
-      toggleMeetingDone,
-      toggleMeetingStar,
-      deleteMeeting,
+      openDailyTask,
+      toggleDailyTaskDone,
+      toggleDailyTaskStar,
+      deleteDailyTask,
       boardVisible,
       timelineVisible,
-      meetingsRegionVisible,
+      dailyTasksRegionVisible,
       mainOverlayVisible,
       commentsVisible,
       crossPane,
@@ -1026,7 +1028,7 @@ export function useKeyboardNavigation(
       setShowHelp,
       setCursorId,
       itemsRef,
-      meetingsRef,
+      dailyTasksRef,
       confirm,
     ],
   );
@@ -1051,8 +1053,8 @@ export function useKeyboardNavigation(
         return overlayRouteRef.current ? "comments" : "timeline";
       case "composer":
         return "composer";
-      case "meeting":
-        return "meeting";
+      case "daily-task":
+        return "daily-task";
       default:
         return null;
     }
@@ -1090,10 +1092,10 @@ export function useKeyboardNavigation(
   }, [paneToRegion, enterPane]);
 
   // Keep each cursor valid as its list changes (board: toggle done / filter /
-  // delete / list↔kanban; timeline / meeting: add / remove). See useCursorResolve.
+  // delete / list↔kanban; timeline / dailyTask: add / remove). See useCursorResolve.
   useCursorResolve(boardCursorOrder, prevBoardOrderRef, setCursorId);
   useCursorResolve(timelineOrder, prevTimelineOrderRef, setTimelineCursorId);
-  useCursorResolve(meetingOrder, prevMeetingOrderRef, setMeetingCursorId);
+  useCursorResolve(dailyTaskOrder, prevDailyTaskOrderRef, setDailyTaskCursorId);
 
   // Scroll the cursored board entry into view after an arrow move (no-op when
   // already visible). Covers List rows + Kanban cards.
@@ -1112,25 +1114,25 @@ export function useKeyboardNavigation(
       ?.scrollIntoView({ block: "nearest" });
   }, [timelineCursorId]);
   useEffect(() => {
-    if (meetingCursorId == null) return;
+    if (dailyTaskCursorId == null) return;
     document
-      .querySelector(`[data-meeting-cursor-id="${meetingCursorId}"]`)
+      .querySelector(`[data-daily-task-cursor-id="${dailyTaskCursorId}"]`)
       ?.scrollIntoView({ block: "nearest" });
-  }, [meetingCursorId]);
+  }, [dailyTaskCursorId]);
 
   // Settle the active region on a route change: a comment-bearing overlay route
   // lands on the Comments pane (its action surface); the comment-less Tag page
   // lands on its Main pane; leaving every overlay restores the board. The cursor
   // starts unset so the ring appears only once an arrow lands. Un-blur too.
   useEffect(() => {
-    if (detailId || meetingId || wikiName) setRegion("comments");
+    if (detailId || dailyTaskId || wikiName) setRegion("comments");
     else if (tagName) setRegion("main");
     else setRegion((r) => (r === "comments" || r === "main" ? "board" : r));
     setCommentCursorId(null);
     setCommentEditingId(null);
     setCommentReplyingId(null);
     setPaneFocusHidden(false);
-  }, [detailId, meetingId, wikiName, tagName]);
+  }, [detailId, dailyTaskId, wikiName, tagName]);
 
   // Keep the comment cursor valid as the active list changes (add / remove).
   useCursorResolve(commentOrder, prevCommentOrderRef, setCommentCursorId);
@@ -1148,7 +1150,7 @@ export function useKeyboardNavigation(
     activeRegion,
     cursorRegion,
     timelineCursorId,
-    meetingCursorId,
+    dailyTaskCursorId,
     commentCursorId,
     commentEditingId,
     setCommentEditingId,

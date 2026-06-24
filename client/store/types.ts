@@ -4,9 +4,9 @@
 
 import type {
   ActivityLogEntry,
+  DailyTask,
   LogEntry,
-  MeetingItem,
-  NewMeetingItem,
+  NewDailyTask,
   NewTodoItem,
   SessionState,
   SystemLogEntry,
@@ -19,9 +19,9 @@ import type {
 
 export type {
   ActivityLogEntry,
+  DailyTask,
   LogEntry,
-  MeetingItem,
-  NewMeetingItem,
+  NewDailyTask,
   NewTodoItem,
   // Store-shared value types now live in client/domain/types.ts (so the shared
   // mutation core can use them without depending on client/store). Re-exported
@@ -82,42 +82,42 @@ export interface TodoStore {
   ): Promise<LogEntry>;
   removeLogReply(parentId: string, replyId: string): Promise<void>;
 
-  // Meetings (right-pane Meetings list). Day-scoped like `logs`: the EOD pipeline
-  // mirrors each to a `meeting/YYYYMM/` file and clears the list. `addMeetings`
-  // appends new meetings from the registration popover's titles (existing rows
-  // untouched); `updateMeeting` edits a meeting's `title` / `done` / `notes`
-  // / `tags` / `comments`; `removeMeeting` deletes one. Returns the full list
-  // from `addMeetings` so the renderer can reconcile its state.
-  listMeetings(): Promise<MeetingItem[]>;
-  getMeeting(id: string): Promise<MeetingItem | null>;
-  addMeetings(titles: string[]): Promise<MeetingItem[]>;
-  updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem>;
-  removeMeeting(id: string): Promise<void>;
-  // Reorder meetings to match `orderedIds` (mirrors `reorder` for tasks — a full
-  // rewrite per drop is fine for a single user). Meetings are flat, so there is
+  // DailyTasks (right-pane Daily tasks list). Day-scoped like `logs`: the EOD pipeline
+  // mirrors each to a `dailyTask/YYYYMM/` file and clears the list. `addDailyTasks`
+  // appends new daily tasks from the registration popover's titles (existing rows
+  // untouched); `updateDailyTask` edits a daily task's `title` / `done` / `notes`
+  // / `tags` / `comments`; `removeDailyTask` deletes one. Returns the full list
+  // from `addDailyTasks` so the renderer can reconcile its state.
+  listDailyTasks(): Promise<DailyTask[]>;
+  getDailyTask(id: string): Promise<DailyTask | null>;
+  addDailyTasks(titles: string[]): Promise<DailyTask[]>;
+  updateDailyTask(id: string, patch: Partial<DailyTask>): Promise<DailyTask>;
+  removeDailyTask(id: string): Promise<void>;
+  // Reorder dailyTasks to match `orderedIds` (mirrors `reorder` for tasks — a full
+  // rewrite per drop is fine for a single user). DailyTasks are flat, so there is
   // no child-adjacency to preserve.
-  reorderMeetings(orderedIds: string[]): Promise<void>;
+  reorderDailyTasks(orderedIds: string[]): Promise<void>;
 
   // Daily notes — one day-scoped, free-form Markdown document
   // edited as a whole (distinct from the append-only `logs` stream). Day-scoped
-  // like `logs` / `meetings`: the EOD pipeline exports it into the daily file and
+  // like `logs` / `dailyTasks`: the EOD pipeline exports it into the daily file and
   // clears it. Renderer-driven autosave (no `store-changed` broadcast).
   getDailyNotes(): Promise<string>;
   saveDailyNotes(body: string): Promise<string>;
 
   // Cross-cutting tag search (SPEC#tags): given a tag name (without `#`), collect
   // everything carrying it across the app — clicking a `#foo` token anywhere
-  // routes here. Matching is case-insensitive. For tasks / wiki / meetings the
+  // routes here. Matching is case-insensitive. For tasks / wiki / dailyTasks the
   // structured `tags[]` is matched; activity-log notes have no structured field,
   // so their inline `#foo` body tokens are matched instead. Scope is the current
   // working set: active items, all wiki pages (a `wiki/**/*.md` scan), and the
-  // day-scoped meetings + log notes — archived items and past EOD exports are NOT
+  // day-scoped dailyTasks + log notes — archived items and past EOD exports are NOT
   // searched (a documented first-cut limitation).
   searchTag(tag: string): Promise<TagSearchResult>;
 
   // Every distinct tag in the current working set with its count (SPEC#tags) —
   // backs the Tags index (the Rail's fourth mode). Aggregated over the same
-  // sources as `searchTag` (active items, all wiki pages, the day's meetings +
+  // sources as `searchTag` (active items, all wiki pages, the day's daily tasks +
   // log notes), counting each entity once per tag. Tags are merged
   // case-insensitively (the count sums "Foo" + "foo"); the display keeps the
   // first-seen casing.
@@ -244,7 +244,7 @@ export interface ExportSummary {
   // these count that work for the toast.
   archivedCount: number; // done items moved to the archived index
   itemFileCount: number; // per-item Markdown files written / refreshed
-  meetingCount: number; // per-meeting Markdown files written (the day's meetings)
+  dailyTaskCount: number; // per-daily-task Markdown files written (the day's daily tasks)
   // Minutes worked this session (now − sessionStartedAt), for the post-EOD
   // greeting. `null` for a session-less (zero-activity) EOD or a
   // mode that doesn't track a session.
@@ -252,7 +252,7 @@ export interface ExportSummary {
   // Feel-good "what you got done today" stats for the post-EOD greeting, counted
   // from the working day (the session's start day) before the streams are cleared.
   doneTaskCount: number; // tasks whose `completedAt` falls on the working day
-  doneMeetingCount: number; // meetings whose `completedAt` falls on the working day
+  doneDailyTaskCount: number; // dailyTasks whose `completedAt` falls on the working day
   createdWikiTitles: string[]; // titles of wiki pages created today (from the day's `wiki.created` log)
   // The task completed today that had been open the longest (max
   // `completedAt − createdAt`), with that span in whole days. `null` when nothing
@@ -267,17 +267,17 @@ export interface TodoClient extends TodoStore {
   // Single end-of-day pipeline (SPEC#timeline / SPEC#timeline / SPEC#layout): mirror today's items
   // to per-item files, export the day's unified `logs` (notes + curated system
   // lines) to a daily Markdown file, archive done items into the file tree, then
-  // clear the day's `logs` and `meetings`. Main-initiated (touches the filesystem); resolves to
+  // clear the day's `logs` and `dailyTasks`. Main-initiated (touches the filesystem); resolves to
   // `null` in modes with no vault (the day's streams are still cleared). The
   // standalone Archive-done action folded in here.
   endOfDay(): Promise<ExportSummary | null>;
 
   // Undo the most recent end-of-day (SPEC#timeline): restore the day's streams
-  // (logs / meetings / notes) from a session-only, in-memory snapshot taken just
+  // (logs / dailyTasks / notes) from a session-only, in-memory snapshot taken just
   // before EOD cleared them. Main-initiated (re-syncs via store-changed).
   // Resolves to `false` when there is nothing to undo (e.g. no EOD yet, an empty
   // day, or a mode without a snapshot). Does NOT un-archive items or delete the
-  // daily/meeting files EOD wrote (by design).
+  // daily/dailyTask files EOD wrote (by design).
   undoEndOfDay(): Promise<boolean>;
 
   // Archived items live in the Markdown file tree, not in `items` (SPEC#persistence).
@@ -352,7 +352,7 @@ export interface TodoClient extends TodoStore {
   // returning the current `startedAt`. `getSessionState` is the renderer's read
   // for the empty-state greeting. `dailyLogExists` reports whether today's daily
   // file is already written, so `Start day` can warn before overwriting it. All
-  // renderer-driven (no `store-changed` broadcast), like the meeting/notes reads;
+  // renderer-driven (no `store-changed` broadcast), like the dailyTask/notes reads;
   // in modes without a filesystem `dailyLogExists` resolves to `false`.
   startDay(): Promise<string | null>;
   getSessionState(): Promise<SessionState>;

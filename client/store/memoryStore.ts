@@ -18,7 +18,7 @@ export class MemoryStore extends InMemoryClientBase {
     const state: StoreState = {
       items: clone(seed),
       logs: [],
-      meetings: [],
+      dailyTasks: [],
       notes: "",
       sessionStartedAt: null,
       lastSessionDay: null,

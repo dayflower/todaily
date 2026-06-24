@@ -5,9 +5,9 @@
 // in isolation and shared across bundles, mirroring itemMarkdown.ts. The small
 // frontmatter / tag-array / comment helpers are duplicated here rather than
 // imported (the same per-serializer-duplication convention itemMarkdown.ts and
-// meetingMarkdown.ts follow).
+// dailyTaskMarkdown.ts follow).
 //
-// Unlike item/meeting files — which Todaily owns end to end — a Wiki file may be
+// Unlike item/dailyTask files — which Todaily owns end to end — a Wiki file may be
 // authored or edited in Obsidian. So the format is deliberately minimal and
 // preserves whatever the file already holds:
 //
@@ -25,7 +25,7 @@
 // log ids and lossy system entries** (entry ids are not serialized — `parseWiki`
 // mints fresh ones; system entries keep only `message` — like itemMarkdown).
 //
-// Documented lossiness (same spirit as itemMarkdown / meetingMarkdown): a `body`
+// Documented lossiness (same spirit as itemMarkdown / dailyTaskMarkdown): a `body`
 // whose own content ends with a `## Comments` heading collides with the managed
 // section; and a freshly inserted `tags:` line is appended to the end of any
 // existing frontmatter block (frontmatter key order is otherwise preserved).

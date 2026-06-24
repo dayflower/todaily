@@ -14,7 +14,7 @@
 //
 // First-cut actions (the union is open for `create-item` etc. later):
 //   - append-log    : append a Markdown note to the Timeline activity log.
-//   - create-meeting: register one or more meetings in the day-scoped list.
+//   - create-daily-task: register one or more dailyTasks in the day-scoped list.
 
 // Append a Markdown note to the Timeline (maps to `store.appendLog`).
 export interface AppendLogAction {
@@ -22,24 +22,24 @@ export interface AppendLogAction {
   body: string;
 }
 
-// One meeting to register: a required `title`, optional long-form `notes`, an
+// One dailyTask to register: a required `title`, optional long-form `notes`, an
 // optional `starred` flag (the JSON key is `star`), and optional `tags`.
-export interface MeetingDraft {
+export interface DailyTaskDraft {
   title: string;
   notes?: string;
   starred?: boolean;
   tags?: string[];
 }
 
-// Register meetings in the day-scoped Meetings list (maps to `addMeetings` + a
+// Register dailyTasks in the day-scoped Daily tasks list (maps to `addDailyTasks` + a
 // notes write per draft). Always a non-empty `items` array — one entry per
-// meeting, each with its own title and optional notes.
-export interface CreateMeetingAction {
-  action: "create-meeting";
-  items: MeetingDraft[];
+// dailyTask, each with its own title and optional notes.
+export interface CreateDailyTaskAction {
+  action: "create-daily-task";
+  items: DailyTaskDraft[];
 }
 
-export type CommandAction = AppendLogAction | CreateMeetingAction;
+export type CommandAction = AppendLogAction | CreateDailyTaskAction;
 
 // The outcome of validating a command's stdout: the actions that passed, plus a
 // human-readable message for every element that was rejected (so the renderer
@@ -69,7 +69,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 // Coerce a raw `tags` value into a clean string array: keep strings only, strip
 // any leading `#` and trim (mirroring TagInput), drop blanks, dedupe. A non-array
 // (or fully-empty) input yields `[]`, so a malformed `tags` is silently ignored
-// rather than rejecting the whole meeting.
+// rather than rejecting the whole dailyTask.
 function normalizeTags(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   const out: string[] = [];
@@ -96,19 +96,19 @@ function validateOne(raw: unknown, index: number): CommandAction | string {
       }
       return { action: "append-log", body: raw.body };
     }
-    case "create-meeting": {
+    case "create-daily-task": {
       // A non-empty `items` array; each entry has a non-empty `title` and
       // optional `notes` / `star` / `tags`. Entries with a blank/missing title
       // are dropped.
       if (!Array.isArray(raw.items)) {
-        return `${at} (create-meeting): "items" must be an array of { title, notes?, star?, tags? }.`;
+        return `${at} (create-daily-task): "items" must be an array of { title, notes?, star?, tags? }.`;
       }
-      const items: MeetingDraft[] = [];
+      const items: DailyTaskDraft[] = [];
       for (const entry of raw.items) {
         if (!isPlainObject(entry)) continue;
         const title = typeof entry.title === "string" ? entry.title.trim() : "";
         if (title === "") continue;
-        const draft: MeetingDraft = { title };
+        const draft: DailyTaskDraft = { title };
         if (typeof entry.notes === "string") draft.notes = entry.notes;
         if (typeof entry.star === "boolean") draft.starred = entry.star;
         const tags = normalizeTags(entry.tags);
@@ -116,9 +116,9 @@ function validateOne(raw: unknown, index: number): CommandAction | string {
         items.push(draft);
       }
       if (items.length === 0) {
-        return `${at} (create-meeting): "items" needs at least one entry with a non-empty "title".`;
+        return `${at} (create-daily-task): "items" needs at least one entry with a non-empty "title".`;
       }
-      return { action: "create-meeting", items };
+      return { action: "create-daily-task", items };
     }
     default:
       return `${at}: unknown action "${action}".`;

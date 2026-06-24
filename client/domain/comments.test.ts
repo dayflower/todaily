@@ -90,7 +90,7 @@ describe("withReplyRemoved", () => {
 
 describe("makeCommentOps", () => {
   // A host that holds a mutable comments array; `apply` swaps it in (mirroring an
-  // item/meeting/wiki optimistic write). Injected `newId`/`now` are fixed so the
+  // item/dailyTask/wiki optimistic write). Injected `newId`/`now` are fixed so the
   // minted ids + timestamps are deterministic.
   function host(initial: EntryLog[] = []) {
     const state = { logs: initial };

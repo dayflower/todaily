@@ -21,8 +21,8 @@ interface Props {
   timeline: LogEntry[];
   /** Open an item's detail page (system lines link to the item, SPEC#timeline). */
   onOpenItem: (id: string) => void;
-  /** Open a meeting's notes page (a meeting-completion system line links here). */
-  onOpenMeeting: (id: string) => void;
+  /** Open a daily task's notes page (a dailyTask-completion system line links here). */
+  onOpenDailyTask: (id: string) => void;
   /** Open a wiki page by name (a `wiki.created` system line links here, SPEC#wiki). */
   onOpenWiki: (name: string) => void;
   /** Send a composer draft (App runs the note-vs-task parse, SPEC#timeline). */
@@ -87,7 +87,7 @@ interface Props {
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
   /**
-   * Whether system "milestone" lines (item / meeting / wiki events) are shown
+   * Whether system "milestone" lines (item / dailyTask / wiki events) are shown
    * interleaved with the user's notes. A view preference owned by App; when
    * `onToggleSystemMessages` is given the Activity header shows an eye toggle
    * (App already filters them out of `timeline` when off — this just drives the
@@ -124,7 +124,7 @@ interface Props {
   // leave the active cursor pane (its highlight clears) when focus lands here.
   onComposerFocus?: () => void;
   // Whether the timeline region is the active keyboard region — underlines the
-  // "Activity" header to mark the focused pane (mirrors comments / meetings).
+  // "Activity" header to mark the focused pane (mirrors comments / dailyTasks).
   active?: boolean;
 }
 
@@ -133,14 +133,14 @@ interface Props {
 // user notes interleaved with system "milestone" lines,
 // with the composer pinned at the bottom. User entries are editable/deletable
 // bubbles; system entries are read-only and link (per `entry.link.kind`) to
-// their item / meeting. The composer's `focus()` is forwarded (App wires the
+// their item / dailyTask. The composer's `focus()` is forwarded (App wires the
 // global quick-capture hotkey to it, SPEC#storage).
 export const TimelinePane = forwardRef<ComposerHandle, Props>(
   function TimelinePane(
     {
       timeline,
       onOpenItem,
-      onOpenMeeting,
+      onOpenDailyTask,
       onOpenWiki,
       onSend,
       onAddTodo,
@@ -262,7 +262,7 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                 <span>Activity</span>
               )}
               {/* System-message visibility toggle — hides/shows the read-only
-                  milestone lines (item / meeting / wiki events) so the timeline
+                  milestone lines (item / dailyTask / wiki events) so the timeline
                   can read as a pure notes log. Hidden while the pane is collapsed
                   (nothing below to filter). */}
               {onToggleSystemMessages && !collapsed && (
@@ -369,9 +369,9 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                             />
                           );
                         }
-                        // System message lines (item milestones + meeting
+                        // System message lines (item milestones + dailyTask
                         // completions): read-only, italic, linking via
-                        // `entry.link.kind` to the item / meeting page.
+                        // `entry.link.kind` to the item / dailyTask page.
                         // Merge a run of consecutive system lines into one gray
                         // block: `space-y-0.5` puts the inter-row gap on each item's
                         // margin-bottom (a white seam), so drop it (`mb-0`) when the
@@ -390,7 +390,7 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                             cursorId={cursorId}
                             onCursorTo={onCursorTo}
                             onOpenItem={onOpenItem}
-                            onOpenMeeting={onOpenMeeting}
+                            onOpenDailyTask={onOpenDailyTask}
                             onOpenWiki={onOpenWiki}
                           />
                         );

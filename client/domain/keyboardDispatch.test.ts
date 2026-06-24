@@ -28,19 +28,19 @@ function snap(over: Partial<KeySnapshot> = {}): KeySnapshot {
     cursorVisible: true,
     boardVisible: true,
     timelineVisible: true,
-    meetingVisible: true,
+    dailyTaskVisible: true,
     commentsVisible: true,
     mainOverlayVisible: true,
     boardCursorId: null,
     timelineCursorId: null,
-    meetingCursorId: null,
+    dailyTaskCursorId: null,
     commentCursorId: null,
     view: "list",
     boardOrder: [],
     kanbanGrid: [],
     kanbanRowMemo: 0,
     timeline: [],
-    meetingIds: [],
+    dailyTaskIds: [],
     comments: [],
     commentsReadOnly: false,
     ...over,
@@ -291,31 +291,31 @@ describe("decideItemKeyAction — timeline region", () => {
   });
 });
 
-describe("decideItemKeyAction — meeting region", () => {
-  it("navigates and acts on the cursored meeting", () => {
+describe("decideItemKeyAction — dailyTask region", () => {
+  it("navigates and acts on the cursored daily task", () => {
     const s = snap({
-      region: "meeting",
-      meetingIds: ["m1", "m2"],
-      meetingCursorId: "m1",
+      region: "daily-task",
+      dailyTaskIds: ["m1", "m2"],
+      dailyTaskCursorId: "m1",
     });
     expect(decideItemKeyAction(s, press("ArrowDown")).action).toEqual({
-      type: "setMeetingCursor",
+      type: "setDailyTaskCursor",
       id: "m2",
     });
     expect(decideItemKeyAction(s, press("o")).action).toEqual({
-      type: "openMeeting",
+      type: "openDailyTask",
       id: "m1",
     });
     expect(decideItemKeyAction(s, press("x")).action).toEqual({
-      type: "toggleMeetingDone",
+      type: "toggleDailyTaskDone",
       id: "m1",
     });
     expect(decideItemKeyAction(s, press("*")).action).toEqual({
-      type: "toggleMeetingStar",
+      type: "toggleDailyTaskStar",
       id: "m1",
     });
     expect(decideItemKeyAction(s, press("Delete")).action).toEqual({
-      type: "deleteMeeting",
+      type: "deleteDailyTask",
       id: "m1",
     });
   });
@@ -537,7 +537,7 @@ describe("decideItemKeyAction — board kanban view", () => {
 });
 
 // A board-route layout with every pane on screen: the board visible, no overlay
-// route, sub pane + meetings expanded, nothing modal. Tests override only the
+// route, sub pane + dailyTasks expanded, nothing modal. Tests override only the
 // flags they exercise.
 function flags(over: Partial<VisibilityFlags> = {}): VisibilityFlags {
   return {
@@ -548,7 +548,7 @@ function flags(over: Partial<VisibilityFlags> = {}): VisibilityFlags {
     cold: false,
     view: "list",
     subPaneCollapsed: false,
-    meetingsVisible: true,
+    dailyTasksVisible: true,
     settingsOpen: false,
     commentSurface: false,
     ...over,
@@ -631,7 +631,7 @@ describe("regionVisible — composer", () => {
   });
 });
 
-describe("regionVisible — comments / main / meeting", () => {
+describe("regionVisible — comments / main / dailyTask", () => {
   it("comments needs a comment surface with the sub pane expanded", () => {
     expect(regionVisible(flags({ commentSurface: true }), "comments")).toBe(
       true,
@@ -653,17 +653,17 @@ describe("regionVisible — comments / main / meeting", () => {
       regionVisible(flags({ overlayRoute: true, settingsOpen: true }), "main"),
     ).toBe(false);
   });
-  it("meeting follows the meetings toggle unless Settings is open", () => {
-    expect(regionVisible(flags({ meetingsVisible: true }), "meeting")).toBe(
-      true,
-    );
-    expect(regionVisible(flags({ meetingsVisible: false }), "meeting")).toBe(
-      false,
-    );
+  it("dailyTask follows the daily tasks toggle unless Settings is open", () => {
+    expect(
+      regionVisible(flags({ dailyTasksVisible: true }), "daily-task"),
+    ).toBe(true);
+    expect(
+      regionVisible(flags({ dailyTasksVisible: false }), "daily-task"),
+    ).toBe(false);
     expect(
       regionVisible(
-        flags({ meetingsVisible: true, settingsOpen: true }),
-        "meeting",
+        flags({ dailyTasksVisible: true, settingsOpen: true }),
+        "daily-task",
       ),
     ).toBe(false);
   });
@@ -675,7 +675,7 @@ describe("cycleOrder", () => {
       "board",
       "timeline",
       "composer",
-      "meeting",
+      "daily-task",
     ]);
   });
   it("uses the main/comments order on an overlay route", () => {
@@ -683,21 +683,21 @@ describe("cycleOrder", () => {
       "main",
       "comments",
       "composer",
-      "meeting",
+      "daily-task",
     ]);
   });
 });
 
 describe("pickCyclePane", () => {
-  const visible: Region[] = ["board", "timeline", "composer", "meeting"];
+  const visible: Region[] = ["board", "timeline", "composer", "daily-task"];
 
   it("advances forward and wraps at the end", () => {
     expect(pickCyclePane(visible, "board", 1)).toBe("timeline");
-    expect(pickCyclePane(visible, "meeting", 1)).toBe("board");
+    expect(pickCyclePane(visible, "daily-task", 1)).toBe("board");
   });
   it("steps backward and wraps at the start", () => {
     expect(pickCyclePane(visible, "timeline", -1)).toBe("board");
-    expect(pickCyclePane(visible, "board", -1)).toBe("meeting");
+    expect(pickCyclePane(visible, "board", -1)).toBe("daily-task");
   });
   it("returns null when fewer than two panes are visible", () => {
     expect(pickCyclePane([], "board", 1)).toBeNull();
@@ -708,7 +708,7 @@ describe("pickCyclePane", () => {
     // uses base = last (3) → wraps to the first pane; Shift+Tab uses base = 0 →
     // steps to the last pane. So a fresh Tab/Shift+Tab still lands on a real pane.
     expect(pickCyclePane(visible, "comments", 1)).toBe("board");
-    expect(pickCyclePane(visible, "comments", -1)).toBe("meeting");
+    expect(pickCyclePane(visible, "comments", -1)).toBe("daily-task");
   });
 });
 
@@ -733,7 +733,7 @@ describe("pickCrossPane", () => {
     expect(pickCrossPane(visible, "composer", 1)).toBeNull();
   });
   it("returns null when the current pane isn't in the column", () => {
-    expect(pickCrossPane(visible, "meeting", 1)).toBeNull();
+    expect(pickCrossPane(visible, "daily-task", 1)).toBeNull();
   });
   it("skips a collapsed pane via the filtered visible set", () => {
     // Timeline collapsed out → board and composer are now adjacent.

@@ -1,7 +1,7 @@
 import type { CommentEntry } from "../domain/types";
 import { ThreadLine } from "./ThreadLine";
 
-// The Comments-pane thread line (item detail / meeting / wiki). A thin wrapper
+// The Comments-pane thread line (item detail / dailyTask / wiki). A thin wrapper
 // over the shared <ThreadLine>, keyed on `data-comment-cursor-id` so App's
 // comment keyboard region drives it. Its sibling LogBubble (TimelinePane) wraps
 // the same ThreadLine for the Timeline pane's user notes.

@@ -257,13 +257,13 @@ describe("MemoryStore", () => {
   });
 
   describe("searchTag (cross-cutting tag search)", () => {
-    test("collects matches across items, meetings, wiki, and notes", async () => {
+    test("collects matches across items, dailyTasks, wiki, and notes", async () => {
       const store = new MemoryStore([]);
       await store.create(newItem({ title: "Tagged task", tags: ["foo"] }));
       await store.create(newItem({ title: "Other task", tags: ["bar"] }));
-      await store.addMeetings(["Standup"]);
-      const [m] = await store.listMeetings();
-      await store.updateMeeting(m.id, { tags: ["foo"] });
+      await store.addDailyTasks(["Standup"]);
+      const [m] = await store.listDailyTasks();
+      await store.updateDailyTask(m.id, { tags: ["foo"] });
       await store.saveWiki({
         name: "Foo notes",
         body: "x",
@@ -281,7 +281,7 @@ describe("MemoryStore", () => {
 
       const res = await store.searchTag("foo");
       expect(res.items.map((i) => i.title)).toEqual(["Tagged task"]);
-      expect(res.meetings.map((x) => x.title)).toEqual(["Standup"]);
+      expect(res.dailyTasks.map((x) => x.title)).toEqual(["Standup"]);
       expect(res.wiki.map((w) => w.name)).toEqual(["Foo notes"]);
       expect(res.notes.map((n) => n.body)).toEqual(["working on #foo today"]);
     });
@@ -293,7 +293,7 @@ describe("MemoryStore", () => {
       expect(hit.items.map((i) => i.title)).toEqual(["Mixed"]);
 
       const miss = await store.searchTag("nope");
-      expect(miss).toEqual({ items: [], meetings: [], wiki: [], notes: [] });
+      expect(miss).toEqual({ items: [], dailyTasks: [], wiki: [], notes: [] });
     });
 
     test("note matching honors the C# boundary (does not match inline non-tags)", async () => {
@@ -305,13 +305,13 @@ describe("MemoryStore", () => {
   });
 
   describe("listTags (cross-cutting tag index)", () => {
-    test("counts each entity once per tag across items, meetings, wiki, notes", async () => {
+    test("counts each entity once per tag across items, dailyTasks, wiki, notes", async () => {
       const store = new MemoryStore([]);
       await store.create(newItem({ tags: ["foo", "bar"] }));
       await store.create(newItem({ tags: ["foo"] }));
-      await store.addMeetings(["Standup"]);
-      const [m] = await store.listMeetings();
-      await store.updateMeeting(m.id, { tags: ["foo"] });
+      await store.addDailyTasks(["Standup"]);
+      const [m] = await store.listDailyTasks();
+      await store.updateDailyTask(m.id, { tags: ["foo"] });
       await store.saveWiki({
         name: "Page",
         body: "x",
@@ -322,7 +322,7 @@ describe("MemoryStore", () => {
 
       const tags = await store.listTags();
       const byTag = Object.fromEntries(tags.map((t) => [t.tag, t.count]));
-      // foo: 2 items + 1 meeting + 1 note (deduped within the note) = 4
+      // foo: 2 items + 1 dailyTask + 1 note (deduped within the note) = 4
       expect(byTag.foo).toBe(4);
       // bar: 1 item + 1 wiki page = 2
       expect(byTag.bar).toBe(2);

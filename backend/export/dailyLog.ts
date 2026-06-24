@@ -2,7 +2,7 @@
 // `logs[]`).
 //
 // On end-of-day, render the day's record to a single Obsidian daily-note-style
-// file, then the caller clears that day's `logs` / `meetings`. The file is
+// file, then the caller clears that day's `logs` / `dailyTasks`. The file is
 // sectioned (not a single flat list):
 //
 //   # YYYY-MM-DD
@@ -12,7 +12,7 @@
 //   ## Created     — items created today, as Obsidian wikilinks
 //   ## Completed   — items marked Done today, as Obsidian wikilinks
 //   ## Dropped     — items marked Dropped today, as Obsidian wikilinks
-//   ## Meetings    — the day's meetings, as Obsidian wikilinks to their files
+//   ## DailyTasks    — the day's daily tasks, as Obsidian wikilinks to their files
 //   ## Activity    — the full chronological timeline (user notes + system lines),
 //                    each entry prefixed with its local time of day
 //
@@ -21,7 +21,7 @@
 // from the live item by `link.id` (falling back to the entry's `subjectTitle`
 // when the item is gone — created and deleted the same day). The Activity section
 // keeps the whole session timeline (`buildTimeline`), so a Created/Done line
-// appears both in its section and inline. Meetings link the per-meeting files the
+// appears both in its section and inline. DailyTasks link the per-daily-task files the
 // EOD pipeline mirrors alongside this log. One-way (SPEC#non-goals) — reading back is a
 // non-goal.
 //
@@ -33,9 +33,9 @@
 import { buildTimeline } from "../../client/domain/timeline";
 import { entryToMarkdown } from "../../client/domain/timelineMarkdown";
 import type {
+  DailyTask,
   LogEntry,
   LogType,
-  MeetingItem,
   TodoItem,
 } from "../../client/domain/types";
 import { localDayKey } from "../../client/domain/util";
@@ -94,11 +94,11 @@ export async function exportDailyLog(
   blobs: Blobs,
   logs: LogEntry[],
   items: TodoItem[],
-  meetings: MeetingItem[],
+  dailyTasks: DailyTask[],
   notes: string,
   dailyKey: string,
   linkTarget: (item: TodoItem) => string,
-  meetingLinkTarget: (meeting: MeetingItem) => string,
+  dailyTaskLinkTarget: (dailyTask: DailyTask) => string,
   day: Date = new Date(),
 ): Promise<number> {
   const dayKey = localDayKey(day);
@@ -129,10 +129,12 @@ export async function exportDailyLog(
   );
   pushSection(
     body,
-    "Meetings",
-    // Each meeting links its mirrored file via a `[[stem|title]]` wikilink
+    "DailyTasks",
+    // Each dailyTask links its mirrored file via a `[[stem|title]]` wikilink
     // (aliased so only the title shows), matching the Created/Completed rows.
-    meetings.map((m) => `- [[${meetingLinkTarget(m)}|${aliasText(m.title)}]]`),
+    dailyTasks.map(
+      (m) => `- [[${dailyTaskLinkTarget(m)}|${aliasText(m.title)}]]`,
+    ),
   );
 
   body.push("## Activity", "");

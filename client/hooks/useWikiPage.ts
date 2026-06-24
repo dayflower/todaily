@@ -49,7 +49,7 @@ export interface WikiPageOps {
 // the current-page edits funnel through one optimistic `persistWiki` (mirrors
 // the item `patch`): apply locally, save through the store, reconcile / notify.
 // Comments are embedded objects the store treats opaquely, so the renderer mints
-// their id + timestamp (like item / meeting comments) via the shared transforms.
+// their id + timestamp (like item / dailyTask comments) via the shared transforms.
 export function useWikiPage({
   name,
   page,

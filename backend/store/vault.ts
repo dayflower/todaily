@@ -16,7 +16,7 @@
 // Local time is used for path day-keys (matching `localDayKey` in timeline.ts);
 // the ISO timestamps stored *inside* the file keep their original offset.
 
-import type { MeetingItem, TodoItem } from "../../client/domain/types";
+import type { DailyTask, TodoItem } from "../../client/domain/types";
 
 function pad(n: number): string {
   return `${n}`.padStart(2, "0");
@@ -83,23 +83,23 @@ export class Vault {
     return "todo/archived.md";
   }
 
-  // The month folder a per-meeting file lives in (creation month, local time) —
-  // mirrors `itemMonthDir`, under `meeting/` instead of `todo/`.
-  meetingMonthDir(meeting: MeetingItem): string {
-    const { year, month } = localParts(meeting.createdAt);
-    return `meeting/${year}${month}`;
+  // The month folder a per-daily-task file lives in (creation month, local time) —
+  // mirrors `itemMonthDir`, under `dailyTask/` instead of `todo/`.
+  dailyTaskMonthDir(dailyTask: DailyTask): string {
+    const { year, month } = localParts(dailyTask.createdAt);
+    return `dailyTask/${year}${month}`;
   }
 
-  // The Obsidian wikilink target (filename stem, no dir / `.md`) for a meeting's
-  // file — lets the daily log link a meeting without a relative path.
-  meetingLinkTarget(meeting: MeetingItem): string {
-    const { stamp } = localParts(meeting.createdAt);
-    return `${stamp} ${slug(meeting.title)}`;
+  // The Obsidian wikilink target (filename stem, no dir / `.md`) for a daily task's
+  // file — lets the daily log link a daily task without a relative path.
+  dailyTaskLinkTarget(dailyTask: DailyTask): string {
+    const { stamp } = localParts(dailyTask.createdAt);
+    return `${stamp} ${slug(dailyTask.title)}`;
   }
 
-  // meeting/YYYYMM/<YYYYMMDD> <slug>.md (creation local day).
-  meetingPath(meeting: MeetingItem): string {
-    return `${this.meetingMonthDir(meeting)}/${this.meetingLinkTarget(meeting)}.md`;
+  // dailyTask/YYYYMM/<YYYYMMDD> <slug>.md (creation local day).
+  dailyTaskPath(dailyTask: DailyTask): string {
+    return `${this.dailyTaskMonthDir(dailyTask)}/${this.dailyTaskLinkTarget(dailyTask)}.md`;
   }
 
   // The standalone Wiki directory (SPEC#wiki).

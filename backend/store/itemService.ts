@@ -1,5 +1,5 @@
 // The vault-independent core of the store (Phase 4 #6): every in-memory mutation
-// over the day's working set (items, the unified activity log, meetings, daily
+// over the day's working set (items, the unified activity log, dailyTasks, daily
 // notes, the working-day session, and the undo snapshot). It depends only on the
 // shared `StoreState` + the injected `persist` — no filesystem — so it is the
 // part that can be unit-tested without a vault or fs mocks.

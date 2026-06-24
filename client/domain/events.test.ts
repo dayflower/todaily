@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
   curatedSystemEntries,
-  meetingDoneEntry,
+  dailyTaskDoneEntry,
   wikiCreatedEntry,
   wikiDeletedEntry,
 } from "./events";
-import type { MeetingItem, TodoItem } from "./types";
+import type { DailyTask, TodoItem } from "./types";
 
 const AT = "2026-06-06T12:00:00+09:00";
 
@@ -33,7 +33,7 @@ function makeItem(overrides: Partial<TodoItem> = {}): TodoItem {
   };
 }
 
-function makeMeeting(overrides: Partial<MeetingItem> = {}): MeetingItem {
+function makeDailyTask(overrides: Partial<DailyTask> = {}): DailyTask {
   return {
     id: "m1",
     title: "Standup",
@@ -326,14 +326,14 @@ describe("wikiDeletedEntry", () => {
   });
 });
 
-describe("meetingDoneEntry", () => {
-  test("renders a meeting.done system entry linking the meeting", () => {
-    const entry = meetingDoneEntry(makeMeeting(), AT);
+describe("dailyTaskDoneEntry", () => {
+  test("renders a daily task.done system entry linking the dailyTask", () => {
+    const entry = dailyTaskDoneEntry(makeDailyTask(), AT);
     expect(entry).toMatchObject({
       kind: "system",
-      type: "meeting.done",
-      message: "Completed meeting 'Standup'",
-      link: { kind: "meeting", id: "m1" },
+      type: "daily-task.done",
+      message: "Completed daily task 'Standup'",
+      link: { kind: "daily-task", id: "m1" },
       subjectTitle: "Standup",
       createdAt: AT,
     });

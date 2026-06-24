@@ -5,7 +5,7 @@
 // This class is a thin **facade** (Phase 4 #6): it owns the shared `StoreState`
 // and `persist`, and composes three services over them —
 //   - ItemService — the vault-independent in-memory mutations (items, the unified
-//     log, meetings, daily notes, the working-day session, undo);
+//     log, dailyTasks, daily notes, the working-day session, undo);
 //   - FileTreeService — the vault file tree (archived reads, daily-log existence,
 //     Wiki page IO + tag scans), created only when a vault is configured;
 //   - PipelineService — the cross-cutting end-of-day pipeline and archive-restore.
@@ -22,8 +22,8 @@ import {
   wikiTagsEntry,
 } from "../../client/domain/events";
 import type {
+  DailyTask,
   LogEntry,
-  MeetingItem,
   NewTodoItem,
   SystemLogEntry,
   TodoItem,
@@ -158,30 +158,30 @@ export class TodoService implements TodoStore {
     return this.items.removeLogReply(parentId, replyId);
   }
 
-  // --- Meetings ------------------------------------------------------------
+  // --- DailyTasks ------------------------------------------------------------
 
-  listMeetings(): Promise<MeetingItem[]> {
-    return this.items.listMeetings();
+  listDailyTasks(): Promise<DailyTask[]> {
+    return this.items.listDailyTasks();
   }
 
-  getMeeting(id: string): Promise<MeetingItem | null> {
-    return this.items.getMeeting(id);
+  getDailyTask(id: string): Promise<DailyTask | null> {
+    return this.items.getDailyTask(id);
   }
 
-  addMeetings(titles: string[]): Promise<MeetingItem[]> {
-    return this.items.addMeetings(titles);
+  addDailyTasks(titles: string[]): Promise<DailyTask[]> {
+    return this.items.addDailyTasks(titles);
   }
 
-  updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem> {
-    return this.items.updateMeeting(id, patch);
+  updateDailyTask(id: string, patch: Partial<DailyTask>): Promise<DailyTask> {
+    return this.items.updateDailyTask(id, patch);
   }
 
-  removeMeeting(id: string): Promise<void> {
-    return this.items.removeMeeting(id);
+  removeDailyTask(id: string): Promise<void> {
+    return this.items.removeDailyTask(id);
   }
 
-  reorderMeetings(orderedIds: string[]): Promise<void> {
-    return this.items.reorderMeetings(orderedIds);
+  reorderDailyTasks(orderedIds: string[]): Promise<void> {
+    return this.items.reorderDailyTasks(orderedIds);
   }
 
   // --- Working-day session -------------------------------------------------
@@ -265,7 +265,7 @@ export class TodoService implements TodoStore {
   }
 
   // Cross-cutting tag search (SPEC#tags): in-memory matches (active items, the
-  // day's meetings + logs) merged with the wiki file scan. `includeWiki: false`
+  // day's daily tasks + logs) merged with the wiki file scan. `includeWiki: false`
   // drops the wiki scan — the S3 mode passes it because that scan would GET every
   // wiki object on each query; the in-memory matches, which cost no IO, are kept.
   async searchTag(

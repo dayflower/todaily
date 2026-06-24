@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import {
   type CommandAction,
-  type MeetingDraft,
+  type DailyTaskDraft,
   validateActions,
 } from "../domain/commandActions";
 import { store } from "../store";
@@ -9,10 +9,10 @@ import { store } from "../store";
 interface Params {
   /** Re-sync the day-scoped timeline after a command writes a system message. */
   refreshTimeline: () => Promise<void> | void;
-  /** Register meeting drafts from a `create-meeting` action (useTodaylyData). */
-  addMeetingsList: (input: ReadonlyArray<string | MeetingDraft>) => void;
-  /** Reveal the Meetings pane so a `create-meeting` result shows. */
-  setMeetingsVisible: (visible: boolean) => void;
+  /** Register dailyTask drafts from a `create-daily-task` action (useTodaylyData). */
+  addDailyTasksList: (input: ReadonlyArray<string | DailyTaskDraft>) => void;
+  /** Reveal the Daily tasks pane so a `create-daily-task` result shows. */
+  setDailyTasksVisible: (visible: boolean) => void;
   notify: (text: string, tone?: "info" | "error") => void;
 }
 
@@ -28,8 +28,8 @@ export interface CommandOps {
 // palette-facing `runPaletteCommand` is exposed.
 export function useCommands({
   refreshTimeline,
-  addMeetingsList,
-  setMeetingsVisible,
+  addDailyTasksList,
+  setDailyTasksVisible,
   notify,
 }: Params): CommandOps {
   // Apply one validated command action through the existing mutators, so App
@@ -45,14 +45,14 @@ export function useCommands({
             console.error("Todaily: command append-log failed", err);
             notify("Could not append the log entry.", "error");
           });
-      } else if (action.action === "create-meeting") {
-        // Reuse the Meetings add (titles + optional per-item notes); reveal the
+      } else if (action.action === "create-daily-task") {
+        // Reuse the DailyTasks add (titles + optional per-item notes); reveal the
         // pane so the result shows.
-        setMeetingsVisible(true);
-        addMeetingsList(action.items);
+        setDailyTasksVisible(true);
+        addDailyTasksList(action.items);
       }
     },
-    [refreshTimeline, notify, addMeetingsList, setMeetingsVisible],
+    [refreshTimeline, notify, addDailyTasksList, setDailyTasksVisible],
   );
 
   // Record a command's outcome as a `command.run` system-log line (SPEC#commands)

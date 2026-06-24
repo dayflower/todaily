@@ -40,7 +40,7 @@ const item = (over: Partial<TodoItem> = {}): TodoItem => ({
 const blob = (items: TodoItem[]): PersistedBlob => ({
   items,
   logs: [],
-  meetings: [],
+  dailyTasks: [],
   notes: "",
   sessionStartedAt: null,
 });
@@ -52,7 +52,7 @@ describe("FileStore", () => {
     expect(await fs.load()).toEqual({
       items: [],
       logs: [],
-      meetings: [],
+      dailyTasks: [],
       notes: "",
       sessionStartedAt: null,
     });
@@ -80,13 +80,13 @@ describe("FileStore", () => {
     expect(parsed).not.toHaveProperty("schema");
   });
 
-  test("meetings round-trip through disk", async () => {
+  test("dailyTasks round-trip through disk", async () => {
     const { blobs } = await tmpStore();
     const fs = new FileStore(blobs, KEY);
     fs.save({
       items: [],
       logs: [],
-      meetings: [
+      dailyTasks: [
         {
           id: "m1",
           title: "Standup",
@@ -105,9 +105,9 @@ describe("FileStore", () => {
     });
     await fs.flush();
     const reloaded = await new FileStore(blobs, KEY).load();
-    expect(reloaded.meetings).toHaveLength(1);
-    expect(reloaded.meetings[0].title).toBe("Standup");
-    expect(reloaded.meetings[0].notes).toBe("notes");
+    expect(reloaded.dailyTasks).toHaveLength(1);
+    expect(reloaded.dailyTasks[0].title).toBe("Standup");
+    expect(reloaded.dailyTasks[0].notes).toBe("notes");
   });
 
   test("daily notes round-trip through disk", async () => {
@@ -116,7 +116,7 @@ describe("FileStore", () => {
     fs.save({
       items: [],
       logs: [],
-      meetings: [],
+      dailyTasks: [],
       notes: "today's reflections",
       sessionStartedAt: null,
     });
@@ -150,7 +150,7 @@ describe("FileStore", () => {
           createdAt: "2026-06-06T12:01:00Z",
         },
       ],
-      meetings: [],
+      dailyTasks: [],
       notes: "",
       sessionStartedAt: null,
     });

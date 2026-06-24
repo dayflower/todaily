@@ -1,7 +1,7 @@
 import type { ItemSystemEntry } from "../domain/types";
 import { TimeGutter } from "./TimeGutter";
 
-// A system milestone line (item milestones + meeting completions), shared by the
+// A system milestone line (item milestones + dailyTask completions), shared by the
 // Timeline pane and the per-entity Comments pane. Same italic gray styling and
 // merged gray block (SPEC#timeline) across both.
 //
@@ -12,7 +12,7 @@ import { TimeGutter } from "./TimeGutter";
 //     navigation button nor a `data-log-cursor-id`.
 //   - Timeline mode (TimelinePane): clicking the line moves the timeline cursor
 //     (`onCursorTo`); the message becomes a button that navigates via
-//     `entry.link.kind` to the item / meeting / wiki page (a null link is not
+//     `entry.link.kind` to the item / dailyTask / wiki page (a null link is not
 //     clickable — its subject is gone).
 
 interface SystemLineProps {
@@ -29,8 +29,8 @@ interface SystemLineProps {
   onCursorTo?: (id: string) => void;
   /** Open a linked item's detail page. */
   onOpenItem?: (id: string) => void;
-  /** Open a linked meeting's notes page. */
-  onOpenMeeting?: (id: string) => void;
+  /** Open a linked daily task's notes page. */
+  onOpenDailyTask?: (id: string) => void;
   /** Open a linked wiki page by name. */
   onOpenWiki?: (name: string) => void;
 }
@@ -42,7 +42,7 @@ export function SystemLine({
   cursorId,
   onCursorTo,
   onOpenItem,
-  onOpenMeeting,
+  onOpenDailyTask,
   onOpenWiki,
 }: SystemLineProps) {
   const interactive = !!onCursorTo;
@@ -50,8 +50,8 @@ export function SystemLine({
   const onClick =
     !interactive || !link
       ? undefined
-      : link.kind === "meeting"
-        ? () => onOpenMeeting?.(link.id)
+      : link.kind === "daily-task"
+        ? () => onOpenDailyTask?.(link.id)
         : link.kind === "wiki"
           ? () => onOpenWiki?.(link.id)
           : () => onOpenItem?.(link.id);
@@ -81,8 +81,8 @@ export function SystemLine({
           onClick={onClick}
           className="min-w-0 cursor-pointer truncate text-left text-slate-500 italic hover:text-slate-700 hover:underline"
           title={
-            link?.kind === "meeting"
-              ? "Open meeting"
+            link?.kind === "daily-task"
+              ? "Open dailyTask"
               : link?.kind === "wiki"
                 ? "Open wiki page"
                 : "Open item"

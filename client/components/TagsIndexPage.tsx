@@ -3,7 +3,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { isMac } from "../lib/platform";
 import type { TagCount } from "../store/types";
-import { MeetingsToggle } from "./MeetingsToggle";
+import { DailyTasksToggle } from "./DailyTasksToggle";
 
 type SortMode = "count" | "name";
 
@@ -13,20 +13,20 @@ interface Props {
   loading: boolean;
   /** Open a tag's search page (`#/tag/:name`). */
   onOpen: (tag: string) => void;
-  /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
-  meetingsVisible: boolean;
-  onToggleMeetings: () => void;
+  /** DailyTasks-pane visibility + toggle (hosted at the header's right edge off-mac). */
+  dailyTasksVisible: boolean;
+  onToggleDailyTasks: () => void;
 }
 
 // A fixed (non-scrolling) label header naming the view (mirrors WikiListPage):
 // the Tags index is a main-column mode, not a back-navigable sub-page, so there
 // is no Back affordance. On macOS the label lives in the unified titlebar.
 function Header({
-  meetingsVisible,
-  onToggleMeetings,
+  dailyTasksVisible,
+  onToggleDailyTasks,
 }: {
-  meetingsVisible: boolean;
-  onToggleMeetings: () => void;
+  dailyTasksVisible: boolean;
+  onToggleDailyTasks: () => void;
 }) {
   if (isMac) return null;
   return (
@@ -34,9 +34,9 @@ function Header({
       <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
         Tags
       </span>
-      <MeetingsToggle
-        visible={meetingsVisible}
-        onToggle={onToggleMeetings}
+      <DailyTasksToggle
+        visible={dailyTasksVisible}
+        onToggle={onToggleDailyTasks}
         className="ml-auto"
       />
     </div>
@@ -44,7 +44,7 @@ function Header({
 }
 
 // The cross-cutting Tags index (SPEC#tags): a full-page list of every tag across
-// the working set (active tasks, wiki pages, the day's meetings + log notes),
+// the working set (active tasks, wiki pages, the day's daily tasks + log notes),
 // reached from the Rail's Tags icon — a peer of the Todo / Notes / Wiki views. A
 // fixed title row hosts a count/name sort toggle and a filter box; the list
 // below scrolls. Each row opens that tag's `#/tag/:name` search page.
@@ -52,8 +52,8 @@ export function TagsIndexPage({
   tags,
   loading,
   onOpen,
-  meetingsVisible,
-  onToggleMeetings,
+  dailyTasksVisible,
+  onToggleDailyTasks,
 }: Props) {
   const spellCheck = useSpellCheck();
   const [query, setQuery] = useState("");
@@ -77,8 +77,8 @@ export function TagsIndexPage({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Header
-        meetingsVisible={meetingsVisible}
-        onToggleMeetings={onToggleMeetings}
+        dailyTasksVisible={dailyTasksVisible}
+        onToggleDailyTasks={onToggleDailyTasks}
       />
 
       {/* Fixed title + controls — stay put while the list scrolls below. */}
@@ -127,7 +127,7 @@ export function TagsIndexPage({
             <p className="text-sm">
               No tags yet.
               <br />
-              Add <code>#tags</code> to tasks, wiki pages, meetings, or notes.
+              Add <code>#tags</code> to tasks, wiki pages, dailyTasks, or notes.
             </p>
           </div>
         ) : visible.length === 0 ? (

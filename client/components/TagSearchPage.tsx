@@ -11,7 +11,7 @@ import { HORIZON_LABEL } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
 import type { TagSearchResult } from "../store/types";
-import { MeetingsToggle } from "./MeetingsToggle";
+import { DailyTasksToggle } from "./DailyTasksToggle";
 
 interface Props {
   /** The tag being searched (without `#`). */
@@ -22,22 +22,22 @@ interface Props {
   onBack: () => void;
   onOpenItem: (id: string) => void;
   onOpenWiki: (name: string) => void;
-  onOpenMeeting: (id: string) => void;
-  /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
-  meetingsVisible: boolean;
-  onToggleMeetings: () => void;
+  onOpenDailyTask: (id: string) => void;
+  /** DailyTasks-pane visibility + toggle (hosted at the header's right edge off-mac). */
+  dailyTasksVisible: boolean;
+  onToggleDailyTasks: () => void;
 }
 
-// A fixed (non-scrolling) top bar mirroring MeetingPage/WikiListPage: a back
+// A fixed (non-scrolling) top bar mirroring DailyTaskPage/WikiListPage: a back
 // button + a label. On macOS this lives in the unified titlebar (see TitleBar).
 function Header({
   onBack,
-  meetingsVisible,
-  onToggleMeetings,
+  dailyTasksVisible,
+  onToggleDailyTasks,
 }: {
   onBack: () => void;
-  meetingsVisible: boolean;
-  onToggleMeetings: () => void;
+  dailyTasksVisible: boolean;
+  onToggleDailyTasks: () => void;
 }) {
   if (isMac) return null;
   return (
@@ -53,9 +53,9 @@ function Header({
       <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
         Tag
       </span>
-      <MeetingsToggle
-        visible={meetingsVisible}
-        onToggle={onToggleMeetings}
+      <DailyTasksToggle
+        visible={dailyTasksVisible}
+        onToggle={onToggleDailyTasks}
         className="ml-auto"
       />
     </div>
@@ -64,9 +64,9 @@ function Header({
 
 // Cross-cutting tag search results (SPEC#tags), reached by clicking a `#foo`
 // token in any editor (`#/tag/:name`). Lists everything carrying the tag —
-// active tasks, wiki pages, the day's meetings, and the day's log notes —
+// active tasks, wiki pages, the day's daily tasks, and the day's log notes —
 // grouped into labelled sections, each row linking to its own page. Tasks /
-// meetings / wiki match their structured `tags[]`; log notes match an inline
+// dailyTasks / wiki match their structured `tags[]`; log notes match an inline
 // `#tag` in their body (they have no structured tag field).
 export function TagSearchPage({
   tag,
@@ -75,14 +75,14 @@ export function TagSearchPage({
   onBack,
   onOpenItem,
   onOpenWiki,
-  onOpenMeeting,
-  meetingsVisible,
-  onToggleMeetings,
+  onOpenDailyTask,
+  dailyTasksVisible,
+  onToggleDailyTasks,
 }: Props) {
   const total = result
     ? result.items.length +
       result.wiki.length +
-      result.meetings.length +
+      result.dailyTasks.length +
       result.notes.length
     : 0;
 
@@ -90,8 +90,8 @@ export function TagSearchPage({
     <div className="flex h-full min-h-0 flex-col">
       <Header
         onBack={onBack}
-        meetingsVisible={meetingsVisible}
-        onToggleMeetings={onToggleMeetings}
+        dailyTasksVisible={dailyTasksVisible}
+        onToggleDailyTasks={onToggleDailyTasks}
       />
 
       {/* Fixed title — the tag and the total hit count. */}
@@ -145,14 +145,14 @@ export function TagSearchPage({
 
             <Section
               icon={<Calendar size={14} />}
-              label="Meetings"
-              count={result.meetings.length}
+              label="Daily tasks"
+              count={result.dailyTasks.length}
             >
-              {result.meetings.map((m) => (
+              {result.dailyTasks.map((m) => (
                 <Row
                   key={m.id}
                   title={m.title}
-                  onOpen={() => onOpenMeeting(m.id)}
+                  onOpen={() => onOpenDailyTask(m.id)}
                   meta={m.done ? "done" : undefined}
                 />
               ))}
@@ -212,7 +212,7 @@ function Section({
   );
 }
 
-// One clickable result row (mirrors the WikiListPage / MeetingPane rows): the
+// One clickable result row (mirrors the WikiListPage / DailyTaskPane rows): the
 // title links to its page, with an optional right-aligned meta hint.
 function Row({
   title,

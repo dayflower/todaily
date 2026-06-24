@@ -3,7 +3,7 @@ import { Tooltip } from "./Tooltip";
 
 interface Props {
   /**
-   * The section label (e.g. "Todo" / "Daily notes" / "Wiki" / "Meeting notes"),
+   * The section label (e.g. "Todo" / "Daily notes" / "Wiki" / "Daily task notes"),
    * hoisted out of the in-pane mini-header into the titlebar on macOS.
    */
   label: string;
@@ -19,9 +19,9 @@ interface Props {
    * Undefined before a session exists, so nothing is shown until the day locks in.
    */
   workspaceDate?: string;
-  /** Whether the right-hand Meeting pane is shown (toggle sits at the right). */
-  meetingsVisible: boolean;
-  onToggleMeetings: () => void;
+  /** Whether the right-hand Daily tasks pane is shown (toggle sits at the right). */
+  dailyTasksVisible: boolean;
+  onToggleDailyTasks: () => void;
 }
 
 // macOS unified titlebar (rendered only on darwin — see App.tsx). The native
@@ -35,8 +35,8 @@ export function TitleBar({
   label,
   onBack,
   workspaceDate,
-  meetingsVisible,
-  onToggleMeetings,
+  dailyTasksVisible,
+  onToggleDailyTasks,
 }: Props) {
   return (
     <div
@@ -86,18 +86,20 @@ export function TitleBar({
       <span className="font-semibold text-primary-700 text-xs uppercase tracking-wide">
         {label}
       </span>
-      {/* Show/hide the right-hand Meeting pane — pushed to the far right of the
+      {/* Show/hide the right-hand Daily tasks pane — pushed to the far right of the
           titlebar (`ml-auto`). Opts out of the drag region so the click registers. */}
       <Tooltip
-        label={meetingsVisible ? "Hide Meeting pane" : "Show Meeting pane"}
+        label={
+          dailyTasksVisible ? "Hide Daily tasks pane" : "Show Daily tasks pane"
+        }
       >
         <button
           type="button"
-          onClick={onToggleMeetings}
-          aria-pressed={meetingsVisible}
+          onClick={onToggleDailyTasks}
+          aria-pressed={dailyTasksVisible}
           className={[
             "ml-auto grid size-7 cursor-pointer place-items-center rounded-lg",
-            meetingsVisible
+            dailyTasksVisible
               ? "text-primary-700 hover:bg-primary-200"
               : "text-primary-400 hover:bg-primary-200 hover:text-primary-600",
           ].join(" ")}

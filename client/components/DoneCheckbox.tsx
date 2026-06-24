@@ -1,11 +1,11 @@
 import { Check } from "lucide-react";
 import { Tooltip } from "./Tooltip";
 
-// Quick done-toggle checkbox shared by ItemRow, DetailPage, and MeetingPane.
-// Two axes of variation: `size` ("md" on rows/detail, "sm" in the meeting pane)
+// Quick done-toggle checkbox shared by ItemRow, DetailPage, and DailyTaskPane.
+// Two axes of variation: `size` ("md" on rows/detail, "sm" in the dailyTask pane)
 // and `readOnly` (archived detail twin renders a non-interactive <span>). The
 // `dropped` state disables the toggle (status pill is then the only way to move
-// off "dropped"); meetings have no dropped state so they omit it.
+// off "dropped"); dailyTasks have no dropped state so they omit it.
 
 interface DoneCheckboxProps {
   done: boolean;
@@ -14,7 +14,7 @@ interface DoneCheckboxProps {
   dropped?: boolean;
   /** Render a non-interactive <span> (archived/read-only detail). */
   readOnly?: boolean;
-  /** "md" (size-5) on rows and detail; "sm" (size-4) in the meeting pane. */
+  /** "md" (size-5) on rows and detail; "sm" (size-4) in the dailyTask pane. */
   size?: "sm" | "md";
 }
 

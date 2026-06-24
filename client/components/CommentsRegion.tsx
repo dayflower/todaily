@@ -8,7 +8,7 @@ import { Composer } from "./Composer";
 
 /**
  * The comment-pane prop bundle App owns and hands identically to every note
- * surface (item / meeting / wiki). Mirrors the `itemOps` / `noteOps` bundles —
+ * surface (item / dailyTask / wiki). Mirrors the `itemOps` / `noteOps` bundles —
  * App builds it once and spreads it into each page, which forwards it here.
  * Lives in a component file (not `domain/`) because it carries a React type.
  */
@@ -50,7 +50,7 @@ interface Props extends CommentPaneProps {
   readOnly?: boolean;
 }
 
-// The bottom Comments pane shared by the item / meeting / wiki note surfaces:
+// The bottom Comments pane shared by the item / dailyTask / wiki note surfaces:
 // a fixed-height (~30vh), collapsible activity-log-style region that scrolls
 // independently of the body above it, with the composer pinned at its bottom.
 // Comments are bottom-aligned (newest near the composer) and auto-scrolled,

@@ -22,7 +22,7 @@ import {
 } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { ShortcutId, shortcutLabel } from "../lib/shortcuts";
-import { MeetingsToggle } from "./MeetingsToggle";
+import { DailyTasksToggle } from "./DailyTasksToggle";
 import { Tooltip } from "./Tooltip";
 
 const VIEW_LABEL: Record<View, string> = {
@@ -84,9 +84,9 @@ interface Props {
   onToggleCollapsed: () => void;
   /** Horizon-scoped summary for the collapse handle. */
   summary: BoardSummary;
-  /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
-  meetingsVisible: boolean;
-  onToggleMeetings: () => void;
+  /** DailyTasks-pane visibility + toggle (hosted at the header's right edge off-mac). */
+  dailyTasksVisible: boolean;
+  onToggleDailyTasks: () => void;
   /** The board body (List / Kanban / Horizon / Archived) rendered by App. */
   children: ReactNode;
   /** FAB — shown only in list view; calls back to open the inline add row. */
@@ -122,8 +122,8 @@ export function BoardPane({
   collapsed,
   onToggleCollapsed,
   summary,
-  meetingsVisible,
-  onToggleMeetings,
+  dailyTasksVisible,
+  onToggleDailyTasks,
   children,
   onQuickAdd,
   quickAdding,
@@ -137,7 +137,7 @@ export function BoardPane({
         collapsed ? "shrink-0" : "min-h-0 flex-1",
       ].join(" ")}
     >
-      {/* Column header mirroring the right-pane "Meetings" label, so the left
+      {/* Column header mirroring the right-pane "DailyTasks" label, so the left
           and right columns share a same-height, same-styled top heading. On
           macOS the label lives in the unified titlebar instead (see TitleBar),
           so this in-pane header is dropped there. */}
@@ -146,9 +146,9 @@ export function BoardPane({
           <h2 className="font-semibold text-slate-400 text-xs uppercase tracking-wide">
             Todo
           </h2>
-          <MeetingsToggle
-            visible={meetingsVisible}
-            onToggle={onToggleMeetings}
+          <DailyTasksToggle
+            visible={dailyTasksVisible}
+            onToggle={onToggleDailyTasks}
             className="ml-auto"
           />
         </div>

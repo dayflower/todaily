@@ -5,10 +5,10 @@ import type { ItemOps, NoteOps, TodoItem } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { type CommentPaneProps, CommentsRegion } from "./CommentsRegion";
 import { CopyButton } from "./CopyButton";
+import { DailyTasksToggle } from "./DailyTasksToggle";
 import { DetailSubitems } from "./DetailSubitems";
 import { DetailTitleBand } from "./DetailTitleBand";
 import { MarkdownEditor } from "./MarkdownEditor";
-import { MeetingsToggle } from "./MeetingsToggle";
 
 interface Props {
   item: TodoItem;
@@ -43,7 +43,7 @@ interface Props {
   commentPane: CommentPaneProps;
 }
 
-// Full-page detail view (mirrors MeetingPage's fixed-header / scrolling-body /
+// Full-page detail view (mirrors DailyTaskPage's fixed-header / scrolling-body /
 // pinned-comments layout). The title band, Subitems list, and Comments are split
 // into their own components; this shell wires the layout. The description, Notes,
 // and Comments are real Lexical editors (Markdown round-trip) via MarkdownEditor.
@@ -63,11 +63,11 @@ export function DetailPage({
   readOnly = false,
   commentPane,
 }: Props) {
-  const { meetingsVisible, toggleMeetings } = usePaneLayout();
+  const { dailyTasksVisible, toggleDailyTasks } = usePaneLayout();
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* Fixed header bar (mirrors MeetingPage): back + splitter + label, with
+      {/* Fixed header bar (mirrors DailyTaskPage): back + splitter + label, with
           the Restore action right-aligned for archived items. Doesn't scroll. On
           macOS the back + label live in the unified titlebar (see TitleBar /
           App), so this bar is dropped there — kept only to host Restore. */}
@@ -88,7 +88,7 @@ export function DetailPage({
               </span>
             </>
           )}
-          {/* Right cluster: Restore (archived items) + the Meetings toggle
+          {/* Right cluster: Restore (archived items) + the DailyTasks toggle
               (off-mac only — on mac it lives in the titlebar). */}
           <div className="ml-auto flex items-center gap-2">
             {readOnly && (
@@ -101,9 +101,9 @@ export function DetailPage({
               </button>
             )}
             {!isMac && (
-              <MeetingsToggle
-                visible={meetingsVisible}
-                onToggle={toggleMeetings}
+              <DailyTasksToggle
+                visible={dailyTasksVisible}
+                onToggle={toggleDailyTasks}
               />
             )}
           </div>
@@ -126,7 +126,7 @@ export function DetailPage({
 
       {/* Scrolling body: the Subitems list, a divider, then the Notes as a
           borderless, document-style long-form body with no heading (mirrors the
-          MeetingPage notes body). Only this region scrolls, between the fixed
+          DailyTaskPage notes body). Only this region scrolls, between the fixed
           title band and the Comments pane. */}
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
         <DetailSubitems
@@ -145,7 +145,7 @@ export function DetailPage({
         <hr className="-mx-6 my-5 border-slate-200" />
 
         {/* Notes: the borderless, document-style long-form body (like the
-            MeetingPage notes), headingless. The copy button floats at the
+            DailyTaskPage notes), headingless. The copy button floats at the
             top-right (absolutely positioned) rather than taking its own row, so
             the notes start right under the divider. */}
         {/* `data-detail-notes` marks the Notes editor as the focus target for
@@ -168,7 +168,7 @@ export function DetailPage({
         </div>
       </div>
 
-      {/* Bottom Comments pane — shared across the item / meeting / wiki note
+      {/* Bottom Comments pane — shared across the item / dailyTask / wiki note
           surfaces (see CommentsRegion). */}
       <CommentsRegion
         {...commentPane}

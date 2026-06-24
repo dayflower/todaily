@@ -7,8 +7,8 @@
 // renderer-facing change (SPEC#storage).
 
 import type {
+  DailyTask,
   LogEntry,
-  MeetingItem,
   NewTodoItem,
   TodoItem,
   WikiPage,
@@ -109,24 +109,24 @@ export class IpcStore implements TodoClient {
   undoEndOfDay(): Promise<boolean> {
     return bridge().undoEndOfDay();
   }
-  // Meetings (right-pane Meetings list) — pass-throughs over the bridge.
-  listMeetings(): Promise<MeetingItem[]> {
-    return bridge().listMeetings();
+  // DailyTasks (right-pane Daily tasks list) — pass-throughs over the bridge.
+  listDailyTasks(): Promise<DailyTask[]> {
+    return bridge().listDailyTasks();
   }
-  getMeeting(id: string): Promise<MeetingItem | null> {
-    return bridge().getMeeting(id);
+  getDailyTask(id: string): Promise<DailyTask | null> {
+    return bridge().getDailyTask(id);
   }
-  addMeetings(titles: string[]): Promise<MeetingItem[]> {
-    return bridge().addMeetings(titles);
+  addDailyTasks(titles: string[]): Promise<DailyTask[]> {
+    return bridge().addDailyTasks(titles);
   }
-  updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem> {
-    return bridge().updateMeeting(id, patch);
+  updateDailyTask(id: string, patch: Partial<DailyTask>): Promise<DailyTask> {
+    return bridge().updateDailyTask(id, patch);
   }
-  removeMeeting(id: string): Promise<void> {
-    return bridge().removeMeeting(id);
+  removeDailyTask(id: string): Promise<void> {
+    return bridge().removeDailyTask(id);
   }
-  reorderMeetings(orderedIds: string[]): Promise<void> {
-    return bridge().reorderMeetings(orderedIds);
+  reorderDailyTasks(orderedIds: string[]): Promise<void> {
+    return bridge().reorderDailyTasks(orderedIds);
   }
   // Daily notes (SPEC#timeline) — pass-throughs over the bridge.
   getDailyNotes(): Promise<string> {

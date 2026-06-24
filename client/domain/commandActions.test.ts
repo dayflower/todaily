@@ -13,28 +13,28 @@ describe("validateActions", () => {
   test("an array of actions", () => {
     const r = validateActions([
       { action: "append-log", body: "a" },
-      { action: "create-meeting", items: [{ title: "Standup" }] },
+      { action: "create-daily-task", items: [{ title: "Standup" }] },
     ]);
     expect(r.errors).toEqual([]);
     expect(r.valid).toEqual<CommandAction[]>([
       { action: "append-log", body: "a" },
-      { action: "create-meeting", items: [{ title: "Standup" }] },
+      { action: "create-daily-task", items: [{ title: "Standup" }] },
     ]);
   });
 
   test("the { actions: [...] } envelope", () => {
     const r = validateActions({
-      actions: [{ action: "create-meeting", items: [{ title: "1:1" }] }],
+      actions: [{ action: "create-daily-task", items: [{ title: "1:1" }] }],
     });
     expect(r.errors).toEqual([]);
     expect(r.valid).toEqual<CommandAction[]>([
-      { action: "create-meeting", items: [{ title: "1:1" }] },
+      { action: "create-daily-task", items: [{ title: "1:1" }] },
     ]);
   });
 
-  test("create-meeting carries optional per-item notes and trims/drops blank titles", () => {
+  test("create-daily-task carries optional per-item notes and trims/drops blank titles", () => {
     const r = validateActions({
-      action: "create-meeting",
+      action: "create-daily-task",
       items: [
         { title: "  Standup ", notes: "daily sync" },
         { title: "" },
@@ -44,15 +44,15 @@ describe("validateActions", () => {
     expect(r.errors).toEqual([]);
     expect(r.valid).toEqual<CommandAction[]>([
       {
-        action: "create-meeting",
+        action: "create-daily-task",
         items: [{ title: "Standup", notes: "daily sync" }, { title: "Review" }],
       },
     ]);
   });
 
-  test("create-meeting carries an optional star flag (JSON key `star`)", () => {
+  test("create-daily-task carries an optional star flag (JSON key `star`)", () => {
     const r = validateActions({
-      action: "create-meeting",
+      action: "create-daily-task",
       items: [
         { title: "Important", star: true },
         { title: "Plain", star: false },
@@ -62,7 +62,7 @@ describe("validateActions", () => {
     expect(r.errors).toEqual([]);
     expect(r.valid).toEqual<CommandAction[]>([
       {
-        action: "create-meeting",
+        action: "create-daily-task",
         items: [
           { title: "Important", starred: true },
           { title: "Plain", starred: false },
@@ -72,9 +72,9 @@ describe("validateActions", () => {
     ]);
   });
 
-  test("create-meeting normalizes optional per-item tags (#-strip, trim, dedupe)", () => {
+  test("create-daily-task normalizes optional per-item tags (#-strip, trim, dedupe)", () => {
     const r = validateActions({
-      action: "create-meeting",
+      action: "create-daily-task",
       items: [
         { title: "Tagged", tags: ["#work", " urgent ", "work", ""] },
         { title: "Bad tags", tags: "nope" },
@@ -84,7 +84,7 @@ describe("validateActions", () => {
     expect(r.errors).toEqual([]);
     expect(r.valid).toEqual<CommandAction[]>([
       {
-        action: "create-meeting",
+        action: "create-daily-task",
         items: [
           { title: "Tagged", tags: ["work", "urgent"] },
           { title: "Bad tags" },
@@ -117,20 +117,20 @@ describe("validateActions", () => {
     expect(r.errors[0]).toContain("append-log");
   });
 
-  test("create-meeting requires a non-empty items array", () => {
+  test("create-daily-task requires a non-empty items array", () => {
     expect(
-      validateActions({ action: "create-meeting", items: [] }).valid,
+      validateActions({ action: "create-daily-task", items: [] }).valid,
     ).toEqual([]);
     const r = validateActions({
-      action: "create-meeting",
+      action: "create-daily-task",
       items: [{ title: "" }],
     });
     expect(r.valid).toEqual([]);
-    expect(r.errors[0]).toContain("create-meeting");
+    expect(r.errors[0]).toContain("create-daily-task");
   });
 
-  test("create-meeting without an items array is rejected", () => {
-    const r = validateActions({ action: "create-meeting", title: "x" });
+  test("create-daily-task without an items array is rejected", () => {
+    const r = validateActions({ action: "create-daily-task", title: "x" });
     expect(r.valid).toEqual([]);
     expect(r.errors[0]).toContain('"items" must be an array');
   });

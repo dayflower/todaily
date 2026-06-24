@@ -10,15 +10,15 @@ import {
   useState,
 } from "react";
 import type { ComposerHandle } from "../components/Composer";
-import type { MeetingDraft } from "../domain/commandActions";
+import type { DailyTaskDraft } from "../domain/commandActions";
 import { type CommentOps, makeCommentOps } from "../domain/comments";
 import { parseMessage, renameWithTags } from "../domain/parseMessage";
 import { moveTopLevel, sortDoneToBottom } from "../domain/selectors";
 import { subitemDrafts } from "../domain/subitems";
 import type {
+  DailyTask,
   Horizon,
   LogEntry,
-  MeetingItem,
   NewTodoItem,
   Size,
   Status,
@@ -58,7 +58,7 @@ function draftOf(
 // list: `fieldMutator` sets one scalar field to its argument; `entityMutator`
 // derives the change from the current record (return null to no-op — target
 // missing, or nothing actually changed). Both read the live ref (no stale
-// closure) and route through the entity's optimistic `patch`. Item and meeting
+// closure) and route through the entity's optimistic `patch`. Item and dailyTask
 // share this; bind it once per entity.
 function makeMutatorFactories<T extends { id: string }>(
   ref: MutableRefObject<T[]>,
@@ -80,7 +80,7 @@ function makeMutatorFactories<T extends { id: string }>(
 }
 
 // Tag add/remove are identical across entities with a `tags: string[]` field;
-// build both from one entity's `entityMutator` (above) so item & meeting share
+// build both from one entity's `entityMutator` (above) so item & dailyTask share
 // one true implementation. After `storeState` backfills `tags`, no `?? []` is
 // needed. `addTag` no-ops on a duplicate; `removeTag` drops the tag.
 function makeTagMutators<T extends { id: string; tags: string[] }>(
@@ -122,13 +122,13 @@ export interface TodaylyData {
   // Day-scoped data state.
   items: TodoItem[];
   timeline: LogEntry[];
-  meetings: MeetingItem[];
+  dailyTasks: DailyTask[];
   dailyNotes: string;
   session: SessionState;
   loading: boolean;
   // Live mirrors for stale-closure-free reads (consumed by the keyboard nav).
   itemsRef: MutableRefObject<TodoItem[]>;
-  meetingsRef: MutableRefObject<MeetingItem[]>;
+  dailyTasksRef: MutableRefObject<DailyTask[]>;
   // Re-sync helpers (used by the App-owned workday / restore flows too).
   refresh: () => Promise<void>;
   refreshTimeline: () => Promise<void>;
@@ -175,26 +175,26 @@ export interface TodaylyData {
   removeNoteReply: (parentId: string, replyId: string) => void;
   // Daily notes.
   saveDailyNotes: (body: string) => void;
-  // Meeting mutators. `addMeetingsList` takes plain titles (the registration
+  // DailyTask mutators. `addDailyTasksList` takes plain titles (the registration
   // popover) or richer drafts with optional notes (slash commands).
-  addMeetingsList: (input: ReadonlyArray<string | MeetingDraft>) => void;
-  changeMeetingNotes: (id: string, notes: string) => void;
-  addMeetingTag: (id: string, tag: string) => void;
-  removeMeetingTag: (id: string, tag: string) => void;
-  // The Comments-pane callback bundle pre-bound to one meeting (mirrors
+  addDailyTasksList: (input: ReadonlyArray<string | DailyTaskDraft>) => void;
+  changeDailyTaskNotes: (id: string, notes: string) => void;
+  addDailyTaskTag: (id: string, tag: string) => void;
+  removeDailyTaskTag: (id: string, tag: string) => void;
+  // The Comments-pane callback bundle pre-bound to one dailyTask (mirrors
   // `commentOpsForItem`).
-  commentOpsForMeeting: (id: string) => CommentOps;
-  toggleMeetingDone: (id: string) => void;
-  toggleMeetingStar: (id: string) => void;
-  renameMeeting: (id: string, title: string) => void;
-  deleteMeeting: (id: string) => void;
-  reorderMeetings: (dragId: string, targetId: string) => void;
+  commentOpsForDailyTask: (id: string) => CommentOps;
+  toggleDailyTaskDone: (id: string) => void;
+  toggleDailyTaskStar: (id: string) => void;
+  renameDailyTask: (id: string, title: string) => void;
+  deleteDailyTask: (id: string) => void;
+  reorderDailyTasks: (dragId: string, targetId: string) => void;
   // Composer send pipeline.
   onSend: (markdown: string) => Promise<void>;
   onAddTodo: (markdown: string) => Promise<void>;
 }
 
-// The day-scoped data layer: items / timeline / meetings / daily-notes / session
+// The day-scoped data layer: items / timeline / dailyTasks / daily-notes / session
 // state, the initial load + store-changed re-sync, and every optimistic
 // (apply-locally → write → reconcile → roll-back-on-failure) mutator over them.
 // App stays the only place that *wires* these — it passes in `notify`, the
@@ -214,7 +214,7 @@ export function useTodaylyData({
 }: Params): TodaylyData {
   const [items, setItems] = useState<TodoItem[]>([]);
   const [timeline, setTimeline] = useState<LogEntry[]>([]);
-  const [meetings, setMeetings] = useState<MeetingItem[]>([]);
+  const [dailyTasks, setDailyTasks] = useState<DailyTask[]>([]);
   const [dailyNotes, setDailyNotes] = useState("");
   const [session, setSession] = useState<SessionState>({
     startedAt: null,
@@ -227,10 +227,10 @@ export function useTodaylyData({
   // stale closure, and capture a precise snapshot for optimistic rollback.
   const itemsRef = useRef<TodoItem[]>(items);
   itemsRef.current = items;
-  // A live mirror of `meetings` so the optimistic meeting mutators read the
+  // A live mirror of `dailyTasks` so the optimistic dailyTask mutators read the
   // current record (and snapshot for rollback) without a stale closure.
-  const meetingsRef = useRef<MeetingItem[]>(meetings);
-  meetingsRef.current = meetings;
+  const dailyTasksRef = useRef<DailyTask[]>(dailyTasks);
+  dailyTasksRef.current = dailyTasks;
 
   // Pull the full dataset (items + timeline) from the store into state — used
   // for the initial load and to re-sync after a main-initiated mutation (SPEC
@@ -241,14 +241,14 @@ export function useTodaylyData({
       Promise.all([
         store.list(),
         store.timeline(),
-        store.listMeetings(),
+        store.listDailyTasks(),
         store.getDailyNotes(),
         store.getSessionState(),
       ])
         .then(([loaded, tl, ms, notes, sess]) => {
           setItems(loaded);
           setTimeline(tl);
-          setMeetings(ms);
+          setDailyTasks(ms);
           setDailyNotes(notes);
           setSession(sess);
         })
@@ -281,7 +281,7 @@ export function useTodaylyData({
     Promise.all([
       store.list(),
       store.timeline(),
-      store.listMeetings(),
+      store.listDailyTasks(),
       store.getDailyNotes(),
       store.getSessionState(),
     ]).then(
@@ -289,7 +289,7 @@ export function useTodaylyData({
         if (!alive) return;
         setItems(loaded);
         setTimeline(tl);
-        setMeetings(ms);
+        setDailyTasks(ms);
         setDailyNotes(notes);
         setSession(sess);
         setLoading(false);
@@ -890,28 +890,28 @@ export function useTodaylyData({
     [refreshTimeline, notify],
   );
 
-  // Meetings (right-pane Meetings list) -------------------------------------
-  // Append new meetings. Accepts plain titles (the registration popover) or
+  // DailyTasks (right-pane Daily tasks list) -------------------------------------
+  // Append new daily tasks. Accepts plain titles (the registration popover) or
   // drafts carrying optional notes / starred (slash commands). Not optimistic —
   // the store mints ids — so reconcile with the authoritative list it returns;
-  // any drafts with extra fields get a follow-up `updateMeeting` against the
+  // any drafts with extra fields get a follow-up `updateDailyTask` against the
   // newly-created rows (the store appends them in order, so they're the tail of
   // the returned list).
-  const addMeetingsList = useCallback(
-    (input: ReadonlyArray<string | MeetingDraft>) => {
-      const drafts: MeetingDraft[] = input.map((x) =>
+  const addDailyTasksList = useCallback(
+    (input: ReadonlyArray<string | DailyTaskDraft>) => {
+      const drafts: DailyTaskDraft[] = input.map((x) =>
         typeof x === "string" ? { title: x } : x,
       );
       const titles = drafts.map((d) => d.title);
       if (titles.length === 0) return;
       store
-        .addMeetings(titles)
+        .addDailyTasks(titles)
         .then((list) => {
-          setMeetings(list);
+          setDailyTasks(list);
           const added = list.slice(list.length - drafts.length);
           const patches = drafts
             .map((d, i) => {
-              const patch: Partial<MeetingItem> = {};
+              const patch: Partial<DailyTask> = {};
               if (d.notes && d.notes.trim() !== "") patch.notes = d.notes;
               // Only flip to starred (rows are created un-starred).
               if (d.starred) patch.starred = true;
@@ -920,128 +920,135 @@ export function useTodaylyData({
               return { id: added[i]?.id, patch };
             })
             .filter(
-              (u): u is { id: string; patch: Partial<MeetingItem> } =>
+              (u): u is { id: string; patch: Partial<DailyTask> } =>
                 !!u.id && Object.keys(u.patch).length > 0,
             );
           if (patches.length === 0) return;
           return Promise.all(
-            patches.map((u) => store.updateMeeting(u.id, u.patch)),
+            patches.map((u) => store.updateDailyTask(u.id, u.patch)),
           ).then((updated) => {
-            setMeetings((ms) =>
+            setDailyTasks((ms) =>
               ms.map((m) => updated.find((u) => u.id === m.id) ?? m),
             );
           });
         })
         .catch((err) => {
-          console.error("Todaily: add meetings failed", err);
-          notify("Could not add meetings.", "error");
+          console.error("Todaily: add dailyTasks failed", err);
+          notify("Could not add dailyTasks.", "error");
         });
     },
     [notify],
   );
 
-  // Optimistic meeting field write (mirrors `patch` for items): apply locally,
-  // send to the store, reconcile with the authoritative MeetingItem, roll back on
+  // Optimistic dailyTask field write (mirrors `patch` for items): apply locally,
+  // send to the store, reconcile with the authoritative DailyTask, roll back on
   // failure.
-  const patchMeeting = useCallback(
-    (id: string, change: Partial<MeetingItem>) => {
-      const prev = meetingsRef.current.find((m) => m.id === id);
+  const patchDailyTask = useCallback(
+    (id: string, change: Partial<DailyTask>) => {
+      const prev = dailyTasksRef.current.find((m) => m.id === id);
       if (!prev) return;
-      setMeetings((ms) =>
+      setDailyTasks((ms) =>
         ms.map((m) => (m.id === id ? { ...m, ...change } : m)),
       );
       store
-        .updateMeeting(id, change)
+        .updateDailyTask(id, change)
         .then((authoritative) => {
-          setMeetings((ms) => ms.map((m) => (m.id === id ? authoritative : m)));
-          // A done-toggle surfaces as a "Completed meeting" system message, so
+          setDailyTasks((ms) =>
+            ms.map((m) => (m.id === id ? authoritative : m)),
+          );
+          // A done-toggle surfaces as a "Completed dailyTask" system message, so
           // re-sync the timeline (cheap; mirrors item `patch`).
           void refreshTimeline();
         })
         .catch((err) => {
-          console.error("Todaily: meeting update failed — rolling back", err);
-          setMeetings((ms) => ms.map((m) => (m.id === id ? prev : m)));
+          console.error("Todaily: dailyTask update failed — rolling back", err);
+          setDailyTasks((ms) => ms.map((m) => (m.id === id ? prev : m)));
           notify("Change failed — reverted.", "error");
         });
     },
     [notify, refreshTimeline],
   );
 
-  // Meeting mutators mirror the item ones via the shared `makeMutatorFactories`
-  // builder: `meetingField` sets one scalar, `meetingMutator` derives the change
+  // DailyTask mutators mirror the item ones via the shared `makeMutatorFactories`
+  // builder: `dailyTaskField` sets one scalar, `dailyTaskMutator` derives the change
   // from the current record (null = no-op).
-  const { fieldMutator: meetingField, entityMutator: meetingMutator } = useMemo(
-    () => makeMutatorFactories(meetingsRef, patchMeeting),
-    [patchMeeting],
+  const { fieldMutator: dailyTaskField, entityMutator: dailyTaskMutator } =
+    useMemo(
+      () => makeMutatorFactories(dailyTasksRef, patchDailyTask),
+      [patchDailyTask],
+    );
+
+  const changeDailyTaskNotes = useMemo(
+    () => dailyTaskField("notes"),
+    [dailyTaskField],
   );
 
-  const changeMeetingNotes = useMemo(
-    () => meetingField("notes"),
-    [meetingField],
+  const { addTag: addDailyTaskTag, removeTag: removeDailyTaskTag } = useMemo(
+    () => makeTagMutators(dailyTaskMutator),
+    [dailyTaskMutator],
   );
 
-  const { addTag: addMeetingTag, removeTag: removeMeetingTag } = useMemo(
-    () => makeTagMutators(meetingMutator),
-    [meetingMutator],
-  );
-
-  // The meeting Comments pane's six mutators, bound per id (mirrors
-  // `commentOpsForItem`; `patchMeeting` guards a missing id).
-  const commentOpsForMeeting = useCallback(
+  // The dailyTask Comments pane's six mutators, bound per id (mirrors
+  // `commentOpsForItem`; `patchDailyTask` guards a missing id).
+  const commentOpsForDailyTask = useCallback(
     (id: string): CommentOps =>
       makeCommentOps({
-        getLogs: () => meetingsRef.current.find((m) => m.id === id)?.logs ?? [],
-        apply: (logs) => patchMeeting(id, { logs }),
+        getLogs: () =>
+          dailyTasksRef.current.find((m) => m.id === id)?.logs ?? [],
+        apply: (logs) => patchDailyTask(id, { logs }),
         newId: newString,
         now: () => new Date().toISOString(),
       }),
-    [patchMeeting],
+    [patchDailyTask],
   );
 
-  const toggleMeetingDone = useMemo(
-    () => meetingMutator((m) => ({ done: !m.done })),
-    [meetingMutator],
+  const toggleDailyTaskDone = useMemo(
+    () => dailyTaskMutator((m) => ({ done: !m.done })),
+    [dailyTaskMutator],
   );
 
-  const toggleMeetingStar = useMemo(
-    () => meetingMutator((m) => ({ starred: !m.starred })),
-    [meetingMutator],
+  const toggleDailyTaskStar = useMemo(
+    () => dailyTaskMutator((m) => ({ starred: !m.starred })),
+    [dailyTaskMutator],
   );
 
-  const renameMeeting = useMemo(() => meetingField("title"), [meetingField]);
+  const renameDailyTask = useMemo(
+    () => dailyTaskField("title"),
+    [dailyTaskField],
+  );
 
-  // Delete a meeting (optimistic, like `deleteItem`): drop it locally, remove it
+  // Delete a daily task (optimistic, like `deleteItem`): drop it locally, remove it
   // through the store, roll back on failure. If we were viewing its notes page,
   // leave it.
-  const deleteMeeting = useCallback(
+  const deleteDailyTask = useCallback(
     (id: string) => {
-      const snapshot = meetingsRef.current;
-      setMeetings((ms) => ms.filter((m) => m.id !== id));
-      store.removeMeeting(id).catch((err) => {
-        console.error("Todaily: remove meeting failed — rolling back", err);
-        setMeetings(snapshot);
+      const snapshot = dailyTasksRef.current;
+      setDailyTasks((ms) => ms.filter((m) => m.id !== id));
+      store.removeDailyTask(id).catch((err) => {
+        console.error("Todaily: remove dailyTask failed — rolling back", err);
+        setDailyTasks(snapshot);
         notify("Delete failed — reverted.", "error");
       });
     },
     [notify],
   );
 
-  // Reorder meetings by moving `dragId` to `targetId`'s slot (optimistic, like
-  // `reorder` for tasks). Meetings are flat, so this is a plain array splice.
-  const reorderMeetings = useCallback(
+  // Reorder dailyTasks by moving `dragId` to `targetId`'s slot (optimistic, like
+  // `reorder` for tasks). DailyTasks are flat, so this is a plain array splice.
+  const reorderDailyTasks = useCallback(
     (dragId: string, targetId: string) => {
-      const snapshot = meetingsRef.current;
+      const snapshot = dailyTasksRef.current;
       const from = snapshot.findIndex((m) => m.id === dragId);
       const to = snapshot.findIndex((m) => m.id === targetId);
       if (from < 0 || to < 0 || from === to) return;
       const next = [...snapshot];
       const [moved] = next.splice(from, 1);
       next.splice(to, 0, moved);
-      setMeetings(next);
+      setDailyTasks(next);
       const orderedIds = next.map((m) => m.id);
-      store.reorderMeetings(orderedIds).catch((err) => {
-        console.error("Todaily: reorder meetings failed — rolling back", err);
-        setMeetings(snapshot);
+      store.reorderDailyTasks(orderedIds).catch((err) => {
+        console.error("Todaily: reorder dailyTasks failed — rolling back", err);
+        setDailyTasks(snapshot);
         notify("Reorder failed — reverted.", "error");
       });
     },
@@ -1051,12 +1058,12 @@ export function useTodaylyData({
   return {
     items,
     timeline,
-    meetings,
+    dailyTasks,
     dailyNotes,
     session,
     loading,
     itemsRef,
-    meetingsRef,
+    dailyTasksRef,
     refresh,
     refreshTimeline,
     changeStatus,
@@ -1087,16 +1094,16 @@ export function useTodaylyData({
     editNoteReply,
     removeNoteReply,
     saveDailyNotes,
-    addMeetingsList,
-    changeMeetingNotes,
-    addMeetingTag,
-    removeMeetingTag,
-    commentOpsForMeeting,
-    toggleMeetingDone,
-    toggleMeetingStar,
-    renameMeeting,
-    deleteMeeting,
-    reorderMeetings,
+    addDailyTasksList,
+    changeDailyTaskNotes,
+    addDailyTaskTag,
+    removeDailyTaskTag,
+    commentOpsForDailyTask,
+    toggleDailyTaskDone,
+    toggleDailyTaskStar,
+    renameDailyTask,
+    deleteDailyTask,
+    reorderDailyTasks,
     onSend,
     onAddTodo,
   };

@@ -31,7 +31,7 @@ interface Props {
    * The mode whose main view is currently on screen (including the Wiki
    * index): `todo` floats the TODO board over the log, `notes` the
    * daily-notes document, `wiki` the standalone Wiki index (SPEC#wiki). `null`
-   * when an overlaying page (item / wiki / meeting detail) or Settings is up —
+   * when an overlaying page (item / wiki / dailyTask detail) or Settings is up —
    * none of the three toggles are highlighted (the "no mode" shadow state).
    */
   mode: MainMode | null;

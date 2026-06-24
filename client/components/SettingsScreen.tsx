@@ -243,7 +243,7 @@ export function SettingsScreen({
                           {isMac ? "⌘K" : "Ctrl+K"}
                         </kbd>
                         ). Each script prints JSON describing what to do (append
-                        a log entry, register a meeting). Leave unset to turn
+                        a log entry, register a daily task). Leave unset to turn
                         the feature off.
                       </p>
                     </div>

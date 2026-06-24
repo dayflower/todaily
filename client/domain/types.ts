@@ -70,7 +70,7 @@ export interface ItemSystemEntry {
 
 // An entity's unified per-item log: human comments interleaved with curated
 // system milestones, ordered by `createdAt`. Shared by TodoItem / WikiPage /
-// MeetingItem (the Comments pane's backing list).
+// DailyTask (the Comments pane's backing list).
 export type EntryLog = CommentEntry | ItemSystemEntry;
 
 export interface TodoItem {
@@ -89,7 +89,7 @@ export interface TodoItem {
   // the item entered waiting, not from the last edit (which `updatedAt` tracks).
   waitingSince: string | null;
   // ISO, stamped when status transitions *into* `done`, cleared when it leaves
-  // (mirrors `waitingSince`). Unlike a Meeting's append-once `completedAt`, this
+  // (mirrors `waitingSince`). Unlike a DailyTask's append-once `completedAt`, this
   // always reflects the *latest* completion so the end-of-day summary's
   // "done today" counts and longest-haul stat stay accurate after a reopen.
   completedAt: string | null;
@@ -114,9 +114,9 @@ export interface TodoItem {
 
 // A standalone Wiki page (SPEC#wiki). Named long-form notes, addressed by
 // `name` (the `[[Name]]` wikilink target) and backed by a single Markdown file
-// in the vault (`wiki/<slug(name)>.md`). The page mirrors the Meeting notes
+// in the vault (`wiki/<slug(name)>.md`). The page mirrors the Daily task notes
 // surface: a long-form `body` plus free-form `tags` and threaded `comments`
-// (same shape as an item/meeting). Distinct from an item's `wiki` field: these
+// (same shape as an item/dailyTask). Distinct from an item's `wiki` field: these
 // are global, not attached to any task. Not day-scoped, never archived. `name`
 // is supplied by the caller (the route / wikilink), not stored in the file.
 //
@@ -128,7 +128,7 @@ export interface TodoItem {
 export interface WikiPage {
   name: string; // the page name (wikilink target); == the file's slug on disk
   body: string; // the file's Markdown content (Lexical-edited)
-  tags: string[]; // free-form labels, same shape as an item/meeting's `tags` (SPEC#model)
+  tags: string[]; // free-form labels, same shape as an item/daily task's `tags` (SPEC#model)
   logs: EntryLog[]; // per-page log: comments + system milestones (SPEC#timeline)
   // Filesystem-derived timestamps from the page's `wiki/<slug>.md` file, attached
   // by the store on read (birthtime / mtime). A wiki page has no Todaily
@@ -171,39 +171,36 @@ export interface NoteOps {
   onChangeNotes: (id: string, md: string) => void;
 }
 
-// A meeting in the day-scoped right-pane list. Each line of the registration
-// popover (markers like `- ` / `- [ ] ` stripped) becomes one MeetingItem; the title
+// A dailyTask in the day-scoped right-pane list. Each line of the registration
+// popover (markers like `- ` / `- [ ] ` stripped) becomes one DailyTask; the title
 // links to its notes page (long-form `notes` Markdown + threaded `comments`,
 // mirroring an item's note surface). Day-scoped — the end-of-day pipeline mirrors
-// each meeting to a `meeting/YYYYMM/<created> <title>.md` vault file and then
+// each daily task to a `dailyTask/YYYYMM/<created> <title>.md` vault file and then
 // clears the day's list (like `logs`). `comments` reuses the item
 // CommentEntry shape; the store mints `id` and stamps `createdAt` / `updatedAt`.
-export interface MeetingItem {
+export interface DailyTask {
   id: string;
   title: string;
   // Manual completion flag toggled by the row's leading checkbox — a human marks
-  // a meeting done (deliberately not derived from the clock).
+  // a daily task done (deliberately not derived from the clock).
   done: boolean;
   // ISO, stamped on the first false→true completion and then **never cleared** —
-  // it doubles as the append-once idempotency guard for the `meeting.done` system
+  // it doubles as the append-once idempotency guard for the `dailyTask.done` system
   // log entry (the store appends one entry the first time `completedAt` is set).
   // Unchecking and re-checking never re-fires the entry.
   completedAt: string | null;
   notes: string; // Markdown notes body (Lexical-edited)
   // Importance flag, mirroring a TodoItem's `starred` — toggled from the row /
-  // notes page (and the `*` key in the Meetings region).
+  // notes page (and the `*` key in the DailyTasks region).
   starred: boolean;
   tags: string[]; // free-form labels, same shape as an item's `tags` (SPEC#model)
-  logs: EntryLog[]; // per-meeting log: comments + system milestones (SPEC#timeline)
+  logs: EntryLog[]; // per-daily-task log: comments + system milestones (SPEC#timeline)
   createdAt: string; // ISO
   updatedAt: string; // ISO
 }
 
-// A new meeting before the store assigns the owned fields (mirrors `NewTodoItem`).
-export type NewMeetingItem = Omit<
-  MeetingItem,
-  "id" | "createdAt" | "updatedAt"
->;
+// A new dailyTask before the store assigns the owned fields (mirrors `NewTodoItem`).
+export type NewDailyTask = Omit<DailyTask, "id" | "createdAt" | "updatedAt">;
 
 // The unified Timeline pane log. One append-only array
 // `logs[]` holds both **Activity log** entries (typed, editable) and **System
@@ -213,7 +210,7 @@ export type NewMeetingItem = Omit<
 
 // A click target for a system line — feature-agnostic (resolved by `kind`).
 export interface LogLink {
-  kind: "item" | "meeting" | "wiki"; // extend as features are added
+  kind: "item" | "daily-task" | "wiki"; // extend as features are added
   // The subject's id, or — for `wiki` — its page name (the `[[Name]]` target /
   // `#/wiki/:name` route), since a wiki page is addressed by name, not an id.
   id: string;
@@ -234,8 +231,8 @@ export type LogType =
   | "item.nested"
   | "item.tags"
   | "item.deleted"
-  | "meeting.done"
-  | "meeting.tags"
+  | "daily-task.done"
+  | "daily-task.tags"
   | "wiki.created"
   | "wiki.tags"
   | "wiki.deleted"
@@ -260,7 +257,7 @@ export interface ActivityLogEntry {
   replies: CommentEntry[];
 }
 
-// A generated, immutable milestone line (item create/done/archive/delete, meeting
+// A generated, immutable milestone line (item create/done/archive/delete, dailyTask
 // completion, …). Never edited or removed; survives its subject being changed or
 // deleted (the entry is its own record). `message` is pre-rendered at emit time so
 // the timeline and renderer stay dumb.
@@ -269,7 +266,7 @@ export interface SystemLogEntry {
   id: string; // hqid7 newString()
   createdAt: string; // ISO 8601 — when it happened
   type: LogType; // machine category
-  message: string; // pre-rendered human line ("Completed meeting 'Standup'")
+  message: string; // pre-rendered human line ("Completed daily task 'Standup'")
   link: LogLink | null; // where a click navigates
   subjectTitle: string | null; // subject's title at event time (deleted-subject fallback)
 }
@@ -354,7 +351,7 @@ export interface TagCount {
 export interface TagSearchResult {
   items: TodoItem[]; // active items whose `tags[]` includes the tag
   wiki: WikiRef[]; // wiki pages whose `tags:` frontmatter includes the tag
-  meetings: MeetingItem[]; // day-scoped meetings whose `tags[]` includes the tag
+  dailyTasks: DailyTask[]; // day-scoped dailyTasks whose `tags[]` includes the tag
   notes: ActivityLogEntry[]; // day-scoped log notes whose body mentions `#tag`
 }
 

@@ -10,8 +10,8 @@ import { formatDate } from "../lib/visuals";
 import { type CommentPaneProps, CommentsRegion } from "./CommentsRegion";
 import { CopyButton } from "./CopyButton";
 import { CopyTextButton } from "./CopyTextButton";
+import { DailyTasksToggle } from "./DailyTasksToggle";
 import { MarkdownEditor } from "./MarkdownEditor";
-import { MeetingsToggle } from "./MeetingsToggle";
 import { TagInput } from "./TagInput";
 import { Tooltip } from "./Tooltip";
 
@@ -38,15 +38,15 @@ interface Props {
 
 // A fixed (non-scrolling) top bar: the back button, a splitter, and a small
 // "Wiki" label that names the page (the body below it scrolls). Shared by the
-// loading and loaded states (mirrors MeetingPage's Header).
+// loading and loaded states (mirrors DailyTaskPage's Header).
 function Header({
   onBack,
-  meetingsVisible,
-  onToggleMeetings,
+  dailyTasksVisible,
+  onToggleDailyTasks,
 }: {
   onBack: () => void;
-  meetingsVisible: boolean;
-  onToggleMeetings: () => void;
+  dailyTasksVisible: boolean;
+  onToggleDailyTasks: () => void;
 }) {
   // On macOS this header lives in the unified titlebar (see TitleBar / App).
   if (isMac) return null;
@@ -63,16 +63,16 @@ function Header({
       <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
         Wiki
       </span>
-      <MeetingsToggle
-        visible={meetingsVisible}
-        onToggle={onToggleMeetings}
+      <DailyTasksToggle
+        visible={dailyTasksVisible}
+        onToggle={onToggleDailyTasks}
         className="ml-auto"
       />
     </div>
   );
 }
 
-// Full-page standalone Wiki view (SPEC#wiki), structured like the Meeting notes
+// Full-page standalone Wiki view (SPEC#wiki), structured like the Daily task notes
 // view: a fixed "Wiki" header, a fixed page title + tags row, a borderless
 // long-form Markdown body (the only scrolling pane), and a Slack-style comment
 // pane pinned at the bottom. Opened from any `[[Name]]` wikilink. A page that
@@ -90,7 +90,7 @@ export function WikiPage({
   commentOps,
   commentPane,
 }: Props) {
-  const { meetingsVisible, toggleMeetings } = usePaneLayout();
+  const { dailyTasksVisible, toggleDailyTasks } = usePaneLayout();
   const spellCheck = useSpellCheck();
   const confirm = useConfirm();
   const [editingName, setEditingName] = useState(false);
@@ -112,8 +112,8 @@ export function WikiPage({
     <div className="flex h-full min-h-0 flex-col">
       <Header
         onBack={onBack}
-        meetingsVisible={meetingsVisible}
-        onToggleMeetings={toggleMeetings}
+        dailyTasksVisible={dailyTasksVisible}
+        onToggleDailyTasks={toggleDailyTasks}
       />
 
       {/* Fixed title + tags — stay put with the header while the body scrolls.
@@ -177,7 +177,7 @@ export function WikiPage({
         className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-1"
       />
       {/* Created/Updated on its own muted line below the tags (mirrors the item
-          / meeting pages); this line also carries the fixed band's bottom border
+          / dailyTask pages); this line also carries the fixed band's bottom border
           and padding. Always rendered so the border stays put even on an unsaved
           page — a wiki page has no frontmatter timestamps, so the text only
           appears once the file is saved (from its stat birthtime / mtime). */}
@@ -215,7 +215,7 @@ export function WikiPage({
         )}
       </div>
 
-      {/* Bottom Comments pane — shared across the item / meeting / wiki note
+      {/* Bottom Comments pane — shared across the item / dailyTask / wiki note
           surfaces (see CommentsRegion). */}
       <CommentsRegion
         {...commentPane}

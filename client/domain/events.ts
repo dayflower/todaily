@@ -2,7 +2,7 @@
 //
 // System log entries are minted here, at the mutation point, with their human
 // `message` pre-rendered. Both MemoryStore and the Electron main `service` call
-// `curatedSystemEntries` / `meetingDoneEntry`, so "same behavior in every mode"
+// `curatedSystemEntries` / `dailyTaskDoneEntry`, so "same behavior in every mode"
 // holds. Pure TS — shared across the renderer/main bundles. There is no full-field
 // audit log; only the curated milestones the timeline surfaces are produced.
 //
@@ -11,9 +11,9 @@
 
 import { newString } from "../lib/hqid7";
 import {
+  type DailyTask,
   HORIZON_LABEL,
   type ItemSystemEntry,
-  type MeetingItem,
   STATUS_LABEL,
   type SystemLogEntry,
   type TodoItem,
@@ -274,29 +274,29 @@ export function wikiDeletedEntry(name: string, at: string): SystemLogEntry {
   };
 }
 
-// The system entry for a meeting completion (the row's checkbox). Appended once,
-// the first time the meeting is checked (the store guards on
-// `MeetingItem.completedAt`).
-export function meetingDoneEntry(
-  meeting: MeetingItem,
+// The system entry for a daily task completion (the row's checkbox). Appended once,
+// the first time the dailyTask is checked (the store guards on
+// `DailyTask.completedAt`).
+export function dailyTaskDoneEntry(
+  dailyTask: DailyTask,
   at: string,
 ): SystemLogEntry {
   return {
     kind: "system",
     id: newString(),
     createdAt: at,
-    type: "meeting.done",
-    message: `Completed meeting '${meeting.title}'`,
-    link: { kind: "meeting", id: meeting.id },
-    subjectTitle: meeting.title,
+    type: "daily-task.done",
+    message: `Completed daily task '${dailyTask.title}'`,
+    link: { kind: "daily-task", id: dailyTask.id },
+    subjectTitle: dailyTask.title,
   };
 }
 
-// The system entry for a meeting's tag-set change (add / remove / clear). The
-// store diffs `prev.tags` vs `next.tags` on `updateMeeting` and emits one only
+// The system entry for a daily task's tag-set change (add / remove / clear). The
+// store diffs `prev.tags` vs `next.tags` on `updateDailyTask` and emits one only
 // when the set actually changed (a reorder is not a milestone).
-export function meetingTagsEntry(
-  meeting: MeetingItem,
+export function dailyTaskTagsEntry(
+  dailyTask: DailyTask,
   tags: string[],
   at: string,
 ): SystemLogEntry {
@@ -304,10 +304,10 @@ export function meetingTagsEntry(
     kind: "system",
     id: newString(),
     createdAt: at,
-    type: "meeting.tags",
-    message: `Changed tags of meeting '${meeting.title}' ${tagsPhrase(tags)}`,
-    link: { kind: "meeting", id: meeting.id },
-    subjectTitle: meeting.title,
+    type: "daily-task.tags",
+    message: `Changed tags of daily task '${dailyTask.title}' ${tagsPhrase(tags)}`,
+    link: { kind: "daily-task", id: dailyTask.id },
+    subjectTitle: dailyTask.title,
   };
 }
 

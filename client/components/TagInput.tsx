@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { Tooltip } from "./Tooltip";
 
-// The shared tag editor used by every detail surface (item / meeting / wiki):
+// The shared tag editor used by every detail surface (item / dailyTask / wiki):
 // a wrap of `#tag` badges (each with a hover-revealed remove button) followed by
 // an inline add field. Enter or blur commits; a leading `#` is stripped so
 // "#foo"/"##foo" both store as "foo". The owning page binds the entity id into
@@ -15,7 +15,7 @@ interface TagInputProps {
   onRemove: (tag: string) => void;
   /** Read-only surface (archived item detail) — hides add/remove, shows "No tags". */
   readOnly?: boolean;
-  /** Badge + input scale: "sm" (item detail) or "xs" (meeting / wiki, default). */
+  /** Badge + input scale: "sm" (item detail) or "xs" (dailyTask / wiki, default). */
   size?: "xs" | "sm";
   /** The flex wrapper classes (padding/gap differ per page). */
   className?: string;

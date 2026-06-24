@@ -10,12 +10,7 @@
 // Selected when `TODAILY_STORAGE=local` (client/store/index.ts).
 
 import type { StoreState } from "../domain/storeCore";
-import type {
-  LogEntry,
-  MeetingItem,
-  TodoItem,
-  WikiPage,
-} from "../domain/types";
+import type { DailyTask, LogEntry, TodoItem, WikiPage } from "../domain/types";
 import { clone } from "../domain/util";
 import { seedItems } from "../mock/data";
 import { InMemoryClientBase } from "./inMemoryClientBase";
@@ -33,7 +28,7 @@ const STORAGE_KEY = "todaily:demo:v1";
 interface PersistedBlob {
   items: TodoItem[];
   logs: LogEntry[];
-  meetings: MeetingItem[];
+  dailyTasks: DailyTask[];
   notes: string;
   sessionStartedAt: string | null;
   wikis: [string, WikiPage][];
@@ -59,7 +54,7 @@ export class LocalStore extends InMemoryClientBase {
       loaded?.state ?? {
         items: clone(seedItems),
         logs: [],
-        meetings: [],
+        dailyTasks: [],
         notes: "",
         sessionStartedAt: null,
         lastSessionDay: null,
@@ -98,7 +93,7 @@ export class LocalStore extends InMemoryClientBase {
         state: {
           items: blob.items ?? [],
           logs: blob.logs ?? [],
-          meetings: blob.meetings ?? [],
+          dailyTasks: blob.dailyTasks ?? [],
           notes: blob.notes ?? "",
           sessionStartedAt: blob.sessionStartedAt ?? null,
           lastSessionDay: null,
@@ -122,7 +117,7 @@ export class LocalStore extends InMemoryClientBase {
     const blob: PersistedBlob = {
       items: this.state.items,
       logs: this.state.logs,
-      meetings: this.state.meetings,
+      dailyTasks: this.state.dailyTasks,
       notes: this.state.notes,
       sessionStartedAt: this.state.sessionStartedAt,
       wikis: [...this.wikis],

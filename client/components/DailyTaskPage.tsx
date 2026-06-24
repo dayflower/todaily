@@ -1,44 +1,44 @@
 import { ArrowLeft } from "lucide-react";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import type { CommentOps } from "../domain/comments";
-import type { MeetingItem } from "../domain/types";
+import type { DailyTask } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate } from "../lib/visuals";
 import { type CommentPaneProps, CommentsRegion } from "./CommentsRegion";
 import { CopyButton } from "./CopyButton";
+import { DailyTasksToggle } from "./DailyTasksToggle";
 import { MarkdownEditor } from "./MarkdownEditor";
-import { MeetingsToggle } from "./MeetingsToggle";
 import { StarButton } from "./StarButton";
 import { TagInput } from "./TagInput";
 
 interface Props {
-  /** The meeting being viewed, or null while loading / once it no longer exists
-   *  (meetings are day-scoped — at end-of-day they leave the list for the vault). */
-  meeting: MeetingItem | null;
+  /** The dailyTask being viewed, or null while loading / once it no longer exists
+   *  (dailyTasks are day-scoped — at end-of-day they leave the list for the vault). */
+  dailyTask: DailyTask | null;
   onBack: () => void;
   /** Persist the edited notes body (App debounces the write through the store). */
   onChangeNotes: (id: string, md: string) => void;
-  /** Toggle the meeting's importance (star). */
+  /** Toggle the daily task's importance (star). */
   onToggleStar: (id: string) => void;
   onAddTag: (id: string, tag: string) => void;
   onRemoveTag: (id: string, tag: string) => void;
-  /** The Comments-pane callback bundle, pre-bound to this meeting by App. */
+  /** The Comments-pane callback bundle, pre-bound to this dailyTask by App. */
   commentOps: CommentOps;
   /** The comment-pane state + callbacks App shares across note surfaces. */
   commentPane: CommentPaneProps;
 }
 
 // A fixed (non-scrolling) top bar: the back button, a splitter, and a small
-// "Meeting notes" label that names the page (the body below it scrolls). Shared
+// "Daily task notes" label that names the page (the body below it scrolls). Shared
 // by both the loaded and the "no longer in today's list" states.
 function Header({
   onBack,
-  meetingsVisible,
-  onToggleMeetings,
+  dailyTasksVisible,
+  onToggleDailyTasks,
 }: {
   onBack: () => void;
-  meetingsVisible: boolean;
-  onToggleMeetings: () => void;
+  dailyTasksVisible: boolean;
+  onToggleDailyTasks: () => void;
 }) {
   // On macOS this header lives in the unified titlebar (see TitleBar / App).
   if (isMac) return null;
@@ -53,23 +53,23 @@ function Header({
       </button>
       <span className="h-4 w-px bg-slate-300" />
       <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-        Meeting notes
+        Daily task notes
       </span>
-      <MeetingsToggle
-        visible={meetingsVisible}
-        onToggle={onToggleMeetings}
+      <DailyTasksToggle
+        visible={dailyTasksVisible}
+        onToggle={onToggleDailyTasks}
         className="ml-auto"
       />
     </div>
   );
 }
 
-// Full-page meeting notes view (Notion-style): a fixed "Meeting notes" header, a
+// Full-page dailyTask notes view (Notion-style): a fixed "Daily task notes" header, a
 // borderless long-form Markdown body (the `notes` field), and a Slack-style
 // Comments pane pinned at the bottom — three vertical panes, only the body
-// scrolls. Opened from a Meetings-list link (`#/meeting/:id`).
-export function MeetingPage({
-  meeting,
+// scrolls. Opened from a daily-tasks list link (`#/daily-task/:id`).
+export function DailyTaskPage({
+  dailyTask,
   onBack,
   onChangeNotes,
   onToggleStar,
@@ -78,18 +78,18 @@ export function MeetingPage({
   commentOps,
   commentPane,
 }: Props) {
-  const { meetingsVisible, toggleMeetings } = usePaneLayout();
-  if (!meeting) {
+  const { dailyTasksVisible, toggleDailyTasks } = usePaneLayout();
+  if (!dailyTask) {
     return (
       <div className="flex h-full min-h-0 flex-col">
         <Header
           onBack={onBack}
-          meetingsVisible={meetingsVisible}
-          onToggleMeetings={toggleMeetings}
+          dailyTasksVisible={dailyTasksVisible}
+          onToggleDailyTasks={toggleDailyTasks}
         />
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
           <p className="text-sm text-slate-400">
-            This meeting is no longer in today's list. Its notes were exported
+            This dailyTask is no longer in today's list. Its notes were exported
             to the vault at end of day.
           </p>
         </div>
@@ -101,8 +101,8 @@ export function MeetingPage({
     <div className="flex h-full min-h-0 flex-col">
       <Header
         onBack={onBack}
-        meetingsVisible={meetingsVisible}
-        onToggleMeetings={toggleMeetings}
+        dailyTasksVisible={dailyTasksVisible}
+        onToggleDailyTasks={toggleDailyTasks}
       />
 
       {/* Fixed title + tags + meta — stay put with the header while the notes
@@ -111,26 +111,26 @@ export function MeetingPage({
           line below (which doubles as a spacer before the notes). */}
       <div className="flex shrink-0 items-center gap-3 px-6 pt-6 pb-1">
         <StarButton
-          on={meeting.starred}
-          onToggle={() => onToggleStar(meeting.id)}
+          on={dailyTask.starred}
+          onToggle={() => onToggleStar(dailyTask.id)}
         />
         <h1
-          title={meeting.title}
+          title={dailyTask.title}
           className="flex-1 truncate text-2xl font-semibold text-slate-800"
         >
-          {meeting.title}
+          {dailyTask.title}
         </h1>
-        <CopyButton getMarkdown={() => meeting.notes} />
+        <CopyButton getMarkdown={() => dailyTask.notes} />
       </div>
       <TagInput
-        tags={meeting.tags}
-        onAdd={(t) => onAddTag(meeting.id, t)}
-        onRemove={(t) => onRemoveTag(meeting.id, t)}
+        tags={dailyTask.tags}
+        onAdd={(t) => onAddTag(dailyTask.id, t)}
+        onRemove={(t) => onRemoveTag(dailyTask.id, t)}
         className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-1"
       />
       <div className="shrink-0 border-b border-slate-200 px-6 pt-2 pb-3 text-right text-xs text-slate-400">
-        Created {formatDate(meeting.createdAt)} · Updated{" "}
-        {formatDate(meeting.updatedAt)}
+        Created {formatDate(dailyTask.createdAt)} · Updated{" "}
+        {formatDate(dailyTask.updatedAt)}
       </div>
 
       {/* Body: the notes editor — the only scrolling pane, between the fixed
@@ -139,16 +139,16 @@ export function MeetingPage({
         {/* Notes as the page body — a borderless, document-style editor
             (Notion-like) rather than a labelled textarea box. */}
         <MarkdownEditor
-          // Remount when switching meetings so the editor re-controls cleanly.
-          key={`notes-${meeting.id}`}
-          value={meeting.notes}
-          onChange={(md) => onChangeNotes(meeting.id, md)}
+          // Remount when switching dailyTasks so the editor re-controls cleanly.
+          key={`notes-${dailyTask.id}`}
+          value={dailyTask.notes}
+          onChange={(md) => onChangeNotes(dailyTask.id, md)}
           placeholder="Write the notes…"
           minHeight="12rem"
           bordered={false}
           textClassName="text-base text-slate-700"
-          // Opening a meeting lands the cursor in its notes, ready to type (the
-          // editor remounts per meeting via its `key`, so this fires once per
+          // Opening a daily task lands the cursor in its notes, ready to type (the
+          // editor remounts per dailyTask via its `key`, so this fires once per
           // open, not on every keystroke).
           autoFocus
           // A longer debounce: each onChange persists the whole field.
@@ -156,14 +156,14 @@ export function MeetingPage({
         />
       </div>
 
-      {/* Bottom Comments pane — shared across the item / meeting / wiki note
+      {/* Bottom Comments pane — shared across the item / dailyTask / wiki note
           surfaces (see CommentsRegion). */}
       <CommentsRegion
         {...commentPane}
-        logs={meeting.logs}
+        logs={dailyTask.logs}
         commentOps={commentOps}
-        resetKey={meeting.id}
-        composerKey={`meeting-comment-composer-${meeting.id}`}
+        resetKey={dailyTask.id}
+        composerKey={`dailyTask-comment-composer-${dailyTask.id}`}
       />
     </div>
   );

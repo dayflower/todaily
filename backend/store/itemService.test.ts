@@ -5,7 +5,7 @@
 // service.endOfDay.test.ts against the full facade.
 
 import { describe, expect, test } from "vitest";
-import type { MeetingItem, NewTodoItem } from "../../client/domain/types";
+import type { DailyTask, NewTodoItem } from "../../client/domain/types";
 import { emptyBlob } from "./fileStore";
 import { ItemService } from "./itemService";
 import { makeStoreState, type StoreState } from "./storeState";
@@ -104,7 +104,7 @@ describe("ItemService (vault-independent core)", () => {
   test("searchTag matches in-memory sources and folds in the wiki hits", async () => {
     const { svc } = open();
     await svc.create(newItem({ title: "Tagged", tags: ["Focus"] }));
-    await svc.addMeetings(["Standup"]);
+    await svc.addDailyTasks(["Standup"]);
     await svc.appendLog("inline #focus tag");
     const wiki = [{ name: "Notes", updatedAt: "2026-06-14T00:00:00.000Z" }];
 
@@ -140,9 +140,9 @@ describe("ItemService (vault-independent core)", () => {
     ]);
   });
 
-  test("updateMeeting records a meeting.done milestone exactly once", async () => {
+  test("updateDailyTask records a daily task.done milestone exactly once", async () => {
     const { svc } = open();
-    const [m] = await svc.addMeetings(["Sync"]);
+    const [m] = await svc.addDailyTasks(["Sync"]);
     await markDone(svc, m, true);
     await markDone(svc, m, false);
     await markDone(svc, m, true);
@@ -153,8 +153,8 @@ describe("ItemService (vault-independent core)", () => {
 
 async function markDone(
   svc: ItemService,
-  m: MeetingItem,
+  m: DailyTask,
   done: boolean,
 ): Promise<void> {
-  await svc.updateMeeting(m.id, { done });
+  await svc.updateDailyTask(m.id, { done });
 }

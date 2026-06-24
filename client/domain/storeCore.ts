@@ -1,5 +1,5 @@
 // The vault-independent core of the store: every in-memory mutation over the
-// day's working set (items, the unified activity log, meetings, daily notes, the
+// day's working set (items, the unified activity log, dailyTasks, daily notes, the
 // working-day session, and the undo snapshot). It depends only on the shared
 // `StoreState` + the injected `persist` — no filesystem, no React/DOM — so it is
 // pure TS that BOTH the renderer (`client/store/memoryStore.ts`) and the Electron
@@ -13,11 +13,11 @@
 // (`logWikiCreated` / `pushSystemLog` / `logWikiDeleted`) and stream clearers
 // (`captureUndoSnapshot` / `clearDay`).
 //
-// Absence policy for the mutators here (items / logs / meetings):
-// **updates throw, deletes are idempotent no-ops**. `update` / `updateMeeting`
+// Absence policy for the mutators here (items / logs / dailyTasks):
+// **updates throw, deletes are idempotent no-ops**. `update` / `updateDailyTask`
 // (and the reply edits via `userNote`) reject an unknown id — patching something
 // that isn't there is a caller bug worth surfacing. `remove` / `removeLog` /
-// `removeMeeting` / `removeLogReply` instead return quietly when the target is
+// `removeDailyTask` / `removeLogReply` instead return quietly when the target is
 // already gone, so a double-delete (e.g. a keyboard delete racing a re-sync) is
 // harmless and `persist()` is skipped when nothing changed.
 
@@ -25,8 +25,8 @@ import { newString } from "../lib/hqid7";
 import {
   commandRanEntry,
   curatedSystemEntries,
-  meetingDoneEntry,
-  meetingTagsEntry,
+  dailyTaskDoneEntry,
+  dailyTaskTagsEntry,
   tagsChanged,
   toItemSystemEntry,
   wikiCreatedEntry,
@@ -36,9 +36,9 @@ import { bodyHasTag, bodyTags } from "./parseMessage";
 import { buildTimeline } from "./timeline";
 import type {
   ActivityLogEntry,
+  DailyTask,
   EntryLog,
   LogEntry,
-  MeetingItem,
   NewTodoItem,
   SessionState,
   SystemLogEntry,
@@ -55,9 +55,9 @@ export interface StoreState {
   // append-ordered array holding both `user` notes and `system` milestone lines.
   // Mirrored to the daily file and cleared at end-of-day.
   logs: LogEntry[];
-  // The day-scoped Meetings list (schema 4). Mirrored to `meeting/YYYYMM/` files
+  // The day-scoped Daily tasks list (schema 4). Mirrored to `dailyTask/YYYYMM/` files
   // and cleared at end-of-day, like `logs`.
-  meetings: MeetingItem[];
+  dailyTasks: DailyTask[];
   // The day's free-form Markdown document. Exported as lede
   // prose into the daily file and cleared at end-of-day, like `logs`.
   notes: string;
@@ -72,14 +72,14 @@ export interface StoreState {
   // until the working day has rolled over. NOT persisted.
   lastSessionDay: string | null;
   // Undo-end-of-day snapshot (session-only, in-memory): the day-scoped streams
-  // (`logs` / `meetings` / `notes`) captured just before the most recent
+  // (`logs` / `dailyTasks` / `notes`) captured just before the most recent
   // `endOfDay` cleared them, so `undoEndOfDay` can put them back. NOT persisted
   // — it lives only for this process, holds only the last EOD, and is dropped
   // once consumed. Archived items are intentionally NOT snapshotted (undo never
   // un-archives — by design).
   undoSnapshot: {
     logs: LogEntry[];
-    meetings: MeetingItem[];
+    dailyTasks: DailyTask[];
     notes: string;
   } | null;
 }
@@ -136,7 +136,7 @@ export class StoreCore {
   // Dual-write a milestone: the full `SystemLogEntry`s land in the day-scoped
   // Timeline `logs[]`, and their lighter `ItemSystemEntry` twins land in the
   // subject's own durable `logs[]` (SPEC#timeline). The single place the
-  // dual-write invariant is enforced — `create` / `update` / `updateMeeting`
+  // dual-write invariant is enforced — `create` / `update` / `updateDailyTask`
   // all route through here.
   private dualWrite(
     entries: SystemLogEntry[],
@@ -274,7 +274,7 @@ export class StoreCore {
   //
   // One unified `logs[]` holds both kinds. `user` notes are appended/edited/
   // removed here; `system` milestone lines are appended by the mutation methods
-  // (`create` / `update` / `remove` / `updateMeeting`) and are immutable — they
+  // (`create` / `update` / `remove` / `updateDailyTask`) and are immutable — they
   // are never edited or removed by `editLog` / `removeLog` (those guard
   // `kind === "activity"`).
 
@@ -374,31 +374,31 @@ export class StoreCore {
     if (parent.replies.length !== before) this.persist();
   }
 
-  // --- Meetings (right-pane Meetings list) ---------------------------------
+  // --- DailyTasks (right-pane Daily tasks list) ---------------------------------
   //
-  // Day-scoped, like `logs`: `addMeetings` appends the day's list from a fresh
-  // set of titles (from the registration popover); `updateMeeting` edits a
-  // meeting's `notes` / `comments`. The EOD pipeline mirrors each to a file and
-  // clears the list. A first completion appends one immutable `meeting.done`
+  // Day-scoped, like `logs`: `addDailyTasks` appends the day's list from a fresh
+  // set of titles (from the registration popover); `updateDailyTask` edits a
+  // daily task's `notes` / `comments`. The EOD pipeline mirrors each to a file and
+  // clears the list. A first completion appends one immutable `dailyTask.done`
   // system entry to the unified `logs[]` (append-once, SPEC#layout).
 
-  async listMeetings(): Promise<MeetingItem[]> {
-    return clone(this.state.meetings);
+  async listDailyTasks(): Promise<DailyTask[]> {
+    return clone(this.state.dailyTasks);
   }
 
-  async getMeeting(id: string): Promise<MeetingItem | null> {
-    const m = this.state.meetings.find((x) => x.id === id);
+  async getDailyTask(id: string): Promise<DailyTask | null> {
+    const m = this.state.dailyTasks.find((x) => x.id === id);
     return m ? clone(m) : null;
   }
 
-  // Append new meetings from the popover's titles (existing rows untouched —
-  // title edits / deletion / done are per-row actions). New meetings start
+  // Append new daily tasks from the popover's titles (existing rows untouched —
+  // title edits / deletion / done are per-row actions). New dailyTasks start
   // not-done with empty notes. Returns the full list.
-  async addMeetings(titles: string[]): Promise<MeetingItem[]> {
+  async addDailyTasks(titles: string[]): Promise<DailyTask[]> {
     const at = now();
     if (titles.length > 0) this.ensureSession(at);
     for (const title of titles) {
-      this.state.meetings.push({
+      this.state.dailyTasks.push({
         id: newString(),
         title,
         done: false,
@@ -412,68 +412,68 @@ export class StoreCore {
       });
     }
     if (titles.length > 0) this.persist();
-    return clone(this.state.meetings);
+    return clone(this.state.dailyTasks);
   }
 
-  // Patch a meeting's editable fields (`title` / `done` / `notes` / `tags` /
+  // Patch a daily task's editable fields (`title` / `done` / `notes` / `tags` /
   // `comments`).
   // `id` / `createdAt` are owned and never patched; `updatedAt` is stamped here.
-  async updateMeeting(
+  async updateDailyTask(
     id: string,
-    patch: Partial<MeetingItem>,
-  ): Promise<MeetingItem> {
-    const idx = this.state.meetings.findIndex((x) => x.id === id);
+    patch: Partial<DailyTask>,
+  ): Promise<DailyTask> {
+    const idx = this.state.dailyTasks.findIndex((x) => x.id === id);
     if (idx < 0)
-      throw new Error(`TodoService.updateMeeting: unknown meeting ${id}`);
-    const prev = this.state.meetings[idx];
+      throw new Error(`TodoService.updateDailyTask: unknown dailyTask ${id}`);
+    const prev = this.state.dailyTasks[idx];
     const at = now();
     this.ensureSession(at);
-    const next: MeetingItem = {
+    const next: DailyTask = {
       ...prev,
       ...clone(patch),
       id: prev.id,
       createdAt: prev.createdAt,
       updatedAt: at,
     };
-    // Append-once `meeting.done` system entry: on the
+    // Append-once `dailyTask.done` system entry: on the
     // first false→true completion (guarded by `completedAt == null`), stamp
     // `completedAt` AND append one immutable system line to `logs[]`.
     // `completedAt` is **never cleared** — unchecking and re-checking touch
     // neither it nor the log, so the milestone is recorded exactly once.
     if (next.done && !prev.done && next.completedAt == null) {
       next.completedAt = at;
-      this.dualWrite([meetingDoneEntry(next, at)], next);
+      this.dualWrite([dailyTaskDoneEntry(next, at)], next);
     }
     // A tag-set change is a milestone too (mirrors `item.tags` in
-    // `curatedSystemEntries`): dual-write it to the Timeline and the meeting's log.
+    // `curatedSystemEntries`): dual-write it to the Timeline and the daily task's log.
     if (tagsChanged(prev.tags, next.tags)) {
-      this.dualWrite([meetingTagsEntry(next, next.tags, at)], next);
+      this.dualWrite([dailyTaskTagsEntry(next, next.tags, at)], next);
     }
-    this.state.meetings[idx] = next;
+    this.state.dailyTasks[idx] = next;
     this.persist();
     return clone(next);
   }
 
   // Delete is JSON-only and never touches the file tree (matching `remove`
-  // above). Meeting `.md` files are written **only** at end-of-day; deleting a
-  // meeting during the day removes it before any file exists, so there is
-  // nothing to unlink. A meeting that already survived an end-of-day has been
-  // cleared from `meetings[]` and is no longer reachable here — its exported
-  // `meeting/YYYYMM/*.md` is a finalized artifact and is intentionally left in
+  // above). DailyTask `.md` files are written **only** at end-of-day; deleting a
+  // dailyTask during the day removes it before any file exists, so there is
+  // nothing to unlink. A dailyTask that already survived an end-of-day has been
+  // cleared from `dailyTasks[]` and is no longer reachable here — its exported
+  // `dailyTask/YYYYMM/*.md` is a finalized artifact and is intentionally left in
   // place (cleanup of finalized files is out of scope).
-  async removeMeeting(id: string): Promise<void> {
-    const before = this.state.meetings.length;
-    this.state.meetings = this.state.meetings.filter((m) => m.id !== id);
-    if (this.state.meetings.length !== before) this.persist();
+  async removeDailyTask(id: string): Promise<void> {
+    const before = this.state.dailyTasks.length;
+    this.state.dailyTasks = this.state.dailyTasks.filter((m) => m.id !== id);
+    if (this.state.dailyTasks.length !== before) this.persist();
   }
 
-  // Reorder meetings to match `orderedIds`; ids absent from `orderedIds` keep
-  // their relative order at the end (Array.sort is stable). Meetings are flat,
+  // Reorder dailyTasks to match `orderedIds`; ids absent from `orderedIds` keep
+  // their relative order at the end (Array.sort is stable). DailyTasks are flat,
   // so there is no child-adjacency to preserve (cf. `reorder` above). A pure
   // reorder is JSON-only and not a milestone (SPEC#timeline).
-  async reorderMeetings(orderedIds: string[]): Promise<void> {
+  async reorderDailyTasks(orderedIds: string[]): Promise<void> {
     const rank = new Map(orderedIds.map((id, i) => [id, i]));
-    this.state.meetings = [...this.state.meetings].sort(
+    this.state.dailyTasks = [...this.state.dailyTasks].sort(
       (a, b) =>
         (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
         (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
@@ -514,20 +514,20 @@ export class StoreCore {
     };
   }
 
-  // Clear the day's activity log (user + system entries), meetings, AND the
+  // Clear the day's activity log (user + system entries), dailyTasks, AND the
   // daily-notes document (all day-scoped — the blob only holds the current
   // day's, SPEC#timeline / Phase 5). Kept separate so tests can exercise the mutation
   // without a vault, and so the no-filesystem EOD path reuses it.
   clearDay(): void {
     if (
       this.state.logs.length === 0 &&
-      this.state.meetings.length === 0 &&
+      this.state.dailyTasks.length === 0 &&
       this.state.notes === "" &&
       this.state.sessionStartedAt === null
     )
       return;
     this.state.logs = [];
-    this.state.meetings = [];
+    this.state.dailyTasks = [];
     this.state.notes = "";
     // Tear the session down too: the next day-scoped mutation
     // (or `startDay`) opens a fresh session.
@@ -537,9 +537,9 @@ export class StoreCore {
 
   // --- Undo end-of-day (session-only, SPEC#timeline) --------------------------
   //
-  // EOD clears the day's streams (`logs` / `meetings` / `notes`); undo puts them
+  // EOD clears the day's streams (`logs` / `dailyTasks` / `notes`); undo puts them
   // back from a single in-memory snapshot taken just before the clear. It does
-  // NOT touch the file tree — the daily Markdown file and any meeting files that
+  // NOT touch the file tree — the daily Markdown file and any dailyTask files that
   // EOD wrote are left in place (a re-run of EOD overwrites them) — and it does
   // NOT un-archive items (by design). The snapshot lives only for this process,
   // holds only the most recent EOD, and is consumed on undo.
@@ -549,7 +549,7 @@ export class StoreCore {
   captureUndoSnapshot(): void {
     if (
       this.state.logs.length === 0 &&
-      this.state.meetings.length === 0 &&
+      this.state.dailyTasks.length === 0 &&
       this.state.notes === ""
     ) {
       this.state.undoSnapshot = null;
@@ -557,7 +557,7 @@ export class StoreCore {
     }
     this.state.undoSnapshot = {
       logs: clone(this.state.logs),
-      meetings: clone(this.state.meetings),
+      dailyTasks: clone(this.state.dailyTasks),
       notes: this.state.notes,
     };
   }
@@ -581,10 +581,10 @@ export class StoreCore {
       ...clone(snap.logs),
       ...this.state.logs.filter((l) => !seenLogs.has(l.id)),
     ];
-    const seenMeetings = new Set(snap.meetings.map((m) => m.id));
-    this.state.meetings = [
-      ...clone(snap.meetings),
-      ...this.state.meetings.filter((m) => !seenMeetings.has(m.id)),
+    const seenDailyTasks = new Set(snap.dailyTasks.map((m) => m.id));
+    this.state.dailyTasks = [
+      ...clone(snap.dailyTasks),
+      ...this.state.dailyTasks.filter((m) => !seenDailyTasks.has(m.id)),
     ];
     this.state.notes =
       this.state.notes && snap.notes
@@ -614,20 +614,20 @@ export class StoreCore {
 
   // --- Tags, in-memory sources (SPEC#tags) ---------------------------------
   //
-  // The active items, the day's meetings, and the day's log notes. Wiki hits are
+  // The active items, the day's daily tasks, and the day's log notes. Wiki hits are
   // a file scan / in-memory Map owned by the caller; it passes them in so the
   // matching / counting logic stays here and stays unit-testable.
 
   // Cross-cutting tag search over the in-memory sources, combined with the
   // caller-supplied wiki hits. Matching is case-insensitive: structured `tags[]`
-  // for items / meetings, inline `#tag` body tokens for log notes (reusing
+  // for items / dailyTasks, inline `#tag` body tokens for log notes (reusing
   // `bodyHasTag`). Archived items and past EOD exports are out of scope.
   searchTag(tag: string, wiki: WikiRef[]): TagSearchResult {
     const want = tag.toLowerCase();
     const hasTag = (tags: string[]) =>
       tags.some((t) => t.toLowerCase() === want);
     const items = this.state.items.filter((it) => hasTag(it.tags)).map(clone);
-    const meetings = this.state.meetings
+    const dailyTasks = this.state.dailyTasks
       .filter((m) => hasTag(m.tags))
       .map(clone);
     const notes = this.state.logs
@@ -636,7 +636,7 @@ export class StoreCore {
           l.kind === "activity" && bodyHasTag(l.body, tag),
       )
       .map(clone);
-    return { items, meetings, notes, wiki };
+    return { items, dailyTasks, notes, wiki };
   }
 
   // Every distinct tag with its count, merging the in-memory sources with the
@@ -656,7 +656,7 @@ export class StoreCore {
       }
     };
     for (const it of this.state.items) add(it.tags);
-    for (const m of this.state.meetings) add(m.tags);
+    for (const m of this.state.dailyTasks) add(m.tags);
     for (const l of this.state.logs)
       if (l.kind === "activity") add(bodyTags(l.body));
     for (const tags of extraTagLists) add(tags);

@@ -21,11 +21,11 @@ import {
 } from "../domain/selectors";
 import {
   type CommentEntry,
+  type DailyTask,
   type EntryLog,
   HORIZON_LABEL,
   type Horizon,
   type LogEntry,
-  type MeetingItem,
   type TodoItem,
   type View,
   type WikiPage as WikiPageModel,
@@ -46,11 +46,11 @@ interface Params {
   expanded: Set<string>;
   timeline: LogEntry[];
   showSystemMessages: boolean;
-  meetings: MeetingItem[];
+  dailyTasks: DailyTask[];
   archived: boolean;
   archivedRefCount: number;
   detailId: string | null;
-  meetingId: string | null;
+  dailyTaskId: string | null;
   wikiName: string | null;
   archivedDetail: TodoItem | null;
   wikiPage: WikiPageModel | null;
@@ -71,8 +71,8 @@ export interface BoardDerivations {
   visibleTimeline: LogEntry[];
   /** Flattened timeline order (each note + its replies) for the keyboard cursor. */
   timelineOrder: string[];
-  /** Meeting id order for the meeting cursor. */
-  meetingOrder: string[];
+  /** DailyTask id order for the dailyTask cursor. */
+  dailyTaskOrder: string[];
   /** Active overlay route's comment id order for the comment cursor. */
   commentOrder: string[];
   /** Sub-todo counts per parent (badge). */
@@ -87,9 +87,9 @@ export interface BoardDerivations {
   boardSummary: BoardSummary;
   /** The active detail item (active or on-demand archived), or null. */
   detailItem: TodoItem | null;
-  /** The active meeting for the meeting route, or null. */
-  meetingItem: MeetingItem | null;
-  /** The active overlay route's comment list (item / meeting / wiki). */
+  /** The active dailyTask for the dailyTask route, or null. */
+  dailyTask: DailyTask | null;
+  /** The active overlay route's comment list (item / dailyTask / wiki). */
   activeComments: CommentEntry[];
   /** The detail item's parent (for the subtask breadcrumb), or null. */
   detailParent: TodoItem | null;
@@ -98,7 +98,7 @@ export interface BoardDerivations {
 // Pure, render-derived projections over the data + UI state — the board's item
 // set / row orders / Kanban grid, the cursor-validity orders, the sub-todo maps,
 // the per-horizon occupancy, the board summary, and the active route's item /
-// meeting / comment list. No state, no effects: extracting this keeps the heavy
+// dailyTask / comment list. No state, no effects: extracting this keeps the heavy
 // `useMemo` math out of App. The keyboard hook (and App's ref mirrors / cursor
 // effects) consume these returned values.
 export function useBoardDerivations({
@@ -110,11 +110,11 @@ export function useBoardDerivations({
   expanded,
   timeline,
   showSystemMessages,
-  meetings,
+  dailyTasks,
   archived,
   archivedRefCount,
   detailId,
-  meetingId,
+  dailyTaskId,
   wikiName,
   archivedDetail,
   wikiPage,
@@ -196,7 +196,10 @@ export function useBoardDerivations({
     () => flattenTimelineOrder(visibleTimeline),
     [visibleTimeline],
   );
-  const meetingOrder = useMemo(() => meetings.map((m) => m.id), [meetings]);
+  const dailyTaskOrder = useMemo(
+    () => dailyTasks.map((m) => m.id),
+    [dailyTasks],
+  );
 
   // Sub-todo counts (badge) and the children themselves (hover popover), both
   // from the full item set so filters don't skew them.
@@ -249,17 +252,17 @@ export function useBoardDerivations({
     items.find((x) => x.id === detailId) ??
     (archivedDetail?.id === detailId ? archivedDetail : null);
 
-  // The meeting for the active `#/meeting/:id` route, from the day-scoped list.
-  // `null` once it has left the list (end-of-day) — MeetingPage shows a notice.
-  const meetingItem = meetings.find((m) => m.id === meetingId) ?? null;
+  // The dailyTask for the active `#/daily-task/:id` route, from the day-scoped list.
+  // `null` once it has left the list (end-of-day) — DailyTaskPage shows a notice.
+  const dailyTask = dailyTasks.find((m) => m.id === dailyTaskId) ?? null;
 
-  // The active overlay route's log (item detail / meeting / wiki) — comments
+  // The active overlay route's log (item detail / dailyTask / wiki) — comments
   // interleaved with read-only system milestones (SPEC#timeline).
   const activeLogs: EntryLog[] =
     detailId && detailItem
       ? detailItem.logs
-      : meetingId && meetingItem
-        ? meetingItem.logs
+      : dailyTaskId && dailyTask
+        ? dailyTask.logs
         : wikiName && wikiPage
           ? wikiPage.logs
           : EMPTY_LOGS;
@@ -293,7 +296,7 @@ export function useBoardDerivations({
     boardCursorOrder,
     visibleTimeline,
     timelineOrder,
-    meetingOrder,
+    dailyTaskOrder,
     commentOrder,
     subStats,
     subItems,
@@ -301,7 +304,7 @@ export function useBoardDerivations({
     parentById,
     boardSummary,
     detailItem,
-    meetingItem,
+    dailyTask,
     activeComments,
     detailParent,
   };

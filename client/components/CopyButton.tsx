@@ -18,7 +18,7 @@ interface Props {
 
 // A small icon button that copies Markdown to the clipboard as both rich text
 // (HTML) and Markdown (plain text) via `copyMarkdown`. Shows a brief checkmark
-// on success. Used on the Wiki / Meeting / item bodies to lift their notes out
+// on success. Used on the Wiki / DailyTask / item bodies to lift their notes out
 // into other apps (SPEC: copy notes as rich text / Markdown).
 export function CopyButton({
   getMarkdown,

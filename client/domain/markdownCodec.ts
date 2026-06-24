@@ -1,7 +1,7 @@
 // Shared Markdown serialization primitives.
 //
 // The hand-rolled frontmatter / tag-array / comment helpers that the per-entity
-// serializers (itemMarkdown.ts / meetingMarkdown.ts / wikiMarkdown.ts) all need.
+// serializers (itemMarkdown.ts / dailyTaskMarkdown.ts / wikiMarkdown.ts) all need.
 // Previously each file carried its own copy; they are centralized here so the
 // escaping rules and comment format have a single source of truth. No Node / DOM
 // imports, so this stays pure-TS and shared across bundles, mirroring events.ts /

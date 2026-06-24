@@ -11,7 +11,7 @@
 // each transport registers those itself.
 
 import type {
-  MeetingItem,
+  DailyTask,
   NewTodoItem,
   TodoItem,
   WikiPage,
@@ -75,18 +75,18 @@ export const dispatch: Record<string, Handler> = {
   "todaily:log-reply-remove": ({ service }, [parentId, replyId]) =>
     service.removeLogReply(parentId as string, replyId as string),
 
-  // Meetings (right-pane Meetings list).
-  "todaily:meetings-list": ({ service }) => service.listMeetings(),
-  "todaily:meeting-get": ({ service }, [id]) =>
-    service.getMeeting(id as string),
-  "todaily:meetings-add": ({ service }, [titles]) =>
-    service.addMeetings(titles as string[]),
-  "todaily:meeting-update": ({ service }, [id, patch]) =>
-    service.updateMeeting(id as string, patch as Partial<MeetingItem>),
-  "todaily:meeting-remove": ({ service }, [id]) =>
-    service.removeMeeting(id as string),
-  "todaily:meetings-reorder": ({ service }, [orderedIds]) =>
-    service.reorderMeetings(orderedIds as string[]),
+  // DailyTasks (right-pane Daily tasks list).
+  "todaily:daily-tasks-list": ({ service }) => service.listDailyTasks(),
+  "todaily:daily-task-get": ({ service }, [id]) =>
+    service.getDailyTask(id as string),
+  "todaily:daily-tasks-add": ({ service }, [titles]) =>
+    service.addDailyTasks(titles as string[]),
+  "todaily:daily-task-update": ({ service }, [id, patch]) =>
+    service.updateDailyTask(id as string, patch as Partial<DailyTask>),
+  "todaily:daily-task-remove": ({ service }, [id]) =>
+    service.removeDailyTask(id as string),
+  "todaily:daily-tasks-reorder": ({ service }, [orderedIds]) =>
+    service.reorderDailyTasks(orderedIds as string[]),
 
   // Daily notes (SPEC#timeline).
   "todaily:daily-notes-get": ({ service }) => service.getDailyNotes(),
@@ -145,7 +145,7 @@ export const dispatch: Record<string, Handler> = {
 
   // Cross-cutting tag search + index (SPEC#tags). In S3 mode the wiki file scan
   // is dropped (it would GET every wiki object per query); the in-memory matches
-  // — active items, the day's meetings + logs — are kept.
+  // — active items, the day's daily tasks + logs — are kept.
   "todaily:search-tag": ({ service, storageMode }, [tag]) =>
     service.searchTag(tag as string, { includeWiki: storageMode !== "s3" }),
   "todaily:list-tags": ({ service, storageMode }) =>

@@ -31,12 +31,12 @@ interface Props {
   onToggleCollapsed: () => void;
   /**
    * Whether the comments region is the active keyboard region — underlines the
-   * header to mark the focused pane (mirrors the timeline / meetings panes).
+   * header to mark the focused pane (mirrors the timeline / dailyTasks panes).
    */
   active?: boolean;
 }
 
-// The Slack-style Comments pane shared by the item / meeting / wiki views:
+// The Slack-style Comments pane shared by the item / dailyTask / wiki views:
 // a fixed-height region (composer pinned at its foot) that the user can collapse
 // to a single header row to hand all the vertical space to the body above. The
 // collapsed/expanded choice is the same flag the activity log uses (App-owned).

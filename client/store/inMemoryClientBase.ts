@@ -16,12 +16,7 @@ import {
   wikiTagsEntry,
 } from "../domain/events";
 import { StoreCore, type StoreState } from "../domain/storeCore";
-import type {
-  LogEntry,
-  MeetingItem,
-  TodoItem,
-  WikiPage,
-} from "../domain/types";
+import type { DailyTask, LogEntry, TodoItem, WikiPage } from "../domain/types";
 import { clone, localDayKey, now } from "../domain/util";
 import type {
   AppSettings,
@@ -118,23 +113,23 @@ export abstract class InMemoryClientBase implements TodoClient {
     return this.core.removeLogReply(parentId, replyId);
   }
 
-  listMeetings(): Promise<MeetingItem[]> {
-    return this.core.listMeetings();
+  listDailyTasks(): Promise<DailyTask[]> {
+    return this.core.listDailyTasks();
   }
-  getMeeting(id: string): Promise<MeetingItem | null> {
-    return this.core.getMeeting(id);
+  getDailyTask(id: string): Promise<DailyTask | null> {
+    return this.core.getDailyTask(id);
   }
-  addMeetings(titles: string[]): Promise<MeetingItem[]> {
-    return this.core.addMeetings(titles);
+  addDailyTasks(titles: string[]): Promise<DailyTask[]> {
+    return this.core.addDailyTasks(titles);
   }
-  updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem> {
-    return this.core.updateMeeting(id, patch);
+  updateDailyTask(id: string, patch: Partial<DailyTask>): Promise<DailyTask> {
+    return this.core.updateDailyTask(id, patch);
   }
-  removeMeeting(id: string): Promise<void> {
-    return this.core.removeMeeting(id);
+  removeDailyTask(id: string): Promise<void> {
+    return this.core.removeDailyTask(id);
   }
-  reorderMeetings(orderedIds: string[]): Promise<void> {
-    return this.core.reorderMeetings(orderedIds);
+  reorderDailyTasks(orderedIds: string[]): Promise<void> {
+    return this.core.reorderDailyTasks(orderedIds);
   }
 
   getDailyNotes(): Promise<string> {
@@ -156,7 +151,7 @@ export abstract class InMemoryClientBase implements TodoClient {
 
   // --- Cross-cutting tag queries — everything is already in memory here -----
   //
-  // The core matches/counts items, meetings, and log notes; the Wiki pages live
+  // The core matches/counts items, dailyTasks, and log notes; the Wiki pages live
   // in this store's Map, so they are supplied as the caller-side hits.
 
   async searchTag(tag: string): Promise<TagSearchResult> {

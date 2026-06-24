@@ -12,11 +12,11 @@ interface Options {
 }
 
 // A boolean view-preference backed by localStorage (the pattern shared by the
-// Sub-pane collapse, system-message, and Meetings-visibility flags). Reads the
+// Sub-pane collapse, system-message, and DailyTasks-visibility flags). Reads the
 // initial value lazily, persists on every change (toggle OR imperative set), and
 // swallows persistence failures (private mode / quota). `setValue` is exposed so
 // callers that flip the flag imperatively (end-of-day, quick-capture, new
-// meeting) persist through the same path instead of writing localStorage by hand.
+// dailyTask) persist through the same path instead of writing localStorage by hand.
 export function usePersistentToggle(
   storageKey: string,
   { defaultValue = false, storedTruthy = "true" }: Options = {},

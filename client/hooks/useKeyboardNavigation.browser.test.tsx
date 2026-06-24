@@ -72,14 +72,14 @@ async function renderApp() {
 
 describe("pane cycling (Tab / Shift+Tab)", () => {
   // The four visible panes cycle in the fixed order board → timeline → composer
-  // → meeting (DOM: main → sub → composer → meeting). Tab into board/timeline/
-  // meeting paints the active edge but leaves the ring off; Tab into the composer
+  // → dailyTask (DOM: main → sub → composer → dailyTask). Tab into board/timeline/
+  // dailyTask paints the active edge but leaves the ring off; Tab into the composer
   // moves real focus there.
   test("Tab cycles forward through the visible panes and wraps", async () => {
     await renderApp(); // starts on composer
 
     await press("{Tab}");
-    expect(activeRegion()).toBe("meeting");
+    expect(activeRegion()).toBe("daily-task");
     await press("{Tab}");
     expect(activeRegion()).toBe("main"); // board
     await press("{Tab}");
@@ -96,7 +96,7 @@ describe("pane cycling (Tab / Shift+Tab)", () => {
     await press("{Shift>}{Tab}{/Shift}");
     expect(activeRegion()).toBe("main"); // board
     await press("{Shift>}{Tab}{/Shift}");
-    expect(activeRegion()).toBe("meeting");
+    expect(activeRegion()).toBe("daily-task");
     await press("{Shift>}{Tab}{/Shift}");
     expect(activeRegion()).toBe("composer"); // wrapped back
   });
@@ -106,7 +106,7 @@ describe("board cursor — list view", () => {
   // Seeded "today" board, top-to-bottom: items 1, 2, 3, 9.
   test("ArrowDown reveals then advances; ArrowUp clamps at the top", async () => {
     await renderApp();
-    await press("{Tab}{Tab}"); // composer → meeting → board
+    await press("{Tab}{Tab}"); // composer → dailyTask → board
 
     // The ring is off after Tab; the first arrow reveals it in place at the
     // seeded (first) row rather than moving.
@@ -135,7 +135,7 @@ describe("board cursor — kanban view", () => {
       .poll(() => document.querySelectorAll("[data-card-cursor-id]").length)
       .toBeGreaterThan(0);
 
-    await press("{Tab}{Tab}"); // composer → meeting → board
+    await press("{Tab}{Tab}"); // composer → dailyTask → board
     await press("{ArrowDown}"); // reveal the grid cursor in place
     expect(ringedId("data-card-cursor-id")).toBe("2");
 
@@ -208,7 +208,7 @@ describe("escape hierarchy", () => {
 
   test("Escape with nothing open blurs the focused pane", async () => {
     await renderApp();
-    await press("{Tab}{Tab}"); // composer → meeting → board
+    await press("{Tab}{Tab}"); // composer → dailyTask → board
     await press("{ArrowDown}"); // arm the board cursor ring
     expect(activeRegion()).toBe("main");
     expect(ringedId("data-cursor-id")).toBe("1");

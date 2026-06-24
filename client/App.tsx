@@ -7,14 +7,14 @@ import { CommandPalette } from "./components/CommandPalette";
 import type { CommentPaneProps } from "./components/CommentsRegion";
 import type { ComposerHandle } from "./components/Composer";
 import { DailyNotesPage } from "./components/DailyNotesPage";
+import { DailyTaskPage } from "./components/DailyTaskPage";
+import { DailyTaskPane } from "./components/DailyTaskPane";
 import { DayGreeting } from "./components/DayGreeting";
 import { DetailPage } from "./components/DetailPage";
 import { HintBar } from "./components/HintBar";
 import { HorizonView } from "./components/HorizonView";
 import { KanbanView } from "./components/KanbanView";
 import { ListView } from "./components/ListView";
-import { MeetingPage } from "./components/MeetingPage";
-import { MeetingPane } from "./components/MeetingPane";
 import { Rail } from "./components/Rail";
 import { ResizeHandle } from "./components/ResizeHandle";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -58,12 +58,12 @@ export function App() {
   const [boardCollapsed, setBoardCollapsed] = useState(false);
   // Collapse the Sub pane to just its header bar — ONE shared flag for both
   // the activity log (timeline + composer, Todo/Notes) and the document-page
-  // Comments panes (Detail/Wiki/Meeting), so "hide the Sub pane" is a single
+  // Comments panes (Detail/Wiki/DailyTask), so "hide the Sub pane" is a single
   // preference. Hands the freed space to whatever's above (board / notes / body);
   // the mirror of `boardCollapsed`. Persisted like the other pane prefs.
   const [subPaneCollapsed, toggleBottom, setSubPaneCollapsed] =
     usePersistentToggle("todaily.subPaneCollapsed");
-  // Whether the timeline shows system "milestone" lines (item / meeting / wiki
+  // Whether the timeline shows system "milestone" lines (item / dailyTask / wiki
   // events) alongside the user's notes. A view preference (default on),
   // persisted like the other pane prefs; the toggle lives in the Activity
   // header (TimelinePane). When off, system entries are filtered out of the
@@ -74,10 +74,10 @@ export function App() {
     { defaultValue: true, storedTruthy: "not-false" },
   );
   // Drag-resizable pane boundaries (persisted to localStorage). The Rail width
-  // and Composer height stay fixed by design, so only the Meetings-pane width
+  // and Composer height stay fixed by design, so only the DailyTasks-pane width
   // and the Sub pane (comments / activity log) height are adjustable.
-  const meetingsResize = useDragResize({
-    storageKey: "todaily.meetingsWidth",
+  const dailyTasksResize = useDragResize({
+    storageKey: "todaily.dailyTasksWidth",
     fallback: 240,
     axis: "x",
     min: 180,
@@ -85,7 +85,7 @@ export function App() {
     sign: -1,
   });
   // The bottom Sub pane shared by every surface: the board-mode
-  // activity log AND the document-style pages (Daily notes, Detail, Meeting,
+  // activity log AND the document-style pages (Daily notes, Detail, DailyTask,
   // Wiki). It's anchored to the window bottom (the board / document fills the
   // space above it), so dragging the boundary up grows it (sign -1); the pinned
   // Composer inside keeps its fixed height.
@@ -97,16 +97,16 @@ export function App() {
     max: () => Math.round(window.innerHeight * 0.7),
     sign: -1,
   });
-  // Show/hide the right-hand Meeting pane (toggled from the Rail), persisted
+  // Show/hide the right-hand Daily tasks pane (toggled from the Rail), persisted
   // like the pane sizes. Defaults to visible.
-  const [meetingsVisible, toggleMeetings, setMeetingsVisible] =
-    usePersistentToggle("todaily.meetingsVisible", {
+  const [dailyTasksVisible, toggleDailyTasks, setDailyTasksVisible] =
+    usePersistentToggle("todaily.dailyTasksVisible", {
       defaultValue: true,
       storedTruthy: "not-false",
     });
   // The Main pane's mode: `todo` shows the activity
   // log with the floating TODO board, `notes` swaps the whole column for the
-  // full-page daily-notes document (like the Meeting notes view). Renderer-only
+  // full-page daily-notes document (like the Daily task notes view). Renderer-only
   // state — not persisted; defaults to `todo` on launch.
   const [mode, setMode] = useState<MainMode>("todo");
   // The summary the most recent EOD returned (worked time + "what you got done
@@ -122,11 +122,11 @@ export function App() {
   const composerRef = useRef<ComposerHandle>(null);
   const [pendingCapture, setPendingCapture] = useState(false);
   // Keyboard shortcuts (SPEC#persistence.x): `showHelp` drives the ⌘? cheat-sheet overlay;
-  // `meetingRegisterSignal` is bumped by ⌘⇧M to pop the Meetings-pane register
+  // `dailyTaskRegisterSignal` is bumped by ⌘⇧M to pop the DailyTasks-pane register
   // popover (which owns its own open/close state); `pendingComposerFocus` defers
   // the ⌘↩ "focus the composer" until the Sub pane has expanded and rendered.
   const [showHelp, setShowHelp] = useState(false);
-  const [meetingRegisterSignal, setMeetingRegisterSignal] = useState(0);
+  const [dailyTaskRegisterSignal, setDailyTaskRegisterSignal] = useState(0);
   const [pendingComposerFocus, setPendingComposerFocus] = useState(false);
 
   // Transient notification (write-failure rollback, end-of-day result). Auto-clears.
@@ -225,14 +225,14 @@ export function App() {
   const {
     detailId,
     wikiName,
-    meetingId,
+    dailyTaskId,
     tagName,
     wikiListVisible,
     tagsIndexVisible,
     railMode,
   } = useRoute(mode, settingsOpen);
 
-  // The day-scoped data layer: items / timeline / meetings / daily-notes /
+  // The day-scoped data layer: items / timeline / dailyTasks / daily-notes /
   // session state + the initial load / store-changed re-sync + every optimistic
   // mutator over them. App passes in the wiring (notify, current view/horizon,
   // and the inline-edit / cursor / expanded setters quick-add touches); the
@@ -240,14 +240,14 @@ export function App() {
   const {
     items,
     timeline,
-    meetings,
+    dailyTasks,
     dailyNotes,
     session,
     loading,
     refresh,
     refreshTimeline,
     itemsRef,
-    meetingsRef,
+    dailyTasksRef,
     changeStatus,
     changeHorizon,
     promoteItem,
@@ -276,16 +276,16 @@ export function App() {
     editNoteReply,
     removeNoteReply,
     saveDailyNotes,
-    addMeetingsList,
-    changeMeetingNotes,
-    addMeetingTag,
-    removeMeetingTag,
-    commentOpsForMeeting,
-    toggleMeetingDone,
-    toggleMeetingStar,
-    renameMeeting,
-    deleteMeeting,
-    reorderMeetings,
+    addDailyTasksList,
+    changeDailyTaskNotes,
+    addDailyTaskTag,
+    removeDailyTaskTag,
+    commentOpsForDailyTask,
+    toggleDailyTaskDone,
+    toggleDailyTaskStar,
+    renameDailyTask,
+    deleteDailyTask,
+    reorderDailyTasks,
     onSend,
     onAddTodo,
   } = useTodaylyData({
@@ -303,16 +303,16 @@ export function App() {
   // The slash-command runner (SPEC#commands) — owns the dispatch + run-logging
   // that the command palette drives, talking only to `store` (mirrors the data
   // hooks). Placed after `useTodaylyData` for its `refreshTimeline` /
-  // `addMeetingsList`.
+  // `addDailyTasksList`.
   const { runPaletteCommand } = useCommands({
     refreshTimeline,
-    addMeetingsList,
-    setMeetingsVisible,
+    addDailyTasksList,
+    setDailyTasksVisible,
     notify,
   });
 
   // The keyboard dispatcher reads the current record (and snapshots for confirms)
-  // via the live `items` / `meetings` mirrors the data layer already maintains for
+  // via the live `items` / `dailyTasks` mirrors the data layer already maintains for
   // its own mutators — reused here rather than App keeping a duplicate ref.
 
   // On-demand store reads keyed off the active route / visible mode (archived
@@ -358,7 +358,7 @@ export function App() {
 
   // Pure render-derived projections over the data + UI state (board item set /
   // row orders / Kanban grid, cursor-validity orders, sub-todo maps, occupancy,
-  // summary, and the active route's item / meeting / comment list). The keyboard
+  // summary, and the active route's item / dailyTask / comment list). The keyboard
   // ref mirrors + cursor effects below consume these.
   const {
     boardItems,
@@ -368,7 +368,7 @@ export function App() {
     boardCursorOrder,
     visibleTimeline,
     timelineOrder,
-    meetingOrder,
+    dailyTaskOrder,
     commentOrder,
     subStats,
     subItems,
@@ -376,7 +376,7 @@ export function App() {
     parentById,
     boardSummary,
     detailItem,
-    meetingItem,
+    dailyTask,
     activeComments,
     detailParent,
   } = useBoardDerivations({
@@ -388,11 +388,11 @@ export function App() {
     expanded,
     timeline,
     showSystemMessages,
-    meetings,
+    dailyTasks,
     archived,
     archivedRefCount: archivedRefs.length,
     detailId,
-    meetingId,
+    dailyTaskId,
     wikiName,
     archivedDetail,
     wikiPage,
@@ -573,7 +573,7 @@ export function App() {
   ]);
 
   // Undo the most recent end-of-day (SPEC#timeline): main restores the day's
-  // streams (logs / meetings / notes) from its session-only snapshot and
+  // streams (logs / dailyTasks / notes) from its session-only snapshot and
   // broadcasts store-changed; the refresh here re-syncs them. Archived items are
   // left archived (by design). Resolves to `false` when there is nothing to undo.
   // Confirm first — it's a recovery action whose effect isn't obvious from the
@@ -582,7 +582,7 @@ export function App() {
     if (
       !(await confirm({
         title: "Undo end of day?",
-        body: "This restores today's activity log, meetings, and daily notes. Archived items stay archived.",
+        body: "This restores today's activity log, dailyTasks, and daily notes. Archived items stay archived.",
         confirmLabel: "Undo",
       }))
     )
@@ -699,14 +699,14 @@ export function App() {
   );
 
   const openDetail = useCallback((id: string) => navigate(`#/item/${id}`), []);
-  const openMeeting = useCallback(
-    (id: string) => navigate(`#/meeting/${id}`),
+  const openDailyTask = useCallback(
+    (id: string) => navigate(`#/daily-task/${id}`),
     [],
   );
   const backToBoard = useCallback(() => navigate("#/"), []);
 
   // Selecting a main-column mode from the Rail always lands on that mode's main
-  // view: leave any overlaying page (item / wiki / meeting detail) by returning
+  // view: leave any overlaying page (item / wiki / dailyTask detail) by returning
   // to the board route and close Settings, so the click has a visible result.
   // While such an overlay is up the Rail shows no mode as selected (see
   // `railMode`) — the "shadow" no-mode state — and Back returns to this `mode`.
@@ -740,10 +740,10 @@ export function App() {
     setPendingComposerFocus(true);
   }, [setSubPaneCollapsed]);
 
-  const newMeeting = useCallback(() => {
-    setMeetingsVisible(true); // persists through the hook
-    setMeetingRegisterSignal((s) => s + 1);
-  }, [setMeetingsVisible]);
+  const newDailyTask = useCallback(() => {
+    setDailyTasksVisible(true); // persists through the hook
+    setDailyTaskRegisterSignal((s) => s + 1);
+  }, [setDailyTasksVisible]);
 
   // ⌘[ / ⌘] step through the board's four planning views in order: the three
   // horizons plus the all-horizons board as the last position (⌘0 jumps there
@@ -769,15 +769,15 @@ export function App() {
   const removeActiveComment = (commentId: string) => {
     if (detailId && detailItem)
       commentOpsForItem(detailItem.id).onRemoveComment(commentId);
-    else if (meetingId && meetingItem)
-      commentOpsForMeeting(meetingItem.id).onRemoveComment(commentId);
+    else if (dailyTaskId && dailyTask)
+      commentOpsForDailyTask(dailyTask.id).onRemoveComment(commentId);
     else if (wikiName && wikiPage) wiki.commentOps.onRemoveComment(commentId);
   };
   const removeActiveCommentReply = (commentId: string, replyId: string) => {
     if (detailId && detailItem)
       commentOpsForItem(detailItem.id).onRemoveCommentReply(commentId, replyId);
-    else if (meetingId && meetingItem)
-      commentOpsForMeeting(meetingItem.id).onRemoveCommentReply(
+    else if (dailyTaskId && dailyTask)
+      commentOpsForDailyTask(dailyTask.id).onRemoveCommentReply(
         commentId,
         replyId,
       );
@@ -796,7 +796,7 @@ export function App() {
     activeRegion,
     cursorRegion,
     timelineCursorId,
-    meetingCursorId,
+    dailyTaskCursorId,
     commentCursorId,
     commentEditingId,
     setCommentEditingId,
@@ -819,11 +819,11 @@ export function App() {
     kanbanGridIds,
     visibleTimeline,
     timelineOrder,
-    meetingOrder,
+    dailyTaskOrder,
     commentOrder,
     activeComments,
     itemsRef,
-    meetingsRef,
+    dailyTasksRef,
     cursorId,
     setCursorId,
     railMode,
@@ -832,19 +832,19 @@ export function App() {
     cold: coldView,
     boardCollapsed,
     subPaneCollapsed,
-    meetingsVisible,
+    dailyTasksVisible,
     settingsOpen,
     showHelp,
     overlayRoute: !!(
       detailId ||
       wikiName ||
-      meetingId ||
+      dailyTaskId ||
       tagName ||
       settingsOpen
     ),
     commentSurface: !!(
       (detailId && detailItem) ||
-      (meetingId && meetingItem) ||
+      (dailyTaskId && dailyTask) ||
       wikiName
     ),
     commentsReadOnly: !!(
@@ -853,7 +853,7 @@ export function App() {
       detailItem.horizon === "archived"
     ),
     detailId,
-    meetingId,
+    dailyTaskId,
     wikiName,
     tagName,
     removeActiveComment,
@@ -867,19 +867,19 @@ export function App() {
     toggleExpand,
     removeNote,
     removeNoteReply,
-    openMeeting,
-    toggleMeetingDone,
-    toggleMeetingStar,
-    deleteMeeting,
+    openDailyTask,
+    toggleDailyTaskDone,
+    toggleDailyTaskStar,
+    deleteDailyTask,
     selectMode,
     changeView,
     cycleHorizon,
     selectHorizon,
     toggleBottom,
-    toggleMeetings,
+    toggleDailyTasks,
     focusComposer,
     quickAdd,
-    newMeeting,
+    newDailyTask,
     newWikiPage: wiki.newWikiPage,
     openSettings,
     togglePalette,
@@ -895,7 +895,7 @@ export function App() {
   });
 
   // The comment-pane state + callbacks App hands identically to every note
-  // surface (item / meeting / wiki), bundled into one `commentPane` prop so the
+  // surface (item / dailyTask / wiki), bundled into one `commentPane` prop so the
   // three overlay branches stay in lock-step (mirrors `itemOps` / `noteOps`).
   // Only `commentOps` differs per surface and stays a separate prop.
   const commentPane = useMemo<CommentPaneProps>(
@@ -1061,7 +1061,7 @@ export function App() {
 
   // The macOS titlebar's content tracks the active route (mirroring the main
   // column's precedence below): the back-navigable sub-pages (detail / wiki /
-  // meeting) surface their "← Back │ <section>" header here — the in-pane header
+  // dailyTask) surface their "← Back │ <section>" header here — the in-pane header
   // is dropped on mac — while the board / notes modes and the modal-style
   // Settings overlay (which keeps its own X) show a plain section label.
   const titleBarHeader: { label: string; onBack?: () => void } = settingsOpen
@@ -1070,8 +1070,8 @@ export function App() {
       ? { label: "Todo", onBack: backToBoard }
       : wikiName
         ? { label: "Wiki", onBack: backToBoard }
-        : meetingId
-          ? { label: "Meeting notes", onBack: backToBoard }
+        : dailyTaskId
+          ? { label: "Daily task notes", onBack: backToBoard }
           : tagName
             ? { label: "Tag", onBack: backToBoard }
             : {
@@ -1102,18 +1102,18 @@ export function App() {
   // The context hint bar: on by default, toggled in
   // Settings (persisted). Its keys track the focused, on-screen cursor region —
   // `null` (globals only) when no cursor pane is up: Settings, a full-page route
-  // (board/timeline gone, but the Meeting pane persists), the all-horizons
+  // (board/timeline gone, but the Daily tasks pane persists), the all-horizons
   // board (not cursor-navigable), or a collapsed pane.
   const hintBarVisible = settings?.hintBar ?? true;
   const hintRegion: HintRegion | null = settingsOpen
     ? null
-    : region === "meeting" && meetingsVisible
-      ? "meeting"
+    : region === "daily-task" && dailyTasksVisible
+      ? "daily-task"
       : region === "comments" &&
-          (detailId || meetingId || wikiName) &&
+          (detailId || dailyTaskId || wikiName) &&
           !subPaneCollapsed
         ? "comments"
-        : detailId || wikiName || meetingId || tagName
+        : detailId || wikiName || dailyTaskId || tagName
           ? null
           : region === "board" && !boardCollapsed && !archived
             ? view === "kanban"
@@ -1133,10 +1133,10 @@ export function App() {
     () => ({
       subPaneCollapsed,
       toggleBottom,
-      meetingsVisible,
-      toggleMeetings,
+      dailyTasksVisible,
+      toggleDailyTasks,
     }),
-    [subPaneCollapsed, toggleBottom, meetingsVisible, toggleMeetings],
+    [subPaneCollapsed, toggleBottom, dailyTasksVisible, toggleDailyTasks],
   );
 
   // Persistent two-column shell (SPEC#timeline): the icon rail is always present
@@ -1161,8 +1161,8 @@ export function App() {
                   label={titleBarHeader.label}
                   onBack={titleBarHeader.onBack}
                   workspaceDate={workspaceDate}
-                  meetingsVisible={meetingsVisible}
-                  onToggleMeetings={toggleMeetings}
+                  dailyTasksVisible={dailyTasksVisible}
+                  onToggleDailyTasks={toggleDailyTasks}
                 />
               )}
               <div className="flex min-h-0 flex-1">
@@ -1178,7 +1178,7 @@ export function App() {
                 />
                 {settingsOpen ? (
                   // Full-screen settings (Phase 5.1): spans everything right of the rail
-                  // — the Main pane AND the Meeting pane — reading as an overlay that
+                  // — the Main pane AND the Daily tasks pane — reading as an overlay that
                   // opened. Dismissed by its own X button (in its content) or Escape, not
                   // a titlebar back link. The gear always wins over the other routes.
                   <div className="flex min-h-0 flex-1 flex-col">
@@ -1253,16 +1253,16 @@ export function App() {
                             commentPane={commentPane}
                           />
                         </div>
-                      ) : meetingId ? (
+                      ) : dailyTaskId ? (
                         <div className="flex min-h-0 flex-1 flex-col">
-                          <MeetingPage
-                            meeting={meetingItem}
+                          <DailyTaskPage
+                            dailyTask={dailyTask}
                             onBack={backToBoard}
-                            onChangeNotes={changeMeetingNotes}
-                            onToggleStar={toggleMeetingStar}
-                            onAddTag={addMeetingTag}
-                            onRemoveTag={removeMeetingTag}
-                            commentOps={commentOpsForMeeting(meetingId)}
+                            onChangeNotes={changeDailyTaskNotes}
+                            onToggleStar={toggleDailyTaskStar}
+                            onAddTag={addDailyTaskTag}
+                            onRemoveTag={removeDailyTaskTag}
+                            commentOps={commentOpsForDailyTask(dailyTaskId)}
                             commentPane={commentPane}
                           />
                         </div>
@@ -1275,9 +1275,9 @@ export function App() {
                             onBack={backToBoard}
                             onOpenItem={openDetail}
                             onOpenWiki={openWiki}
-                            onOpenMeeting={openMeeting}
-                            meetingsVisible={meetingsVisible}
-                            onToggleMeetings={toggleMeetings}
+                            onOpenDailyTask={openDailyTask}
+                            dailyTasksVisible={dailyTasksVisible}
+                            onToggleDailyTasks={toggleDailyTasks}
                           />
                         </div>
                       ) : mode === "wiki" ? (
@@ -1293,8 +1293,8 @@ export function App() {
                             onOpen={openWiki}
                             onNew={wiki.newWikiPage}
                             onDelete={wiki.deleteWikiFromList}
-                            meetingsVisible={meetingsVisible}
-                            onToggleMeetings={toggleMeetings}
+                            dailyTasksVisible={dailyTasksVisible}
+                            onToggleDailyTasks={toggleDailyTasks}
                           />
                         </div>
                       ) : mode === "tags" ? (
@@ -1307,15 +1307,15 @@ export function App() {
                             tags={tagList}
                             loading={tagListLoading}
                             onOpen={openTag}
-                            meetingsVisible={meetingsVisible}
-                            onToggleMeetings={toggleMeetings}
+                            dailyTasksVisible={dailyTasksVisible}
+                            onToggleDailyTasks={toggleDailyTasks}
                           />
                         </div>
                       ) : mode === "notes" ? (
                         // Notes mode: the daily-notes document takes
-                        // over the whole column as a full-page view (like Meeting notes),
+                        // over the whole column as a full-page view (like Daily task notes),
                         // rather than floating over the log. The activity log + composer are
-                        // pinned at the bottom (like MeetingPage's Comments pane); switch back
+                        // pinned at the bottom (like DailyTaskPage's Comments pane); switch back
                         // via the Rail's Todo toggle.
                         <div className="flex min-h-0 flex-1 flex-col">
                           <DailyNotesPage
@@ -1326,7 +1326,7 @@ export function App() {
                             showSystemMessages={showSystemMessages}
                             onToggleSystemMessages={toggleSystemMessages}
                             onOpenItem={openDetail}
-                            onOpenMeeting={openMeeting}
+                            onOpenDailyTask={openDailyTask}
                             onOpenWiki={openWiki}
                             onSend={onSend}
                             onEditLog={editNote}
@@ -1363,7 +1363,7 @@ export function App() {
                           showSystemMessages={showSystemMessages}
                           onToggleSystemMessages={toggleSystemMessages}
                           onOpenItem={openDetail}
-                          onOpenMeeting={openMeeting}
+                          onOpenDailyTask={openDailyTask}
                           onOpenWiki={openWiki}
                           onSend={onSend}
                           onAddTodo={onAddTodo}
@@ -1445,8 +1445,8 @@ export function App() {
                                 setBoardCollapsed((c) => !c)
                               }
                               summary={boardSummary}
-                              meetingsVisible={meetingsVisible}
-                              onToggleMeetings={toggleMeetings}
+                              dailyTasksVisible={dailyTasksVisible}
+                              onToggleDailyTasks={toggleDailyTasks}
                               onQuickAdd={quickAdd}
                               quickAdding={editingItemId !== null}
                             >
@@ -1456,45 +1456,47 @@ export function App() {
                         />
                       )}
                     </main>
-                    {/* Right pane: the day-scoped Meetings list, toggled from the Rail.
+                    {/* Right pane: the day-scoped Daily tasks list, toggled from the Rail.
                 The ResizeHandle is absolutely positioned, centered on the
-                MeetingPane's left border so it doesn't add extra whitespace.
+                DailyTaskPane's left border so it doesn't add extra whitespace.
                 Double-clicking the handle collapses the pane; when collapsed a
                 thin strip stays pinned to the window's right edge so a second
                 double-click reopens it. */}
-                    {meetingsVisible ? (
+                    {dailyTasksVisible ? (
                       <div className="relative flex shrink-0">
                         <ResizeHandle
                           axis="x"
-                          onPointerDown={meetingsResize.onPointerDown}
-                          onDoubleClick={toggleMeetings}
+                          onPointerDown={dailyTasksResize.onPointerDown}
+                          onDoubleClick={toggleDailyTasks}
                           className="absolute inset-y-0 -left-0.5 z-30"
                         />
-                        <MeetingPane
-                          meetings={meetings}
-                          onOpen={openMeeting}
-                          onAddMeetings={addMeetingsList}
-                          onToggleDone={toggleMeetingDone}
-                          onToggleStar={toggleMeetingStar}
-                          onRename={renameMeeting}
-                          onDelete={deleteMeeting}
-                          onReorder={reorderMeetings}
-                          width={meetingsResize.size}
-                          openRegisterSignal={meetingRegisterSignal}
+                        <DailyTaskPane
+                          dailyTasks={dailyTasks}
+                          onOpen={openDailyTask}
+                          onAddDailyTasks={addDailyTasksList}
+                          onToggleDone={toggleDailyTaskDone}
+                          onToggleStar={toggleDailyTaskStar}
+                          onRename={renameDailyTask}
+                          onDelete={deleteDailyTask}
+                          onReorder={reorderDailyTasks}
+                          width={dailyTasksResize.size}
+                          openRegisterSignal={dailyTaskRegisterSignal}
                           cursorId={
-                            cursorRegion === "meeting" ? meetingCursorId : null
+                            cursorRegion === "daily-task"
+                              ? dailyTaskCursorId
+                              : null
                           }
-                          active={activeRegion === "meeting"}
+                          active={activeRegion === "daily-task"}
                         />
                       </div>
                     ) : (
-                      <ResizeHandle axis="x" onDoubleClick={toggleMeetings} />
+                      <ResizeHandle axis="x" onDoubleClick={toggleDailyTasks} />
                     )}
                   </>
                 )}
               </div>
               {/* Context hint bar (SPEC#layout): a thin footer of the focused pane's pressable
-          keys, spanning the full width below the rail + main + meetings. */}
+          keys, spanning the full width below the rail + main + dailyTasks. */}
               {hintBarVisible && <HintBar region={hintRegion} />}
               {/* Keyboard-shortcut cheat sheet (⌘?), a `fixed` overlay above everything. */}
               {showHelp && <ShortcutHelp onClose={() => setShowHelp(false)} />}
@@ -1515,7 +1517,7 @@ export function App() {
                 />
               )}
               {/* Transient toast — `fixed`, so it renders at the root regardless of the
-          active route (incl. settings, which spans the main + Meetings area). */}
+          active route (incl. settings, which spans the main + DailyTasks area). */}
               {toastEl}
             </div>
           </SpellCheckProvider>

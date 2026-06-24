@@ -6,7 +6,7 @@ import { formatDayLabel, formatTime } from "../lib/visuals";
 import { CommentLine } from "./CommentLine";
 import { SystemLine } from "./SystemLine";
 
-// The Comments-pane thread body, shared by the item-detail / meeting / wiki
+// The Comments-pane thread body, shared by the item-detail / dailyTask / wiki
 // pages (they differ only in their entity and composer, not in how the log
 // renders). A fixed time gutter with user comments and read-only system
 // milestones interleaved (SPEC#timeline). Repeated minutes collapse their

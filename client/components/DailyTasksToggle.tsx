@@ -2,18 +2,20 @@ import { PanelRight } from "lucide-react";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
-  /** Whether the Meeting pane is currently shown. */
+  /** Whether the Daily tasks pane is currently shown. */
   visible: boolean;
   onToggle: () => void;
   className?: string;
 }
 
-// Show/hide toggle for the right-hand Meeting pane, sized to sit at the right
+// Show/hide toggle for the right-hand Daily tasks pane, sized to sit at the right
 // end of a light in-pane header (the off-mac placement — on macOS the same
 // control lives in the unified titlebar). Tinted when the pane is visible.
-export function MeetingsToggle({ visible, onToggle, className = "" }: Props) {
+export function DailyTasksToggle({ visible, onToggle, className = "" }: Props) {
   return (
-    <Tooltip label={visible ? "Hide Meeting pane" : "Show Meeting pane"}>
+    <Tooltip
+      label={visible ? "Hide Daily tasks pane" : "Show Daily tasks pane"}
+    >
       <button
         type="button"
         onClick={onToggle}

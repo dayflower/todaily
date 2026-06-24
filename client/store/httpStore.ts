@@ -12,8 +12,8 @@
 // (no global hotkey in the browser).
 
 import type {
+  DailyTask,
   LogEntry,
-  MeetingItem,
   NewTodoItem,
   TodoItem,
   WikiPage,
@@ -143,24 +143,24 @@ export class HttpStore implements TodoClient {
     if (restored) this.notifySubscribers();
     return restored;
   }
-  // Meetings (right-pane Meetings list).
-  listMeetings(): Promise<MeetingItem[]> {
-    return call("todaily:meetings-list", []) as Promise<MeetingItem[]>;
+  // DailyTasks (right-pane Daily tasks list).
+  listDailyTasks(): Promise<DailyTask[]> {
+    return call("todaily:daily-tasks-list", []) as Promise<DailyTask[]>;
   }
-  getMeeting(id: string): Promise<MeetingItem | null> {
-    return call("todaily:meeting-get", [id]) as Promise<MeetingItem | null>;
+  getDailyTask(id: string): Promise<DailyTask | null> {
+    return call("todaily:daily-task-get", [id]) as Promise<DailyTask | null>;
   }
-  addMeetings(titles: string[]): Promise<MeetingItem[]> {
-    return call("todaily:meetings-add", [titles]) as Promise<MeetingItem[]>;
+  addDailyTasks(titles: string[]): Promise<DailyTask[]> {
+    return call("todaily:daily-tasks-add", [titles]) as Promise<DailyTask[]>;
   }
-  updateMeeting(id: string, patch: Partial<MeetingItem>): Promise<MeetingItem> {
-    return call("todaily:meeting-update", [id, patch]) as Promise<MeetingItem>;
+  updateDailyTask(id: string, patch: Partial<DailyTask>): Promise<DailyTask> {
+    return call("todaily:daily-task-update", [id, patch]) as Promise<DailyTask>;
   }
-  removeMeeting(id: string): Promise<void> {
-    return call("todaily:meeting-remove", [id]) as Promise<void>;
+  removeDailyTask(id: string): Promise<void> {
+    return call("todaily:daily-task-remove", [id]) as Promise<void>;
   }
-  reorderMeetings(orderedIds: string[]): Promise<void> {
-    return call("todaily:meetings-reorder", [orderedIds]) as Promise<void>;
+  reorderDailyTasks(orderedIds: string[]): Promise<void> {
+    return call("todaily:daily-tasks-reorder", [orderedIds]) as Promise<void>;
   }
   // Daily notes (SPEC#timeline).
   getDailyNotes(): Promise<string> {

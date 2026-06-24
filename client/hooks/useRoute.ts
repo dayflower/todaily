@@ -7,8 +7,8 @@ export interface Route {
   detailId: string | null;
   /** `#/wiki/<name>` — the standalone Wiki page name (URL-decoded), or null. */
   wikiName: string | null;
-  /** `#/meeting/<id>` — the Meeting notes route id (plain hqid7), or null. */
-  meetingId: string | null;
+  /** `#/daily-task/<id>` — the Daily task notes route id (plain hqid7), or null. */
+  dailyTaskId: string | null;
   /** `#/tag/<name>` — the cross-cutting tag-search name (URL-decoded), or null. */
   tagName: string | null;
   /** Whether the standalone Wiki *index* (the `wiki` mode's main view) is on screen. */
@@ -47,13 +47,13 @@ export function useRoute(mode: MainMode, settingsOpen: boolean): Route {
   // Standalone Wiki page route (SPEC#wiki): `#/wiki/<name>`, name URL-encoded so
   // it survives spaces / punctuation in the hash. The Wiki *index* is not a route
   // — it is the `wiki` main-column mode (the Rail toggle), shown below when no
-  // page/detail/meeting route is active.
+  // page/detail/dailyTask route is active.
   const wikiName = hash.startsWith("#/wiki/")
     ? decodeURIComponent(hash.slice("#/wiki/".length)) || null
     : null;
-  // Meeting notes route (`#/meeting/<id>`); the id is plain (hqid7 Base58).
-  const meetingId = hash.startsWith("#/meeting/")
-    ? hash.slice("#/meeting/".length)
+  // Daily task notes route (`#/daily-task/<id>`); the id is plain (hqid7 Base58).
+  const dailyTaskId = hash.startsWith("#/daily-task/")
+    ? hash.slice("#/daily-task/".length)
     : null;
   // Cross-cutting tag search route (SPEC#tags): `#/tag/<name>`, name URL-encoded
   // (clicking a `#foo` token in any editor routes here, MarkdownEditor default).
@@ -61,38 +61,40 @@ export function useRoute(mode: MainMode, settingsOpen: boolean): Route {
     ? decodeURIComponent(hash.slice("#/tag/".length)) || null
     : null;
   // The Wiki index is showing when `wiki` mode is selected and no overlaying
-  // route (a wiki page, item detail, meeting, or settings) is active. Drives both
+  // route (a wiki page, item detail, dailyTask, or settings) is active. Drives both
   // the list load (re-runs when returning from a page, picking up new pages) and
   // the render branch below.
   const wikiListVisible =
     mode === "wiki" &&
     !wikiName &&
     !detailId &&
-    !meetingId &&
+    !dailyTaskId &&
     !tagName &&
     !settingsOpen;
   // The Tags index is showing when `tags` mode is selected and no overlaying
-  // route (a tag search page, item / wiki / meeting detail, or settings) is up.
+  // route (a tag search page, item / wiki / dailyTask detail, or settings) is up.
   const tagsIndexVisible =
     mode === "tags" &&
     !tagName &&
     !wikiName &&
     !detailId &&
-    !meetingId &&
+    !dailyTaskId &&
     !settingsOpen;
 
   // The Rail highlights a mode only when that mode's main view is actually on
-  // screen. Any overlaying page (item / wiki / meeting detail) or the Settings
+  // screen. Any overlaying page (item / wiki / dailyTask detail) or the Settings
   // overlay is "no mode" — all three Rail toggles show unselected (the shadow
   // state). Back returns to the preserved `mode`.
   const railMode: MainMode | null =
-    detailId || wikiName || meetingId || tagName || settingsOpen ? null : mode;
+    detailId || wikiName || dailyTaskId || tagName || settingsOpen
+      ? null
+      : mode;
 
   return {
     hash,
     detailId,
     wikiName,
-    meetingId,
+    dailyTaskId,
     tagName,
     wikiListVisible,
     tagsIndexVisible,

@@ -71,9 +71,9 @@ describe("buildTimeline", () => {
       userLog({ id: "l2", createdAt: at(11, 0) }),
       systemLog({
         id: "s2",
-        type: "meeting.done",
-        message: "Completed meeting 'Standup'",
-        link: { kind: "meeting", id: "m1" },
+        type: "daily-task.done",
+        message: "Completed daily task 'Standup'",
+        link: { kind: "daily-task", id: "m1" },
         subjectTitle: "Standup",
         createdAt: at(12, 0),
       }),

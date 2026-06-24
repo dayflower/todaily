@@ -23,9 +23,9 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
-import { meetingHasContent } from "../domain/meetingMarkdown";
-import { parseMeetingLines } from "../domain/parseMeetings";
-import type { MeetingItem } from "../domain/types";
+import { dailyTaskHasContent } from "../domain/dailyTaskMarkdown";
+import { parseDailyTaskLines } from "../domain/parseDailyTasks";
+import type { DailyTask } from "../domain/types";
 import { DoneCheckbox } from "./DoneCheckbox";
 import { useHoverPopover } from "./HoverCard";
 import type { DragProps } from "./ItemRow";
@@ -33,45 +33,45 @@ import { StarButton } from "./StarButton";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
-  meetings: MeetingItem[];
-  /** Open a meeting's notes page (`#/meeting/:id`). */
+  dailyTasks: DailyTask[];
+  /** Open a daily task's notes page (`#/daily-task/:id`). */
   onOpen: (id: string) => void;
-  /** Append new meetings from the popover draft (parsed → titles). */
-  onAddMeetings: (titles: string[]) => void;
-  /** Toggle a meeting's manual completion flag. */
+  /** Append new daily tasks from the popover draft (parsed → titles). */
+  onAddDailyTasks: (titles: string[]) => void;
+  /** Toggle a daily task's manual completion flag. */
   onToggleDone: (id: string) => void;
-  /** Toggle a meeting's importance (star). */
+  /** Toggle a daily task's importance (star). */
   onToggleStar: (id: string) => void;
-  /** Rename a meeting in place. */
+  /** Rename a daily task in place. */
   onRename: (id: string, title: string) => void;
-  /** Delete a meeting. */
+  /** Delete a daily task. */
   onDelete: (id: string) => void;
-  /** Reorder meetings: move `dragId` into `targetId`'s slot. */
+  /** Reorder dailyTasks: move `dragId` into `targetId`'s slot. */
   onReorder: (dragId: string, targetId: string) => void;
   /** Pane width (px), driven by the draggable boundary on its left edge. */
   width: number;
   /**
    * A monotonically increasing counter; each bump opens the registration
-   * popover. Driven by the "New meeting" shortcut (⌘⇧M) so App can pop it
+   * popover. Driven by the "New daily task" shortcut (⌘⇧M) so App can pop it
    * without owning the popover's own open/close state.
    */
   openRegisterSignal?: number;
-  // Keyboard cursor: the cursored meeting id.
+  // Keyboard cursor: the cursored daily task id.
   cursorId?: string | null;
-  // Whether the meetings region is the active keyboard region — underlines the
+  // Whether the daily tasks region is the active keyboard region — underlines the
   // header to mark the focused pane (mirrors the timeline / comments panes).
   active?: boolean;
 }
 
-// The right-pane Meetings list (day-scoped). A header with an add button that
-// opens the registration popover (a multi-line textarea — one meeting per line,
-// markers like `- ` / `- [ ] ` stripped — that *appends* new meetings), over a
+// The right-pane Daily tasks list (day-scoped). A header with an add button that
+// opens the registration popover (a multi-line textarea — one daily task per line,
+// markers like `- ` / `- [ ] ` stripped — that *appends* new daily tasks), over a
 // list of rows. Each row has a leading checkbox (manual completion), a title that
 // opens its notes page, and hover-revealed rename / delete.
-export function MeetingPane({
-  meetings,
+export function DailyTaskPane({
+  dailyTasks,
   onOpen,
-  onAddMeetings,
+  onAddDailyTasks,
   onToggleDone,
   onToggleStar,
   onRename,
@@ -106,7 +106,7 @@ export function MeetingPane({
 
   return (
     <aside
-      data-pane="meeting"
+      data-pane="daily-task"
       style={{ width }}
       className="relative z-20 flex shrink-0 flex-col border-l border-slate-200 bg-slate-50"
     >
@@ -118,9 +118,9 @@ export function MeetingPane({
         }`}
       >
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-          Meetings
+          Daily tasks
         </h2>
-        <Tooltip label="Register meetings">
+        <Tooltip label="Register daily tasks">
           <button
             type="button"
             onClick={() => setAdding(true)}
@@ -132,21 +132,21 @@ export function MeetingPane({
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
-        {meetings.length === 0 ? (
+        {dailyTasks.length === 0 ? (
           <div className="grid h-full place-items-center px-3 text-center text-slate-400">
-            <p className="text-sm">No meetings today.</p>
+            <p className="text-sm">No daily tasks today.</p>
           </div>
         ) : (
           <DndContext sensors={sensors} onDragEnd={onDragEnd}>
             <SortableContext
-              items={meetings.map((m) => m.id)}
+              items={dailyTasks.map((m) => m.id)}
               strategy={verticalListSortingStrategy}
             >
               <ul className="space-y-0.5">
-                {meetings.map((m) => (
-                  <SortableMeetingRow
+                {dailyTasks.map((m) => (
+                  <SortableDailyTaskRow
                     key={m.id}
-                    meeting={m}
+                    dailyTask={m}
                     onOpen={onOpen}
                     onToggleDone={onToggleDone}
                     onToggleStar={onToggleStar}
@@ -162,10 +162,10 @@ export function MeetingPane({
       </div>
 
       {adding && (
-        <MeetingComposer
+        <DailyTaskComposer
           onCancel={() => setAdding(false)}
           onAdd={(text) => {
-            onAddMeetings(parseMeetingLines(text));
+            onAddDailyTasks(parseDailyTaskLines(text));
             setAdding(false);
           }}
         />
@@ -174,8 +174,8 @@ export function MeetingPane({
   );
 }
 
-interface MeetingRowProps {
-  meeting: MeetingItem;
+interface DailyTaskRowProps {
+  dailyTask: DailyTask;
   onOpen: (id: string) => void;
   onToggleDone: (id: string) => void;
   onToggleStar: (id: string) => void;
@@ -183,13 +183,13 @@ interface MeetingRowProps {
   onDelete: (id: string) => void;
   // Keyboard cursor: draw the ring on the cursored row.
   isCursor?: boolean;
-  // dnd-kit sortable wiring, supplied by SortableMeetingRow.
+  // dnd-kit sortable wiring, supplied by SortableDailyTaskRow.
   drag?: DragProps;
 }
 
-// A single meeting row wired into dnd-kit sortable (mirrors ListView's
-// SortableRow). Meetings are flat, so every row is draggable.
-function SortableMeetingRow(props: MeetingRowProps) {
+// A single dailyTask row wired into dnd-kit sortable (mirrors ListView's
+// SortableRow). DailyTasks are flat, so every row is draggable.
+function SortableDailyTaskRow(props: DailyTaskRowProps) {
   const {
     setNodeRef,
     setActivatorNodeRef,
@@ -198,10 +198,10 @@ function SortableMeetingRow(props: MeetingRowProps) {
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: props.meeting.id });
+  } = useSortable({ id: props.dailyTask.id });
 
   return (
-    <MeetingRow
+    <DailyTaskRow
       {...props}
       drag={{
         setNodeRef,
@@ -215,10 +215,10 @@ function SortableMeetingRow(props: MeetingRowProps) {
   );
 }
 
-// One meeting row: a leading completion checkbox, the title (click → notes
+// One dailyTask row: a leading completion checkbox, the title (click → notes
 // page; the rename pencil swaps it for an inline input), and a hover delete.
-function MeetingRow({
-  meeting,
+function DailyTaskRow({
+  dailyTask,
   onOpen,
   onToggleDone,
   onToggleStar,
@@ -226,23 +226,23 @@ function MeetingRow({
   onDelete,
   isCursor,
   drag,
-}: MeetingRowProps) {
+}: DailyTaskRowProps) {
   const spellCheck = useSpellCheck();
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(meeting.title);
+  const [draft, setDraft] = useState(dailyTask.title);
 
   // Full-title popover, shown only when the row's title is actually clipped
   // (mirrors the ItemRow / HorizonRow titles).
-  const titleHover = useHoverPopover(meeting.title, { whenTruncated: true });
+  const titleHover = useHoverPopover(dailyTask.title, { whenTruncated: true });
 
   const startEdit = () => {
-    setDraft(meeting.title);
+    setDraft(dailyTask.title);
     setEditing(true);
   };
   const commit = () => {
     const t = draft.trim();
-    if (t && t !== meeting.title) onRename(meeting.id, t);
+    if (t && t !== dailyTask.title) onRename(dailyTask.id, t);
     setEditing(false);
   };
 
@@ -250,7 +250,7 @@ function MeetingRow({
     <li
       ref={drag?.setNodeRef}
       style={drag?.style}
-      data-meeting-cursor-id={meeting.id}
+      data-daily-task-cursor-id={dailyTask.id}
       className={[
         "group flex items-center gap-1.5 rounded px-1.5 py-1",
         isCursor
@@ -275,14 +275,14 @@ function MeetingRow({
       )}
 
       <StarButton
-        on={meeting.starred}
-        onToggle={() => onToggleStar(meeting.id)}
+        on={dailyTask.starred}
+        onToggle={() => onToggleStar(dailyTask.id)}
       />
 
       <DoneCheckbox
-        done={meeting.done}
+        done={dailyTask.done}
         size="sm"
-        onToggle={() => onToggleDone(meeting.id)}
+        onToggle={() => onToggleDone(dailyTask.id)}
       />
 
       {editing ? (
@@ -303,20 +303,20 @@ function MeetingRow({
         <button
           {...titleHover.triggerProps}
           type="button"
-          onClick={() => onOpen(meeting.id)}
+          onClick={() => onOpen(dailyTask.id)}
           className={[
             "min-w-0 flex-1 cursor-pointer truncate rounded px-1 py-0.5 text-left text-sm transition-colors duration-150 hover:underline",
-            meeting.done
+            dailyTask.done
               ? "text-slate-400 line-through"
               : "text-slate-700 hover:text-slate-900",
           ].join(" ")}
         >
-          {meeting.title}
+          {dailyTask.title}
         </button>
       )}
       {titleHover.popover}
 
-      {!editing && meetingHasContent(meeting) && (
+      {!editing && dailyTaskHasContent(dailyTask) && (
         <Tooltip label="Has notes or comments">
           <FileText size={12} className="shrink-0 text-slate-400" />
         </Tooltip>
@@ -324,7 +324,7 @@ function MeetingRow({
 
       {!editing && (
         <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-          <Tooltip label="Rename meeting">
+          <Tooltip label="Rename daily task">
             <button
               type="button"
               onClick={startEdit}
@@ -333,17 +333,17 @@ function MeetingRow({
               <Pencil size={12} />
             </button>
           </Tooltip>
-          <Tooltip label="Delete meeting">
+          <Tooltip label="Delete daily task">
             <button
               type="button"
               onClick={async () => {
                 if (
                   await confirm({
-                    title: `Delete "${meeting.title}"?`,
+                    title: `Delete "${dailyTask.title}"?`,
                     tone: "danger",
                   })
                 )
-                  onDelete(meeting.id);
+                  onDelete(dailyTask.id);
               }}
               className="grid size-5 cursor-pointer place-items-center rounded text-slate-400 hover:bg-slate-300/60 hover:text-red-600"
             >
@@ -356,15 +356,15 @@ function MeetingRow({
   );
 }
 
-interface MeetingComposerProps {
+interface DailyTaskComposerProps {
   onCancel: () => void;
   onAdd: (text: string) => void;
 }
 
-// The registration popover: an empty textarea (one meeting per line). Saving
+// The registration popover: an empty textarea (one daily task per line). Saving
 // *appends* the parsed titles. Escape / a backdrop click cancels; Cmd/Ctrl+Enter
 // saves.
-function MeetingComposer({ onCancel, onAdd }: MeetingComposerProps) {
+function DailyTaskComposer({ onCancel, onAdd }: DailyTaskComposerProps) {
   const spellCheck = useSpellCheck();
   const [draft, setDraft] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -388,8 +388,8 @@ function MeetingComposer({ onCancel, onAdd }: MeetingComposerProps) {
         role="presentation"
       >
         <p className="mb-1.5 px-0.5 text-xs text-slate-400">
-          One meeting per line. Leading <code>- </code> / <code>- [ ] </code> is
-          ignored.
+          One dailyTask per line. Leading <code>- </code> / <code>- [ ] </code>{" "}
+          is ignored.
         </p>
         <textarea
           ref={textareaRef}

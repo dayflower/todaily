@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { serializeMeeting } from "./meetingMarkdown";
-import type { MeetingItem } from "./types";
+import { serializeDailyTask } from "./dailyTaskMarkdown";
+import type { DailyTask } from "./types";
 
-const meeting = (over: Partial<MeetingItem> = {}): MeetingItem => ({
+const dailyTask = (over: Partial<DailyTask> = {}): DailyTask => ({
   id: "m1",
   title: "Standup",
   done: false,
@@ -16,9 +16,9 @@ const meeting = (over: Partial<MeetingItem> = {}): MeetingItem => ({
   ...over,
 });
 
-describe("serializeMeeting", () => {
+describe("serializeDailyTask", () => {
   test("emits frontmatter, a Notes section, and a Comments section", () => {
-    const md = serializeMeeting(meeting());
+    const md = serializeDailyTask(dailyTask());
     expect(md).toContain("id: m1");
     expect(md).toContain("title: Standup");
     expect(md).toContain("done: false");
@@ -32,18 +32,18 @@ describe("serializeMeeting", () => {
   });
 
   test("emits tags inline, quoting ones that would break the [a, b] grammar", () => {
-    const md = serializeMeeting(meeting({ tags: ["work", "q3 plan"] }));
+    const md = serializeDailyTask(dailyTask({ tags: ["work", "q3 plan"] }));
     expect(md).toContain('tags: [work, "q3 plan"]');
   });
 
   test("quotes a title that would break the key: value grammar", () => {
-    const md = serializeMeeting(meeting({ title: "Q3: planning" }));
+    const md = serializeDailyTask(dailyTask({ title: "Q3: planning" }));
     expect(md).toContain('title: "Q3: planning"');
   });
 
   test("renders comments as time-stamped bullets, multi-line indented", () => {
-    const md = serializeMeeting(
-      meeting({
+    const md = serializeDailyTask(
+      dailyTask({
         logs: [
           {
             id: "c1",
@@ -58,20 +58,20 @@ describe("serializeMeeting", () => {
   });
 
   test("renders a system entry with the ℹ️ marker", () => {
-    const md = serializeMeeting(
-      meeting({
+    const md = serializeDailyTask(
+      dailyTask({
         logs: [
           {
             kind: "system",
             id: "s1",
             createdAt: "2026-06-08T09:05:00.000Z",
-            message: "Completed meeting 'Standup'",
+            message: "Completed daily task 'Standup'",
           },
         ],
       }),
     );
     expect(md).toContain(
-      "- 2026-06-08T09:05:00.000Z ℹ️ Completed meeting 'Standup'",
+      "- 2026-06-08T09:05:00.000Z ℹ️ Completed daily task 'Standup'",
     );
   });
 });

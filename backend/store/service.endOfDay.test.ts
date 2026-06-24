@@ -199,19 +199,19 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     });
   });
 
-  test("undoEndOfDay restores the day's logs / meetings / notes (but not archived items)", async () => {
+  test("undoEndOfDay restores the day's logs / dailyTasks / notes (but not archived items)", async () => {
     const { service, blobs, vault } = await openService();
     const done = await service.create(
       newItem({ title: "Finished", status: "done" }),
     );
     await service.appendLog("a note for today");
-    await service.addMeetings(["Standup"]);
+    await service.addDailyTasks(["Standup"]);
     await service.saveDailyNotes("Today's reflection.");
 
     await service.endOfDay();
     // Cleared by EOD.
     expect(await service.timeline()).toHaveLength(0);
-    expect(await service.listMeetings()).toHaveLength(0);
+    expect(await service.listDailyTasks()).toHaveLength(0);
     expect(await service.getDailyNotes()).toBe("");
 
     expect((await service.getSessionState()).canUndoEndOfDay).toBe(true);
@@ -223,7 +223,7 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
         (e) => e.kind === "activity" && e.body === "a note for today",
       ),
     ).toBe(true);
-    expect((await service.listMeetings()).map((m) => m.title)).toEqual([
+    expect((await service.listDailyTasks()).map((m) => m.title)).toEqual([
       "Standup",
     ]);
     expect(await service.getDailyNotes()).toBe("Today's reflection.");
@@ -281,7 +281,7 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     const { service } = await openService();
     const started = await service.startDay();
     expect(started).not.toBeNull();
-    // No items / logs / meetings — only a session. EOD must still clear it
+    // No items / logs / dailyTasks — only a session. EOD must still clear it
     // (the clearDay early-return guard includes sessionStartedAt).
     await service.endOfDay();
     expect((await service.getSessionState()).startedAt).toBeNull();
@@ -323,9 +323,9 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     const wip = await service.create(newItem({ title: "Worked then done" }));
     await service.update(wip.id, { status: "done" });
     await service.create(newItem({ title: "Still open", status: "doing" }));
-    // A meeting checked off + a fresh wiki page authored today.
-    const [meeting] = await service.addMeetings(["Standup"]);
-    await service.updateMeeting(meeting.id, { done: true });
+    // A dailyTask checked off + a fresh wiki page authored today.
+    const [dailyTask] = await service.addDailyTasks(["Standup"]);
+    await service.updateDailyTask(dailyTask.id, { done: true });
     await service.saveWiki({
       name: "Design notes",
       body: "x",
@@ -336,7 +336,7 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     const summary = await service.endOfDay();
     if (!summary) throw new Error("expected a summary");
     expect(summary.doneTaskCount).toBe(2);
-    expect(summary.doneMeetingCount).toBe(1);
+    expect(summary.doneDailyTaskCount).toBe(1);
     expect(summary.createdWikiTitles).toEqual(["Design notes"]);
     // Longest-open task completed today — both were created moments ago, so the
     // span is present (0 whole days) and names one of the finished tasks.

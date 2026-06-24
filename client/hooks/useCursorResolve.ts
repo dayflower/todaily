@@ -8,7 +8,7 @@ import { resolveCursor } from "../domain/navigation";
 
 // Keep a cursor valid as its list changes (toggle done, filter, delete, add):
 // keep it if it still exists, else fall back to the entry now in its old slot —
-// so it never points at a vanished row. The board / timeline / meeting / comment
+// so it never points at a vanished row. The board / timeline / dailyTask / comment
 // cursors all share this shape, differing only in their order + prev-ref + setter.
 export function useCursorResolve(
   order: string[],

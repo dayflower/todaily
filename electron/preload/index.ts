@@ -9,7 +9,7 @@
 
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
 import type {
-  MeetingItem,
+  DailyTask,
   NewTodoItem,
   TodoItem,
   WikiPage,
@@ -51,17 +51,18 @@ const bridge: TodaiilyBridge = {
     ipcRenderer.invoke("todaily:log-reply-remove", parentId, replyId),
   endOfDay: () => ipcRenderer.invoke("todaily:end-of-day"),
   undoEndOfDay: () => ipcRenderer.invoke("todaily:undo-end-of-day"),
-  // Meetings (right-pane Meetings list).
-  listMeetings: () => ipcRenderer.invoke("todaily:meetings-list"),
-  getMeeting: (id: string) => ipcRenderer.invoke("todaily:meeting-get", id),
-  addMeetings: (titles: string[]) =>
-    ipcRenderer.invoke("todaily:meetings-add", titles),
-  updateMeeting: (id: string, patch: Partial<MeetingItem>) =>
-    ipcRenderer.invoke("todaily:meeting-update", id, patch),
-  removeMeeting: (id: string) =>
-    ipcRenderer.invoke("todaily:meeting-remove", id),
-  reorderMeetings: (orderedIds: string[]) =>
-    ipcRenderer.invoke("todaily:meetings-reorder", orderedIds),
+  // DailyTasks (right-pane Daily tasks list).
+  listDailyTasks: () => ipcRenderer.invoke("todaily:daily-tasks-list"),
+  getDailyTask: (id: string) =>
+    ipcRenderer.invoke("todaily:daily-task-get", id),
+  addDailyTasks: (titles: string[]) =>
+    ipcRenderer.invoke("todaily:daily-tasks-add", titles),
+  updateDailyTask: (id: string, patch: Partial<DailyTask>) =>
+    ipcRenderer.invoke("todaily:daily-task-update", id, patch),
+  removeDailyTask: (id: string) =>
+    ipcRenderer.invoke("todaily:daily-task-remove", id),
+  reorderDailyTasks: (orderedIds: string[]) =>
+    ipcRenderer.invoke("todaily:daily-tasks-reorder", orderedIds),
   // Daily notes (SPEC#timeline).
   getDailyNotes: () => ipcRenderer.invoke("todaily:daily-notes-get"),
   saveDailyNotes: (body: string) =>

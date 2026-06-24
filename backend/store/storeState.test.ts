@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import type { MeetingItem } from "../../client/domain/types";
+import type { DailyTask } from "../../client/domain/types";
 import { emptyBlob, type PersistedBlob } from "./fileStore";
 import { makeStoreState } from "./storeState";
 
-const meeting = (over: Partial<MeetingItem> = {}): MeetingItem => ({
+const dailyTask = (over: Partial<DailyTask> = {}): DailyTask => ({
   id: "m-1",
   title: "Standup",
   done: false,
@@ -23,23 +23,23 @@ const blob = (over: Partial<PersistedBlob> = {}): PersistedBlob => ({
 });
 
 describe("makeStoreState", () => {
-  test("backfills `tags` for a meeting persisted before the field existed", () => {
-    // A pre-schema-6 meeting reads back without `tags` (no migration); cast to
+  test("backfills `tags` for a daily task persisted before the field existed", () => {
+    // A pre-schema-6 dailyTask reads back without `tags` (no migration); cast to
     // simulate the missing field the runtime defense guards against.
-    const legacy = meeting();
+    const legacy = dailyTask();
     delete (legacy as { tags?: string[] }).tags;
 
-    const state = makeStoreState(blob({ meetings: [legacy] }));
+    const state = makeStoreState(blob({ dailyTasks: [legacy] }));
 
-    expect(state.meetings[0].tags).toEqual([]);
+    expect(state.dailyTasks[0].tags).toEqual([]);
   });
 
-  test("keeps existing meeting tags untouched", () => {
-    const tagged = meeting({ tags: ["work", "review"] });
+  test("keeps existing dailyTask tags untouched", () => {
+    const tagged = dailyTask({ tags: ["work", "review"] });
 
-    const state = makeStoreState(blob({ meetings: [tagged] }));
+    const state = makeStoreState(blob({ dailyTasks: [tagged] }));
 
-    expect(state.meetings[0].tags).toEqual(["work", "review"]);
+    expect(state.dailyTasks[0].tags).toEqual(["work", "review"]);
   });
 
   test("defends a blob written before `sessionStartedAt` existed", () => {

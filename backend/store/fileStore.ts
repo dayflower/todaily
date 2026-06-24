@@ -1,6 +1,6 @@
 // JSON persistence for the `ipc` / `http` modes (SPEC#persistence).
 //
-// One namespaced blob (`{ items, logs, meetings, notes }`) lives at a single
+// One namespaced blob (`{ items, logs, dailyTasks, notes }`) lives at a single
 // `Blobs` key. The store loads it on start, the service mutates it in memory,
 // and this writes it back. Writes are:
 //   - atomic — the backend's `write` is atomic (fs: temp→fsync→rename, so a crash
@@ -14,23 +14,19 @@
 // Backend-agnostic (talks only to `Blobs`); shares the blob shape with the
 // `local` demo (SPEC#storage).
 
-import type {
-  LogEntry,
-  MeetingItem,
-  TodoItem,
-} from "../../client/domain/types";
+import type { DailyTask, LogEntry, TodoItem } from "../../client/domain/types";
 import type { Blobs } from "./blobs";
 
 // The on-disk shape (SPEC#persistence). `logs` is the unified activity-log union (user
-// + system entries) and `meetings` is the day-scoped right-pane list — both
+// + system entries) and `dailyTasks` is the day-scoped right-pane list — both
 // day-scoped, mirrored to the file tree and cleared by the EOD pipeline.
 // Archived items live in the file tree, not in `items` (which is active only).
 export interface PersistedBlob {
   items: TodoItem[];
   logs: LogEntry[];
-  meetings: MeetingItem[];
+  dailyTasks: DailyTask[];
   // The day's free-form Markdown document (SPEC#timeline).
-  // Day-scoped like `logs` / `meetings`: exported to the daily file and cleared
+  // Day-scoped like `logs` / `dailyTasks`: exported to the daily file and cleared
   // to "" at end-of-day.
   notes: string;
   // When the current working-day session started (ISO), or `null` before the
@@ -46,7 +42,7 @@ export function emptyBlob(): PersistedBlob {
   return {
     items: [],
     logs: [],
-    meetings: [],
+    dailyTasks: [],
     notes: "",
     sessionStartedAt: null,
   };

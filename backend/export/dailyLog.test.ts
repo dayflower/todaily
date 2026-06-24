@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type {
   ActivityLogEntry,
+  DailyTask,
   LogEntry,
-  MeetingItem,
   SystemLogEntry,
   TodoItem,
 } from "../../client/domain/types";
@@ -29,9 +29,9 @@ function at(hour: number, minute: number): string {
 const DAY = new Date(2026, 5, 6, 12, 0);
 
 // Stub wikilink-stem resolvers (the real ones are Vault.itemLinkTarget /
-// Vault.meetingLinkTarget).
+// Vault.dailyTaskLinkTarget).
 const linkTarget = (it: TodoItem): string => `link-${it.id}`;
-const meetingLinkTarget = (m: MeetingItem): string => `mlink-${m.id}`;
+const dailyTaskLinkTarget = (m: DailyTask): string => `mlink-${m.id}`;
 
 const note = (over: Partial<ActivityLogEntry> = {}): LogEntry => ({
   kind: "activity",
@@ -91,7 +91,7 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      meetingLinkTarget,
+      dailyTaskLinkTarget,
       DAY,
     );
 
@@ -126,7 +126,7 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      meetingLinkTarget,
+      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -151,7 +151,7 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      meetingLinkTarget,
+      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -174,7 +174,7 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      meetingLinkTarget,
+      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -198,16 +198,16 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      meetingLinkTarget,
+      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     expect(md).toContain("## Created\n\n- Ephemeral task");
   });
 
-  test("lists the day's meetings as wikilinks under Meetings", async () => {
+  test("lists the day's daily tasks as wikilinks under DailyTasks", async () => {
     const { blobs, dir } = await tmpDir();
-    const meeting = (over: Partial<MeetingItem> = {}): MeetingItem => ({
+    const dailyTask = (over: Partial<DailyTask> = {}): DailyTask => ({
       id: "m1",
       title: "Standup",
       done: false,
@@ -224,15 +224,15 @@ describe("exportDailyLog", () => {
       blobs,
       [],
       [],
-      [meeting({ id: "m1", title: "Standup" })],
+      [dailyTask({ id: "m1", title: "Standup" })],
       "",
       DAILY_KEY,
       linkTarget,
-      meetingLinkTarget,
+      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
-    expect(md).toContain("## Meetings\n\n- [[mlink-m1|Standup]]");
+    expect(md).toContain("## DailyTasks\n\n- [[mlink-m1|Standup]]");
   });
 
   test("renders _None._ under empty Created / Completed sections", async () => {
@@ -245,7 +245,7 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      meetingLinkTarget,
+      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -263,7 +263,7 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      meetingLinkTarget,
+      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -280,7 +280,7 @@ describe("exportDailyLog", () => {
       "",
       DAILY_KEY,
       linkTarget,
-      meetingLinkTarget,
+      dailyTaskLinkTarget,
       DAY,
     );
     expect(count).toBe(0);
@@ -298,7 +298,7 @@ describe("exportDailyLog", () => {
       "Today's reflection.\n\nSecond paragraph with a [[wikilink]].",
       DAILY_KEY,
       linkTarget,
-      meetingLinkTarget,
+      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -321,7 +321,7 @@ describe("exportDailyLog", () => {
       "   \n  ",
       DAILY_KEY,
       linkTarget,
-      meetingLinkTarget,
+      dailyTaskLinkTarget,
       DAY,
     );
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
@@ -361,7 +361,7 @@ describe("exportDailyLog", () => {
       "",
       "20260610.md",
       linkTarget,
-      meetingLinkTarget,
+      dailyTaskLinkTarget,
       nextDay,
     );
     // All three entries survive into the Activity section.

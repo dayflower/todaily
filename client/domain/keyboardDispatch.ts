@@ -28,7 +28,7 @@ import {
 // the active region's cursor; `Tab` / `Shift+Tab` cycle the visible ones.
 // `composer` has no synthetic cursor — it means "focus is in the activity-log
 // composer"; it joins the Tab cycle and couples with the timeline via ↑/↓.
-// `main` is the overlay-route Main pane (Task detail / Wiki / Meeting page body);
+// `main` is the overlay-route Main pane (Task detail / Wiki / DailyTask page body);
 // it has no synthetic cursor either — it joins the Tab cycle and is navigated by
 // native focus / clicks. The Todo board's Main pane stays `board` (it has a
 // roving cursor). So the logical "Main pane" maps to `board` OR `main`.
@@ -36,7 +36,7 @@ export type Region =
   | "board"
   | "main"
   | "timeline"
-  | "meeting"
+  | "daily-task"
   | "composer"
   | "comments";
 
@@ -54,16 +54,16 @@ export type KeyAction =
   | { type: "setBoardCursor"; id: string }
   | { type: "moveKanbanCursor"; id: string | null; row: number }
   | { type: "setTimelineCursor"; id: string }
-  | { type: "setMeetingCursor"; id: string }
+  | { type: "setDailyTaskCursor"; id: string }
   | { type: "setCommentCursor"; id: string }
   | { type: "editLog"; id: string }
   | { type: "openNoteReply"; id: string }
   | { type: "removeNote"; id: string }
   | { type: "removeNoteReply"; parentId: string; id: string }
-  | { type: "openMeeting"; id: string }
-  | { type: "toggleMeetingDone"; id: string }
-  | { type: "toggleMeetingStar"; id: string }
-  | { type: "deleteMeeting"; id: string }
+  | { type: "openDailyTask"; id: string }
+  | { type: "toggleDailyTaskDone"; id: string }
+  | { type: "toggleDailyTaskStar"; id: string }
+  | { type: "deleteDailyTask"; id: string }
   | { type: "editComment"; id: string }
   | { type: "openCommentReply"; id: string }
   | { type: "removeComment"; id: string }
@@ -105,13 +105,13 @@ export interface KeySnapshot {
   // Region on-screen flags (the hook's `*Visible()` helpers, already evaluated).
   boardVisible: boolean;
   timelineVisible: boolean;
-  meetingVisible: boolean;
+  dailyTaskVisible: boolean;
   commentsVisible: boolean;
   mainOverlayVisible: boolean;
   // Per-region cursor ids.
   boardCursorId: string | null;
   timelineCursorId: string | null;
-  meetingCursorId: string | null;
+  dailyTaskCursorId: string | null;
   commentCursorId: string | null;
   // Board.
   view: View;
@@ -120,7 +120,7 @@ export interface KeySnapshot {
   kanbanRowMemo: number;
   // Sub-pane lists (full shapes — note vs reply / comment vs reply routing).
   timeline: LogEntry[];
-  meetingIds: string[];
+  dailyTaskIds: string[];
   comments: CommentEntry[];
   commentsReadOnly: boolean;
 }
@@ -165,8 +165,8 @@ export function decideItemKeyAction(
         ? snap.boardCursorId
         : snap.region === "timeline"
           ? snap.timelineCursorId
-          : snap.region === "meeting"
-            ? snap.meetingCursorId
+          : snap.region === "daily-task"
+            ? snap.dailyTaskCursorId
             : snap.region === "comments"
               ? snap.commentCursorId
               : null;
@@ -180,7 +180,7 @@ export function decideItemKeyAction(
   // keys out — nothing to do (Tab / ↑-exit are handled in the hook).
   if (snap.region === "composer") return out({ type: "none" });
 
-  // --- Main pane on an overlay route (Task detail / Wiki / Meeting page) -----
+  // --- Main pane on an overlay route (Task detail / Wiki / DailyTask page) -----
   // No synthetic cursor — native focus / clicks drive it. The only command is
   // the vertical crossing: ↓ drops into the Sub pane; ↑ clamps (Main is the top).
   if (snap.region === "main") {
@@ -259,35 +259,35 @@ export function decideItemKeyAction(
     }
   }
 
-  // --- Meetings region ------------------------------------------------------
-  if (snap.region === "meeting") {
-    if (!snap.meetingVisible) return out({ type: "none" });
-    const ids = snap.meetingIds;
-    const cur = snap.meetingCursorId;
+  // --- DailyTasks region ------------------------------------------------------
+  if (snap.region === "daily-task") {
+    if (!snap.dailyTaskVisible) return out({ type: "none" });
+    const ids = snap.dailyTaskIds;
+    const cur = snap.dailyTaskCursorId;
     if (key === "ArrowDown" || key === "ArrowUp") {
       const next = nextCursor(ids, cur, key === "ArrowDown" ? 1 : -1);
       return out(
-        next ? { type: "setMeetingCursor", id: next } : { type: "consume" },
+        next ? { type: "setDailyTaskCursor", id: next } : { type: "consume" },
       );
     }
     if (!cur) return out({ type: "none" });
     switch (key) {
       case "Enter":
       case "o":
-        return out({ type: "openMeeting", id: cur });
+        return out({ type: "openDailyTask", id: cur });
       case "x":
-        return out({ type: "toggleMeetingDone", id: cur });
+        return out({ type: "toggleDailyTaskDone", id: cur });
       case "*":
-        return out({ type: "toggleMeetingStar", id: cur });
+        return out({ type: "toggleDailyTaskStar", id: cur });
       case "#":
       case "Delete":
-        return out({ type: "deleteMeeting", id: cur });
+        return out({ type: "deleteDailyTask", id: cur });
       default:
         return out({ type: "none" });
     }
   }
 
-  // --- Comments region (item detail / meeting / wiki Comments pane) ----------
+  // --- Comments region (item detail / dailyTask / wiki Comments pane) ----------
   if (snap.region === "comments") {
     if (!snap.commentsVisible) return out({ type: "none" });
     const cs = snap.comments;
@@ -493,7 +493,7 @@ export interface VisibilityFlags {
   cold: boolean;
   view: View;
   subPaneCollapsed: boolean;
-  meetingsVisible: boolean;
+  dailyTasksVisible: boolean;
   settingsOpen: boolean;
   commentSurface: boolean;
 }
@@ -543,8 +543,8 @@ export function regionVisible(flags: VisibilityFlags, r: Region): boolean {
     case "comments":
       // Visible on a comment-bearing overlay route whenever Comments is expanded.
       return flags.commentSurface && !flags.subPaneCollapsed;
-    case "meeting":
-      return flags.meetingsVisible && !flags.settingsOpen;
+    case "daily-task":
+      return flags.dailyTasksVisible && !flags.settingsOpen;
   }
 }
 
@@ -553,8 +553,8 @@ export function regionVisible(flags: VisibilityFlags, r: Region): boolean {
 // the same way. The hook filters this by `regionVisible` before cycling.
 export function cycleOrder(overlayRoute: boolean): Region[] {
   return overlayRoute
-    ? ["main", "comments", "composer", "meeting"]
-    : ["board", "timeline", "composer", "meeting"];
+    ? ["main", "comments", "composer", "daily-task"]
+    : ["board", "timeline", "composer", "daily-task"];
 }
 
 // Pick the next pane in the Tab cycle (with wrap). `visible` is the on-screen
@@ -574,7 +574,7 @@ export function pickCyclePane(
 }
 
 // The vertical center-column stack ↑/↓ crosses through (Main ↔ Sub ↔ Composer).
-// The Meeting pane is to the side and the Kanban grid is 2-D, so neither joins.
+// The Daily tasks pane is to the side and the Kanban grid is 2-D, so neither joins.
 export function crossColumn(overlayRoute: boolean): Region[] {
   return overlayRoute
     ? ["main", "comments", "composer"]
@@ -595,7 +595,7 @@ export function pickCrossPane(
 }
 
 // What Escape does, by precedence: close the topmost overlay (help → settings →
-// any detail/wiki/meeting/tag route), else "blur" the focused pane (dim the cue,
+// any detail/wiki/dailyTask/tag route), else "blur" the focused pane (dim the cue,
 // keep the position), else pass through (already blurred → let Escape propagate).
 // The executor performs the matching side effect — including the DOM blur of any
 // focused native control in the `blurPane` case.
@@ -609,7 +609,7 @@ export type BackAction =
 export interface BackSnapshot {
   showHelp: boolean;
   settingsOpen: boolean;
-  hasOverlayRoute: boolean; // detailId || wikiName || meetingId || tagName
+  hasOverlayRoute: boolean; // detailId || wikiName || dailyTaskId || tagName
   paneFocusHidden: boolean;
 }
 

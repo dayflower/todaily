@@ -13,7 +13,7 @@ import { isMac } from "../lib/platform";
 import { formatDate } from "../lib/visuals";
 import type { WikiRef } from "../store/types";
 import { CopyTextButton } from "./CopyTextButton";
-import { MeetingsToggle } from "./MeetingsToggle";
+import { DailyTasksToggle } from "./DailyTasksToggle";
 import { Tooltip } from "./Tooltip";
 
 type SortMode = "recent" | "name";
@@ -28,9 +28,9 @@ interface Props {
   onNew: () => void;
   /** Delete a page's file. */
   onDelete: (name: string) => void;
-  /** Meetings-pane visibility + toggle (hosted at the header's right edge off-mac). */
-  meetingsVisible: boolean;
-  onToggleMeetings: () => void;
+  /** DailyTasks-pane visibility + toggle (hosted at the header's right edge off-mac). */
+  dailyTasksVisible: boolean;
+  onToggleDailyTasks: () => void;
 }
 
 // A fixed (non-scrolling) label header naming the view (mirrors DailyNotesPage):
@@ -38,11 +38,11 @@ interface Props {
 // is no Back affordance. On macOS the label lives in the unified titlebar (see
 // TitleBar / App), so this in-pane header is dropped there.
 function Header({
-  meetingsVisible,
-  onToggleMeetings,
+  dailyTasksVisible,
+  onToggleDailyTasks,
 }: {
-  meetingsVisible: boolean;
-  onToggleMeetings: () => void;
+  dailyTasksVisible: boolean;
+  onToggleDailyTasks: () => void;
 }) {
   if (isMac) return null;
   return (
@@ -50,9 +50,9 @@ function Header({
       <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
         Wiki
       </span>
-      <MeetingsToggle
-        visible={meetingsVisible}
-        onToggle={onToggleMeetings}
+      <DailyTasksToggle
+        visible={dailyTasksVisible}
+        onToggle={onToggleDailyTasks}
         className="ml-auto"
       />
     </div>
@@ -71,8 +71,8 @@ export function WikiListPage({
   onOpen,
   onNew,
   onDelete,
-  meetingsVisible,
-  onToggleMeetings,
+  dailyTasksVisible,
+  onToggleDailyTasks,
 }: Props) {
   const spellCheck = useSpellCheck();
   const [query, setQuery] = useState("");
@@ -96,8 +96,8 @@ export function WikiListPage({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <Header
-        meetingsVisible={meetingsVisible}
-        onToggleMeetings={onToggleMeetings}
+        dailyTasksVisible={dailyTasksVisible}
+        onToggleDailyTasks={onToggleDailyTasks}
       />
 
       {/* Fixed title + controls — stay put while the list scrolls below. */}
@@ -215,7 +215,7 @@ interface WikiRowProps {
 }
 
 // One page row: a leading page icon, the name (click → page), the last-modified
-// time, and a hover-revealed delete (mirrors the MeetingPane row affordances).
+// time, and a hover-revealed delete (mirrors the DailyTaskPane row affordances).
 function WikiRow({ page, onOpen, onDelete }: WikiRowProps) {
   const confirm = useConfirm();
   return (

@@ -6,12 +6,12 @@
 // `vault` is nullable: a no-vault EOD (memory/test fallback) still snapshots and
 // clears the day, it just skips the file mirroring and returns null.
 
+import { dailyTaskHasContent } from "../../client/domain/dailyTaskMarkdown";
 import {
   curatedSystemEntries,
   toItemSystemEntry,
 } from "../../client/domain/events";
-import { meetingHasContent } from "../../client/domain/meetingMarkdown";
-import { type TodoItem, TERMINAL_STATUSES } from "../../client/domain/types";
+import { TERMINAL_STATUSES, type TodoItem } from "../../client/domain/types";
 import { clone, localDayKey, now } from "../../client/domain/util";
 import type { ArchivedRef, ExportSummary } from "../../client/store/types";
 import { exportDailyLog } from "../export/dailyLog";
@@ -21,9 +21,9 @@ import {
   removeArchived,
 } from "./archivedIndex";
 import type { Blobs } from "./blobs";
+import { writeDailyTaskFile } from "./dailyTaskFiles";
 import { readItemFileByPath, writeItemFile } from "./itemFiles";
 import type { ItemService } from "./itemService";
-import { writeMeetingFile } from "./meetingFiles";
 import type { Persist, StoreState } from "./storeState";
 import type { Vault } from "./vault";
 
@@ -61,7 +61,7 @@ export class PipelineService {
   //   3. Archive done items: write the final archived file + an archived.md row,
   //      then drop them from `items` (archive is index-only — no horizon mutation
   //      entry; `archivedAt` is stamped on the written file/row, SPEC#status-and-horizon).
-  //   4. Clear the day's `logs` AND `meetings`; persist.
+  //   4. Clear the day's `logs` AND `dailyTasks`; persist.
   //
   // Ordering matters for crash-safety (cross-cutting "Partial-failure"): all
   // files + the index are written BEFORE `items` is trimmed and the day's streams
@@ -100,7 +100,7 @@ export class PipelineService {
         localDayKey(new Date(it.completedAt)) === todayKey,
     );
     const doneTaskCount = doneTodayTasks.length;
-    const doneMeetingCount = this.state.meetings.filter(
+    const doneDailyTaskCount = this.state.dailyTasks.filter(
       (m) =>
         m.completedAt != null &&
         localDayKey(new Date(m.completedAt)) === todayKey,
@@ -190,11 +190,11 @@ export class PipelineService {
       blobs,
       this.state.logs,
       this.state.items,
-      this.state.meetings,
+      this.state.dailyTasks,
       this.state.notes,
       vault.dailyPath(day),
       (it) => vault.itemLinkTarget(it),
-      (m) => vault.meetingLinkTarget(m),
+      (m) => vault.dailyTaskLinkTarget(m),
       day,
     );
 
@@ -212,14 +212,14 @@ export class PipelineService {
     }
     this.state.items = this.state.items.filter((it) => !archiveIds.has(it.id));
 
-    // Step 3.5 — mirror the day's meetings to `meeting/YYYYMM/` files (their
+    // Step 3.5 — mirror the day's daily tasks to `dailyTask/YYYYMM/` files (their
     // notes survive the day; the list itself is cleared in step 4). Skip
-    // meetings with no notes/comments — a bare title + done isn't worth a file.
-    let meetingCount = 0;
-    for (const meeting of this.state.meetings) {
-      if (!meetingHasContent(meeting)) continue;
-      await writeMeetingFile(blobs, vault, meeting);
-      meetingCount += 1;
+    // dailyTasks with no notes/comments — a bare title + done isn't worth a file.
+    let dailyTaskCount = 0;
+    for (const dailyTask of this.state.dailyTasks) {
+      if (!dailyTaskHasContent(dailyTask)) continue;
+      await writeDailyTaskFile(blobs, vault, dailyTask);
+      dailyTaskCount += 1;
     }
 
     // Step 4 — clear the day's streams and persist.
@@ -231,10 +231,10 @@ export class PipelineService {
       fileCount: 1,
       archivedCount: toArchive.length,
       itemFileCount,
-      meetingCount,
+      dailyTaskCount,
       workedMinutes,
       doneTaskCount,
-      doneMeetingCount,
+      doneDailyTaskCount,
       createdWikiTitles,
       longestDone,
     };

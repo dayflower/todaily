@@ -1,11 +1,11 @@
-// Pure array transforms for the threaded comment surface (item / meeting / wiki
+// Pure array transforms for the threaded comment surface (item / dailyTask / wiki
 // Comments panes). Comments live in the entity's unified `logs[]` (a
 // `CommentEntry | ItemSystemEntry` union — SPEC#timeline), embedded objects the
 // store treats opaquely, so every edit / reply mutation is just a fresh `logs[]`
 // handed to the store's generic patch. The transforms map over the whole union
 // but only ever touch comment entries (system milestones are read-only and pass
 // through untouched). Keeping them here (no React, no id/clock) lets the item,
-// meeting, and wiki hooks reuse one implementation. Callers mint id / timestamps.
+// dailyTask, and wiki hooks reuse one implementation. Callers mint id / timestamps.
 
 import type { CommentEntry, EntryLog } from "./types";
 
@@ -78,7 +78,7 @@ export function withReplyRemoved(
 }
 
 // The callback bundle a Comments pane needs from its host. Identity-free (the
-// host has already bound the owning item / meeting / wiki page), so the same
+// host has already bound the owning item / dailyTask / wiki page), so the same
 // shape serves all three surfaces — App builds one per entity and hands it down
 // as a single prop instead of six.
 export interface CommentOps {
@@ -96,7 +96,7 @@ export interface CommentOps {
 
 // Build a `CommentOps` bundle from a host that has bound the owning entity. The
 // six mutations are all "read the current logs, hand a fresh array to the host"
-// — so the item hook, the meeting hook, and the wiki hook share this one
+// — so the item hook, the dailyTask hook, and the wiki hook share this one
 // implementation instead of three near-copies. `getLogs` reads the entity's full
 // `logs[]` (comments interleaved with read-only system entries) per call, `apply`
 // performs the host's optimistic write of the whole array, and `newId` / `now`

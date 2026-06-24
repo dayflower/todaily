@@ -1,6 +1,6 @@
 // Activity-log timeline: order the unified `logs[]` for display. Both user and
 // system lines live in the
-// same array, so there is no merge, no `events`, no `meetings`, and no title
+// same array, so there is no merge, no `events`, no `dailyTasks`, and no title
 // lookup — `buildTimeline` only sorts. `logs` is cleared every end-of-day and the
 // working day is now derived from the persisted session, so the
 // blob holds exactly one session's worth of entries — no calendar-day filter is
