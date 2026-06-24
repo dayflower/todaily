@@ -24,9 +24,9 @@ import {
 import type {
   LogEntry,
   MeetingItem,
-  NewTaskItem,
+  NewTodoItem,
   SystemLogEntry,
-  TaskItem,
+  TodoItem,
   WikiPage,
 } from "../../client/domain/types";
 import { now } from "../../client/domain/util";
@@ -96,19 +96,19 @@ export class TodoService implements TodoStore {
 
   // --- Items ---------------------------------------------------------------
 
-  list(): Promise<TaskItem[]> {
+  list(): Promise<TodoItem[]> {
     return this.items.list();
   }
 
-  get(id: string): Promise<TaskItem | null> {
+  get(id: string): Promise<TodoItem | null> {
     return this.items.get(id);
   }
 
-  create(input: NewTaskItem): Promise<TaskItem> {
+  create(input: NewTodoItem): Promise<TodoItem> {
     return this.items.create(input);
   }
 
-  update(id: string, patch: Partial<TaskItem>): Promise<TaskItem> {
+  update(id: string, patch: Partial<TodoItem>): Promise<TodoItem> {
     return this.items.update(id, patch);
   }
 
@@ -214,11 +214,11 @@ export class TodoService implements TodoStore {
     return this.fileTree ? this.fileTree.archivedRefs() : [];
   }
 
-  async getArchived(id: string): Promise<TaskItem | null> {
+  async getArchived(id: string): Promise<TodoItem | null> {
     return this.fileTree ? this.fileTree.getArchived(id) : null;
   }
 
-  restore(id: string): Promise<TaskItem> {
+  restore(id: string): Promise<TodoItem> {
     return this.pipeline.restore(id);
   }
 

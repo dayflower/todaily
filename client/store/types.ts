@@ -7,12 +7,12 @@ import type {
   LogEntry,
   MeetingItem,
   NewMeetingItem,
-  NewTaskItem,
+  NewTodoItem,
   SessionState,
   SystemLogEntry,
   TagCount,
   TagSearchResult,
-  TaskItem,
+  TodoItem,
   WikiPage,
   WikiRef,
 } from "../domain/types";
@@ -22,7 +22,7 @@ export type {
   LogEntry,
   MeetingItem,
   NewMeetingItem,
-  NewTaskItem,
+  NewTodoItem,
   // Store-shared value types now live in client/domain/types.ts (so the shared
   // mutation core can use them without depending on client/store). Re-exported
   // here so existing `client/store/types` import paths keep working.
@@ -30,7 +30,7 @@ export type {
   SystemLogEntry,
   TagCount,
   TagSearchResult,
-  TaskItem,
+  TodoItem,
   WikiPage,
   WikiRef,
 };
@@ -38,14 +38,14 @@ export type {
 export interface TodoStore {
   // Reads — the app loads everything and filters/sorts client-side (fine for a
   // single-user dataset).
-  list(): Promise<TaskItem[]>;
-  get(id: string): Promise<TaskItem | null>;
+  list(): Promise<TodoItem[]>;
+  get(id: string): Promise<TodoItem | null>;
 
   // Writes — each write also appends the appropriate curated `SystemLogEntry`(s)
   // to `logs[]` via the shared domain `curatedSystemEntries`, so behavior matches
   // across every mode.
-  create(input: NewTaskItem): Promise<TaskItem>;
-  update(id: string, patch: Partial<TaskItem>): Promise<TaskItem>;
+  create(input: NewTodoItem): Promise<TodoItem>;
+  update(id: string, patch: Partial<TodoItem>): Promise<TodoItem>;
   remove(id: string): Promise<void>;
 
   // Reorder top-level siblings; pass the full top-level id order (SPEC#layout —
@@ -126,7 +126,7 @@ export interface TodoStore {
 
 // A lightweight reference to an archived item, read from `todo/archived.md`
 // Archived items leave the working-set JSON, so the
-// Archived view (SPEC#persistence) lists these index rows instead of full `TaskItem`s; the full
+// Archived view (SPEC#persistence) lists these index rows instead of full `TodoItem`s; the full
 // content is fetched on demand from the per-item file (`getArchived`). Frozen
 // `status` / `size` / `tags` are intentionally NOT carried here (memo §3
 // decision 1) — they are retired meta, openable in the file but not listed.
@@ -286,8 +286,8 @@ export interface TodoClient extends TodoStore {
   // `restore` removes its index row, reads it back, and pushes it into the active
   // board. In modes without a vault: `[]`, `null`, and a reject respectively.
   archivedRefs(): Promise<ArchivedRef[]>;
-  getArchived(id: string): Promise<TaskItem | null>;
-  restore(id: string): Promise<TaskItem>;
+  getArchived(id: string): Promise<TodoItem | null>;
+  restore(id: string): Promise<TodoItem>;
 
   // Whether this mode is backed by a real filesystem (the Electron `ipc` store
   // and the Node-server `http` store). Gates the Vault / Commands folder settings

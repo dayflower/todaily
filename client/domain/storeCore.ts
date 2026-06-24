@@ -39,18 +39,18 @@ import type {
   EntryLog,
   LogEntry,
   MeetingItem,
-  NewTaskItem,
+  NewTodoItem,
   SessionState,
   SystemLogEntry,
   TagCount,
   TagSearchResult,
-  TaskItem,
+  TodoItem,
   WikiRef,
 } from "./types";
 import { clone, now } from "./util";
 
 export interface StoreState {
-  items: TaskItem[];
+  items: TodoItem[];
   // The unified, day-scoped activity log (schema 5): one
   // append-ordered array holding both `user` notes and `system` milestone lines.
   // Mirrored to the daily file and cleared at end-of-day.
@@ -124,11 +124,11 @@ export class StoreCore {
     }
   }
 
-  async list(): Promise<TaskItem[]> {
+  async list(): Promise<TodoItem[]> {
     return clone(this.state.items);
   }
 
-  async get(id: string): Promise<TaskItem | null> {
+  async get(id: string): Promise<TodoItem | null> {
     const it = this.state.items.find((x) => x.id === id);
     return it ? clone(it) : null;
   }
@@ -146,10 +146,10 @@ export class StoreCore {
     subject.logs.push(...entries.map(toItemSystemEntry));
   }
 
-  async create(input: NewTaskItem): Promise<TaskItem> {
+  async create(input: NewTodoItem): Promise<TodoItem> {
     const at = now();
     this.ensureSession(at);
-    const item: TaskItem = {
+    const item: TodoItem = {
       ...clone(input),
       id: newString(),
       createdAt: at,
@@ -168,14 +168,14 @@ export class StoreCore {
     return clone(item);
   }
 
-  async update(id: string, patch: Partial<TaskItem>): Promise<TaskItem> {
+  async update(id: string, patch: Partial<TodoItem>): Promise<TodoItem> {
     const idx = this.state.items.findIndex((x) => x.id === id);
     if (idx < 0) throw new Error(`TodoService.update: unknown item ${id}`);
     const prev = this.state.items[idx];
     const at = now();
     this.ensureSession(at);
     // id/createdAt are store-owned and never patched; updatedAt is stamped here.
-    const next: TaskItem = {
+    const next: TodoItem = {
       ...prev,
       ...clone(patch),
       id: prev.id,
@@ -246,7 +246,7 @@ export class StoreCore {
   // adjacent. Ids absent from `orderedIds` keep their relative order at the end.
   async reorder(orderedIds: string[]): Promise<void> {
     const rank = new Map(orderedIds.map((id, i) => [id, i]));
-    const children = new Map<string, TaskItem[]>();
+    const children = new Map<string, TodoItem[]>();
     for (const it of this.state.items) {
       if (!it.parentId) continue;
       const arr = children.get(it.parentId) ?? [];
@@ -260,7 +260,7 @@ export class StoreCore {
           (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
           (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
       );
-    const out: TaskItem[] = [];
+    const out: TodoItem[] = [];
     for (const parent of top) {
       out.push(parent);
       for (const c of children.get(parent.id) ?? []) out.push(c);

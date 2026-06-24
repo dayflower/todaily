@@ -5,7 +5,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import type { TaskItem, WikiPage as WikiPageModel } from "../domain/types";
+import type { TodoItem, WikiPage as WikiPageModel } from "../domain/types";
 import { store } from "../store";
 import type {
   AppSettings,
@@ -24,7 +24,7 @@ interface Params {
   settingsOpen: boolean;
   archived: boolean;
   /** Active items — the archived-detail loader skips ids already in this set. */
-  items: TaskItem[];
+  items: TodoItem[];
   notify: (text: string, tone?: "info" | "error") => void;
 }
 
@@ -34,7 +34,7 @@ export interface LazyRouteData {
   archivedRefs: ArchivedRef[];
   setArchivedRefs: Dispatch<SetStateAction<ArchivedRef[]>>;
   refreshArchived: () => Promise<void>;
-  archivedDetail: TaskItem | null;
+  archivedDetail: TodoItem | null;
   // Standalone Wiki page (route) — `setWikiPage` is exposed for the optimistic
   // save mutators in App.
   wikiPage: WikiPageModel | null;
@@ -84,7 +84,7 @@ export function useLazyRouteData({
   notify,
 }: Params): LazyRouteData {
   const [archivedRefs, setArchivedRefs] = useState<ArchivedRef[]>([]);
-  const [archivedDetail, setArchivedDetail] = useState<TaskItem | null>(null);
+  const [archivedDetail, setArchivedDetail] = useState<TodoItem | null>(null);
   const [wikiPage, setWikiPage] = useState<WikiPageModel | null>(null);
   const [wikiLoading, setWikiLoading] = useState(false);
   const [wikiList, setWikiList] = useState<WikiRef[]>([]);

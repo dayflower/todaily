@@ -36,7 +36,7 @@ import type {
   LogEntry,
   LogType,
   MeetingItem,
-  TaskItem,
+  TodoItem,
 } from "../../client/domain/types";
 import { localDayKey } from "../../client/domain/util";
 import type { Blobs } from "../store/blobs";
@@ -56,8 +56,8 @@ function aliasText(title: string): string {
 function itemRows(
   logs: LogEntry[],
   type: LogType,
-  items: TaskItem[],
-  linkTarget: (item: TaskItem) => string,
+  items: TodoItem[],
+  linkTarget: (item: TodoItem) => string,
 ): string[] {
   const byId = new Map(items.map((it) => [it.id, it] as const));
   return logs
@@ -93,11 +93,11 @@ function pushSection(body: string[], heading: string, rows: string[]): void {
 export async function exportDailyLog(
   blobs: Blobs,
   logs: LogEntry[],
-  items: TaskItem[],
+  items: TodoItem[],
   meetings: MeetingItem[],
   notes: string,
   dailyKey: string,
-  linkTarget: (item: TaskItem) => string,
+  linkTarget: (item: TodoItem) => string,
   meetingLinkTarget: (meeting: MeetingItem) => string,
   day: Date = new Date(),
 ): Promise<number> {

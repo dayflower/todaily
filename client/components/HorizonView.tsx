@@ -6,7 +6,7 @@ import {
   type Horizon,
   type Size,
   type Status,
-  type TaskItem,
+  type TodoItem,
 } from "../domain/types";
 import { HORIZON_STYLE } from "../lib/visuals";
 import { DragDropGrid } from "./DragDropGrid";
@@ -21,12 +21,12 @@ interface Handlers {
 }
 
 interface Props extends Handlers {
-  items: TaskItem[];
+  items: TodoItem[];
   // childId → parent item, for a subtask row's breadcrumb (only relevant when
   // the board includes subtasks; the parent may sit in another column).
-  parentById: Map<string, TaskItem>;
+  parentById: Map<string, TodoItem>;
   subStats: Map<string, SubStat>;
-  subItems: Map<string, TaskItem[]>;
+  subItems: Map<string, TodoItem[]>;
   // Move a row to `toHorizon`, positioned before `beforeId` (or after `afterId`
   // when it's last in the column). One minimal move.
   onMoveHorizon: (

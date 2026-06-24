@@ -4,7 +4,7 @@ import {
   STATUS_LABEL,
   STATUS_ORDER,
   type Status,
-  type TaskItem,
+  type TodoItem,
 } from "../domain/types";
 import { STATUS_STYLE } from "../lib/visuals";
 import { DragDropGrid } from "./DragDropGrid";
@@ -18,12 +18,12 @@ interface Handlers {
 }
 
 interface Props extends Handlers {
-  items: TaskItem[];
+  items: TodoItem[];
   // childId → parent item, for a subtask card's breadcrumb (the parent may live
   // on another horizon, so it isn't in this board's item set).
-  parentById: Map<string, TaskItem>;
+  parentById: Map<string, TodoItem>;
   subStats: Map<string, SubStat>;
-  subItems: Map<string, TaskItem[]>;
+  subItems: Map<string, TodoItem[]>;
   // Move a card to `toStatus`, positioned before `beforeId` (or after
   // `afterId` when it's last in the column). One minimal move.
   onMoveCard: (

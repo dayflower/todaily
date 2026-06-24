@@ -1,4 +1,4 @@
-// TaskItem ↔ Markdown.
+// TodoItem ↔ Markdown.
 //
 // A pure-TS serializer/parser for the per-item Markdown files that back the
 // file-tree store (todo/YYYY/MM/<created> <title>.md). No Node / DOM imports, so
@@ -22,7 +22,7 @@ import {
   parseLogs,
   parseTags,
 } from "./markdownCodec";
-import type { Horizon, Size, Status, TaskItem } from "./types";
+import type { Horizon, Size, Status, TodoItem } from "./types";
 
 // --- Frontmatter scalar decoding -------------------------------------------
 
@@ -48,7 +48,7 @@ function trimSection(text: string): string {
 
 // --- Public API -------------------------------------------------------------
 
-export function serializeItem(item: TaskItem): string {
+export function serializeItem(item: TodoItem): string {
   const frontmatter = [
     "---",
     `id: ${item.id}`,
@@ -89,7 +89,7 @@ export function serializeItem(item: TaskItem): string {
   ].join("\n");
 }
 
-export function parseItem(md: string): TaskItem {
+export function parseItem(md: string): TodoItem {
   // Split off the frontmatter block (between the first two `---` fences).
   const fmMatch = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(md);
   if (!fmMatch) throw new Error("parseItem: missing frontmatter");

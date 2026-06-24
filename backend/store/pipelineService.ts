@@ -11,7 +11,7 @@ import {
   toItemSystemEntry,
 } from "../../client/domain/events";
 import { meetingHasContent } from "../../client/domain/meetingMarkdown";
-import { type TaskItem, TERMINAL_STATUSES } from "../../client/domain/types";
+import { type TodoItem, TERMINAL_STATUSES } from "../../client/domain/types";
 import { clone, localDayKey, now } from "../../client/domain/util";
 import type { ArchivedRef, ExportSummary } from "../../client/store/types";
 import { exportDailyLog } from "../export/dailyLog";
@@ -30,7 +30,7 @@ import type { Vault } from "./vault";
 // The minimal index row for an archived item. The item's key is already the
 // vault-relative path stored as the link. Falls back to `updatedAt` when an
 // archived item has no `archivedAt` stamped.
-function toArchivedRef(vault: Vault, item: TaskItem): ArchivedRef {
+function toArchivedRef(vault: Vault, item: TodoItem): ArchivedRef {
   return {
     id: item.id,
     title: item.title,
@@ -201,7 +201,7 @@ export class PipelineService {
     // Step 3 — archive terminal items (file + index row, then drop from JSON).
     const at = now();
     for (const it of toArchive) {
-      const archived: TaskItem = {
+      const archived: TodoItem = {
         ...it,
         horizon: "archived",
         archivedAt: it.archivedAt ?? at,
@@ -244,7 +244,7 @@ export class PipelineService {
   // row, refresh its file, and push it into `items`. The pre-archive horizon is
   // not preserved (archive is index-only now), so it lands on `someday` — a
   // neutral active horizon to re-triage (Phase 6.2) — with `archivedAt` cleared.
-  async restore(id: string): Promise<TaskItem> {
+  async restore(id: string): Promise<TodoItem> {
     if (!this.vault || !this.blobs)
       throw new Error("TodoService.restore: no vault");
     const blobs = this.blobs;
@@ -259,7 +259,7 @@ export class PipelineService {
     // Restore pushes an `item.restored` entry into the day-scoped `logs[]`, so it
     // must belong to a started session.
     this.items.ensureSession(at);
-    const restored: TaskItem = {
+    const restored: TodoItem = {
       ...item,
       horizon: "someday",
       archivedAt: null,

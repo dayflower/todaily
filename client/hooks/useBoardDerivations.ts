@@ -26,7 +26,7 @@ import {
   type Horizon,
   type LogEntry,
   type MeetingItem,
-  type TaskItem,
+  type TodoItem,
   type View,
   type WikiPage as WikiPageModel,
 } from "../domain/types";
@@ -38,7 +38,7 @@ export type { BoardSummary };
 const EMPTY_LOGS: EntryLog[] = [];
 
 interface Params {
-  items: TaskItem[];
+  items: TodoItem[];
   filters: Filters;
   horizon: Horizon;
   view: View;
@@ -52,13 +52,13 @@ interface Params {
   detailId: string | null;
   meetingId: string | null;
   wikiName: string | null;
-  archivedDetail: TaskItem | null;
+  archivedDetail: TodoItem | null;
   wikiPage: WikiPageModel | null;
 }
 
 export interface BoardDerivations {
   /** The current board's item set (horizon-scoped, or all active for the Horizon board). */
-  boardItems: TaskItem[];
+  boardItems: TodoItem[];
   /** List-view rows: top-level items + detached cross-horizon subtask rows. */
   boardNodes: BoardNode[];
   /** The List board's visual row order (the keyboard cursor's List walk). */
@@ -82,17 +82,17 @@ export interface BoardDerivations {
   /** Per-horizon occupancy for the selector-button dots. */
   horizonStatus: Record<Horizon, HorizonOccupancy>;
   /** childId → parent item, for the Kanban child-card breadcrumb. */
-  parentById: Map<string, TaskItem>;
+  parentById: Map<string, TodoItem>;
   /** One-line board summary for the collapse handle. */
   boardSummary: BoardSummary;
   /** The active detail item (active or on-demand archived), or null. */
-  detailItem: TaskItem | null;
+  detailItem: TodoItem | null;
   /** The active meeting for the meeting route, or null. */
   meetingItem: MeetingItem | null;
   /** The active overlay route's comment list (item / meeting / wiki). */
   activeComments: CommentEntry[];
   /** The detail item's parent (for the subtask breadcrumb), or null. */
-  detailParent: TaskItem | null;
+  detailParent: TodoItem | null;
 }
 
 // Pure, render-derived projections over the data + UI state — the board's item
@@ -211,7 +211,7 @@ export function useBoardDerivations({
   // live on another horizon, so it isn't in the column's own item set).
   const parentById = useMemo(() => {
     const byId = new Map(items.map((it) => [it.id, it]));
-    const m = new Map<string, TaskItem>();
+    const m = new Map<string, TodoItem>();
     for (const it of items) {
       if (!it.parentId) continue;
       const parent = byId.get(it.parentId);

@@ -8,7 +8,7 @@
 // touch only files (plus, for Wiki, they report back whether a write was a real
 // create / delete so the facade can log the matching milestone via ItemService).
 
-import type { TaskItem, WikiPage } from "../../client/domain/types";
+import type { TodoItem, WikiPage } from "../../client/domain/types";
 import { clone } from "../../client/domain/util";
 import type { ArchivedRef, WikiRef } from "../../client/store/types";
 import { readArchivedIndex } from "./archivedIndex";
@@ -39,7 +39,7 @@ export class FileTreeService {
   }
 
   // Read one full archived item from its per-item file (read-only DetailPage).
-  async getArchived(id: string): Promise<TaskItem | null> {
+  async getArchived(id: string): Promise<TodoItem | null> {
     const ref = (await readArchivedIndex(this.blobs, this.vault)).find(
       (r) => r.id === id,
     );

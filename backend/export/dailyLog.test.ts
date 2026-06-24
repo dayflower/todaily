@@ -7,7 +7,7 @@ import type {
   LogEntry,
   MeetingItem,
   SystemLogEntry,
-  TaskItem,
+  TodoItem,
 } from "../../client/domain/types";
 import { FsBlobs } from "../store/blobs";
 import { exportDailyLog } from "./dailyLog";
@@ -30,7 +30,7 @@ const DAY = new Date(2026, 5, 6, 12, 0);
 
 // Stub wikilink-stem resolvers (the real ones are Vault.itemLinkTarget /
 // Vault.meetingLinkTarget).
-const linkTarget = (it: TaskItem): string => `link-${it.id}`;
+const linkTarget = (it: TodoItem): string => `link-${it.id}`;
 const meetingLinkTarget = (m: MeetingItem): string => `mlink-${m.id}`;
 
 const note = (over: Partial<ActivityLogEntry> = {}): LogEntry => ({
@@ -55,7 +55,7 @@ const sys = (over: Partial<SystemLogEntry> = {}): LogEntry => ({
   ...over,
 });
 
-const item = (over: Partial<TaskItem> = {}): TaskItem => ({
+const item = (over: Partial<TodoItem> = {}): TodoItem => ({
   id: "i1",
   title: "Buy milk",
   description: "",

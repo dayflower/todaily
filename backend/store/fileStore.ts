@@ -17,7 +17,7 @@
 import type {
   LogEntry,
   MeetingItem,
-  TaskItem,
+  TodoItem,
 } from "../../client/domain/types";
 import type { Blobs } from "./blobs";
 
@@ -26,7 +26,7 @@ import type { Blobs } from "./blobs";
 // day-scoped, mirrored to the file tree and cleared by the EOD pipeline.
 // Archived items live in the file tree, not in `items` (which is active only).
 export interface PersistedBlob {
-  items: TaskItem[];
+  items: TodoItem[];
   logs: LogEntry[];
   meetings: MeetingItem[];
   // The day's free-form Markdown document (SPEC#timeline).

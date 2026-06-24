@@ -1,13 +1,13 @@
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
-import type { ItemOps, TaskItem } from "../domain/types";
+import type { ItemOps, TodoItem } from "../domain/types";
 import { ItemRow } from "./ItemRow";
 import { StatusPill } from "./StatusPill";
 
 interface Props {
-  item: TaskItem;
-  subItems: TaskItem[];
+  item: TodoItem;
+  subItems: TodoItem[];
   onAddSubitem: (parentId: string, text: string) => void;
   onPromote: (id: string) => void;
   onOpen: (id: string) => void;

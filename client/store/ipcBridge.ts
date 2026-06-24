@@ -7,8 +7,8 @@
 import type {
   LogEntry,
   MeetingItem,
-  NewTaskItem,
-  TaskItem,
+  NewTodoItem,
+  TodoItem,
   WikiPage,
 } from "../domain/types";
 import type {
@@ -26,10 +26,10 @@ import type {
 export interface TodaiilyBridge {
   // invoke channels (renderer → main, request/response) — mirror TodoStore plus
   // the main-initiated actions.
-  list(): Promise<TaskItem[]>;
-  get(id: string): Promise<TaskItem | null>;
-  create(input: NewTaskItem): Promise<TaskItem>;
-  update(id: string, patch: Partial<TaskItem>): Promise<TaskItem>;
+  list(): Promise<TodoItem[]>;
+  get(id: string): Promise<TodoItem | null>;
+  create(input: NewTodoItem): Promise<TodoItem>;
+  update(id: string, patch: Partial<TodoItem>): Promise<TodoItem>;
   remove(id: string): Promise<void>;
   reorder(orderedIds: string[]): Promise<void>;
 
@@ -64,8 +64,8 @@ export interface TodaiilyBridge {
   // Archived items, sourced from the Markdown file tree: list the index,
   // fetch one full item, restore one to the board.
   archivedRefs(): Promise<ArchivedRef[]>;
-  getArchived(id: string): Promise<TaskItem | null>;
-  restore(id: string): Promise<TaskItem>;
+  getArchived(id: string): Promise<TodoItem | null>;
+  restore(id: string): Promise<TodoItem>;
 
   // Settings.
   getSettings(): Promise<AppSettings>;

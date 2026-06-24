@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import type { NewTaskItem, TaskItem } from "../domain/types";
+import type { NewTodoItem, TodoItem } from "../domain/types";
 import { MemoryStore } from "./memoryStore";
 
-function makeSeed(): TaskItem[] {
-  const base = (over: Partial<TaskItem>): TaskItem => ({
+function makeSeed(): TodoItem[] {
+  const base = (over: Partial<TodoItem>): TodoItem => ({
     id: "x",
     title: "T",
     description: "",
@@ -32,7 +32,7 @@ function makeSeed(): TaskItem[] {
   ];
 }
 
-const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
+const newItem = (over: Partial<NewTodoItem> = {}): NewTodoItem => ({
   title: "New",
   description: "",
   notes: "",

@@ -7,7 +7,7 @@
 // can always recover a file by scanning for its id.
 
 import { parseItem, serializeItem } from "../../client/domain/itemMarkdown";
-import type { TaskItem } from "../../client/domain/types";
+import type { TodoItem } from "../../client/domain/types";
 import type { Blobs } from "./blobs";
 import type { Vault } from "./vault";
 
@@ -32,7 +32,7 @@ async function frontmatterId(
 export async function writeItemFile(
   blobs: Blobs,
   vault: Vault,
-  item: TaskItem,
+  item: TodoItem,
 ): Promise<void> {
   const target = vault.itemPath(item);
   for (const entry of await blobs.list(`${vault.itemMonthDir(item)}/`)) {
@@ -49,7 +49,7 @@ export async function writeItemFile(
 export async function readItemFileByPath(
   blobs: Blobs,
   relPath: string,
-): Promise<TaskItem | null> {
+): Promise<TodoItem | null> {
   const raw = await blobs.read(relPath);
   return raw === null ? null : parseItem(raw);
 }

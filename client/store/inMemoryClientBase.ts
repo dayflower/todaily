@@ -19,7 +19,7 @@ import { StoreCore, type StoreState } from "../domain/storeCore";
 import type {
   LogEntry,
   MeetingItem,
-  TaskItem,
+  TodoItem,
   WikiPage,
 } from "../domain/types";
 import { clone, localDayKey, now } from "../domain/util";
@@ -28,7 +28,7 @@ import type {
   ArchivedRef,
   CommandRunResult,
   ExportSummary,
-  NewTaskItem,
+  NewTodoItem,
   SessionState,
   SlashCommand,
   TagCount,
@@ -70,16 +70,16 @@ export abstract class InMemoryClientBase implements TodoClient {
 
   // --- Shared mutations — delegated to the core (parity with the main store) ---
 
-  list(): Promise<TaskItem[]> {
+  list(): Promise<TodoItem[]> {
     return this.core.list();
   }
-  get(id: string): Promise<TaskItem | null> {
+  get(id: string): Promise<TodoItem | null> {
     return this.core.get(id);
   }
-  create(input: NewTaskItem): Promise<TaskItem> {
+  create(input: NewTodoItem): Promise<TodoItem> {
     return this.core.create(input);
   }
-  update(id: string, patch: Partial<TaskItem>): Promise<TaskItem> {
+  update(id: string, patch: Partial<TodoItem>): Promise<TodoItem> {
     return this.core.update(id, patch);
   }
   remove(id: string): Promise<void> {
@@ -179,11 +179,11 @@ export abstract class InMemoryClientBase implements TodoClient {
   async archivedRefs(): Promise<ArchivedRef[]> {
     return [];
   }
-  async getArchived(_id: string): Promise<TaskItem | null> {
+  async getArchived(_id: string): Promise<TodoItem | null> {
     return null;
   }
   // No vault to restore from. The concrete stores name themselves in the error.
-  abstract restore(id: string): Promise<TaskItem>;
+  abstract restore(id: string): Promise<TodoItem>;
 
   // Settings (Phase 5.1) — no filesystem, so no configurable vault root, but the
   // renderer-owned preferences (e.g. `enterToSend`) round-trip in memory.

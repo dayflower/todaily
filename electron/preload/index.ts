@@ -10,8 +10,8 @@
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
 import type {
   MeetingItem,
-  NewTaskItem,
-  TaskItem,
+  NewTodoItem,
+  TodoItem,
   WikiPage,
 } from "../../client/domain/types";
 import type { TodaiilyBridge } from "../../client/store/ipcBridge";
@@ -29,8 +29,8 @@ function subscribe(channel: string, cb: () => void): () => void {
 const bridge: TodaiilyBridge = {
   list: () => ipcRenderer.invoke("todaily:list"),
   get: (id: string) => ipcRenderer.invoke("todaily:get", id),
-  create: (input: NewTaskItem) => ipcRenderer.invoke("todaily:create", input),
-  update: (id: string, patch: Partial<TaskItem>) =>
+  create: (input: NewTodoItem) => ipcRenderer.invoke("todaily:create", input),
+  update: (id: string, patch: Partial<TodoItem>) =>
     ipcRenderer.invoke("todaily:update", id, patch),
   remove: (id: string) => ipcRenderer.invoke("todaily:remove", id),
   reorder: (orderedIds: string[]) =>

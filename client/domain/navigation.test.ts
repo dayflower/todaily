@@ -10,10 +10,10 @@ import {
   resolveCursor,
 } from "./navigation";
 import type { BoardNode } from "./selectors";
-import type { CommentEntry, LogEntry, TaskItem } from "./types";
+import type { CommentEntry, LogEntry, TodoItem } from "./types";
 
-// A minimal TaskItem stub — the navigation helpers only ever read `id`.
-function item(id: string): TaskItem {
+// A minimal TodoItem stub — the navigation helpers only ever read `id`.
+function item(id: string): TodoItem {
   return {
     id,
     title: id,

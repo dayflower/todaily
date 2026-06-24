@@ -14,8 +14,8 @@
 import type {
   LogEntry,
   MeetingItem,
-  NewTaskItem,
-  TaskItem,
+  NewTodoItem,
+  TodoItem,
   WikiPage,
 } from "../domain/types";
 import type {
@@ -71,17 +71,17 @@ export class HttpStore implements TodoClient {
     for (const cb of this.subscribers) cb();
   }
 
-  list(): Promise<TaskItem[]> {
-    return call("todaily:list", []) as Promise<TaskItem[]>;
+  list(): Promise<TodoItem[]> {
+    return call("todaily:list", []) as Promise<TodoItem[]>;
   }
-  get(id: string): Promise<TaskItem | null> {
-    return call("todaily:get", [id]) as Promise<TaskItem | null>;
+  get(id: string): Promise<TodoItem | null> {
+    return call("todaily:get", [id]) as Promise<TodoItem | null>;
   }
-  create(input: NewTaskItem): Promise<TaskItem> {
-    return call("todaily:create", [input]) as Promise<TaskItem>;
+  create(input: NewTodoItem): Promise<TodoItem> {
+    return call("todaily:create", [input]) as Promise<TodoItem>;
   }
-  update(id: string, patch: Partial<TaskItem>): Promise<TaskItem> {
-    return call("todaily:update", [id, patch]) as Promise<TaskItem>;
+  update(id: string, patch: Partial<TodoItem>): Promise<TodoItem> {
+    return call("todaily:update", [id, patch]) as Promise<TodoItem>;
   }
   remove(id: string): Promise<void> {
     return call("todaily:remove", [id]) as Promise<void>;
@@ -174,11 +174,11 @@ export class HttpStore implements TodoClient {
   archivedRefs(): Promise<ArchivedRef[]> {
     return call("todaily:archived-refs", []) as Promise<ArchivedRef[]>;
   }
-  getArchived(id: string): Promise<TaskItem | null> {
-    return call("todaily:get-archived", [id]) as Promise<TaskItem | null>;
+  getArchived(id: string): Promise<TodoItem | null> {
+    return call("todaily:get-archived", [id]) as Promise<TodoItem | null>;
   }
-  async restore(id: string): Promise<TaskItem> {
-    const restored = (await call("todaily:restore", [id])) as TaskItem;
+  async restore(id: string): Promise<TodoItem> {
+    const restored = (await call("todaily:restore", [id])) as TodoItem;
     this.notifySubscribers();
     return restored;
   }

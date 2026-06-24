@@ -2,7 +2,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import type { TaskItem } from "../../client/domain/types";
+import type { TodoItem } from "../../client/domain/types";
 import { FsBlobs } from "./blobs";
 import { FileStore, type PersistedBlob } from "./fileStore";
 
@@ -15,7 +15,7 @@ async function tmpStore(): Promise<{ blobs: FsBlobs; path: string }> {
   return { blobs: new FsBlobs(dir), path: join(dir, KEY) };
 }
 
-const item = (over: Partial<TaskItem> = {}): TaskItem => ({
+const item = (over: Partial<TodoItem> = {}): TodoItem => ({
   id: "a",
   title: "T",
   description: "",
@@ -37,7 +37,7 @@ const item = (over: Partial<TaskItem> = {}): TaskItem => ({
   ...over,
 });
 
-const blob = (items: TaskItem[]): PersistedBlob => ({
+const blob = (items: TodoItem[]): PersistedBlob => ({
   items,
   logs: [],
   meetings: [],

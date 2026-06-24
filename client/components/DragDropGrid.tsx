@@ -23,7 +23,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useState } from "react";
-import type { TaskItem } from "../domain/types";
+import type { TodoItem } from "../domain/types";
 
 // The shared drag-and-drop board behind KanbanView (columns = Status) and
 // HorizonView (columns = Horizon). It owns the DnD skeleton — column derivation,
@@ -43,11 +43,11 @@ export interface ItemDragProps {
 }
 
 interface DragDropGridProps<T extends string> {
-  items: TaskItem[];
+  items: TodoItem[];
   /** The columns, in display order (STATUS_ORDER / HORIZON_ORDER). */
   columnKeys: readonly T[];
   /** The column an item belongs to, or null to omit it (e.g. archived). */
-  columnOf: (item: TaskItem) => T | null;
+  columnOf: (item: TodoItem) => T | null;
   /** The column header label (STATUS_LABEL / HORIZON_LABEL). */
   labelOf: (col: T) => string;
   /** The column's top-border accent classes (STATUS_STYLE / HORIZON_STYLE). */
@@ -61,9 +61,9 @@ interface DragDropGridProps<T extends string> {
     afterId: string | null,
   ) => void;
   /** Render one sortable item (the host wires its card/row, handlers, cursor). */
-  renderItem: (item: TaskItem, drag: ItemDragProps) => ReactNode;
+  renderItem: (item: TodoItem, drag: ItemDragProps) => ReactNode;
   /** Render the floating drag preview for the active item. */
-  renderOverlay: (item: TaskItem) => ReactNode;
+  renderOverlay: (item: TodoItem) => ReactNode;
   /** Outer scroll container classes (Kanban scrolls x; Horizon doesn't). */
   outerClassName: string;
   /** The columns row classes (Kanban is min-w-max; Horizon fills width). */
@@ -80,8 +80,8 @@ function SortableItem({
   renderItem,
 }: {
   id: string;
-  item: TaskItem;
-  renderItem: (item: TaskItem, drag: ItemDragProps) => ReactNode;
+  item: TodoItem;
+  renderItem: (item: TodoItem, drag: ItemDragProps) => ReactNode;
 }) {
   const {
     setNodeRef,
@@ -112,12 +112,12 @@ function Column<T extends string>({
 }: {
   column: T;
   ids: string[];
-  byId: Map<string, TaskItem>;
+  byId: Map<string, TodoItem>;
   label: string;
   accentClass: string;
   bodyClassName: string;
   columnClassName: string;
-  renderItem: (item: TaskItem, drag: ItemDragProps) => ReactNode;
+  renderItem: (item: TodoItem, drag: ItemDragProps) => ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: column });
   return (
@@ -173,7 +173,7 @@ export function DragDropGrid<T extends string>({
 }: DragDropGridProps<T>) {
   type Cols = Record<T, string[]>;
 
-  const buildCols = (src: TaskItem[]): Cols => {
+  const buildCols = (src: TodoItem[]): Cols => {
     const cols = {} as Cols;
     for (const c of columnKeys) cols[c] = [];
     for (const it of src) {

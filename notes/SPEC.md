@@ -90,7 +90,7 @@ user-draggable; the controls are UI detail (the components are the truth).
 
 ## Model
 
-The entities are `TaskItem`, `MeetingItem`, `WikiPage`, the log entries
+The entities are `TodoItem`, `MeetingItem`, `WikiPage`, the log entries
 (`ActivityLogEntry | SystemLogEntry`), and the shared `CommentEntry`. Full field
 lists live in [types.ts](../client/domain/types.ts); only the non-obvious
 semantics are spec'd here.
@@ -243,7 +243,7 @@ writes):
 
 ```jsonc
 {
-  "items":    [ /* active TaskItems only — archived ones are evicted to files */ ],
+  "items":    [ /* active TodoItems only — archived ones are evicted to files */ ],
   "logs":     [ /* current day only: Activity + System log entries */ ],
   "meetings": [ /* current day only */ ],
   "notes":    ""  /* current day's free-form daily note */

@@ -16,7 +16,7 @@
 // Local time is used for path day-keys (matching `localDayKey` in timeline.ts);
 // the ISO timestamps stored *inside* the file keep their original offset.
 
-import type { MeetingItem, TaskItem } from "../../client/domain/types";
+import type { MeetingItem, TodoItem } from "../../client/domain/types";
 
 function pad(n: number): string {
   return `${n}`.padStart(2, "0");
@@ -60,7 +60,7 @@ export function slug(title: string): string {
 
 export class Vault {
   // The month folder a per-item file lives in (creation month, local time).
-  itemMonthDir(item: TaskItem): string {
+  itemMonthDir(item: TodoItem): string {
     const { year, month } = localParts(item.createdAt);
     return `todo/${year}${month}`;
   }
@@ -69,13 +69,13 @@ export class Vault {
   // (no directory, no `.md` extension). Obsidian resolves `[[stem]]` by filename
   // across the whole vault, so the daily log can link an item without computing
   // a relative path back to its (creation-month-pinned) folder.
-  itemLinkTarget(item: TaskItem): string {
+  itemLinkTarget(item: TodoItem): string {
     const { stamp } = localParts(item.createdAt);
     return `${stamp} ${slug(item.title)}`;
   }
 
   // todo/YYYYMM/<YYYYMMDD> <slug>.md (creation local day).
-  itemPath(item: TaskItem): string {
+  itemPath(item: TodoItem): string {
     return `${this.itemMonthDir(item)}/${this.itemLinkTarget(item)}.md`;
   }
 

@@ -8,13 +8,13 @@
 // just the seed-from-mock-data constructor and the `restore` error message.
 
 import type { StoreState } from "../domain/storeCore";
-import type { TaskItem } from "../domain/types";
+import type { TodoItem } from "../domain/types";
 import { clone } from "../domain/util";
 import { seedItems } from "../mock/data";
 import { InMemoryClientBase } from "./inMemoryClientBase";
 
 export class MemoryStore extends InMemoryClientBase {
-  constructor(seed: TaskItem[] = seedItems) {
+  constructor(seed: TodoItem[] = seedItems) {
     const state: StoreState = {
       items: clone(seed),
       logs: [],
@@ -28,7 +28,7 @@ export class MemoryStore extends InMemoryClientBase {
   }
 
   // No vault in memory mode.
-  async restore(_id: string): Promise<TaskItem> {
+  async restore(_id: string): Promise<TodoItem> {
     throw new Error("MemoryStore.restore: no vault in memory mode");
   }
 }

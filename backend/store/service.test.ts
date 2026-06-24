@@ -2,7 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import type { NewTaskItem } from "../../client/domain/types";
+import type { NewTodoItem } from "../../client/domain/types";
 import { FsBlobs } from "./blobs";
 import { FileStore } from "./fileStore";
 import { TodoService } from "./service";
@@ -17,7 +17,7 @@ async function openService(): Promise<{
   return { service, blobs };
 }
 
-const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
+const newItem = (over: Partial<NewTodoItem> = {}): NewTodoItem => ({
   title: "New",
   description: "",
   notes: "",

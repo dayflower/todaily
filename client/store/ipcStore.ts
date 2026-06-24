@@ -9,8 +9,8 @@
 import type {
   LogEntry,
   MeetingItem,
-  NewTaskItem,
-  TaskItem,
+  NewTodoItem,
+  TodoItem,
   WikiPage,
 } from "../domain/types";
 import type { TodaiilyBridge } from "./ipcBridge";
@@ -55,16 +55,16 @@ export class IpcStore implements TodoClient {
   // The only store with an OS folder picker, so the Vault / Commands paths are
   // editable here (the `http` store fixes them from env vars).
   readonly pathsEditable = true;
-  list(): Promise<TaskItem[]> {
+  list(): Promise<TodoItem[]> {
     return bridge().list();
   }
-  get(id: string): Promise<TaskItem | null> {
+  get(id: string): Promise<TodoItem | null> {
     return bridge().get(id);
   }
-  create(input: NewTaskItem): Promise<TaskItem> {
+  create(input: NewTodoItem): Promise<TodoItem> {
     return bridge().create(input);
   }
-  update(id: string, patch: Partial<TaskItem>): Promise<TaskItem> {
+  update(id: string, patch: Partial<TodoItem>): Promise<TodoItem> {
     return bridge().update(id, patch);
   }
   remove(id: string): Promise<void> {
@@ -139,10 +139,10 @@ export class IpcStore implements TodoClient {
   archivedRefs(): Promise<ArchivedRef[]> {
     return bridge().archivedRefs();
   }
-  getArchived(id: string): Promise<TaskItem | null> {
+  getArchived(id: string): Promise<TodoItem | null> {
     return bridge().getArchived(id);
   }
-  restore(id: string): Promise<TaskItem> {
+  restore(id: string): Promise<TodoItem> {
     return bridge().restore(id);
   }
   // Settings.

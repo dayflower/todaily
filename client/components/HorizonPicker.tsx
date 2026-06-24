@@ -1,13 +1,13 @@
 import {
   HORIZON_LABEL,
   HORIZON_PICK_ORDER,
-  type TaskItem,
+  type TodoItem,
 } from "../domain/types";
 
 interface Props {
-  horizon: TaskItem["horizon"];
+  horizon: TodoItem["horizon"];
   /** Required unless `readOnly` — the picker has nothing to commit when read-only. */
-  onChange?: (h: TaskItem["horizon"]) => void;
+  onChange?: (h: TodoItem["horizon"]) => void;
   /** Render a non-interactive chip (archived/read-only detail). */
   readOnly?: boolean;
 }
@@ -22,7 +22,7 @@ export function HorizonPicker({ horizon, onChange, readOnly = false }: Props) {
       </span>
     );
   }
-  const pickOrder = HORIZON_PICK_ORDER as TaskItem["horizon"][];
+  const pickOrder = HORIZON_PICK_ORDER as TodoItem["horizon"][];
   const activeIndex = pickOrder.indexOf(horizon);
   return (
     <div className="relative grid grid-cols-4 rounded-lg bg-slate-100 p-0.5 text-xs">

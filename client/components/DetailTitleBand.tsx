@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
-import type { ItemOps, NoteOps, TaskItem } from "../domain/types";
+import type { ItemOps, NoteOps, TodoItem } from "../domain/types";
 import { comboOf } from "../lib/composerKeys";
 import { ageLabel, formatDate } from "../lib/visuals";
 import { DoneCheckbox } from "./DoneCheckbox";
@@ -17,10 +17,10 @@ import { TagInput } from "./TagInput";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
-  item: TaskItem;
-  parent: TaskItem | null;
+  item: TodoItem;
+  parent: TodoItem | null;
   // Valid re-parent targets (top-level items, self excluded) for the picker.
-  parentCandidates: TaskItem[];
+  parentCandidates: TodoItem[];
   // False when the item has subitems of its own — it can't be nested then
   // (single-level sub-todos, SPEC#sub-todos), so the picker shows disabled.
   canNest: boolean;

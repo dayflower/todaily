@@ -12,7 +12,7 @@ import {
 import type { CSSProperties } from "react";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
 import type { SubStat } from "../domain/selectors";
-import type { Size, Status, TaskItem } from "../domain/types";
+import type { Size, Status, TodoItem } from "../domain/types";
 import { ageLabel, daysSince, formatDate } from "../lib/visuals";
 import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
 import { SizePill } from "./SizePill";
@@ -29,14 +29,14 @@ export interface RowDragProps {
 }
 
 interface Props {
-  item: TaskItem;
+  item: TodoItem;
   onOpen: (id: string) => void;
   onChangeStatus: (id: string, s: Status) => void;
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
   onToggleDone: (id: string) => void;
   subStats?: SubStat;
-  subItems?: TaskItem[];
+  subItems?: TodoItem[];
   drag?: RowDragProps;
   // Parent context for a subtask row — a breadcrumb back to its project, shown
   // when the horizon board includes subtasks (SPEC#sub-todos). `null`/absent = none.

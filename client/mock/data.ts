@@ -1,9 +1,9 @@
-import type { TaskItem } from "../domain/types";
+import type { TodoItem } from "../domain/types";
 
 // Seed rows may omit notes/logs/archivedAt/waitingSince/completedAt/droppedAt/due/createdAt;
 // defaults filled below.
 type Seed = Omit<
-  TaskItem,
+  TodoItem,
   | "notes"
   | "logs"
   | "archivedAt"
@@ -15,7 +15,7 @@ type Seed = Omit<
 > &
   Partial<
     Pick<
-      TaskItem,
+      TodoItem,
       | "notes"
       | "logs"
       | "archivedAt"
@@ -219,7 +219,7 @@ const raw: Seed[] = [
   },
 ];
 
-export const seedItems: TaskItem[] = raw.map((r) => ({
+export const seedItems: TodoItem[] = raw.map((r) => ({
   notes: "",
   logs: [],
   archivedAt: null,

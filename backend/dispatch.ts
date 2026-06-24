@@ -12,8 +12,8 @@
 
 import type {
   MeetingItem,
-  NewTaskItem,
-  TaskItem,
+  NewTodoItem,
+  TodoItem,
   WikiPage,
 } from "../client/domain/types";
 import type { AppSettings } from "../client/store/types";
@@ -52,9 +52,9 @@ export const dispatch: Record<string, Handler> = {
 
   // Writes.
   "todaily:create": ({ service }, [input]) =>
-    service.create(input as NewTaskItem),
+    service.create(input as NewTodoItem),
   "todaily:update": ({ service }, [id, patch]) =>
-    service.update(id as string, patch as Partial<TaskItem>),
+    service.update(id as string, patch as Partial<TodoItem>),
   "todaily:remove": ({ service }, [id]) => service.remove(id as string),
   "todaily:reorder": ({ service }, [orderedIds]) =>
     service.reorder(orderedIds as string[]),

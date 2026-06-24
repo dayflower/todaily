@@ -19,10 +19,10 @@ import type {
   Horizon,
   LogEntry,
   MeetingItem,
-  NewTaskItem,
+  NewTodoItem,
   Size,
   Status,
-  TaskItem,
+  TodoItem,
   View,
 } from "../domain/types";
 import { newString } from "../lib/hqid7";
@@ -30,12 +30,12 @@ import { animateViewTransition } from "../lib/viewTransition";
 import { store } from "../store";
 import type { SessionState } from "../store/types";
 
-// Defaults for the store-owned `NewTaskItem` shape; callers fill title / status
+// Defaults for the store-owned `NewTodoItem` shape; callers fill title / status
 // and override the rest. `horizon` defaults to `today` (the Composer's landing
 // horizon); the subitem path overrides it to inherit the parent's.
 function draftOf(
-  over: Partial<NewTaskItem> & { title: string; status: Status },
-): NewTaskItem {
+  over: Partial<NewTodoItem> & { title: string; status: Status },
+): NewTodoItem {
   return {
     description: "",
     notes: "",
@@ -120,14 +120,14 @@ interface Params {
 
 export interface TodaylyData {
   // Day-scoped data state.
-  items: TaskItem[];
+  items: TodoItem[];
   timeline: LogEntry[];
   meetings: MeetingItem[];
   dailyNotes: string;
   session: SessionState;
   loading: boolean;
   // Live mirrors for stale-closure-free reads (consumed by the keyboard nav).
-  itemsRef: MutableRefObject<TaskItem[]>;
+  itemsRef: MutableRefObject<TodoItem[]>;
   meetingsRef: MutableRefObject<MeetingItem[]>;
   // Re-sync helpers (used by the App-owned workday / restore flows too).
   refresh: () => Promise<void>;
@@ -212,7 +212,7 @@ export function useTodaylyData({
   focusCapture,
   openSettings,
 }: Params): TodaylyData {
-  const [items, setItems] = useState<TaskItem[]>([]);
+  const [items, setItems] = useState<TodoItem[]>([]);
   const [timeline, setTimeline] = useState<LogEntry[]>([]);
   const [meetings, setMeetings] = useState<MeetingItem[]>([]);
   const [dailyNotes, setDailyNotes] = useState("");
@@ -225,7 +225,7 @@ export function useTodaylyData({
 
   // A live mirror of `items` so mutators can read the current record without a
   // stale closure, and capture a precise snapshot for optimistic rollback.
-  const itemsRef = useRef<TaskItem[]>(items);
+  const itemsRef = useRef<TodoItem[]>(items);
   itemsRef.current = items;
   // A live mirror of `meetings` so the optimistic meeting mutators read the
   // current record (and snapshot for rollback) without a stale closure.
@@ -331,10 +331,10 @@ export function useTodaylyData({
 
   // Mutators -----------------------------------------------------------------
   // Optimistic write (SPEC#storage): apply to local state immediately, send the
-  // change to the store, then reconcile with the authoritative TaskItem it returns
+  // change to the store, then reconcile with the authoritative TodoItem it returns
   // (the store owns timestamps). Roll the one record back if the write fails.
   const patch = useCallback(
-    (id: string, change: Partial<TaskItem>) => {
+    (id: string, change: Partial<TodoItem>) => {
       const prevItem = itemsRef.current.find((x) => x.id === id);
       if (!prevItem) return;
       setItems((prev) =>
@@ -479,7 +479,7 @@ export function useTodaylyData({
     () =>
       itemMutator((it, rawTitle: string) => {
         const { title, tags } = renameWithTags(rawTitle, it.tags);
-        const change: Partial<TaskItem> = {};
+        const change: Partial<TodoItem> = {};
         if (title !== it.title) change.title = title;
         if (tags.length !== it.tags.length) change.tags = tags;
         return Object.keys(change).length ? change : null;
@@ -511,7 +511,7 @@ export function useTodaylyData({
   const repositionItem = useCallback(
     (
       id: string,
-      change: Partial<TaskItem>,
+      change: Partial<TodoItem>,
       beforeId: string | null,
       afterId: string | null,
     ) => {

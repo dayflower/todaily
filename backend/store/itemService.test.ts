@@ -5,7 +5,7 @@
 // service.endOfDay.test.ts against the full facade.
 
 import { describe, expect, test } from "vitest";
-import type { MeetingItem, NewTaskItem } from "../../client/domain/types";
+import type { MeetingItem, NewTodoItem } from "../../client/domain/types";
 import { emptyBlob } from "./fileStore";
 import { ItemService } from "./itemService";
 import { makeStoreState, type StoreState } from "./storeState";
@@ -21,7 +21,7 @@ function open(): { svc: ItemService; state: StoreState; saves: () => number } {
   return { svc, state, saves: () => saves };
 }
 
-const newItem = (over: Partial<NewTaskItem> = {}): NewTaskItem => ({
+const newItem = (over: Partial<NewTodoItem> = {}): NewTodoItem => ({
   title: "New",
   description: "",
   notes: "",

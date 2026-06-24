@@ -1,4 +1,4 @@
-import type { Horizon, Status, TaskItem } from "./types";
+import type { Horizon, Status, TodoItem } from "./types";
 import { STATUS_ORDER, TERMINAL_STATUSES } from "./types";
 
 const TERMINAL = new Set<Status>(TERMINAL_STATUSES);
@@ -17,17 +17,17 @@ export interface Filters {
 // terminal parent even when the subset it filters (e.g. a horizon-scoped Kanban
 // column) doesn't contain that parent. Sub-todos nest a single level
 // (SPEC#sub-todos), so a direct-parent lookup is enough.
-export function terminalItemIds(items: TaskItem[]): Set<string> {
+export function terminalItemIds(items: TodoItem[]): Set<string> {
   return new Set(
     items.filter((it) => isTerminal(it.status)).map((it) => it.id),
   );
 }
 
 export function applyFilters(
-  items: TaskItem[],
+  items: TodoItem[],
   f: Filters,
   terminalIds?: Set<string>,
-): TaskItem[] {
+): TodoItem[] {
   return items.filter((it) => {
     if (f.starredOnly && !it.starred) return false;
     if (f.hideDone) {
@@ -38,7 +38,7 @@ export function applyFilters(
   });
 }
 
-export function byHorizon(items: TaskItem[], horizon: Horizon): TaskItem[] {
+export function byHorizon(items: TodoItem[], horizon: Horizon): TodoItem[] {
   return items.filter((it) => it.horizon === horizon);
 }
 
@@ -51,7 +51,7 @@ export function byHorizon(items: TaskItem[], horizon: Horizon): TaskItem[] {
 export type HorizonOccupancy = "empty" | "done" | "open" | "starred";
 
 export function horizonOccupancy(
-  items: TaskItem[],
+  items: TodoItem[],
 ): Record<Horizon, HorizonOccupancy> {
   const out = {} as Record<Horizon, HorizonOccupancy>;
   for (const it of items) {
@@ -75,8 +75,8 @@ export function horizonOccupancy(
 // `archived.md` index via `store.archivedRefs()` — so the former
 // `archivedItems(items)` selector was removed.)
 
-export function childMap(items: TaskItem[]): Map<string, TaskItem[]> {
-  const map = new Map<string, TaskItem[]>();
+export function childMap(items: TodoItem[]): Map<string, TodoItem[]> {
+  const map = new Map<string, TodoItem[]>();
   for (const it of items) {
     if (!it.parentId) continue;
     const arr = map.get(it.parentId) ?? [];
@@ -93,21 +93,21 @@ export function childMap(items: TaskItem[]): Map<string, TaskItem[]> {
 // this just lists who could be its parent. Preserves `items` order so the picker
 // mirrors the board. Archived items aren't in `items`, so they're already out.
 export function parentCandidates(
-  items: TaskItem[],
+  items: TodoItem[],
   itemId: string,
-): TaskItem[] {
+): TodoItem[] {
   return items.filter((it) => it.id !== itemId && it.parentId === null);
 }
 
 export interface BoardNode {
-  item: TaskItem;
+  item: TodoItem;
   // A top-level node carries ALL its children (any horizon), so a Someday
   // project still lists its Today subtask under it. A detached cross-horizon
   // child node carries none.
-  children: TaskItem[];
+  children: TodoItem[];
   // Set only on a detached child node — the parent (living on another horizon),
   // for a breadcrumb back to the project. `null` for top-level nodes.
-  parent: TaskItem | null;
+  parent: TodoItem | null;
 }
 
 // Rows for a List horizon tab (SPEC#sub-todos). A top-level item shows on its own
@@ -119,7 +119,7 @@ export interface BoardNode {
 // context, instead of floating as a bare orphan. Detached child rows are
 // gathered AFTER all top-level rows so they sink to the bottom of the tab
 // rather than interleaving by their parent's array position.
-export function boardTree(items: TaskItem[], horizon: Horizon): BoardNode[] {
+export function boardTree(items: TodoItem[], horizon: Horizon): BoardNode[] {
   const children = childMap(items);
   const byId = new Map(items.map((it) => [it.id, it]));
   const topNodes: BoardNode[] = [];
@@ -148,10 +148,10 @@ export function boardTree(items: TaskItem[], horizon: Horizon): BoardNode[] {
 // Reorder top-level items by moving `dragId` to just before `targetId`,
 // keeping each parent's children adjacent. Returns a new array.
 export function moveTopLevel(
-  items: TaskItem[],
+  items: TodoItem[],
   dragId: string,
   targetId: string,
-): TaskItem[] {
+): TodoItem[] {
   const topIds = items.filter((it) => !it.parentId).map((it) => it.id);
   const from = topIds.indexOf(dragId);
   const to = topIds.indexOf(targetId);
@@ -163,7 +163,7 @@ export function moveTopLevel(
 
   const children = childMap(items);
   const byId = new Map(items.map((it) => [it.id, it]));
-  const out: TaskItem[] = [];
+  const out: TodoItem[] = [];
   for (const id of order) {
     const parent = byId.get(id);
     if (parent) out.push(parent);
@@ -182,9 +182,9 @@ export function moveTopLevel(
 // top-level item (other horizons, filtered out) keeps its array slot. Like
 // `moveTopLevel`, children stay adjacent to their parent. Returns a new array.
 export function sortDoneToBottom(
-  items: TaskItem[],
+  items: TodoItem[],
   visibleTopIds: string[],
-): TaskItem[] {
+): TodoItem[] {
   const byId = new Map(items.map((it) => [it.id, it]));
   const visible = new Set(visibleTopIds);
   const statusOf = (id: string) => byId.get(id)?.status;
@@ -203,7 +203,7 @@ export function sortDoneToBottom(
     .map((it) => (visible.has(it.id) ? queue[qi++] : it.id));
 
   const children = childMap(items);
-  const out: TaskItem[] = [];
+  const out: TodoItem[] = [];
   for (const id of order) {
     const parent = byId.get(id);
     if (parent) out.push(parent);
@@ -220,7 +220,7 @@ export interface SubStat {
 
 // Per-parent child counts (done / total), computed from the full item set so
 // filters like "starred only" don't skew the numbers.
-export function childStats(items: TaskItem[]): Map<string, SubStat> {
+export function childStats(items: TodoItem[]): Map<string, SubStat> {
   const m = new Map<string, SubStat>();
   for (const it of items) {
     if (!it.parentId) continue;
@@ -234,10 +234,10 @@ export function childStats(items: TaskItem[]): Map<string, SubStat> {
 
 export interface KanbanColumn {
   status: Status;
-  items: TaskItem[];
+  items: TodoItem[];
 }
 
-export function kanbanColumns(items: TaskItem[]): KanbanColumn[] {
+export function kanbanColumns(items: TodoItem[]): KanbanColumn[] {
   return STATUS_ORDER.map((status) => ({
     status,
     items: items.filter((it) => it.status === status),

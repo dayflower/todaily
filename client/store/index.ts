@@ -12,7 +12,7 @@ import { LocalStore } from "./localStore";
 import { MemoryStore } from "./memoryStore";
 import type { TodoClient } from "./types";
 
-export type { NewTaskItem, TaskItem, TodoClient, TodoStore } from "./types";
+export type { NewTodoItem, TodoItem, TodoClient, TodoStore } from "./types";
 
 // `import.meta.env.TODAILY_STORAGE` is a build-time `define`
 // (electron.vite.config.ts). Vite always provides `import.meta.env`, but guard

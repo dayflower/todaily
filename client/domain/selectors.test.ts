@@ -7,9 +7,9 @@ import {
   sortDoneToBottom,
   terminalItemIds,
 } from "./selectors";
-import type { Horizon, TaskItem } from "./types";
+import type { Horizon, TodoItem } from "./types";
 
-function item(over: Partial<TaskItem> & { id: string }): TaskItem {
+function item(over: Partial<TodoItem> & { id: string }): TodoItem {
   return {
     title: over.id,
     description: "",
@@ -32,7 +32,7 @@ function item(over: Partial<TaskItem> & { id: string }): TaskItem {
   };
 }
 
-const ids = (h: Horizon, items: TaskItem[]) =>
+const ids = (h: Horizon, items: TodoItem[]) =>
   boardTree(items, h).map((n) => ({
     id: n.item.id,
     children: n.children.map((c) => c.id),
@@ -136,7 +136,7 @@ describe("parentCandidates", () => {
 });
 
 describe("sortDoneToBottom", () => {
-  const order = (items: TaskItem[]) => items.map((it) => it.id);
+  const order = (items: TodoItem[]) => items.map((it) => it.id);
 
   test("sinks done rows below open ones, stable within each group", () => {
     const items = [

@@ -5,11 +5,11 @@ import {
   wikiCreatedEntry,
   wikiDeletedEntry,
 } from "./events";
-import type { MeetingItem, TaskItem } from "./types";
+import type { MeetingItem, TodoItem } from "./types";
 
 const AT = "2026-06-06T12:00:00+09:00";
 
-function makeItem(overrides: Partial<TaskItem> = {}): TaskItem {
+function makeItem(overrides: Partial<TodoItem> = {}): TodoItem {
   return {
     id: "i1",
     title: "Title",

@@ -1,11 +1,11 @@
 import { RotateCcw } from "lucide-react";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
-import type { TaskItem } from "../domain/types";
+import type { TodoItem } from "../domain/types";
 import { ageLabel, formatDate } from "../lib/visuals";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
-  items: TaskItem[]; // active items with horizon === "cold", newest-updated first
+  items: TodoItem[]; // active items with horizon === "cold", newest-updated first
   onOpen: (id: string) => void;
   onRestore: (id: string) => void;
 }

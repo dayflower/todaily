@@ -69,11 +69,11 @@ export interface ItemSystemEntry {
 }
 
 // An entity's unified per-item log: human comments interleaved with curated
-// system milestones, ordered by `createdAt`. Shared by TaskItem / WikiPage /
+// system milestones, ordered by `createdAt`. Shared by TodoItem / WikiPage /
 // MeetingItem (the Comments pane's backing list).
 export type EntryLog = CommentEntry | ItemSystemEntry;
 
-export interface TaskItem {
+export interface TodoItem {
   id: string;
   title: string;
   description: string; // Markdown (Lexical-edited) — supplementary info shown under the title
@@ -140,7 +140,7 @@ export interface WikiPage {
 
 // A new item before the store assigns the server-owned fields. The store mints
 // `id` (via hqid7's newString) and stamps `createdAt`/`updatedAt` (SPEC#storage).
-export type NewTaskItem = Omit<TaskItem, "id" | "createdAt" | "updatedAt">;
+export type NewTodoItem = Omit<TodoItem, "id" | "createdAt" | "updatedAt">;
 
 // The item-mutation callback bundle a Task surface (DetailPage, and the rows it
 // renders) needs from its host. Like `CommentOps`, App builds one bundle and
@@ -190,7 +190,7 @@ export interface MeetingItem {
   // Unchecking and re-checking never re-fires the entry.
   completedAt: string | null;
   notes: string; // Markdown notes body (Lexical-edited)
-  // Importance flag, mirroring a TaskItem's `starred` — toggled from the row /
+  // Importance flag, mirroring a TodoItem's `starred` — toggled from the row /
   // notes page (and the `*` key in the Meetings region).
   starred: boolean;
   tags: string[]; // free-form labels, same shape as an item's `tags` (SPEC#model)
@@ -199,7 +199,7 @@ export interface MeetingItem {
   updatedAt: string; // ISO
 }
 
-// A new meeting before the store assigns the owned fields (mirrors `NewTaskItem`).
+// A new meeting before the store assigns the owned fields (mirrors `NewTodoItem`).
 export type NewMeetingItem = Omit<
   MeetingItem,
   "id" | "createdAt" | "updatedAt"
@@ -352,7 +352,7 @@ export interface TagCount {
 // hits are the lightweight `WikiRef` (name + mtime); the rest carry the full
 // record the list rows need.
 export interface TagSearchResult {
-  items: TaskItem[]; // active items whose `tags[]` includes the tag
+  items: TodoItem[]; // active items whose `tags[]` includes the tag
   wiki: WikiRef[]; // wiki pages whose `tags:` frontmatter includes the tag
   meetings: MeetingItem[]; // day-scoped meetings whose `tags[]` includes the tag
   notes: ActivityLogEntry[]; // day-scoped log notes whose body mentions `#tag`

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { parseItem, serializeItem } from "./itemMarkdown";
-import type { TaskItem } from "./types";
+import type { TodoItem } from "./types";
 
-function makeItem(over: Partial<TaskItem> = {}): TaskItem {
+function makeItem(over: Partial<TodoItem> = {}): TodoItem {
   return {
     id: "abc123",
     title: "Do the hard work",
@@ -28,14 +28,14 @@ function makeItem(over: Partial<TaskItem> = {}): TaskItem {
 
 // Round-trip is identity modulo log-entry ids (not serialized — minted fresh on
 // parse). Compare with entry ids stripped so the contract is precise.
-function stripLogIds(item: TaskItem): TaskItem {
+function stripLogIds(item: TodoItem): TodoItem {
   return {
     ...item,
     logs: item.logs.map((e) => ({ ...e, id: "" })),
   };
 }
 
-function roundTrips(item: TaskItem): void {
+function roundTrips(item: TodoItem): void {
   const parsed = parseItem(serializeItem(item));
   expect(stripLogIds(parsed)).toEqual(stripLogIds(item));
 }

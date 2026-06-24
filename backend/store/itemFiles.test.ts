@@ -2,7 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import type { TaskItem } from "../../client/domain/types";
+import type { TodoItem } from "../../client/domain/types";
 import { FsBlobs } from "./blobs";
 import {
   findItemFileById,
@@ -16,7 +16,7 @@ async function tmpVault(): Promise<{ blobs: FsBlobs; vault: Vault }> {
   return { blobs: new FsBlobs(dir), vault: new Vault() };
 }
 
-const item = (over: Partial<TaskItem> = {}): TaskItem => ({
+const item = (over: Partial<TodoItem> = {}): TodoItem => ({
   id: "item-1",
   title: "Do the hard work",
   description: "detail body",

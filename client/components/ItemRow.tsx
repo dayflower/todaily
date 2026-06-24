@@ -28,7 +28,7 @@ import {
   type Horizon,
   type Size,
   type Status,
-  type TaskItem,
+  type TodoItem,
 } from "../domain/types";
 import { useEditMode } from "../hooks/useEditMode";
 import { ageLabel, daysSince, formatDate } from "../lib/visuals";
@@ -51,7 +51,7 @@ export interface DragProps {
 }
 
 interface Props {
-  item: TaskItem;
+  item: TodoItem;
   isChild: boolean;
   expandable: boolean;
   expanded: boolean;
@@ -72,7 +72,7 @@ interface Props {
   // overflow menu only for an item that has a parent (SPEC#sub-todos).
   onPromote?: (id: string) => void;
   subStats?: SubStat;
-  subItems?: TaskItem[];
+  subItems?: TodoItem[];
   drag?: DragProps;
   // Show the item's own horizon as an inline pill — set on a nested child whose
   // horizon differs from its parent's, so a Today subtask stands out under a

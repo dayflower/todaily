@@ -16,7 +16,7 @@ import {
   type MeetingItem,
   STATUS_LABEL,
   type SystemLogEntry,
-  type TaskItem,
+  type TodoItem,
 } from "./types";
 
 // Project a Timeline `SystemLogEntry` to the lighter `ItemSystemEntry` stored on
@@ -51,7 +51,7 @@ function tagsPhrase(tags: string[]): string {
 // The `item.created` milestone for `item`, stamped `at`. Factored out because
 // it is minted either at creation (titled up front, e.g. from the Composer) or
 // deferred to the empty→titled rename of an inline-edited quick-add.
-function createdEntry(item: TaskItem, at: string): SystemLogEntry {
+function createdEntry(item: TodoItem, at: string): SystemLogEntry {
   return {
     kind: "system",
     id: newString(),
@@ -95,8 +95,8 @@ function createdEntry(item: TaskItem, at: string): SystemLogEntry {
 //   page's parent picker). `curatedSystemEntries` only sees prev/next, not the
 //   parent record, so the message can't name the parent.
 export function curatedSystemEntries(
-  prev: TaskItem | null,
-  next: TaskItem | null,
+  prev: TodoItem | null,
+  next: TodoItem | null,
   at: string,
 ): SystemLogEntry[] {
   if (!prev && next) {

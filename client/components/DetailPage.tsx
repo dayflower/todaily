@@ -1,7 +1,7 @@
 import { ArrowLeft, RotateCcw } from "lucide-react";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import type { CommentOps } from "../domain/comments";
-import type { ItemOps, NoteOps, TaskItem } from "../domain/types";
+import type { ItemOps, NoteOps, TodoItem } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { type CommentPaneProps, CommentsRegion } from "./CommentsRegion";
 import { CopyButton } from "./CopyButton";
@@ -11,12 +11,12 @@ import { MarkdownEditor } from "./MarkdownEditor";
 import { MeetingsToggle } from "./MeetingsToggle";
 
 interface Props {
-  item: TaskItem;
-  parent: TaskItem | null;
-  subItems: TaskItem[];
+  item: TodoItem;
+  parent: TodoItem | null;
+  subItems: TodoItem[];
   /** Valid re-parent targets for this item (top-level items, self excluded) —
    *  feeds the title band's parent picker (SPEC#sub-todos). */
-  parentCandidates: TaskItem[];
+  parentCandidates: TodoItem[];
   // Add subitem(s) from the inline field — text is parsed by `subitemDrafts`
   // (bare line → one inbox subitem; `- [ ]` checklist → bulk, flattened).
   onAddSubitem: (parentId: string, text: string) => void;

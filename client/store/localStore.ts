@@ -13,7 +13,7 @@ import type { StoreState } from "../domain/storeCore";
 import type {
   LogEntry,
   MeetingItem,
-  TaskItem,
+  TodoItem,
   WikiPage,
 } from "../domain/types";
 import { clone } from "../domain/util";
@@ -31,7 +31,7 @@ const STORAGE_KEY = "todaily:demo:v1";
 // settings. `lastSessionDay` and `undoSnapshot` are deliberately excluded
 // (StoreState marks them NOT persisted) — so a reload behaves like a relaunch.
 interface PersistedBlob {
-  items: TaskItem[];
+  items: TodoItem[];
   logs: LogEntry[];
   meetings: MeetingItem[];
   notes: string;
@@ -137,7 +137,7 @@ export class LocalStore extends InMemoryClientBase {
   }
 
   // No vault to restore from in the demo.
-  async restore(_id: string): Promise<TaskItem> {
+  async restore(_id: string): Promise<TodoItem> {
     throw new Error("LocalStore.restore: no vault in the demo");
   }
 }

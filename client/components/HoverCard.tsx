@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import type { TaskItem } from "../domain/types";
+import type { TodoItem } from "../domain/types";
 import { detailFirstLine, STATUS_STYLE } from "../lib/visuals";
 import { MarkdownEditor } from "./MarkdownEditor";
 
@@ -123,7 +123,7 @@ export function useHoverPopover(
 const SUBITEM_CAP = 12;
 
 // Compact sub-item list for the sub-items hover popover.
-export function SubItemList({ items }: { items: TaskItem[] }) {
+export function SubItemList({ items }: { items: TodoItem[] }) {
   const shown = items.slice(0, SUBITEM_CAP);
   const extra = items.length - shown.length;
   return (

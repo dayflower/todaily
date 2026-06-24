@@ -32,7 +32,7 @@ import type {
   MainMode,
   MeetingItem,
   Status,
-  TaskItem,
+  TodoItem,
   View,
 } from "../domain/types";
 import { ShortcutId } from "../lib/shortcuts";
@@ -65,7 +65,7 @@ export interface UseKeyboardNavigationArgs {
   activeComments: CommentEntry[];
   // Data mirrors owned by the day-scoped data hook (App passes the refs so the
   // dispatcher reads the current record / snapshots for confirms).
-  itemsRef: MutableRefObject<TaskItem[]>;
+  itemsRef: MutableRefObject<TodoItem[]>;
   meetingsRef: MutableRefObject<MeetingItem[]>;
   // The board cursor stays App-owned (the data hook's quickAdd, constructed
   // before this hook, seeds it) — passed in as state + setter (plan §135 note).
