@@ -27,7 +27,7 @@ about today.**
   accounts, no sharing, no assigning tasks to other people — it's your personal
   workspace and nothing else.
 - **Today is the working set.** The Timeline, your daily notes, and the day's
-  meetings hold only the current day. When you wrap up with **End of day**, they
+  daily tasks hold only the current day. When you wrap up with **End of day**, they
   get exported to Markdown and the slate is cleared for tomorrow.
 - **Your history lives in Markdown.** Everything Todaily exports is a plain,
   Obsidian-readable Markdown tree on your disk. Browsing the past and searching
@@ -62,19 +62,20 @@ about today.**
   Composer.
 - **A running Timeline of your day.** A Slack-style stream that interleaves your
   own notes (editable, with one-level replies) and automatic milestones (task
-  created, done, archived, meeting completed…).
+  created, done, archived, daily task completed…).
 - **Daily notes.** One free-form Markdown document for the day's reflective
   prose, separate from the discrete Timeline entries.
-- **Meetings.** A day-scoped list of meeting notes, each with its own page —
-  star them, complete them, take notes.
+- **Daily tasks.** A day-scoped side list for the day's simple, routine to-dos —
+  star them, check them off, take notes. Lighter than a full task; tag them
+  however you like (e.g. `#meeting`) since Todaily gives them no special meaning.
 - **Wiki pages & links.** Standalone long-form pages reachable from any editor
   via `[[wikilink]]`. Inline `#hashtags` and a tag search tie related items,
-  meetings, and pages together.
+  daily tasks, and pages together.
 - **Keyboard-driven.** Pane-aware cursor navigation, shortcuts, and an optional
   hint bar. A command palette (⌘K) can also run your own scripts to extend the
   app.
 - **End of day.** One button finalizes the day: it exports the Timeline, daily
-  notes, and meetings to Markdown, archives the tasks you finished, and clears
+  notes, and daily tasks to Markdown, archives the tasks you finished, and clears
   the day's streams.
 
 ## Your data
@@ -88,8 +89,7 @@ Everything stays on your machine. There is no server and no sync.
   ```
   <vault>/
     todo/YYYYMM/<date> <title>.md     # one file per task
-    daily/YYYYMM/<date>.md            # the day's exported Timeline & notes
-    meeting/YYYYMM/<date> <title>.md  # the day's meetings
+    daily/YYYYMM/<date>.md            # the day's Timeline, notes & daily tasks
     wiki/<...>/<name>.md              # standalone wiki pages
   ```
 

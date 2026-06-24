@@ -29,7 +29,7 @@ matching the headings below.
 
 Two ideas define Todaily.
 
-**1. Two orthogonal axes.** Every Task item lives at the intersection of:
+**1. Two orthogonal axes.** Every Todo item lives at the intersection of:
 
 - **Status** — workflow state: `Inbox → Ongoing → Doing → Waiting → Done`.
 - **Horizon** — when the user intends to act: `Today / Week / Someday`, plus
@@ -58,13 +58,13 @@ The window is three columns; the center column stacks a **Main pane** over a
 
 ```
 ┌──────┬────────────────────────────┬───────────┐
-│      │  Main pane                 │           │
-│      │  (board / Task detail /    │  Meeting  │
+│      │  Main pane                 │  Daily    │
+│      │  (board / Todo detail /    │  tasks    │
 │ Rail │   daily notes / Wiki page /│   pane    │
-│      │   Meeting detail / Tags)   │           │
+│      │   Daily task detail / Tags)│           │
 │      ├────────────────────────────┤  (day's   │
-│      │  Sub pane                  │  meetings)│
-│      │  Timeline OR Comments      │           │
+│      │  Sub pane                  │  daily    │
+│      │  Timeline OR Comments      │   tasks)  │
 │      │  ── Composer (pinned) ──   │           │
 └──────┴────────────────────────────┴───────────┘
 ```
@@ -72,17 +72,17 @@ The window is three columns; the center column stacks a **Main pane** over a
 - **Rail** — thin left nav: home, the Main-mode toggle (Todo / Notes / Wiki /
   Tags), Settings, Start day / End of day. Main mode is renderer-only state (not
   persisted; defaults to Todo).
-- **Main pane** — swappable: the TODO board, a Task item detail page, the
-  daily-notes document, a Wiki page, a Meeting detail page, or the Tags index. In
+- **Main pane** — swappable: the TODO board, a Todo item detail page, the
+  daily-notes document, a Wiki page, a Daily task detail page, or the Tags index. In
   Todo mode the board is a **collapsible overlay** floating over the Sub pane
   (z-index, not layout flow), so collapsing it never disturbs the Timeline's
   scroll position.
 - **Sub pane** — the Timeline (Todo / daily-notes modes) or a Comments pane
   (detail pages). The **Composer** is pinned at its bottom in both.
-- **Meeting pane** — the day's Meeting items, present in every mode.
+- **Daily tasks pane** — the day's Daily tasks, present in every mode.
 
 Detail pages render in the center column via hash routes (`#/item/:id`,
-`#/wiki/:name`, `#/meeting/:id`, `#/tag/:name`); the Rail stays. Hash routing is
+`#/wiki/:name`, `#/daily-task/:id`, `#/tag/:name`); the Rail stays. Hash routing is
 deliberate — the static demo build needs no server rewrites. Pane sizes are
 user-draggable; the controls are UI detail (the components are the truth).
 
@@ -90,7 +90,7 @@ user-draggable; the controls are UI detail (the components are the truth).
 
 ## Model
 
-The entities are `TodoItem`, `MeetingItem`, `WikiPage`, the log entries
+The entities are `TodoItem`, `DailyTask`, `WikiPage`, the log entries
 (`ActivityLogEntry | SystemLogEntry`), and the shared `CommentEntry`. Full field
 lists live in [types.ts](../client/domain/types.ts); only the non-obvious
 semantics are spec'd here.
@@ -141,7 +141,7 @@ semantics are spec'd here.
 
 ### Due
 
-A Task item carries an optional **free-text** `due` (e.g. `next Fri`, `end of
+A Todo item carries an optional **free-text** `due` (e.g. `next Fri`, `end of
 the month`, `6/20`) — a glanceable label, not a structured date. It deliberately
 **drives nothing**: no sorting, no overdue colouring, no notifications, no
 parsing or time-zone handling. It is a different axis from `horizon`: horizon is
@@ -167,7 +167,7 @@ rather than orphaned (otherwise finishing a project would scatter its leftovers)
 **The central data invariant.** Two classes of data with different lifetimes:
 
 - **Durable** — `items` (active) and Wiki pages. Persist indefinitely.
-- **Day-scoped** — the Timeline `logs`, the day's `meetings`, and the daily
+- **Day-scoped** — the Timeline `logs`, the day's `dailyTasks`, and the daily
   `notes`. They hold **only the current day**. The
   [End of day](#end-of-day) pipeline exports them to Markdown files and clears
   them from the working set; past days are not browsed in-app.
@@ -176,9 +176,9 @@ The Timeline's calendar "day" is independent of the `today` **horizon** —
 different axes (a clock day vs an intent bucket).
 
 Comment entries (append / edit / delete, with one-level reply threads) share one
-`CommentEntry` shape across items, meetings, wiki pages, and activity-log entries.
+`CommentEntry` shape across items, daily tasks, wiki pages, and activity-log entries.
 
-**Per-entity log (`logs[]`).** Each Task item / Meeting / Wiki page carries one
+**Per-entity log (`logs[]`).** Each Todo item / Daily task / Wiki page carries one
 ordered `logs[]` — its Comments pane's backing list — holding human `CommentEntry`s
 interleaved with read-only `ItemSystemEntry` milestones (`CommentEntry |
 ItemSystemEntry`, discriminated by `kind`; the entity-side twin of the Timeline's
@@ -186,9 +186,12 @@ ItemSystemEntry`, discriminated by `kind`; the entity-side twin of the Timeline'
 the day-scoped Timeline (the machine-filterable, clickable record), and a lighter
 twin lands on the subject's own durable `logs[]` as history that survives the day.
 The two have different lifetimes — the Timeline copy is day-scoped, the entity copy
-is durable (it persists in the item / wiki file). The entity copy is **lossy on
-disk** (see [Persistence](#persistence)): only its `message` round-trips. Tag-set
-changes are milestones too (`item.tags` / `meeting.tags` / `wiki.tags`); a pure
+is durable for a Todo item / Wiki page (it persists in that entity's file). A
+Daily task is itself day-scoped, so its copy is not durable in a per-task file —
+it survives only as the inline `logs` of the day's daily-log section. The entity
+copy is **lossy on disk** (see [Persistence](#persistence)): only its `message`
+round-trips. Tag-set changes are milestones too (`item.tags` / `daily-task.tags`
+/ `wiki.tags`); a pure
 reorder is not. System entries are never edited / deleted / replied-to and are not
 keyboard cursor stops — the comment subset drives navigation.
 
@@ -226,9 +229,9 @@ nothing downstream re-derives wording. (Categories: the `LogType` union in
 **Main is the single source of truth.** Renderer mutations are optimistic (apply
 locally, call the store, reconcile on resolve/error). When main mutates data
 itself (End of day, restore, future import) it pushes `todaily:store-changed` and
-the renderer re-syncs. Renderer-driven flows main doesn't initiate (log / meeting
-/ daily-note / wiki edits) **don't** broadcast — the renderer already holds the
-truth.
+the renderer re-syncs. Renderer-driven flows main doesn't initiate (log /
+daily-task / daily-note / wiki edits) **don't** broadcast — the renderer already
+holds the truth.
 
 ---
 
@@ -243,10 +246,10 @@ writes):
 
 ```jsonc
 {
-  "items":    [ /* active TodoItems only — archived ones are evicted to files */ ],
-  "logs":     [ /* current day only: Activity + System log entries */ ],
-  "meetings": [ /* current day only */ ],
-  "notes":    ""  /* current day's free-form daily note */
+  "items":      [ /* active TodoItems only — archived ones are evicted to files */ ],
+  "logs":       [ /* current day only: Activity + System log entries */ ],
+  "dailyTasks": [ /* current day only */ ],
+  "notes":      ""  /* current day's free-form daily note */
 }
 ```
 
@@ -260,8 +263,7 @@ change means recreating the data, not migrating it. `load` trusts what it parses
 <vault>/
   todo/YYYYMM/<YYYYMMDD> <slug>.md     # one file per item (active + archived)
   todo/archived.md                     # index of archived items (link + archivedAt + title)
-  meeting/YYYYMM/<YYYYMMDD> <slug>.md  # one per meeting (write-only export)
-  daily/YYYYMM/YYYYMMDD.md             # the day's exported Timeline
+  daily/YYYYMM/YYYYMMDD.md             # the day's exported Timeline + inlined daily tasks
   wiki/<...>/<slug>.md                 # one standalone Wiki page (`/` nests)
 ```
 
@@ -280,10 +282,11 @@ Invariants:
 - **Export is mostly one-way.** Writing the tree is an export for Obsidian / AI
   agents. The **only** read-back path is archived items (browse / restore);
   general external-edit reconciliation is a non-goal.
-- **Write timing:** per-item, meeting, and daily files are (re)written at
-  [End of day](#end-of-day) (per-item files also for items changed that day). Wiki
-  pages are the exception — written on edit, since they are durable, not
-  day-scoped.
+- **Write timing:** per-item and daily files are (re)written at
+  [End of day](#end-of-day) (per-item files also for items changed that day).
+  Daily tasks have **no files of their own** — they are inlined into that day's
+  daily file (see [Daily tasks](#daily-tasks)). Wiki pages are the exception —
+  written on edit, since they are durable, not day-scoped.
 
 Item Markdown carries frontmatter (`id` = source of truth) plus
 `## Description` / `## Notes` / `## Comments` sections (`itemFiles.ts` /
@@ -306,12 +309,12 @@ A single user-triggered pipeline (`endOfDay`, a Rail button) finalizes the day i
 one step:
 
 1. Mirror today's items to per-item Markdown files.
-2. Export the day's `logs` + daily `notes` + meetings to
-   `daily/YYYYMM/YYYYMMDD.md`.
-3. Mirror the day's meetings to `meeting/YYYYMM/` files.
-4. Archive `done` top-level items into the tree (`archived.md` row + per-item
+2. Export the day's `logs` + daily `notes` + daily tasks to
+   `daily/YYYYMM/YYYYMMDD.md` (daily tasks are **inlined** into it — no per-task
+   files).
+3. Archive `done` top-level items into the tree (`archived.md` row + per-item
    file, stamping `archivedAt`), cascading to all their children.
-5. Clear the day's `logs`, `meetings`, and `notes`; push `todaily:store-changed`.
+4. Clear the day's `logs`, `dailyTasks`, and `notes`; push `todaily:store-changed`.
 
 It is `ipc`-only (a no-op in modes with no vault, which still clear the day's
 streams).
@@ -319,7 +322,7 @@ streams).
 - **Archiving is top-level.** Only `done` items with no parent are archived; a
   done **child** is never archived alone — its record stays under its parent until
   the whole tree is done, then retires together.
-- **Undo end of day** restores the cleared `logs` / `meetings` / `notes` from a
+- **Undo end of day** restores the cleared `logs` / `dailyTasks` / `notes` from a
   **session-only, in-memory** snapshot taken just before clearing. It does **not**
   un-archive items (archiving is one-way) and does **not** delete the files EOD
   wrote. The snapshot holds only the most recent EOD and is dropped on relaunch.
@@ -327,9 +330,11 @@ streams).
 The daily Markdown file is sectioned: a `# YYYY-MM-DD` heading; the daily note as
 lede prose (omitted when empty); `## Created` and `## Completed` (from
 `item.created` / `item.done` milestones, each an Obsidian `[[stem|title]]`
-wikilink); `## Meetings`; then `## Activity`, the full chronological stream (one
-time-prefixed entry per line). A milestone thus appears both in its section and
-inline in Activity. (Format detail: `export/dailyLog.ts`.)
+wikilink); `## Daily tasks` (a checklist of the day's daily tasks, then a `###`
+subsection inlining the notes/comments of each task that has them); then
+`## Activity`, the full chronological stream (one time-prefixed entry per line). A
+milestone thus appears both in its section and inline in Activity. (Format detail:
+`export/dailyLog.ts`.)
 
 **Working-day session.** A session opens on `Start day` (or the first day-scoped
 mutation) and drives the empty-state greeting; `startedAt` persists in the blob,
@@ -344,7 +349,7 @@ focuses it). A sent message is parsed as a **Markdown outline** — on the
 serialized Markdown, not raw keystrokes, because the editor turns `- [ ]` into a
 checklist node. (`parseMessage.ts`.)
 
-- **Top-level checkbox lines → Task items.** Each becomes one top-level item
+- **Top-level checkbox lines → Todo items.** Each becomes one top-level item
   (`title` = line text, `horizon = today`); a multi-line message creates N items.
   These lines are *consumed* (not shown as a note) — the resulting `item.created`
   milestones appear instead.
@@ -389,7 +394,7 @@ step:
   the Composer. They carry one-level reply threads (Slack-style; replies have no
   replies). Distinct from a per-item Comment entry.
 - **System log** (`kind: "system"`) — generated milestone lines (item
-  created / done / archived / deleted, meeting done, …), rendered from their
+  created / done / archived / deleted, daily task done, …), rendered from their
   pre-rendered `message` and linking to the subject. **Immutable** — never edited
   or deleted; they survive their subject being deleted (`subjectTitle` is the
   fallback label).
@@ -400,28 +405,37 @@ reserved field for a later logical-delete switch).
 
 ---
 
-## Meetings
+## Daily tasks
 
-The Meeting pane lists the day's Meeting items; each has its own notes page
-(`#/meeting/:id`). A Meeting is **day-scoped** like the Timeline — it lives in
-JSON only for the current day, is mirrored to a `meeting/YYYYMM/` file at End of
-day, then cleared.
+The Daily tasks pane lists the day's Daily tasks; each has its own notes page
+(`#/daily-task/:id`). A Daily task is the day's **simple, routine to-do** —
+lightweight (activity-like), in contrast to the heavier, has-a-completion-condition
+Todo item (project-like). It is **day-scoped** like the Timeline — it lives in
+JSON only for the current day, is inlined into that day's `daily/YYYYMM/` file at
+End of day, then cleared.
 
-- **Not a task.** No status / horizon / size / parent — a separate entity,
-  never archived (the file is its durable record).
+- **No special semantics.** Todaily treats a Daily task as a plain entity — there
+  is no built-in notion of a "meeting" or any other category. If the user wants to
+  mark some as meetings (or anything else), that is just a user-applied **tag**
+  ([Tags](#tags)); the app never special-cases it.
+- **Not a Todo item.** No status / horizon / size / parent — a separate, simpler
+  entity, never archived (the day's daily log is its durable record).
 - Created from a registration popover (one title per line); renamed / deleted in
   place; completed via a checkbox (a manual flag, not clock-derived).
-- **Starrable**, mirroring a Task: a `starred` flag toggled from the row, the
-  notes page, or the `*` key in the Meetings region.
+- **Starrable**, mirroring a Todo item: a `starred` flag toggled from the row, the
+  notes page, or the `*` key in the Daily tasks region.
 - **Completion is a milestone, recorded once.** The first `false → true` (guarded
-  by `completedAt == null`) stamps `completedAt` and appends one `meeting.done`
+  by `completedAt == null`) stamps `completedAt` and appends one `daily-task.done`
   System log entry; unchecking / re-checking never re-fires it.
-- The notes page mirrors the Wiki / Task detail surface: a fixed title + tags, a
+- The notes page mirrors the Wiki / Todo detail surface: a fixed title + tags, a
   borderless long-form body, and a pinned Comments pane.
-- Opening a `#/meeting/:id` that has left today's list shows an "exported at end
+- Opening a `#/daily-task/:id` that has left today's list shows an "exported at end
   of day" notice, not an error.
-- Meeting files are a **write-only export** — meetings are recreated fresh each
-  day, never parsed back from the tree.
+- The daily-log inline is a **write-only export** — daily tasks are recreated fresh
+  each day, never parsed back from the tree.
+- **Promotion (not built yet).** A Daily task that turns out to be a real project
+  is meant to be promotable into a Todo item (its title / notes / tags carry over);
+  the reverse (demoting a Todo item) is intentionally not planned.
 
 ---
 
@@ -471,11 +485,13 @@ Standalone named long-form pages — global (not attached to any task), linked b
 
 ## Tags
 
-Free-form labels on items, meetings, and wiki pages (`tags[]`), plus inline `#foo`
-tokens in activity-log note bodies (`client/lexical-hashtag/`). Two cross-cutting
-surfaces, both scoped to the **current working set only** — active items, all wiki
-pages (a `wiki/**/*.md` scan), and the day's meetings + log notes. Archived items
-and past EOD exports are **not** searched (a documented first-cut limit).
+Free-form labels on items, daily tasks, and wiki pages (`tags[]`), plus inline
+`#foo` tokens in activity-log note bodies (`client/lexical-hashtag/`). Two
+cross-cutting surfaces, both scoped to the **current working set only** — active
+items, all wiki pages (a `wiki/**/*.md` scan), and the day's daily tasks + log
+notes. Archived items and past EOD exports are **not** searched (a documented
+first-cut limit). Tags are also how a user can categorize daily tasks (e.g. a
+`#meeting` tag) — Todaily attaches no meaning of its own ([Daily tasks](#daily-tasks)).
 
 - **Tag search** (`#/tag/:name`, reached by clicking any `#foo` token) —
   everything carrying a tag, grouped by kind (`searchTag` → `TagSearchResult`).
@@ -553,8 +569,8 @@ owner that talks only to `store`. The accepted shapes are a single action object
 an array, or `{ "actions": [...] }`. First-cut actions:
 
 - `{ "action": "append-log", "body": "<markdown>" }` — append a Timeline note.
-- `{ "action": "create-meeting", "items": [{ "title": "<t>", "notes": "<md>", "star": true, "tags": ["<t>"] }, …] }`
-  — register one meeting per `items` entry in the day-scoped Meetings list
+- `{ "action": "create-daily-task", "items": [{ "title": "<t>", "notes": "<md>", "star": true, "tags": ["<t>"] }, …] }`
+  — register one daily task per `items` entry in the day-scoped Daily tasks list
   (`notes`, `star`, and `tags` optional per entry; tag strings are `#`-stripped,
   trimmed, and deduped).
 
@@ -564,7 +580,7 @@ the transport.
 **Built-in commands (future direction).** Today every palette entry is an
 *external* executable from `commandsDir`. The palette is meant to grow into the
 app's single command surface: alongside user scripts it should also host
-**built-in commands** — first-class app operations like "add a Task item",
+**built-in commands** — first-class app operations like "add a Todo item",
 "start the day", or "open Settings" — that run **in-process** (straight through
 the existing mutators) rather than spawning anything. The intended shape when it
 lands: built-ins and external commands coexist in one filtered list (likely
