@@ -130,6 +130,10 @@ export function DetailPage({
           title band and the Comments pane. */}
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
         <DetailSubitems
+          // Remount per item so the collapsed state is recomputed from the new
+          // item's subitem count (expanded when it has any) instead of carrying
+          // over the previously viewed item's state on navigation.
+          key={item.id}
           item={item}
           subItems={subItems}
           onAddSubitem={onAddSubitem}
