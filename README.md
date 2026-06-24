@@ -77,6 +77,55 @@ npm run start    # run the built app
 npm run dist     # package a distributable macOS app (.dmg / .zip)
 ```
 
+## Extending Todaily with scripts
+
+The command palette (⌘K) can run **your own scripts** so you can extend Todaily without touching its code. The feature is **off until you opt in**: point **Settings → Commands directory** at a folder, and every executable file in it (and its subdirectories) shows up in the palette. Leaving the directory unset keeps it disabled — and since it runs arbitrary executables you placed there, it's deliberately single-user and local, like the rest of the app.
+
+A script is named by its path relative to that directory with the extension dropped (`foo/bar.sh` → `foo/bar`). Optional Raycast-style metadata in the file's head comments tunes how it appears and what it asks for:
+
+```sh
+#!/bin/sh
+# @todaily.title       Log a quick note
+# @todaily.description Append a note to today's Timeline
+# @todaily.arg note text What happened?
+printf '{ "action": "append-log", "body": "%s" }\n' "$1"
+```
+
+- `@todaily.title` — display name (defaults to the filename)
+- `@todaily.description` — one-line description
+- `@todaily.arg <name> <type> <placeholder>` — one declared argument the palette collects in a form before running (repeatable, in argv order; `type` is `text` for now)
+
+When run, the script is invoked with the form values as positional arguments, with `cwd` set to the commands directory and a few `TODAILY_*` variables in its environment (it's killed after 15s). To make something happen it must print JSON to stdout describing one or more **actions**. The output can be a single action object, an array of them, or `{ "actions": [...] }`:
+
+```jsonc
+// one action
+{ "action": "append-log", "body": "Shipped the release 🚀" }
+
+// several at once
+{ "actions": [
+  { "action": "append-log", "body": "Standup done" },
+  { "action": "create-daily-task", "items": [{ "title": "Reply to Alice", "star": true }] }
+] }
+```
+
+### `append-log` — add a note to today's Timeline
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `body` | string | yes | Markdown body of the note. |
+
+### `create-daily-task` — add one or more daily tasks
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array | yes | One daily task per entry (fields below). |
+| `items[].title` | string | yes | Task title. |
+| `items[].notes` | string | no | Markdown notes. |
+| `items[].star` | boolean | no | Star (pin) the task. |
+| `items[].tags` | string[] | no | Tags; leading `#` is stripped, then trimmed and deduped. |
+
+A non-zero exit, a timeout, or unparseable output surfaces as an error toast. The action set is open — more will be added over time.
+
 ## License
 
 [MIT](LICENSE)

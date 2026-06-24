@@ -282,10 +282,27 @@ A binary (a NUL byte in the head) or a script without metadata still works — i
 
 **Execution** (main process, `commandService.ts`): the file is `spawn`ed directly (relying on its shebang) with the form's values as positional args, `cwd` set to the commands directory, and the app environment plus `TODAILY_COMMANDS_DIR` / `TODAILY_DATE` / `TODAILY_VAULT_ROOT`. A run is killed after 15s. The directory is re-read from settings on every call, so a directory change needs no restart.
 
-**Contract**: the command prints JSON to stdout describing one or more *actions*; the main process only parses the JSON (a non-zero exit, a timeout, or unparseable output is an error surfaced as a toast). The renderer validates the parsed value into actions (`domain/commandActions.ts`, the source of truth for the schema) and dispatches each through the **existing mutators** — App stays the sole mutation owner that talks only to `store`. The accepted shapes are a single action object, an array, or `{ "actions": [...] }`. First-cut actions:
+**Contract**: the command prints JSON to stdout describing one or more *actions*; the main process only parses the JSON (a non-zero exit, a timeout, or unparseable output is an error surfaced as a toast). The renderer validates the parsed value into actions (`domain/commandActions.ts`, the source of truth for the schema) and dispatches each through the **existing mutators** — App stays the sole mutation owner that talks only to `store`.
 
-- `{ "action": "append-log", "body": "<markdown>" }` — append a Timeline note.
-- `{ "action": "create-daily-task", "items": [{ "title": "<t>", "notes": "<md>", "star": true, "tags": ["<t>"] }, …] }` — register one daily task per `items` entry in the day-scoped Daily tasks list (`notes`, `star`, and `tags` optional per entry; tag strings are `#`-stripped, trimmed, and deduped).
+The accepted top-level shapes all normalise to a flat action list: a single action object, an array of them, or an `{ "actions": [...] }` envelope. Validation is **per-action and partial** — valid actions dispatch, each rejected one is reported (`ValidateResult.errors`) so a command can partially succeed. An empty / `null` output is valid and a no-op (a command that did its work without asking the app to do anything).
+
+**`append-log`** — append a Markdown note to the Timeline (maps to `store.appendLog`).
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `action` | `"append-log"` | yes | Discriminant. |
+| `body` | string | yes | Markdown body; must be non-empty after trimming, else the action is rejected. |
+
+**`create-daily-task`** — register one or more dailyTasks in the day-scoped Daily tasks list (maps to `addDailyTasks` plus a notes write per draft).
+
+| Field | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `action` | `"create-daily-task"` | yes | Discriminant. |
+| `items` | array | yes | One draft per dailyTask; must yield ≥1 valid entry, else rejected. |
+| `items[].title` | string | yes | Trimmed; an entry with a blank/missing title is **silently dropped** (not an error). |
+| `items[].notes` | string | no | Markdown notes. |
+| `items[].star` | boolean | no | Maps to the dailyTask's `starred` flag (note the JSON key is `star`). |
+| `items[].tags` | string[] | no | Non-strings ignored; each tag is `#`-stripped, trimmed, blanks dropped, deduped (mirrors `TagInput`). A malformed/empty result is omitted rather than rejecting the draft. |
 
 The union is open — `create-item` and others can be added later without changing the transport.
 
