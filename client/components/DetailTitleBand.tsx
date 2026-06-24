@@ -333,13 +333,15 @@ export function DetailTitleBand({
         onChange={(md) => noteOps.onChangeDescription(item.id, md)}
         onEnter={finishDescription}
         placeholder="Add a description…"
-        minHeight="1.75rem"
+        minHeight="1.25rem"
         maxHeight="4.5rem"
         bordered={false}
-        padding={readOnly ? undefined : "px-2 py-1"}
+        padding={readOnly ? undefined : "px-2 py-1.5"}
         textClassName="text-sm text-slate-500"
         className={
-          readOnly ? "" : "-mx-2 rounded transition-colors hover:bg-slate-50"
+          readOnly
+            ? ""
+            : "-mx-2 rounded border border-transparent transition-colors hover:bg-slate-50 focus-within:border-primary-300 focus-within:bg-white"
         }
       />
 
