@@ -122,7 +122,7 @@ export function App() {
   const composerRef = useRef<ComposerHandle>(null);
   const [pendingCapture, setPendingCapture] = useState(false);
   // Keyboard shortcuts (SPEC#persistence.x): `showHelp` drives the ⌘? cheat-sheet overlay;
-  // `dailyTaskRegisterSignal` is bumped by ⌘⇧M to pop the DailyTasks-pane register
+  // `dailyTaskRegisterSignal` is bumped by ⌘T to pop the Daily-tasks-pane register
   // popover (which owns its own open/close state); `pendingComposerFocus` defers
   // the ⌘↩ "focus the composer" until the Sub pane has expanded and rendered.
   const [showHelp, setShowHelp] = useState(false);

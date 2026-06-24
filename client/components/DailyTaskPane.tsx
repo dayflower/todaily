@@ -52,7 +52,7 @@ interface Props {
   width: number;
   /**
    * A monotonically increasing counter; each bump opens the registration
-   * popover. Driven by the "New daily task" shortcut (⌘⇧M) so App can pop it
+   * popover. Driven by the "New daily task" shortcut (⌘T) so App can pop it
    * without owning the popover's own open/close state.
    */
   openRegisterSignal?: number;

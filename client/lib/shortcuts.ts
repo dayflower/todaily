@@ -235,7 +235,7 @@ export const SHORTCUTS: ShortcutDef[] = [
     id: ShortcutId.DailyTaskNew,
     label: "New daily task",
     group: "Create",
-    combo: { key: "m", mod: true, shift: true },
+    combo: { key: "t", mod: true },
   },
   {
     id: ShortcutId.WikiNew,
