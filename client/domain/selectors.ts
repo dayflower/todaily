@@ -173,6 +173,42 @@ export function moveTopLevel(
   return out;
 }
 
+// Reorder one parent's subitems by moving `dragId` to just before `targetId`,
+// among siblings of the same parent (the detail page's subitem drag). Returns a
+// new array with the sibling slots refilled in the new order; every other item
+// keeps its slot, so the parent and unrelated rows don't move. A no-op (returns
+// `items` unchanged) when the two ids aren't subitems of the same parent.
+export function moveSubitem(
+  items: TodoItem[],
+  dragId: string,
+  targetId: string,
+): TodoItem[] {
+  const drag = items.find((it) => it.id === dragId);
+  const target = items.find((it) => it.id === targetId);
+  const parentId = drag?.parentId;
+  if (!drag || !target || parentId == null || target.parentId !== parentId)
+    return items;
+
+  const siblingIds = items
+    .filter((it) => it.parentId === parentId)
+    .map((it) => it.id);
+  const from = siblingIds.indexOf(dragId);
+  const to = siblingIds.indexOf(targetId);
+  if (from < 0 || to < 0 || from === to) return items;
+
+  const order = [...siblingIds];
+  order.splice(from, 1);
+  order.splice(to, 0, dragId);
+
+  // Refill each sibling slot in place with the next id from the new order, so
+  // siblings stay where they were as a group and only their order changes.
+  const byId = new Map(items.map((it) => [it.id, it]));
+  let si = 0;
+  return items.map((it) =>
+    it.parentId === parentId ? (byId.get(order[si++]) ?? it) : it,
+  );
+}
+
 // One-shot "sink finished to the bottom" reorder, scoped to the rows currently
 // visible in a List horizon tab. `visibleTopIds` is those top-level rows in
 // display order (detached cross-horizon child rows are excluded — they're not

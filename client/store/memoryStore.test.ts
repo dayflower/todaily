@@ -126,6 +126,24 @@ describe("MemoryStore", () => {
     expect(ids).toEqual(["c", "b", "a", "a1"]);
   });
 
+  test("reorder ranks subitems too, so siblings can be reordered", async () => {
+    const base = (over: Partial<TodoItem>): TodoItem => ({
+      ...makeSeed()[0],
+      ...over,
+    });
+    const store = new MemoryStore([
+      base({ id: "a" }),
+      base({ id: "a1", parentId: "a" }),
+      base({ id: "a2", parentId: "a" }),
+      base({ id: "a3", parentId: "a" }),
+      base({ id: "b" }),
+    ]);
+    // Move a3 ahead of a1 while leaving the top-level order alone.
+    await store.reorder(["a", "a3", "a1", "a2", "b"]);
+    const ids = (await store.list()).map((i) => i.id);
+    expect(ids).toEqual(["a", "a3", "a1", "a2", "b"]);
+  });
+
   test("appendLog / editLog / removeLog CRUD a note", async () => {
     const store = new MemoryStore([]);
     const entry = await store.appendLog("hello");

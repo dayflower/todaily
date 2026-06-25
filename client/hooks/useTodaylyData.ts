@@ -13,7 +13,11 @@ import type { ComposerHandle } from "../components/Composer";
 import type { DailyTaskDraft } from "../domain/commandActions";
 import { type CommentOps, makeCommentOps } from "../domain/comments";
 import { parseMessage, renameWithTags } from "../domain/parseMessage";
-import { moveTopLevel, sortDoneToBottom } from "../domain/selectors";
+import {
+  moveSubitem,
+  moveTopLevel,
+  sortDoneToBottom,
+} from "../domain/selectors";
 import { subitemDrafts } from "../domain/subitems";
 import type {
   DailyTask,
@@ -163,6 +167,7 @@ export interface TodaylyData {
     afterId: string | null,
   ) => void;
   reorder: (dragId: string, targetId: string) => void;
+  reorderSubitems: (dragId: string, targetId: string) => void;
   sortDoneToBottom: (visibleTopIds: string[]) => void;
   addSubitem: (parentId: string, text: string) => Promise<void>;
   quickAdd: () => Promise<void>;
@@ -623,6 +628,25 @@ export function useTodaylyData({
       const orderedIds = next.filter((it) => !it.parentId).map((it) => it.id);
       store.reorder(orderedIds).catch((err) => {
         console.error("Todaily: reorder failed — rolling back", err);
+        setItems(snapshot);
+        notify("Reorder failed — reverted.", "error");
+      });
+    },
+    [notify],
+  );
+
+  // Reorder one parent's subitems (the detail page's subitem drag), moving
+  // `dragId` to `targetId`'s slot among its siblings. Optimistic like `reorder`;
+  // the full id order is persisted so `store.reorder` ranks the siblings too.
+  const reorderSubitems = useCallback(
+    (dragId: string, targetId: string) => {
+      const snapshot = itemsRef.current;
+      const next = moveSubitem(snapshot, dragId, targetId);
+      if (next === snapshot) return;
+      setItems(next);
+      const orderedIds = next.map((it) => it.id);
+      store.reorder(orderedIds).catch((err) => {
+        console.error("Todaily: reorder subitems failed — rolling back", err);
         setItems(snapshot);
         notify("Reorder failed — reverted.", "error");
       });
@@ -1106,6 +1130,7 @@ export function useTodaylyData({
     moveCard,
     moveHorizon,
     reorder,
+    reorderSubitems,
     sortDoneToBottom: sortDoneToBottom_,
     addSubitem,
     quickAdd,

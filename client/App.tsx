@@ -266,6 +266,7 @@ export function App() {
     moveCard,
     moveHorizon,
     reorder,
+    reorderSubitems,
     sortDoneToBottom,
     addSubitem,
     quickAdd,
@@ -1247,6 +1248,7 @@ export function App() {
                               detailItem.id,
                             )}
                             onAddSubitem={addSubitem}
+                            onReorderSubitems={reorderSubitems}
                             onPromote={promoteItem}
                             onBack={backToBoard}
                             onOpen={openDetail}

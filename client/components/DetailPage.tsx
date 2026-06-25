@@ -20,6 +20,9 @@ interface Props {
   // Add subitem(s) from the inline field — text is parsed by `subitemDrafts`
   // (bare line → one inbox subitem; `- [ ]` checklist → bulk, flattened).
   onAddSubitem: (parentId: string, text: string) => void;
+  // Reorder this item's subitems by drag (moves `dragId` to `targetId`'s slot
+  // among its siblings) — wired into the Subitems list (SPEC#sub-todos).
+  onReorderSubitems: (dragId: string, targetId: string) => void;
   // Promote a subtask to a top-level item (clears `parentId`). Offered on a
   // subitem's own page (the breadcrumb row) and per-row in a parent's Subitems
   // list (SPEC#sub-todos).
@@ -53,6 +56,7 @@ export function DetailPage({
   subItems,
   parentCandidates,
   onAddSubitem,
+  onReorderSubitems,
   onPromote,
   onBack,
   onOpen,
@@ -137,6 +141,7 @@ export function DetailPage({
           item={item}
           subItems={subItems}
           onAddSubitem={onAddSubitem}
+          onReorderSubitems={onReorderSubitems}
           onPromote={onPromote}
           onOpen={onOpen}
           itemOps={itemOps}

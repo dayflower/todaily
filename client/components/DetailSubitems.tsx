@@ -1,3 +1,16 @@
+import {
+  DndContext,
+  type DragEndEvent,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
@@ -9,10 +22,67 @@ interface Props {
   item: TodoItem;
   subItems: TodoItem[];
   onAddSubitem: (parentId: string, text: string) => void;
+  onReorderSubitems: (dragId: string, targetId: string) => void;
   onPromote: (id: string) => void;
   onOpen: (id: string) => void;
   itemOps: ItemOps;
   readOnly?: boolean;
+}
+
+// One subitem row wired into dnd-kit sortable, so the parent's subitems can be
+// reordered by drag (SPEC#sub-todos). Mirrors ListView's SortableRow.
+function SortableSubitem({
+  child,
+  parent,
+  onOpen,
+  onPromote,
+  itemOps,
+}: {
+  child: TodoItem;
+  parent: TodoItem;
+  onOpen: (id: string) => void;
+  onPromote: (id: string) => void;
+  itemOps: ItemOps;
+}) {
+  const {
+    setNodeRef,
+    setActivatorNodeRef,
+    attributes,
+    listeners,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: child.id });
+
+  return (
+    <ItemRow
+      item={child}
+      isChild={false}
+      expandable={false}
+      expanded={false}
+      onToggleExpand={() => {}}
+      drag={{
+        setNodeRef,
+        setActivatorNodeRef,
+        attributes,
+        listeners,
+        style: { transform: CSS.Transform.toString(transform), transition },
+        isDragging,
+      }}
+      // Flag a subitem scheduled on a different horizon than its parent
+      // (SPEC#sub-todos), matching the board's nested-child pill.
+      showHorizonPill={child.horizon !== parent.horizon}
+      onOpen={onOpen}
+      onRename={itemOps.onRename}
+      onToggleDone={itemOps.onToggleDone}
+      onChangeStatus={itemOps.onChangeStatus}
+      onChangeHorizon={itemOps.onChangeHorizon}
+      onChangeSize={itemOps.onChangeSize}
+      onToggleStar={itemOps.onToggleStar}
+      onDelete={itemOps.onDelete}
+      onPromote={onPromote}
+    />
+  );
 }
 
 // Collapsible Subitems section of the detail page: a read-only text list for
@@ -21,6 +91,7 @@ export function DetailSubitems({
   item,
   subItems,
   onAddSubitem,
+  onReorderSubitems,
   onPromote,
   onOpen,
   itemOps,
@@ -30,6 +101,17 @@ export function DetailSubitems({
   const [subitemsCollapsed, setSubitemsCollapsed] = useState(
     subItems.length === 0,
   );
+  // Drag-to-reorder among siblings only (a 4px threshold so a click still
+  // opens the row), mirroring the board's top-level sortable list.
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+  );
+  const onDragEnd = (e: DragEndEvent) => {
+    const { active, over } = e;
+    if (over && active.id !== over.id) {
+      onReorderSubitems(String(active.id), String(over.id));
+    }
+  };
 
   return (
     <section>
@@ -73,30 +155,25 @@ export function DetailSubitems({
           ))}
         </div>
       ) : (
-        <div className="space-y-0.5">
-          {subItems.map((c) => (
-            <ItemRow
-              key={c.id}
-              item={c}
-              isChild={false}
-              expandable={false}
-              expanded={false}
-              onToggleExpand={() => {}}
-              // Flag a subitem scheduled on a different horizon than its
-              // parent (SPEC#sub-todos), matching the board's nested-child pill.
-              showHorizonPill={c.horizon !== item.horizon}
-              onOpen={onOpen}
-              onRename={itemOps.onRename}
-              onToggleDone={itemOps.onToggleDone}
-              onChangeStatus={itemOps.onChangeStatus}
-              onChangeHorizon={itemOps.onChangeHorizon}
-              onChangeSize={itemOps.onChangeSize}
-              onToggleStar={itemOps.onToggleStar}
-              onDelete={itemOps.onDelete}
-              onPromote={onPromote}
-            />
-          ))}
-        </div>
+        <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+          <SortableContext
+            items={subItems.map((c) => c.id)}
+            strategy={verticalListSortingStrategy}
+          >
+            <div className="space-y-0.5">
+              {subItems.map((c) => (
+                <SortableSubitem
+                  key={c.id}
+                  child={c}
+                  parent={item}
+                  onOpen={onOpen}
+                  onPromote={onPromote}
+                  itemOps={itemOps}
+                />
+              ))}
+            </div>
+          </SortableContext>
+        </DndContext>
       )}
       {/* Inline add field — top-level items only: a subitem cannot have its
           own subitems (SPEC#sub-todos), and archived items are read-only. */}

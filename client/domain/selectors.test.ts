@@ -3,6 +3,7 @@ import {
   applyFilters,
   boardTree,
   horizonOccupancy,
+  moveSubitem,
   parentCandidates,
   sortDoneToBottom,
   terminalItemIds,
@@ -101,6 +102,42 @@ describe("boardTree", () => {
       "c",
       "b",
     ]);
+  });
+});
+
+describe("moveSubitem", () => {
+  // A parent with three children, plus a second project, to prove unrelated
+  // rows keep their slots when siblings are reordered.
+  const tree = () => [
+    item({ id: "p" }),
+    item({ id: "p1", parentId: "p" }),
+    item({ id: "p2", parentId: "p" }),
+    item({ id: "p3", parentId: "p" }),
+    item({ id: "q" }),
+    item({ id: "q1", parentId: "q" }),
+  ];
+
+  test("moves a subitem to just before its target sibling", () => {
+    const out = moveSubitem(tree(), "p3", "p1").map((i) => i.id);
+    // p3 lands ahead of p1; the parent and the other project are untouched.
+    expect(out).toEqual(["p", "p3", "p1", "p2", "q", "q1"]);
+  });
+
+  test("moving down lands the dragged item in the target's slot", () => {
+    // Removing the dragged item first shifts the target up, so a downward drag
+    // settles just after the target — the same splice semantics as moveTopLevel
+    // and dnd-kit's vertical reorder.
+    const out = moveSubitem(tree(), "p1", "p3").map((i) => i.id);
+    expect(out).toEqual(["p", "p2", "p3", "p1", "q", "q1"]);
+  });
+
+  test("is a no-op (same array) when the ids aren't same-parent siblings", () => {
+    const items = tree();
+    // Different parents, a top-level target, and an unknown id all bail out.
+    expect(moveSubitem(items, "p1", "q1")).toBe(items);
+    expect(moveSubitem(items, "p1", "p")).toBe(items);
+    expect(moveSubitem(items, "p1", "p1")).toBe(items);
+    expect(moveSubitem(items, "nope", "p1")).toBe(items);
   });
 });
 

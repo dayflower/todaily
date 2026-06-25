@@ -244,10 +244,17 @@ export class StoreCore {
     this.persist();
   }
 
-  // Reorder top-level items to match `orderedIds`, keeping each parent's children
-  // adjacent. Ids absent from `orderedIds` keep their relative order at the end.
+  // Reorder items to match `orderedIds`, keeping each parent's children adjacent.
+  // Both top-level rows and a parent's subitems are ranked, so passing child ids
+  // reorders siblings too (the detail page's subitem drag); a caller that lists
+  // only top-level ids leaves children in their existing order (a stable sort
+  // with every child ranked MAX). Ids absent from `orderedIds` keep their
+  // relative order at the end.
   async reorder(orderedIds: string[]): Promise<void> {
     const rank = new Map(orderedIds.map((id, i) => [id, i]));
+    const byRank = (a: TodoItem, b: TodoItem) =>
+      (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+      (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER);
     const children = new Map<string, TodoItem[]>();
     for (const it of this.state.items) {
       if (!it.parentId) continue;
@@ -255,13 +262,8 @@ export class StoreCore {
       arr.push(it);
       children.set(it.parentId, arr);
     }
-    const top = this.state.items
-      .filter((it) => !it.parentId)
-      .sort(
-        (a, b) =>
-          (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
-          (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER),
-      );
+    for (const arr of children.values()) arr.sort(byRank);
+    const top = this.state.items.filter((it) => !it.parentId).sort(byRank);
     const out: TodoItem[] = [];
     for (const parent of top) {
       out.push(parent);
