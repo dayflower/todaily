@@ -256,7 +256,7 @@ function DailyTaskRow({
       style={drag?.style}
       data-daily-task-cursor-id={dailyTask.id}
       className={[
-        "group flex items-center gap-1.5 rounded px-1.5 py-1",
+        "group relative flex items-center gap-1.5 rounded px-1.5 py-1",
         isCursor
           ? "bg-primary-50/60 ring-1 ring-primary-300"
           : "hover:bg-slate-200/60",
@@ -322,12 +322,17 @@ function DailyTaskRow({
 
       {!editing && dailyTaskHasContent(dailyTask) && (
         <Tooltip label="Has notes or comments">
-          <FileText size={12} className="shrink-0 text-slate-400" />
+          {/* Nudged a few px left so it doesn't sit right where the hover
+              action overlay lands and look like it jumped. */}
+          <FileText size={12} className="mr-1 shrink-0 text-slate-400" />
         </Tooltip>
       )}
 
       {!editing && (
-        <span className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+        // Overlaid on the row's right edge so it claims no resting layout width
+        // (otherwise an empty action gutter sits beside every title). The left
+        // gradient fades a clipped title out from under the icons on hover.
+        <span className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5 rounded bg-gradient-to-l from-slate-100 from-70% to-transparent pl-3 opacity-0 transition-opacity group-hover:opacity-100">
           <Tooltip label="Rename daily task">
             <button
               type="button"
