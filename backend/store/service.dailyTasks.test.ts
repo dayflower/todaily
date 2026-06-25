@@ -119,6 +119,33 @@ describe("TodoService dailyTasks", () => {
     }
   });
 
+  test("starring / unstarring a dailyTask appends a daily-task.starred entry on every toggle", async () => {
+    const { service } = await openService();
+    const [m] = await service.addDailyTasks(["Standup"]);
+    const isStar = (e: { kind: string; type?: string }) =>
+      e.kind === "system" && e.type === "daily-task.starred";
+
+    await service.updateDailyTask(m.id, { starred: true });
+    let stars = (await service.timeline()).filter(isStar);
+    expect(stars).toHaveLength(1);
+    if (stars[0]?.kind === "system") {
+      expect(stars[0].link).toEqual({ kind: "daily-task", id: m.id });
+      expect(stars[0].message).toBe("Starred daily task 'Standup'");
+    }
+
+    // Unstarring fires again (not append-once, unlike done).
+    await service.updateDailyTask(m.id, { starred: false });
+    stars = (await service.timeline()).filter(isStar);
+    expect(stars).toHaveLength(2);
+    if (stars[1]?.kind === "system") {
+      expect(stars[1].message).toBe("Unstarred daily task 'Standup'");
+    }
+
+    // A no-op update (starred unchanged) appends nothing.
+    await service.updateDailyTask(m.id, { notes: "x" });
+    expect((await service.timeline()).filter(isStar)).toHaveLength(2);
+  });
+
   test("dailyTask.done is append-once: unchecking/re-checking keeps one entry, never clears completedAt", async () => {
     const { service } = await openService();
     const [m] = await service.addDailyTasks(["Standup"]);

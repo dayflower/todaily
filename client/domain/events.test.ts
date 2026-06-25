@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   curatedSystemEntries,
   dailyTaskDoneEntry,
+  dailyTaskStarEntry,
   wikiCreatedEntry,
   wikiDeletedEntry,
 } from "./events";
@@ -110,13 +111,56 @@ describe("curatedSystemEntries", () => {
     const next = makeItem({
       title: "Renamed",
       description: "changed",
-      starred: true,
       size: "L",
       notes: "changed",
       logs: [{ kind: "comment", id: "c1", body: "x", createdAt: AT }],
       updatedAt: "2026-06-07T00:00:00+09:00",
     });
     expect(curatedSystemEntries(prev, next, AT)).toEqual([]);
+  });
+
+  test("starring / unstarring emits an item.starred entry on every toggle", () => {
+    const starred = curatedSystemEntries(
+      makeItem({ starred: false }),
+      makeItem({ starred: true }),
+      AT,
+    );
+    expect(starred).toHaveLength(1);
+    expect(starred[0]).toMatchObject({
+      type: "item.starred",
+      message: "Starred task 'Title'",
+      link: { kind: "item", id: "i1" },
+      subjectTitle: "Title",
+    });
+
+    const unstarred = curatedSystemEntries(
+      makeItem({ starred: true }),
+      makeItem({ starred: false }),
+      AT,
+    );
+    expect(unstarred).toHaveLength(1);
+    expect(unstarred[0]).toMatchObject({
+      type: "item.starred",
+      message: "Unstarred task 'Title'",
+    });
+
+    // No change → no entry.
+    expect(
+      curatedSystemEntries(
+        makeItem({ starred: true }),
+        makeItem({ starred: true }),
+        AT,
+      ),
+    ).toEqual([]);
+
+    // Skipped while untitled, like create / tags.
+    expect(
+      curatedSystemEntries(
+        makeItem({ title: "", starred: false }),
+        makeItem({ title: "", starred: true }),
+        AT,
+      ),
+    ).toEqual([]);
   });
 
   test("a tag-set change emits an item.tags entry; a reorder does not", () => {
@@ -338,5 +382,23 @@ describe("dailyTaskDoneEntry", () => {
       createdAt: AT,
     });
     expect(entry.id).toBeTruthy();
+  });
+});
+
+describe("dailyTaskStarEntry", () => {
+  test("renders a daily-task.starred entry, phrased by the starred value", () => {
+    const starred = dailyTaskStarEntry(makeDailyTask({ starred: true }), AT);
+    expect(starred).toMatchObject({
+      kind: "system",
+      type: "daily-task.starred",
+      message: "Starred daily task 'Standup'",
+      link: { kind: "daily-task", id: "m1" },
+      subjectTitle: "Standup",
+      createdAt: AT,
+    });
+    expect(starred.id).toBeTruthy();
+
+    const unstarred = dailyTaskStarEntry(makeDailyTask({ starred: false }), AT);
+    expect(unstarred.message).toBe("Unstarred daily task 'Standup'");
   });
 });

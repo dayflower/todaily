@@ -27,6 +27,7 @@ import {
   curatedSystemEntries,
   dailyTaskDoneEntry,
   dailyTaskPromotedEntry,
+  dailyTaskStarEntry,
   dailyTaskTagsEntry,
   tagsChanged,
   toItemSystemEntry,
@@ -449,6 +450,12 @@ export class StoreCore {
     // `curatedSystemEntries`): dual-write it to the Timeline and the daily task's log.
     if (tagsChanged(prev.tags, next.tags)) {
       this.dualWrite([dailyTaskTagsEntry(next, next.tags, at)], next);
+    }
+    // A starred toggle is a milestone too (mirrors `item.starred` in
+    // `curatedSystemEntries`): fires on every change, dual-written to the
+    // Timeline and the daily task's log.
+    if (prev.starred !== next.starred) {
+      this.dualWrite([dailyTaskStarEntry(next, at)], next);
     }
     this.state.dailyTasks[idx] = next;
     this.persist();

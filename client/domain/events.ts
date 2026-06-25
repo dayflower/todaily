@@ -94,6 +94,8 @@ function createdEntry(item: TodoItem, at: string): SystemLogEntry {
 //   non-null) → `item.nested`, `Made task '<title>' a subtask` (the detail
 //   page's parent picker). `curatedSystemEntries` only sees prev/next, not the
 //   parent record, so the message can't name the parent.
+// - both present, `starred` toggled → `item.starred`, `Starred task '<title>'`
+//   / `Unstarred task '<title>'` (fires on every change, like tags).
 export function curatedSystemEntries(
   prev: TodoItem | null,
   next: TodoItem | null,
@@ -238,6 +240,20 @@ export function curatedSystemEntries(
     });
   }
 
+  // A starred toggle (on or off). Like tags, fires on every change (not
+  // append-once) and is skipped while untitled.
+  if (next.title.trim() !== "" && prev.starred !== next.starred) {
+    entries.push({
+      kind: "system",
+      id: newString(),
+      createdAt: at,
+      type: "item.starred",
+      message: `${next.starred ? "Starred" : "Unstarred"} task '${next.title}'`,
+      link: { kind: "item", id: next.id },
+      subjectTitle: next.title,
+    });
+  }
+
   return entries;
 }
 
@@ -306,6 +322,24 @@ export function dailyTaskTagsEntry(
     createdAt: at,
     type: "daily-task.tags",
     message: `Changed tags of daily task '${dailyTask.title}' ${tagsPhrase(tags)}`,
+    link: { kind: "daily-task", id: dailyTask.id },
+    subjectTitle: dailyTask.title,
+  };
+}
+
+// The system entry for a daily task's starred toggle (on or off). The store
+// diffs `prev.starred` vs `next.starred` on `updateDailyTask` and emits one on
+// every change (not append-once), mirroring `item.starred` for items.
+export function dailyTaskStarEntry(
+  dailyTask: DailyTask,
+  at: string,
+): SystemLogEntry {
+  return {
+    kind: "system",
+    id: newString(),
+    createdAt: at,
+    type: "daily-task.starred",
+    message: `${dailyTask.starred ? "Starred" : "Unstarred"} daily task '${dailyTask.title}'`,
     link: { kind: "daily-task", id: dailyTask.id },
     subjectTitle: dailyTask.title,
   };
