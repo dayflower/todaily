@@ -205,7 +205,7 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
     return (
       <section
         className={[
-          "flex min-h-0 flex-col bg-slate-50",
+          "flex min-h-0 flex-col bg-amber-50",
           // Board mode: this section IS the Main pane (fills it), with the
           // board as its flex-1 child. Notes mode (no board): a content-sized
           // Sub pane below the notes document, with its own top border.
@@ -221,7 +221,13 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
             fixed-height pane (a filling log has no boundary to drag, a collapsed
             one no height). Sits above the header, mirroring the CommentsPane. */}
         {fixedHeight && !collapsed && onResizeSubPane && (
-          <ResizeHandle axis="y" onPointerDown={onResizeSubPane} />
+          // Tint the handle's resting strip to the header's amber-100 so it reads
+          // as the top of the header band, not a paler seam between the board's
+          // border and the header (the handle is transparent, so its wrapper's
+          // color shows through at rest; the handle still tints on hover).
+          <div className="shrink-0 bg-amber-100">
+            <ResizeHandle axis="y" onPointerDown={onResizeSubPane} />
+          </div>
         )}
 
         {showHeader && (
@@ -232,14 +238,18 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
           // it's the only thing the log region renders — the bar to re-open it.
           <header
             data-pane="sub"
-            className={`shrink-0 border-b-2 bg-slate-50 px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors ${
+            className={`shrink-0 border-b-2 bg-amber-100 px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors ${
               // Collapsed, this bar is all the log region renders — match the
               // bottom breathing room to the top; expanded, the timeline follows.
               collapsed ? "pb-2.5" : "pb-1.5"
             } ${
               // Underline while this is the active keyboard region — the focused-
-              // pane cue (transparent otherwise so the height never shifts).
-              active ? "border-primary-400" : "border-transparent"
+              // pane cue. Inactive, a 1px amber-200 separator (drawn as a shadow so
+              // the reserved border-b-2 keeps the height from shifting); active, the
+              // amber border overrides it.
+              active
+                ? "border-primary-400"
+                : "border-transparent shadow-[0_1px_0_0_var(--color-amber-200)]"
             }`}
           >
             <div className="flex items-center justify-between">
@@ -298,19 +308,16 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
             (or fills the column when `fill`); the board above absorbs the change. */}
         {/* The log region (timeline list) is the Sub pane (`data-pane="sub"`);
             the nested Composer carries its own `data-pane="composer"`, so a click
-            there still maps to the composer, not the sub pane. White body below
-            the slate-50 header — the cue that tells this pane apart from the
-            near-identical Comments pane (tinted slate-50 all over). Only the
-            content (not the header / board area above) is white, so no white strip
-            leaks above the header. The slide-open/shut animation lives in the
-            shared CollapsiblePaneBody envelope. */}
+            there still maps to the composer, not the sub pane. The body is
+            transparent — the section's amber-50 shows through (mirroring the
+            CommentsPane, which tints its section and leaves the body bare), so
+            this pane's warm tint tells it apart from the slate Comments pane. The
+            slide-open/shut animation lives in the shared CollapsiblePaneBody
+            envelope. */}
         <CollapsiblePaneBody
           collapsed={collapsed}
           dataPane="sub"
-          className={[
-            "bg-white",
-            fill && !collapsed ? "min-h-0 flex-1" : "shrink-0",
-          ].join(" ")}
+          className={fill && !collapsed ? "min-h-0 flex-1" : "shrink-0"}
         >
           <div
             className="flex min-h-0 flex-col"
@@ -372,11 +379,11 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                         // System message lines (item milestones + dailyTask
                         // completions): read-only, italic, linking via
                         // `entry.link.kind` to the item / dailyTask page.
-                        // Merge a run of consecutive system lines into one gray
+                        // Merge a run of consecutive system lines into one tinted
                         // block: `space-y-0.5` puts the inter-row gap on each item's
-                        // margin-bottom (a white seam), so drop it (`mb-0`) when the
-                        // next line is also a system entry. The per-line breathing
-                        // room then comes from padding (`py-1.25`) inside the gray,
+                        // margin-bottom (an amber-50 seam), so drop it (`mb-0`) when
+                        // the next line is also a system entry. The per-line breathing
+                        // room then comes from padding (`py-1.25`) inside the tint,
                         // so the block stays continuous with no seam.
                         const nextIsSystem =
                           i < timeline.length - 1 &&

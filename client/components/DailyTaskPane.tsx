@@ -111,10 +111,14 @@ export function DailyTaskPane({
       className="relative z-20 flex shrink-0 flex-col border-l border-slate-200 bg-slate-50"
     >
       <header
-        className={`flex h-11 shrink-0 items-center justify-between border-b-2 px-3 transition-colors ${
+        className={`flex h-11 shrink-0 items-center justify-between border-b-2 bg-slate-100 px-3 transition-colors ${
           // Underline while this is the active keyboard region — the focused-pane
-          // cue (transparent otherwise so the header height never shifts).
-          active ? "border-primary-400" : "border-transparent"
+          // cue. Inactive, a 1px slate-200 separator (drawn as a shadow so the
+          // reserved border-b-2 keeps the height from shifting); active, the amber
+          // border overrides it.
+          active
+            ? "border-primary-400"
+            : "border-transparent shadow-[0_1px_0_0_var(--color-slate-200)]"
         }`}
       >
         <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -131,7 +135,7 @@ export function DailyTaskPane({
         </Tooltip>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2">
         {dailyTasks.length === 0 ? (
           <div className="grid h-full place-items-center px-3 text-center text-slate-400">
             <p className="text-sm">No daily tasks today.</p>

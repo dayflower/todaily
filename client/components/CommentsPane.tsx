@@ -68,14 +68,21 @@ export function CommentsPane({
   return (
     <section
       data-pane="sub"
-      // Tinted body (slate-50) — the cue that tells this pane apart from the
-      // near-identical Timeline pane, whose body is plain white (only the header
-      // keeps the slate tint there). SPEC-agnostic visual nicety.
+      // Slate-tinted (slate-50 body, slate-100 header) — the cue that tells this
+      // pane apart from the near-identical Timeline pane, which wears a warm amber
+      // tint instead. SPEC-agnostic visual nicety.
       className="flex shrink-0 flex-col border-t border-slate-200 bg-slate-50"
     >
       {/* Draggable body ↔ comments boundary — only while expanded (a collapsed
-          pane has no height to resize; the pinned composer keeps its own). */}
-      {!collapsed && <ResizeHandle axis="y" onPointerDown={onResizeSubPane} />}
+          pane has no height to resize; the pinned composer keeps its own). Tint
+          the handle's resting strip to the header's slate-100 so it reads as the
+          top of the header band, not a paler seam (the handle is transparent, so
+          its wrapper's color shows through at rest; it still tints on hover). */}
+      {!collapsed && (
+        <div className="shrink-0 bg-slate-100">
+          <ResizeHandle axis="y" onPointerDown={onResizeSubPane} />
+        </div>
+      )}
 
       {/* Clickable header: chevron + label + count badge. Toggles the pane. */}
       <Tooltip label={collapsed ? "Show comments" : "Hide comments"}>
@@ -83,14 +90,18 @@ export function CommentsPane({
           type="button"
           onClick={onToggleCollapsed}
           aria-expanded={!collapsed}
-          className={`flex w-full shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors hover:text-slate-600 ${
+          className={`flex w-full shrink-0 cursor-pointer items-center gap-1.5 border-b-2 bg-slate-100 px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors hover:text-slate-600 ${
             // Collapsed, this bar is the whole pane — give its bottom edge the same
             // breathing room as the top; expanded, the scroll list sits right below.
             collapsed ? "pb-2.5" : "pb-1.5"
           } ${
             // Underline the header while this is the active keyboard region — the
-            // focused-pane cue (transparent otherwise so the height never shifts).
-            active ? "border-primary-400" : "border-transparent"
+            // focused-pane cue. Inactive, a 1px slate-200 separator (drawn as a
+            // shadow so the reserved border-b-2 keeps the height from shifting);
+            // active, the amber border overrides it.
+            active
+              ? "border-primary-400"
+              : "border-transparent shadow-[0_1px_0_0_var(--color-slate-200)]"
           }`}
         >
           <CollapseChevron collapsed={collapsed} />

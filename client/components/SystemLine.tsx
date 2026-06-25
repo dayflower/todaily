@@ -2,8 +2,9 @@ import type { ItemSystemEntry } from "../domain/types";
 import { TimeGutter } from "./TimeGutter";
 
 // A system milestone line (item milestones + dailyTask completions), shared by the
-// Timeline pane and the per-entity Comments pane. Same italic gray styling and
-// merged gray block (SPEC#timeline) across both.
+// Timeline pane and the per-entity Comments pane. Same italic styling and merged
+// block (SPEC#timeline) across both, tinted to each host's palette: orange in the
+// amber Timeline pane, gray in the slate Comments pane.
 //
 // Two modes, selected by whether timeline handlers are supplied:
 //   - Comment mode (CommentList): read-only, never clickable, no cursor stop.
@@ -20,7 +21,7 @@ interface SystemLineProps {
   /** Hide the timestamp when this line shares its minute with the one above. */
   showTime: boolean;
   /** Drop the inter-row gap when the next line is also a system entry, so a run
-   *  of milestones reads as one continuous gray block. */
+   *  of milestones reads as one continuous tinted block. */
   mergeDown: boolean;
   // Timeline mode (CommentList omits all of these):
   /** Current timeline cursor id, for highlighting this line when selected. */
@@ -67,7 +68,7 @@ export function SystemLine({
           ? `flex items-baseline gap-2 px-2 py-1.25 text-sm ${
               entry.id === cursorId
                 ? "bg-primary-50/60 ring-1 ring-primary-300"
-                : "bg-slate-100/70 hover:bg-slate-200/70"
+                : "bg-orange-50 hover:bg-orange-100"
             } ${mergeDown ? "mb-0" : ""}`
           : `flex items-baseline gap-2 rounded-sm bg-slate-100/70 px-2 py-1.25 text-sm ${
               mergeDown ? "mb-0" : ""
