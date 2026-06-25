@@ -18,11 +18,13 @@ import {
   HORIZON_LABEL,
   HORIZON_ORDER,
   type Horizon,
+  type Status,
   type View,
 } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { ShortcutId, shortcutLabel } from "../lib/shortcuts";
 import { DailyTasksToggle } from "./DailyTasksToggle";
+import { StatusFilterMenu } from "./StatusFilterMenu";
 import { Tooltip } from "./Tooltip";
 
 const VIEW_LABEL: Record<View, string> = {
@@ -56,6 +58,9 @@ interface Props {
   /** Whether the all-horizons board also lists subtasks (Horizon view only). */
   showHorizonSubtasks: boolean;
   onToggleHorizonSubtasks: () => void;
+  /** All-horizons board status filter (Horizon view only); null = all statuses. */
+  horizonStatusFilter: Status | null;
+  onHorizonStatusFilter: (s: Status | null) => void;
   filters: Filters;
   onFilters: (f: Filters) => void;
   /** Whether the read-only Archived view is active. */
@@ -110,6 +115,8 @@ export function BoardPane({
   onView,
   showHorizonSubtasks,
   onToggleHorizonSubtasks,
+  horizonStatusFilter,
+  onHorizonStatusFilter,
   filters,
   onFilters,
   archived,
@@ -376,6 +383,19 @@ export function BoardPane({
                   Subtasks
                 </button>
               </Tooltip>
+            )}
+
+            {/* status filter — all-horizons board only. Narrows the board to a
+                single status across every horizon (e.g. "everything I'm Waiting
+                on"); status is an axis orthogonal to horizon, so this is a slice,
+                not a horizon selection (SPEC#status-and-horizon). The List /
+                Kanban lenses already surface status per row / column, so it's
+                offered only here. */}
+            {view === "horizon" && !archived && (
+              <StatusFilterMenu
+                value={horizonStatusFilter}
+                onChange={onHorizonStatusFilter}
+              />
             )}
 
             <div className="ml-auto flex items-center gap-2">

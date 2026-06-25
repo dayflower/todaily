@@ -26,6 +26,8 @@ import {
   HORIZON_LABEL,
   type Horizon,
   type LogEntry,
+  STATUS_LABEL,
+  type Status,
   type TodoItem,
   type View,
   type WikiPage as WikiPageModel,
@@ -43,6 +45,9 @@ interface Params {
   horizon: Horizon;
   view: View;
   showHorizonSubtasks: boolean;
+  /** All-horizons board only: show one status across every tabbed horizon, or
+   * all statuses when null. Ignored by List / Kanban (which scope to a horizon). */
+  horizonStatusFilter: Status | null;
   expanded: Set<string>;
   timeline: LogEntry[];
   showSystemMessages: boolean;
@@ -107,6 +112,7 @@ export function useBoardDerivations({
   horizon,
   view,
   showHorizonSubtasks,
+  horizonStatusFilter,
   expanded,
   timeline,
   showSystemMessages,
@@ -134,18 +140,30 @@ export function useBoardDerivations({
             // The all-horizons board spans the tabbed horizons only — archived
             // items (their own read-only view) and cold items (their own
             // icon-reached view, SPEC#layout) never appear on a board. Subtasks
-            // are top-level-equivalent rows here only when the user opts in.
+            // are top-level-equivalent rows here only when the user opts in. An
+            // optional status filter narrows the board to one status across all
+            // horizons (e.g. "everything I'm Waiting on", SPEC#status-and-horizon).
             items.filter(
               (it) =>
                 it.horizon !== "archived" &&
                 it.horizon !== "cold" &&
-                (showHorizonSubtasks || !it.parentId),
+                (showHorizonSubtasks || !it.parentId) &&
+                (horizonStatusFilter === null ||
+                  it.status === horizonStatusFilter),
             ),
             filters,
             terminalIds,
           )
         : applyFilters(byHorizon(items, horizon), filters, terminalIds),
-    [items, horizon, filters, view, showHorizonSubtasks, terminalIds],
+    [
+      items,
+      horizon,
+      filters,
+      view,
+      showHorizonSubtasks,
+      horizonStatusFilter,
+      terminalIds,
+    ],
   );
 
   // List view rows (SPEC#sub-todos): top-level items carrying ALL children, plus
@@ -236,7 +254,12 @@ export function useBoardDerivations({
       };
     }
     if (view === "horizon") {
-      return { label: "Horizon", done: null, all: null };
+      // Surface the active status filter on the collapsed handle, so a narrowed
+      // all-horizons board (e.g. "Waiting") reads clearly when collapsed.
+      const label = horizonStatusFilter
+        ? `Horizon · ${STATUS_LABEL[horizonStatusFilter]}`
+        : "Horizon";
+      return { label, done: null, all: null };
     }
     const scoped = byHorizon(items, horizon);
     return {
@@ -244,7 +267,7 @@ export function useBoardDerivations({
       done: scoped.filter((it) => it.status === "done").length,
       all: scoped.length,
     };
-  }, [items, horizon, view, archived, archivedRefCount]);
+  }, [items, horizon, view, archived, archivedRefCount, horizonStatusFilter]);
 
   // The detail item is an active item (from `items`) or, for an archived route,
   // the on-demand `archivedDetail` fetched from the file tree (read-only).

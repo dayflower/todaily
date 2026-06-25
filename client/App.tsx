@@ -31,7 +31,14 @@ import { PaneLayoutProvider } from "./contexts/PaneLayoutContext";
 import { ReplySendKeyProvider } from "./contexts/ReplySendKeyContext";
 import { SpellCheckProvider } from "./contexts/SpellCheckContext";
 import { type Filters, parentCandidates } from "./domain/selectors";
-import type { Horizon, ItemOps, MainMode, NoteOps, View } from "./domain/types";
+import type {
+  Horizon,
+  ItemOps,
+  MainMode,
+  NoteOps,
+  Status,
+  View,
+} from "./domain/types";
 import { localDayKey } from "./domain/util";
 import { useBoardDerivations } from "./hooks/useBoardDerivations";
 import { useCommands } from "./hooks/useCommands";
@@ -164,6 +171,13 @@ export function App() {
   // column, with a breadcrumb back to its project). Off by default — the board
   // stays a top-level planning overview unless the user opts in (SPEC#sub-todos).
   const [showHorizonSubtasks, setShowHorizonSubtasks] = useState(false);
+  // All-horizons board status filter — show one status across every horizon
+  // (e.g. "everything I'm Waiting on"), or all statuses when null. Status is an
+  // axis orthogonal to horizon (SPEC#status-and-horizon), so this slices the
+  // board rather than selecting a horizon; ignored by the List / Kanban lenses.
+  const [horizonStatusFilter, setHorizonStatusFilter] = useState<Status | null>(
+    null,
+  );
   const [filters, setFilters] = useState<Filters>({
     starredOnly: false,
     hideDone: false,
@@ -387,6 +401,7 @@ export function App() {
     horizon,
     view,
     showHorizonSubtasks,
+    horizonStatusFilter,
     expanded,
     timeline,
     showSystemMessages,
@@ -1436,6 +1451,8 @@ export function App() {
                               onToggleHorizonSubtasks={() =>
                                 setShowHorizonSubtasks((s) => !s)
                               }
+                              horizonStatusFilter={horizonStatusFilter}
+                              onHorizonStatusFilter={setHorizonStatusFilter}
                               filters={filters}
                               onFilters={setFilters}
                               archived={archived}
