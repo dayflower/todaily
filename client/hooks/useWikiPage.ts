@@ -4,6 +4,7 @@ import {
   useCallback,
   useMemo,
 } from "react";
+import { useConfirm } from "../contexts/ConfirmContext";
 import { type CommentOps, makeCommentOps } from "../domain/comments";
 import type { WikiPage as WikiPageModel } from "../domain/types";
 import { navigate } from "../hooks/useRoute";
@@ -59,6 +60,7 @@ export function useWikiPage({
   refreshWikiList,
   notify,
 }: Params): WikiPageOps {
+  const confirm = useConfirm();
   // The page to edit from: the loaded one, or a fresh empty page the first edit
   // will create (Obsidian-style). Each callback builds the next full page off it.
   const base = useMemo<WikiPageModel>(
@@ -149,20 +151,23 @@ export function useWikiPage({
   // elsewhere become unresolved links (Obsidian-style; no vault-wide rewrite).
   const onDelete = useCallback(() => {
     if (name == null) return;
-    store
-      .removeWiki(name)
-      .then(() => {
-        // Deleting an existing page emits a `wiki.deleted` system message into
-        // the day-scoped log (SPEC#wiki); re-sync the timeline before returning
-        // to the board so it shows.
-        void refreshTimeline();
-        navigate("#/");
-      })
-      .catch((err) => {
-        console.error("Todaily: wiki delete failed", err);
-        notify("Could not delete the wiki page.", "error");
-      });
-  }, [notify, refreshTimeline, name]);
+    confirm({ title: `Delete "${name}"?`, tone: "danger" }).then((ok) => {
+      if (!ok) return;
+      store
+        .removeWiki(name)
+        .then(() => {
+          // Deleting an existing page emits a `wiki.deleted` system message into
+          // the day-scoped log (SPEC#wiki); re-sync the timeline before returning
+          // to the board so it shows.
+          void refreshTimeline();
+          navigate("#/");
+        })
+        .catch((err) => {
+          console.error("Todaily: wiki delete failed", err);
+          notify("Could not delete the wiki page.", "error");
+        });
+    });
+  }, [confirm, notify, refreshTimeline, name]);
 
   // Create a fresh scratch page from the Wiki index. The name is a local
   // date+time stamp (`YYYYMMDD-HHMMSS`) — short, time-sortable, and unique enough
@@ -181,19 +186,22 @@ export function useWikiPage({
   // `onDelete`. Re-list on failure so a failed delete reappears.
   const deleteWikiFromList = useCallback(
     (target: string) => {
-      setWikiList((prev) => prev.filter((r) => r.name !== target));
-      store
-        .removeWiki(target)
-        // Deleting an existing page emits a `wiki.deleted` system message; re-sync
-        // the timeline so it shows when the user returns to the Todo/Notes view.
-        .then(() => refreshTimeline())
-        .catch((err) => {
-          console.error("Todaily: wiki delete failed", err);
-          notify("Could not delete the wiki page.", "error");
-          void refreshWikiList();
-        });
+      confirm({ title: `Delete "${target}"?`, tone: "danger" }).then((ok) => {
+        if (!ok) return;
+        setWikiList((prev) => prev.filter((r) => r.name !== target));
+        store
+          .removeWiki(target)
+          // Deleting an existing page emits a `wiki.deleted` system message; re-sync
+          // the timeline so it shows when the user returns to the Todo/Notes view.
+          .then(() => refreshTimeline())
+          .catch((err) => {
+            console.error("Todaily: wiki delete failed", err);
+            notify("Could not delete the wiki page.", "error");
+            void refreshWikiList();
+          });
+      });
     },
-    [notify, refreshWikiList, refreshTimeline, setWikiList],
+    [confirm, notify, refreshWikiList, refreshTimeline, setWikiList],
   );
 
   return {

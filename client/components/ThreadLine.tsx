@@ -1,6 +1,7 @@
 import { Check, Copy, MessageCircleReply, Pencil, Trash2 } from "lucide-react";
 import type { ElementType } from "react";
 import { useCallback, useRef } from "react";
+import { useConfirm } from "../contexts/ConfirmContext";
 import { useReplySendKey } from "../contexts/ReplySendKeyContext";
 import type { CommentEntry } from "../domain/types";
 import { useCopyFeedback } from "../hooks/useCopyFeedback";
@@ -191,6 +192,7 @@ function EntryRow({
   onReply,
 }: EntryRowProps) {
   const { copied, copy } = useCopyFeedback();
+  const confirm = useConfirm();
   // Latest edited Markdown (kept in a ref so Save reads it without a stale
   // closure). Seeded from the body each time editing starts.
   const draftRef = useRef(entry.body);
@@ -368,7 +370,15 @@ function EntryRow({
           <Tooltip label={`Delete ${subject}`}>
             <button
               type="button"
-              onClick={onRemove}
+              // Mirror the keyboard delete path's confirm (useKeyboardNavigation
+              // removeNote/removeComment/*Reply); an empty-save delete stays
+              // unprompted as a deliberate Slack-style edit (SPEC#timeline).
+              onClick={() =>
+                confirm({
+                  title: `Delete this ${subject}?`,
+                  tone: "danger",
+                }).then((ok) => ok && onRemove())
+              }
               className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-600"
             >
               <Trash2 size={12} />
