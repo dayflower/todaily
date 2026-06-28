@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import type { BoardSummary } from "../components/BoardPane";
-import { isCommentEntry } from "../domain/comments";
 import {
   flattenCommentOrder,
   flattenListOrder,
@@ -20,7 +19,6 @@ import {
   terminalItemIds,
 } from "../domain/selectors";
 import {
-  type CommentEntry,
   type DailyTask,
   type EntryLog,
   HORIZON_LABEL,
@@ -94,8 +92,9 @@ export interface BoardDerivations {
   detailItem: TodoItem | null;
   /** The active dailyTask for the dailyTask route, or null. */
   dailyTask: DailyTask | null;
-  /** The active overlay route's comment list (item / dailyTask / wiki). */
-  activeComments: CommentEntry[];
+  /** The active overlay route's log (item / dailyTask / wiki) — comments and
+   *  system milestones interleaved; both are keyboard cursor stops. */
+  activeComments: EntryLog[];
   /** The detail item's parent (for the subtask breadcrumb), or null. */
   detailParent: TodoItem | null;
 }
@@ -290,18 +289,15 @@ export function useBoardDerivations({
           ? wikiPage.logs
           : EMPTY_LOGS;
 
-  // The comment subset drives keyboard navigation (system entries are display-
-  // only, not cursor stops). Memoized on `activeLogs` so the order stays stable
-  // across renders that don't touch the entity's log.
-  const activeComments = useMemo<CommentEntry[]>(
-    () => activeLogs.filter(isCommentEntry),
-    [activeLogs],
-  );
+  // The full entity log drives keyboard navigation: comments AND system
+  // milestones are cursor stops (both are deletable, SPEC#timeline). Memoized on
+  // `activeLogs` so the order stays stable across renders that don't touch it.
+  const activeComments = useMemo<EntryLog[]>(() => activeLogs, [activeLogs]);
 
   const commentOrder = useMemo(
-    // Comments + their replies, flattened so each reply is its own cursor stop
-    // (mirrors timelineOrder). `activeComments` is recomputed each render; keying
-    // on it keeps the order stable as long as the set is unchanged.
+    // Comments + their replies + system milestones, flattened so each is its own
+    // cursor stop (mirrors timelineOrder). `activeComments` is recomputed each
+    // render; keying on it keeps the order stable as long as the set is unchanged.
     () => flattenCommentOrder(activeComments),
     [activeComments],
   );

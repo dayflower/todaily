@@ -148,6 +148,15 @@ describe("flattenCommentOrder", () => {
     const comments: CommentEntry[] = [{ id: "a", body: "a", createdAt: "" }];
     expect(flattenCommentOrder(comments)).toEqual(["a"]);
   });
+
+  it("includes interleaved system milestones (no replies) as their own stop", () => {
+    const entries = [
+      comment("a", ["a1"]),
+      { kind: "system" as const, id: "s", createdAt: "", message: "s" },
+      comment("b"),
+    ];
+    expect(flattenCommentOrder(entries)).toEqual(["a", "a1", "s", "b"]);
+  });
 });
 
 describe("flattenThreadOrder", () => {

@@ -6,7 +6,7 @@
 // changes (toggle done, filter, delete).
 
 import type { BoardNode } from "./selectors";
-import type { CommentEntry, LogEntry } from "./types";
+import type { EntryLog, LogEntry } from "./types";
 
 // The visual DOM order of List row ids, matching exactly
 // how `ListView` renders: each node's own row, then — for an expanded top-level
@@ -54,10 +54,13 @@ export function flattenTimelineOrder(entries: LogEntry[]): string[] {
   );
 }
 
-// The keyboard cursor order for a Comments pane: each comment's own id, followed
-// by its reply ids, matching the indented thread rendered under the comment.
-export function flattenCommentOrder(comments: CommentEntry[]): string[] {
-  return flattenThreadOrder(comments, (c) => c.replies ?? []);
+// The keyboard cursor order for a Comments pane: each entry's own id, followed
+// by its reply ids, matching the indented thread rendered under it. System
+// milestones are cursor stops too (so they can be deleted), but carry no replies.
+export function flattenCommentOrder(entries: EntryLog[]): string[] {
+  return flattenThreadOrder(entries, (e) =>
+    e.kind === "system" ? [] : (e.replies ?? []),
+  );
 }
 
 // The id one step from `current` in `dir` (+1 down / -1 up), clamped at the

@@ -396,6 +396,7 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                             mergeDown={nextIsSystem}
                             cursorId={cursorId}
                             onCursorTo={onCursorTo}
+                            onRemove={() => onRemoveLog(entry.id)}
                             onOpenItem={onOpenItem}
                             onOpenDailyTask={onOpenDailyTask}
                             onOpenWiki={onOpenWiki}

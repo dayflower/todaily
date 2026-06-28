@@ -16,7 +16,7 @@ import {
   nextCursor,
 } from "./navigation";
 import {
-  type CommentEntry,
+  type EntryLog,
   type LogEntry,
   type MainMode,
   STATUS_ORDER,
@@ -60,6 +60,7 @@ export type KeyAction =
   | { type: "openNoteReply"; id: string }
   | { type: "removeNote"; id: string }
   | { type: "removeNoteReply"; parentId: string; id: string }
+  | { type: "removeSystemLog"; id: string }
   | { type: "openDailyTask"; id: string }
   | { type: "toggleDailyTaskDone"; id: string }
   | { type: "toggleDailyTaskStar"; id: string }
@@ -68,6 +69,7 @@ export type KeyAction =
   | { type: "openCommentReply"; id: string }
   | { type: "removeComment"; id: string }
   | { type: "removeCommentReply"; parentId: string; id: string }
+  | { type: "removeSystemComment"; id: string }
   | { type: "changeStatus"; id: string; status: Status }
   | {
       type: "moveCard";
@@ -121,7 +123,8 @@ export interface KeySnapshot {
   // Sub-pane lists (full shapes — note vs reply / comment vs reply routing).
   timeline: LogEntry[];
   dailyTaskIds: string[];
-  comments: CommentEntry[];
+  // Comment entries interleaved with system milestones; both are cursor stops.
+  comments: EntryLog[];
   commentsReadOnly: boolean;
 }
 
@@ -213,8 +216,10 @@ export function decideItemKeyAction(
     if (!cur) return out({ type: "none" });
     const entry = tl.find((en) => en.id === cur);
     if (entry) {
-      // A note (or system line) is focused. Edit / delete apply to user entries
-      // only; system lines hold the cursor but `e` / delete no-op (still consumed).
+      // A note (or system line) is focused. `e` / `r` apply to user notes only —
+      // system lines are immutable as to editing, so those no-op (still consumed).
+      // Delete works on both: a user note via `removeNote`, a system milestone via
+      // `removeSystemLog` (SPEC#timeline).
       switch (key) {
         case "e":
           return out(
@@ -233,7 +238,7 @@ export function decideItemKeyAction(
           return out(
             entry.kind === "activity"
               ? { type: "removeNote", id: cur }
-              : { type: "consume" },
+              : { type: "removeSystemLog", id: cur },
           );
         default:
           return out({ type: "none" });
@@ -315,10 +320,21 @@ export function decideItemKeyAction(
           ? { type: "consume" }
           : { type: "none" },
       );
-    // A top-level comment is focused — `e` opens its inline editor, `r` opens
-    // its reply composer, delete removes it (ids are unique across comments and
-    // replies).
-    if (cs.some((c) => c.id === cur)) {
+    // A top-level entry is focused (ids are unique across comments and replies).
+    // A system milestone is immutable as to editing — `e` / `r` no-op (consumed);
+    // delete removes it from this entity's log via `removeSystemComment`. A user
+    // comment gets the full set: `e` edits, `r` replies, delete removes it.
+    const top = cs.find((c) => c.id === cur);
+    if (top) {
+      if (top.kind === "system") {
+        return out(
+          key === "#" || key === "Delete"
+            ? { type: "removeSystemComment", id: cur }
+            : key === "e" || key === "r"
+              ? { type: "consume" }
+              : { type: "none" },
+        );
+      }
       switch (key) {
         case "e":
           return out({ type: "editComment", id: cur });
@@ -332,8 +348,11 @@ export function decideItemKeyAction(
       }
     }
     // Otherwise the cursor is on a reply — find the comment that owns it. `r`
-    // opens that owning comment's composer (replies are one level deep).
-    const parent = cs.find((c) => (c.replies ?? []).some((r) => r.id === cur));
+    // opens that owning comment's composer (replies are one level deep; system
+    // milestones carry none, so they never own the cursor here).
+    const parent = cs.find(
+      (c) => c.kind !== "system" && (c.replies ?? []).some((r) => r.id === cur),
+    );
     if (!parent) return out({ type: "none" });
     switch (key) {
       case "e":

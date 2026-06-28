@@ -327,13 +327,14 @@ export class StoreCore {
   }
 
   // Physical delete for the first cut (SPEC#non-goals): drop the entry from `logs[]`.
-  // System entries are immutable — only `user` entries are removable.
-  // `deletedAt` stays reserved on the type for a later logical-delete switch.
+  // Both activity notes and system milestones are removable from the day-scoped
+  // timeline (SPEC#timeline); system entries stay immutable as to *editing*
+  // (`editLog` still rejects them). This only touches the timeline `logs[]` — an
+  // entity's own copy of the milestone is removed separately via its Comments
+  // pane. `deletedAt` stays reserved on the type for a later logical-delete switch.
   async removeLog(id: string): Promise<void> {
     const before = this.state.logs.length;
-    this.state.logs = this.state.logs.filter(
-      (l) => !(l.id === id && l.kind === "activity"),
-    );
+    this.state.logs = this.state.logs.filter((l) => l.id !== id);
     if (this.state.logs.length !== before) this.persist();
   }
 

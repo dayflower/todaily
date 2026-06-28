@@ -26,8 +26,8 @@ import {
 } from "../domain/navigation";
 import type { Filters } from "../domain/selectors";
 import type {
-  CommentEntry,
   DailyTask,
+  EntryLog,
   Horizon,
   LogEntry,
   MainMode,
@@ -62,7 +62,7 @@ export interface UseKeyboardNavigationArgs {
   timelineOrder: string[];
   dailyTaskOrder: string[];
   commentOrder: string[];
-  activeComments: CommentEntry[];
+  activeComments: EntryLog[];
   // Data mirrors owned by the day-scoped data hook (App passes the refs so the
   // dispatcher reads the current record / snapshots for confirms).
   itemsRef: MutableRefObject<TodoItem[]>;
@@ -321,7 +321,7 @@ export function useKeyboardNavigation(
   // The active overlay route's comment list + route-aware remove handlers, plus
   // whether ANY full-page overlay route is up — all mirrored from props so the
   // dispatcher / visibility helpers read them via a stable ref.
-  const commentsRef = useRef<CommentEntry[]>(activeComments);
+  const commentsRef = useRef<EntryLog[]>(activeComments);
   const removeActiveCommentRef = useRef(removeActiveComment);
   const removeActiveCommentReplyRef = useRef(removeActiveCommentReply);
   const commentsReadOnlyRef = useRef(commentsReadOnly);
@@ -932,6 +932,13 @@ export function useKeyboardNavigation(
             (ok) => ok && removeNoteReply(action.parentId, action.id),
           );
           break;
+        case "removeSystemLog":
+          // A system milestone on the timeline — removeNote routes through
+          // store.removeLog, which now drops any kind (SPEC#timeline).
+          confirm({ title: "Delete this entry?", tone: "danger" }).then(
+            (ok) => ok && removeNote(action.id),
+          );
+          break;
         case "openDailyTask":
           openDailyTask(action.id);
           break;
@@ -965,6 +972,14 @@ export function useKeyboardNavigation(
             (ok) =>
               ok &&
               removeActiveCommentReplyRef.current(action.parentId, action.id),
+          );
+          break;
+        case "removeSystemComment":
+          // A system milestone in an entity's Comments pane — removeActiveComment
+          // filters by id, so it drops the milestone from that entity's own log
+          // independently of the timeline copy (SPEC#timeline).
+          confirm({ title: "Delete this entry?", tone: "danger" }).then(
+            (ok) => ok && removeActiveCommentRef.current(action.id),
           );
           break;
         case "changeStatus":

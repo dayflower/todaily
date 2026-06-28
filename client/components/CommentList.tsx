@@ -84,6 +84,7 @@ export function CommentList({
             <SystemLine
               key={entry.id}
               entry={entry}
+              variant="comments"
               showTime={showTime}
               // Merge into the next system line's gray block only within the
               // same day — a day separator below must break the run.
@@ -92,6 +93,10 @@ export function CommentList({
                 localDayKey(new Date(logs[i + 1].createdAt)) ===
                   localDayKey(new Date(entry.createdAt))
               }
+              cursorId={commentCursorId}
+              onCursorTo={onCommentCursorTo}
+              readOnly={readOnly}
+              onRemove={() => commentOps.onRemoveComment(entry.id)}
             />
           ) : (
             <CommentLine

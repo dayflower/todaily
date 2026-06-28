@@ -256,20 +256,27 @@ describe("decideItemKeyAction — timeline region", () => {
     });
   });
 
-  it("consumes but no-ops edit / reply / delete on a system line", () => {
+  it("no-ops edit / reply on a system line but deletes it", () => {
     const s = snap({
       region: "timeline",
       timeline: tl,
       timelineCursorId: "s1",
     });
+    // System lines are immutable as to editing — `e` / `r` are consumed no-ops.
     expect(decideItemKeyAction(s, press("e")).action).toEqual({
       type: "consume",
     });
     expect(decideItemKeyAction(s, press("r")).action).toEqual({
       type: "consume",
     });
+    // ...but delete removes the milestone from the timeline (SPEC#timeline).
     expect(decideItemKeyAction(s, press("#")).action).toEqual({
-      type: "consume",
+      type: "removeSystemLog",
+      id: "s1",
+    });
+    expect(decideItemKeyAction(s, press("Delete")).action).toEqual({
+      type: "removeSystemLog",
+      id: "s1",
     });
   });
 
@@ -364,6 +371,28 @@ describe("decideItemKeyAction — comments region", () => {
       type: "removeCommentReply",
       parentId: "c1",
       id: "cr1",
+    });
+  });
+
+  it("no-ops edit/reply on a system milestone but deletes it", () => {
+    const withSystem = [
+      comment("c1", [reply("cr1")]),
+      { kind: "system" as const, id: "s1", createdAt: "", message: "done" },
+    ];
+    const s = snap({
+      region: "comments",
+      comments: withSystem,
+      commentCursorId: "s1",
+    });
+    expect(decideItemKeyAction(s, press("e")).action).toEqual({
+      type: "consume",
+    });
+    expect(decideItemKeyAction(s, press("r")).action).toEqual({
+      type: "consume",
+    });
+    expect(decideItemKeyAction(s, press("Delete")).action).toEqual({
+      type: "removeSystemComment",
+      id: "s1",
     });
   });
 

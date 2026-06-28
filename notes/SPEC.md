@@ -206,7 +206,9 @@ Composer send & newline keys are each a SET drawn from Enter / Shift+Enter / Com
 The Sub pane's day-scoped stream (`TimelinePane`). One `logs[]` array, ordered by time, interleaving two `kind`s — rendered differently off `kind`, with no merge step:
 
 - **Activity log** (`kind: "activity"`) — free, editable, deletable notes typed in the Composer. They carry one-level reply threads (Slack-style; replies have no replies). Distinct from a per-item Comment entry.
-- **System log** (`kind: "system"`) — generated milestone lines (item created / done / archived / deleted, daily task done, …), rendered from their pre-rendered `message` and linking to the subject. **Immutable** — never edited or deleted; they survive their subject being deleted (`subjectTitle` is the fallback label).
+- **System log** (`kind: "system"`) — generated milestone lines (item created / done / archived / deleted, daily task done, …), rendered from their pre-rendered `message` and linking to the subject. **Edit-immutable but deletable** — never edited (the `message` is the historical record), but the user may delete one from the stream (hover trash / `Delete` on its cursor). They survive their subject being deleted (`subjectTitle` is the fallback label).
+
+A system milestone is dual-written: once into this day-scoped `logs[]` and once (lighter, via `toItemSystemEntry`) into the subject entity's own `logs[]`, shown in its Comments pane. The two copies are **independent** — deleting the timeline copy (`removeLog`) does not touch the entity copy, and deleting it from the Comments pane (`onRemoveComment`, by id) does not touch the timeline copy.
 
 Layout is flat and chronological (each entry time-prefixed, e.g. `14:32`); richer grouping is deferred. `removeLog` is a physical delete for now (`deletedAt` is a reserved field for a later logical-delete switch).
 

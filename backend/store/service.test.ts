@@ -201,18 +201,20 @@ describe("TodoService", () => {
     await expect(service.appendLogReply("nope", "x")).rejects.toThrow();
   });
 
-  test("editLog / removeLog reject a system (immutable) entry", async () => {
+  test("editLog rejects a system entry, but removeLog deletes it", async () => {
     const { service } = await openService();
-    // A `create` mints an immutable `item.created` system entry.
+    // A `create` mints an `item.created` system entry — editable: no, but it can
+    // be deleted from the timeline (SPEC#timeline).
     await service.create(newItem({ title: "Task" }));
     const sys = (await service.timeline()).find((e) => e.kind === "system");
     expect(sys).toBeDefined();
     if (!sys) throw new Error("expected a system entry");
 
+    // System entries stay immutable as to editing.
     await expect(service.editLog(sys.id, "tampered")).rejects.toThrow();
-    // removeLog silently ignores a system id — the entry must survive.
+    // removeLog drops the system entry from the day-scoped timeline.
     await service.removeLog(sys.id);
-    expect((await service.timeline()).some((e) => e.id === sys.id)).toBe(true);
+    expect((await service.timeline()).some((e) => e.id === sys.id)).toBe(false);
   });
 
   test("timeline interleaves a note and a curated system entry in time order", async () => {
