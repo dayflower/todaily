@@ -273,7 +273,7 @@ export function ItemRow({
           type="button"
           onClick={() => onOpen(parentCrumb.id)}
           title={`In ${parentCrumb.title}`}
-          className="flex max-w-[10rem] shrink-0 items-center gap-0.5 truncate text-xs text-slate-400 hover:text-slate-600 hover:underline"
+          className="flex max-w-40 shrink-0 items-center gap-0.5 truncate text-xs text-slate-400 hover:text-slate-600 hover:underline"
         >
           <CornerDownRight size={12} className="shrink-0" />
           <span className="truncate">{parentCrumb.title}</span>

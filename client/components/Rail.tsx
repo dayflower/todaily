@@ -87,7 +87,7 @@ export function Rail({
           {/* The pill starts at the icon's horizontal centre (left-1/2) and is
               clipped to zero width at rest, expanding on hover. Right-only rounding
               gives the emerging-from-the-icon look. */}
-          <div className="absolute top-0 left-1/2 z-40 flex h-9 w-0 items-center overflow-hidden rounded-r-lg bg-primary-100 text-primary-700 transition-all duration-300 ease-out group-hover:w-[6rem] group-hover:shadow-lg">
+          <div className="absolute top-0 left-1/2 z-40 flex h-9 w-0 items-center overflow-hidden rounded-r-lg bg-primary-100 text-primary-700 transition-all duration-300 ease-out group-hover:w-24 group-hover:shadow-lg">
             <span className="select-none whitespace-nowrap pr-3 pl-8 font-semibold text-sm">
               todaily
             </span>
@@ -153,7 +153,7 @@ export function Rail({
           <div className="group/wiki relative size-9">
             <div
               className={[
-                "absolute top-0 left-0 z-50 flex h-9 w-9 items-center overflow-hidden rounded-lg transition-all duration-300 ease-out group-hover/wiki:w-[4.5rem]",
+                "absolute top-0 left-0 z-50 flex h-9 w-9 items-center overflow-hidden rounded-lg transition-all duration-300 ease-out group-hover/wiki:w-18",
                 mode === "wiki"
                   ? "bg-primary-100 text-primary-700 group-hover/wiki:shadow-lg"
                   : "text-slate-500 group-hover/wiki:bg-slate-200 group-hover/wiki:shadow-lg",

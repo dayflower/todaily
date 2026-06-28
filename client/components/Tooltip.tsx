@@ -160,7 +160,7 @@ export function Tooltip({ label, children }: Props) {
               top: anchor.top,
               bottom: anchor.bottom,
             }}
-            className="animate-fade-in pointer-events-none fixed z-[60] max-w-xs rounded-md bg-slate-800 px-2 py-1 text-xs text-white shadow-lg"
+            className="animate-fade-in pointer-events-none fixed z-60 max-w-xs rounded-md bg-slate-800 px-2 py-1 text-xs text-white shadow-lg"
           >
             {label}
           </div>,

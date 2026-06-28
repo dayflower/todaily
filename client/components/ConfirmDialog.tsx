@@ -27,7 +27,7 @@ export function ConfirmDialog({ request, onConfirm, onCancel }: Props) {
 
   return (
     <div
-      className="animate-fade-in fixed inset-0 z-[60] grid place-items-center bg-slate-900/30 p-6"
+      className="animate-fade-in fixed inset-0 z-60 grid place-items-center bg-slate-900/30 p-6"
       onClick={onCancel}
       onKeyDown={(e) => {
         // Cancel on Escape and stop it here so App's global back handler (which

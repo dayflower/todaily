@@ -144,7 +144,7 @@ export function HorizonRow({
             onOpen(parentCrumb.id);
           }}
           title={`In ${parentCrumb.title}`}
-          className="flex max-w-[8rem] shrink-0 items-center gap-0.5 truncate text-[11px] text-slate-400 hover:text-slate-600 hover:underline"
+          className="flex max-w-32 shrink-0 items-center gap-0.5 truncate text-[11px] text-slate-400 hover:text-slate-600 hover:underline"
         >
           <CornerDownRight size={11} className="shrink-0" />
           <span className="truncate">{parentCrumb.title}</span>

@@ -40,7 +40,7 @@ export function TitleBar({
 }: Props) {
   return (
     <div
-      className="flex h-[38px] shrink-0 items-center gap-3 bg-primary-100 pl-24 pr-2"
+      className="flex h-9.5 shrink-0 items-center gap-3 bg-primary-100 pl-24 pr-2"
       style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
     >
       {/* Browser-style back/forward chevrons: ‹ › <date-chip> <label>. Both are

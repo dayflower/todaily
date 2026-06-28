@@ -233,7 +233,7 @@ export function ListView({
                           // the Markdown source so it stays inline with the
                           // rendered first line instead of wrapping below it.
                           return (
-                            <div className="ml-[5.5rem] mr-2 mb-1 rounded bg-slate-50 px-3 py-2">
+                            <div className="ml-22 mr-2 mb-1 rounded bg-slate-50 px-3 py-2">
                               <MarkdownEditor
                                 key={`detail-${node.item.id}`}
                                 value={hasMore ? `${firstLine} …` : firstLine}

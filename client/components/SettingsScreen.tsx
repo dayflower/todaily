@@ -61,7 +61,7 @@ function KeyChips({
               key={key}
               // macOS renders modifier glyphs (⌘ ⇧ ⌥), which read better large;
               // the spelled-out names off macOS sit at the regular label size.
-              className={`inline-flex min-w-[3rem] cursor-pointer items-center justify-center rounded-md border px-3 py-1.5 transition-colors ${
+              className={`inline-flex min-w-12 cursor-pointer items-center justify-center rounded-md border px-3 py-1.5 transition-colors ${
                 isMac ? "text-lg" : "text-sm"
               } ${
                 checked
@@ -352,7 +352,7 @@ export function SettingsScreen({
 
                 <div className="space-y-2">
                   {/* Tier 1: follow the composer, or pick a reply-only pair. */}
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-primary-400 has-[:checked]:bg-primary-50">
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-checked:border-primary-400 has-checked:bg-primary-50">
                     <input
                       type="radio"
                       name="replyMode"
@@ -367,7 +367,7 @@ export function SettingsScreen({
                     />
                     <span className="text-slate-700">Match the composer</span>
                   </label>
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-primary-400 has-[:checked]:bg-primary-50">
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-checked:border-primary-400 has-checked:bg-primary-50">
                     <input
                       type="radio"
                       name="replyMode"
@@ -439,7 +439,7 @@ export function SettingsScreen({
                   </p>
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-primary-400 has-[:checked]:bg-primary-50">
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-checked:border-primary-400 has-checked:bg-primary-50">
                   <input
                     type="checkbox"
                     checked={hintBar}
@@ -465,7 +465,7 @@ export function SettingsScreen({
                   </p>
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-[:checked]:border-primary-400 has-[:checked]:bg-primary-50">
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-checked:border-primary-400 has-checked:bg-primary-50">
                   <input
                     type="checkbox"
                     checked={spellCheck}

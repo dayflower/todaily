@@ -223,7 +223,7 @@ export function CommandPalette({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="animate-pop-in flex max-h-[70vh] w-[36rem] max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl focus:outline-none"
+        className="animate-pop-in flex max-h-[70vh] w-xl max-w-[calc(100vw-3rem)] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl focus:outline-none"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

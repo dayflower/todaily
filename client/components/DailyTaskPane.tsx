@@ -332,7 +332,7 @@ function DailyTaskRow({
         // Overlaid on the row's right edge so it claims no resting layout width
         // (otherwise an empty action gutter sits beside every title). The left
         // gradient fades a clipped title out from under the icons on hover.
-        <span className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5 rounded bg-gradient-to-l from-slate-100 from-70% to-transparent pl-3 opacity-0 transition-opacity group-hover:opacity-100">
+        <span className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-0.5 rounded bg-linear-to-l from-slate-100 from-70% to-transparent pl-3 opacity-0 transition-opacity group-hover:opacity-100">
           <Tooltip label="Rename daily task">
             <button
               type="button"
