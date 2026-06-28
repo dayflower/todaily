@@ -23,6 +23,13 @@
     "backend",
     "electron",
     "server",
+    // Shared pure-TS pulled in by the backend / preload. composite projects must
+    // list every file in the program, so the bits of client/ that node-side code
+    // imports are enumerated here (they have no DOM runtime usage).
+    "client/domain",
+    "client/lib/hqid7.ts",
+    "client/store/types.ts",
+    "client/store/ipcBridge.ts",
     "electron.vite.config.ts",
     "vite.http.config.ts",
     "vite.server.config.ts",
