@@ -273,6 +273,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             minHeight="1.5rem"
             maxHeight="7.5rem"
             bordered={false}
+            // Match the Activity log entry font size (ThreadLine EntryRow) so
+            // composing and reading share one type scale.
+            textClassName="text-base text-slate-700"
           />
         </div>
         <div className="flex items-center justify-between px-2 pb-1.5">
