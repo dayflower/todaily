@@ -17,7 +17,7 @@ import { ageLabel, formatDate } from "../lib/visuals";
 import { DoneCheckbox } from "./DoneCheckbox";
 import { HorizonPicker } from "./HorizonPicker";
 import { MarkdownEditor } from "./MarkdownEditor";
-import { MatrixToggles } from "./MatrixToggle";
+import { MatrixToggle } from "./MatrixToggle";
 import { ParentPicker } from "./ParentPicker";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
@@ -178,28 +178,6 @@ export function DetailTitleBand({
             onToggle={() => itemOps.onToggleStar(item.id)}
           />
         )}
-        {/* importance / urgency — both always visible here (an editing surface),
-            faint grey when unset; archived items show static icons */}
-        {readOnly ? (
-          <>
-            <Flag
-              size={16}
-              className={item.important ? "text-lime-500" : "text-slate-200"}
-              fill={item.important ? "currentColor" : "none"}
-            />
-            <Zap
-              size={16}
-              className={item.urgent ? "text-amber-500" : "text-slate-200"}
-              fill={item.urgent ? "currentColor" : "none"}
-            />
-          </>
-        ) : (
-          <MatrixToggles
-            item={item}
-            onToggleImportant={itemOps.onToggleImportant}
-            onToggleUrgent={itemOps.onToggleUrgent}
-          />
-        )}
         {/* checkbox: quick done toggle, mirroring ItemRow */}
         <DoneCheckbox
           done={item.status === "done"}
@@ -297,6 +275,49 @@ export function DetailTitleBand({
             readOnly={readOnly}
             onChange={(s) => itemOps.onChangeSize(item.id, s)}
           />
+        </div>
+
+        {/* Importance / urgency as proper labelled controls (SPEC#model),
+            alongside Status/Horizon/Size. Editable surfaces show a faint-grey
+            toggle at all times; archived items show a static icon. */}
+        <div className="flex items-center gap-2 text-xs text-slate-400">
+          Important
+          {readOnly ? (
+            <Flag
+              size={16}
+              className={item.important ? "text-lime-500" : "text-slate-200"}
+              fill={item.important ? "currentColor" : "none"}
+            />
+          ) : (
+            <MatrixToggle
+              on={item.important}
+              onToggle={() => itemOps.onToggleImportant(item.id)}
+              icon={Flag}
+              onClass="text-lime-500"
+              label={
+                item.important ? "Important — click to clear" : "Mark important"
+              }
+            />
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 text-xs text-slate-400">
+          Urgent
+          {readOnly ? (
+            <Zap
+              size={16}
+              className={item.urgent ? "text-amber-500" : "text-slate-200"}
+              fill={item.urgent ? "currentColor" : "none"}
+            />
+          ) : (
+            <MatrixToggle
+              on={item.urgent}
+              onToggle={() => itemOps.onToggleUrgent(item.id)}
+              icon={Zap}
+              onClass="text-amber-500"
+              label={item.urgent ? "Urgent — click to clear" : "Mark urgent"}
+            />
+          )}
         </div>
 
         {/* Due: a free-text label (SPEC#due), not a structured date. Click to
