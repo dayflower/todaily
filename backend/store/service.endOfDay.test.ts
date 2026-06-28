@@ -50,6 +50,8 @@ const newItem = (over: Partial<NewTodoItem> = {}): NewTodoItem => ({
   completedAt: null,
   droppedAt: null,
   starred: false,
+  urgent: false,
+  important: false,
   size: null,
   due: null,
   tags: [],

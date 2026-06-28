@@ -58,6 +58,8 @@ export function serializeItem(item: TodoItem): string {
     `size: ${item.size === null ? "null" : item.size}`,
     `due: ${item.due === null ? "null" : emitString(item.due)}`,
     `starred: ${item.starred}`,
+    `urgent: ${item.urgent}`,
+    `important: ${item.important}`,
     `tags: ${emitTags(item.tags)}`,
     `parentId: ${item.parentId === null ? "null" : emitString(item.parentId)}`,
     `createdAt: ${item.createdAt}`,
@@ -155,6 +157,12 @@ export function parseItem(md: string): TodoItem {
     // Added with the `dropped` status — tolerate older files that omit it.
     droppedAt: fm.has("droppedAt") ? decodeNullable(need("droppedAt")) : null,
     starred: decodeString(need("starred")) === "true",
+    // Added with the urgency/importance matrix — tolerate older files that omit
+    // them (default to the unset `false`).
+    urgent: fm.has("urgent") ? decodeString(need("urgent")) === "true" : false,
+    important: fm.has("important")
+      ? decodeString(need("important")) === "true"
+      : false,
     size: (fm.get("size")?.trim() === "null"
       ? null
       : decodeString(need("size"))) as Size,

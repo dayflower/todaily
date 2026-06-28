@@ -16,6 +16,8 @@ function makeItem(over: Partial<TodoItem> = {}): TodoItem {
     completedAt: null,
     droppedAt: null,
     starred: false,
+    urgent: false,
+    important: false,
     size: "M",
     due: null,
     tags: ["foo", "bar"],
@@ -59,6 +61,12 @@ describe("serializeItem / parseItem round-trip", () => {
 
   test("parentId set", () => {
     roundTrips(makeItem({ parentId: "parent-xyz" }));
+  });
+
+  test("urgency / importance flags", () => {
+    roundTrips(makeItem({ urgent: true, important: false }));
+    roundTrips(makeItem({ urgent: false, important: true }));
+    roundTrips(makeItem({ urgent: true, important: true }));
   });
 
   test("free-text due date", () => {
@@ -162,6 +170,8 @@ describe("serializeItem output shape", () => {
     expect(md).toContain("tags: [foo, bar]");
     expect(md).toContain("parentId: null");
     expect(md).toContain("size: M");
+    expect(md).toContain("urgent: false");
+    expect(md).toContain("important: false");
     expect(md).toContain("due: null");
     expect(md).toContain("## Description");
     expect(md).toContain("## Notes");
@@ -185,5 +195,14 @@ describe("parseItem reads legacy headers", () => {
       "",
     );
     expect(parseItem(legacy).due).toBeNull();
+  });
+
+  test("a file without urgent / important lines defaults them to false", () => {
+    const legacy = serializeItem(makeItem({ urgent: true, important: true }))
+      .replace("urgent: true\n", "")
+      .replace("important: true\n", "");
+    const parsed = parseItem(legacy);
+    expect(parsed.urgent).toBe(false);
+    expect(parsed.important).toBe(false);
   });
 });

@@ -15,6 +15,8 @@ interface Handlers {
   onChangeStatus: (id: string, s: Status) => void;
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
+  onToggleUrgent: (id: string) => void;
+  onToggleImportant: (id: string) => void;
 }
 
 interface Props extends Handlers {
@@ -86,6 +88,8 @@ export function KanbanView({
           onChangeStatus={() => {}}
           onChangeSize={() => {}}
           onToggleStar={() => {}}
+          onToggleUrgent={() => {}}
+          onToggleImportant={() => {}}
         />
       )}
     />

@@ -14,6 +14,7 @@ import type { SubStat } from "../domain/selectors";
 import type { Size, Status, TodoItem } from "../domain/types";
 import { ageLabel, daysSince, formatDate } from "../lib/visuals";
 import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
+import { MatrixToggles } from "./MatrixToggle";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
@@ -33,6 +34,8 @@ interface Props {
   onChangeStatus: (id: string, s: Status) => void;
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
+  onToggleUrgent: (id: string) => void;
+  onToggleImportant: (id: string) => void;
   subStats?: SubStat;
   subItems?: TodoItem[];
   drag?: CardDragProps;
@@ -51,6 +54,8 @@ export function ItemCard({
   onChangeStatus,
   onChangeSize,
   onToggleStar,
+  onToggleUrgent,
+  onToggleImportant,
   subStats,
   subItems,
   drag,
@@ -84,7 +89,7 @@ export function ItemCard({
         onOpen(item.id);
       }}
       className={[
-        "rounded-lg border bg-white px-3 py-2 shadow-sm",
+        "group rounded-lg border bg-white px-3 py-2 shadow-sm",
         isCursor
           ? "border-primary-300 ring-1 ring-primary-300"
           : "border-slate-200 hover:border-slate-300",
@@ -129,6 +134,13 @@ export function ItemCard({
           <span className="text-amber-600">{waitingDays}d waiting</span>
         )}
         <SizePill size={item.size} onChange={(s) => onChangeSize(item.id, s)} />
+        <MatrixToggles
+          item={item}
+          onToggleImportant={onToggleImportant}
+          onToggleUrgent={onToggleUrgent}
+          size={14}
+          revealOnHover
+        />
       </div>
 
       {/* line 2: indicators + tags + age */}

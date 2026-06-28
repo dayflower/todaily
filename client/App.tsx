@@ -274,6 +274,8 @@ export function App() {
     changeNotes,
     commentOpsForItem,
     toggleStar,
+    toggleUrgent,
+    toggleImportant,
     toggleDone,
     renameItem,
     deleteItem,
@@ -426,6 +428,8 @@ export function App() {
       onChangeSize: changeSize,
       onChangeDue: changeDue,
       onToggleStar: toggleStar,
+      onToggleUrgent: toggleUrgent,
+      onToggleImportant: toggleImportant,
       onRename: renameItem,
       onToggleDone: toggleDone,
       onDelete: deleteItem,
@@ -439,6 +443,8 @@ export function App() {
       changeSize,
       changeDue,
       toggleStar,
+      toggleUrgent,
+      toggleImportant,
       renameItem,
       toggleDone,
       deleteItem,
@@ -1055,6 +1061,8 @@ export function App() {
         onChangeHorizon={changeHorizon}
         onChangeSize={changeSize}
         onToggleStar={toggleStar}
+        onToggleUrgent={toggleUrgent}
+        onToggleImportant={toggleImportant}
         onDelete={deleteItem}
         onAddSubitem={quickAddSubitem}
         onReorder={reorder}
@@ -1077,6 +1085,8 @@ export function App() {
         onChangeStatus={changeStatus}
         onChangeSize={changeSize}
         onToggleStar={toggleStar}
+        onToggleUrgent={toggleUrgent}
+        onToggleImportant={toggleImportant}
         onMoveCard={moveCard}
         cursorId={cursorRegion === "board" ? cursorId : null}
         onCursorTo={cursorToBoard}
@@ -1091,6 +1101,8 @@ export function App() {
         onChangeStatus={changeStatus}
         onChangeSize={changeSize}
         onToggleStar={toggleStar}
+        onToggleUrgent={toggleUrgent}
+        onToggleImportant={toggleImportant}
         onToggleDone={toggleDone}
         onMoveHorizon={moveHorizon}
       />

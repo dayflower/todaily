@@ -17,6 +17,8 @@ interface Handlers {
   onChangeStatus: (id: string, s: Status) => void;
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
+  onToggleUrgent: (id: string) => void;
+  onToggleImportant: (id: string) => void;
   onToggleDone: (id: string) => void;
 }
 
@@ -87,6 +89,8 @@ export function HorizonView({
           onChangeStatus={() => {}}
           onChangeSize={() => {}}
           onToggleStar={() => {}}
+          onToggleUrgent={() => {}}
+          onToggleImportant={() => {}}
           onToggleDone={() => {}}
         />
       )}

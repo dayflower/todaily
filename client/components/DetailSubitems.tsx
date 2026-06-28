@@ -79,6 +79,8 @@ function SortableSubitem({
       onChangeHorizon={itemOps.onChangeHorizon}
       onChangeSize={itemOps.onChangeSize}
       onToggleStar={itemOps.onToggleStar}
+      onToggleUrgent={itemOps.onToggleUrgent}
+      onToggleImportant={itemOps.onToggleImportant}
       onDelete={itemOps.onDelete}
       onPromote={onPromote}
     />

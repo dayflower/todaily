@@ -1,4 +1,12 @@
-import { Archive, ChevronRight, Star, Trash2, X } from "lucide-react";
+import {
+  Archive,
+  ChevronRight,
+  Flag,
+  Star,
+  Trash2,
+  X,
+  Zap,
+} from "lucide-react";
 import { useCallback, useState } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
@@ -9,6 +17,7 @@ import { ageLabel, formatDate } from "../lib/visuals";
 import { DoneCheckbox } from "./DoneCheckbox";
 import { HorizonPicker } from "./HorizonPicker";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { MatrixToggles } from "./MatrixToggle";
 import { ParentPicker } from "./ParentPicker";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
@@ -167,6 +176,28 @@ export function DetailTitleBand({
           <StarButton
             on={item.starred}
             onToggle={() => itemOps.onToggleStar(item.id)}
+          />
+        )}
+        {/* importance / urgency — both always visible here (an editing surface),
+            faint grey when unset; archived items show static icons */}
+        {readOnly ? (
+          <>
+            <Flag
+              size={16}
+              className={item.important ? "text-lime-500" : "text-slate-200"}
+              fill={item.important ? "currentColor" : "none"}
+            />
+            <Zap
+              size={16}
+              className={item.urgent ? "text-amber-500" : "text-slate-200"}
+              fill={item.urgent ? "currentColor" : "none"}
+            />
+          </>
+        ) : (
+          <MatrixToggles
+            item={item}
+            onToggleImportant={itemOps.onToggleImportant}
+            onToggleUrgent={itemOps.onToggleUrgent}
           />
         )}
         {/* checkbox: quick done toggle, mirroring ItemRow */}

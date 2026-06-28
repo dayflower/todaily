@@ -24,6 +24,8 @@ function makeItem(overrides: Partial<TodoItem> = {}): TodoItem {
     completedAt: null,
     droppedAt: null,
     starred: false,
+    urgent: false,
+    important: false,
     size: "M",
     due: null,
     tags: ["work"],

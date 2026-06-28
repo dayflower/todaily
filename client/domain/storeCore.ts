@@ -502,6 +502,8 @@ export class StoreCore {
       completedAt: null,
       droppedAt: null,
       starred: source.starred,
+      urgent: false,
+      important: false,
       size: null,
       due: null,
       tags: clone(source.tags),

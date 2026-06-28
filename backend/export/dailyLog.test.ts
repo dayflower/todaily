@@ -66,6 +66,8 @@ const item = (over: Partial<TodoItem> = {}): TodoItem => ({
   completedAt: null,
   droppedAt: null,
   starred: false,
+  urgent: false,
+  important: false,
   size: null,
   due: null,
   tags: [],

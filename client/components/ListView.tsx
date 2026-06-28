@@ -25,6 +25,8 @@ interface RowHandlers {
   onChangeHorizon: (id: string, h: Horizon) => void;
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
+  onToggleUrgent: (id: string) => void;
+  onToggleImportant: (id: string) => void;
   onDelete: (id: string) => void;
   onAddSubitem: (id: string) => void;
   // No per-item archive: archiving happens only at end-of-day now.

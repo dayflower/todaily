@@ -23,6 +23,8 @@ function item(over: Partial<TodoItem> & { id: string }): TodoItem {
     completedAt: null,
     droppedAt: null,
     starred: false,
+    urgent: false,
+    important: false,
     size: null,
     due: null,
     tags: [],

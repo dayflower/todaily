@@ -15,6 +15,7 @@ import type { SubStat } from "../domain/selectors";
 import type { Size, Status, TodoItem } from "../domain/types";
 import { ageLabel, daysSince, formatDate } from "../lib/visuals";
 import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
+import { MatrixToggles } from "./MatrixToggle";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
@@ -34,6 +35,8 @@ interface Props {
   onChangeStatus: (id: string, s: Status) => void;
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
+  onToggleUrgent: (id: string) => void;
+  onToggleImportant: (id: string) => void;
   onToggleDone: (id: string) => void;
   subStats?: SubStat;
   subItems?: TodoItem[];
@@ -53,6 +56,8 @@ export function HorizonRow({
   onChangeStatus,
   onChangeSize,
   onToggleStar,
+  onToggleUrgent,
+  onToggleImportant,
   onToggleDone,
   subStats,
   subItems,
@@ -94,7 +99,7 @@ export function HorizonRow({
       {...drag?.listeners}
       onClick={() => onOpen(item.id)}
       className={[
-        "flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 shadow-sm hover:border-slate-300",
+        "group flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 shadow-sm hover:border-slate-300",
         drag ? "cursor-grab active:cursor-grabbing" : "",
         drag?.isDragging ? "opacity-50" : "",
       ].join(" ")}
@@ -188,6 +193,13 @@ export function HorizonRow({
           </span>
         )}
         <SizePill size={item.size} onChange={(s) => onChangeSize(item.id, s)} />
+        <MatrixToggles
+          item={item}
+          onToggleImportant={onToggleImportant}
+          onToggleUrgent={onToggleUrgent}
+          size={14}
+          revealOnHover
+        />
         {/* age doubles as a link to the full detail page */}
         <button
           type="button"

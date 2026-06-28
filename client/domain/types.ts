@@ -100,6 +100,12 @@ export interface TodoItem {
   // of day (SPEC#status-and-horizon).
   droppedAt: string | null;
   starred: boolean;
+  // Optional Eisenhower-style axes, each a plain 2-state flag defaulting to
+  // `false` (= unset). Independent of `starred` (which stays a separate "pinned"
+  // concept) and `horizon` (intent/time scoping). Display-only indicators on the
+  // row — they never drive sorting, filtering, or any logic.
+  urgent: boolean;
+  important: boolean;
   size: Size;
   // Free-text due date shown as a glanceable pill on the row (SPEC#due). Not a
   // structured date — it never drives sorting, overdue colouring, or any time
@@ -156,6 +162,8 @@ export interface ItemOps {
   onChangeSize: (id: string, s: Size) => void;
   onChangeDue: (id: string, due: string | null) => void;
   onToggleStar: (id: string) => void;
+  onToggleUrgent: (id: string) => void;
+  onToggleImportant: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onToggleDone: (id: string) => void;
   onDelete: (id: string) => void;

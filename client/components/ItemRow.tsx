@@ -35,6 +35,7 @@ import { ageLabel, daysSince, formatDate } from "../lib/visuals";
 import { DoneCheckbox } from "./DoneCheckbox";
 import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
 import { KebabMenu } from "./KebabMenu";
+import { MatrixToggles } from "./MatrixToggle";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
@@ -63,6 +64,8 @@ interface Props {
   onChangeHorizon: (id: string, h: Horizon) => void;
   onChangeSize: (id: string, s: Size) => void;
   onToggleStar: (id: string) => void;
+  onToggleUrgent: (id: string) => void;
+  onToggleImportant: (id: string) => void;
   onDelete: (id: string) => void;
   onArchive?: (id: string) => void;
   // Quick-add an empty subitem from the overflow menu (SPEC#sub-todos). Offered only
@@ -111,6 +114,8 @@ export function ItemRow({
   onChangeHorizon,
   onChangeSize,
   onToggleStar,
+  onToggleUrgent,
+  onToggleImportant,
   onDelete,
   onArchive,
   onAddSubitem,
@@ -361,6 +366,15 @@ export function ItemRow({
           </span>
         )}
         <SizePill size={item.size} onChange={(s) => onChangeSize(item.id, s)} />
+        {/* urgency / importance — lit axes always show; unset ones reveal on
+            row hover (the row is a `group`), reserving their width either way */}
+        <MatrixToggles
+          item={item}
+          onToggleImportant={onToggleImportant}
+          onToggleUrgent={onToggleUrgent}
+          size={14}
+          revealOnHover
+        />
         {/* age doubles as a link to the full detail page */}
         <button
           type="button"

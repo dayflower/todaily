@@ -50,6 +50,8 @@ function draftOf(
     completedAt: null,
     droppedAt: null,
     starred: false,
+    urgent: false,
+    important: false,
     size: null,
     due: null,
     tags: [],
@@ -151,6 +153,8 @@ export interface TodaylyData {
   // mutations share `domain/comments.makeCommentOps`). Call per item in render.
   commentOpsForItem: (id: string) => CommentOps;
   toggleStar: (id: string) => void;
+  toggleUrgent: (id: string) => void;
+  toggleImportant: (id: string) => void;
   toggleDone: (id: string) => void;
   renameItem: (id: string, title: string) => void;
   deleteItem: (id: string) => void;
@@ -464,6 +468,16 @@ export function useTodaylyData({
 
   const toggleStar = useMemo(
     () => itemMutator((it) => ({ starred: !it.starred })),
+    [itemMutator],
+  );
+
+  const toggleUrgent = useMemo(
+    () => itemMutator((it) => ({ urgent: !it.urgent })),
+    [itemMutator],
+  );
+
+  const toggleImportant = useMemo(
+    () => itemMutator((it) => ({ important: !it.important })),
     [itemMutator],
   );
 
@@ -1124,6 +1138,8 @@ export function useTodaylyData({
     changeNotes,
     commentOpsForItem,
     toggleStar,
+    toggleUrgent,
+    toggleImportant,
     toggleDone,
     renameItem,
     deleteItem,
