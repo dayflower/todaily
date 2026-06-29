@@ -4,9 +4,9 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  ChevronsDownUp,
-  ChevronsUpDown,
   GalleryHorizontalEnd,
+  ListChevronsDownUp,
+  ListChevronsUpDown,
   ListTree,
   Plus,
   Refrigerator,
@@ -339,9 +339,9 @@ export function BoardPane({
                   className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors duration-150 hover:bg-slate-100 active:scale-95"
                 >
                   {allExpanded ? (
-                    <ChevronsDownUp size={16} />
+                    <ListChevronsDownUp size={16} />
                   ) : (
-                    <ChevronsUpDown size={16} />
+                    <ListChevronsUpDown size={16} />
                   )}
                 </button>
               </Tooltip>
