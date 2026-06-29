@@ -55,6 +55,8 @@ import {
   internalCommands,
   isMacPlatform,
 } from "./lib/shortcuts";
+import { applyTheme } from "./lib/themeRuntime";
+import { resolveTheme } from "./lib/themes";
 import { useDragResize } from "./lib/useDragResize";
 import { usePersistentToggle } from "./lib/usePersistentToggle";
 import { store } from "./store";
@@ -373,6 +375,14 @@ export function App() {
   // pair, or the composer's when "match the composer" (the default).
   const composerKeys = resolveComposerKeys(settings);
   const { pair: replyKeys } = resolveReplyKeys(settings, composerKeys);
+
+  // Apply the accent color theme to <html> whenever it loads / changes. main.tsx
+  // already painted the cached theme before mount; this reconciles it with the
+  // persisted setting (and re-caches it). No-op until settings load.
+  useEffect(() => {
+    if (!settings) return;
+    applyTheme(resolveTheme(settings.theme));
+  }, [settings]);
 
   // Pure render-derived projections over the data + UI state (board item set /
   // row orders / Kanban grid, cursor-validity orders, sub-todo maps, occupancy,

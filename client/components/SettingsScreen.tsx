@@ -8,6 +8,7 @@ import {
   resolveReplyKeys,
 } from "../lib/composerKeys";
 import { isMacPlatform } from "../lib/shortcuts";
+import { resolveTheme, THEMES } from "../lib/themes";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import type { AppSettings, ComposerKey } from "../store/types";
 import { Tooltip } from "./Tooltip";
@@ -133,6 +134,7 @@ export function SettingsScreen({
   const commandsDir = settings?.commandsDir ?? null;
   const hintBar = settings?.hintBar ?? true;
   const spellCheck = settings?.spellCheck ?? false;
+  const theme = resolveTheme(settings?.theme);
   // The composer's resolved send/newline pair, and the reply pair (which matches
   // the composer by default — a two-tier setting below).
   const composerKeys = resolveComposerKeys(settings);
@@ -478,6 +480,43 @@ export function SettingsScreen({
                     Check spelling as I type
                   </span>
                 </label>
+              </section>
+
+              <section className="space-y-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-700">
+                    Accent color
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500">
+                    The brand accent used for selections, toggles, and editor
+                    links. Applies immediately.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {THEMES.map((t) => {
+                    const selected = t.id === theme;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => onUpdateSettings({ theme: t.id })}
+                        aria-pressed={selected}
+                        className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors ${
+                          selected
+                            ? "border-primary-400 bg-primary-50 text-primary-700"
+                            : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        <span
+                          className="size-4 rounded-full ring-1 ring-black/10"
+                          style={{ backgroundColor: t.swatch }}
+                        />
+                        {t.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </section>
             </div>
           )}

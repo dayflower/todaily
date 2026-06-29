@@ -16,6 +16,7 @@ import type {
   WikiPage,
   WikiRef,
 } from "../domain/types";
+import type { ThemeId } from "../lib/themes";
 
 export type {
   ActivityLogEntry,
@@ -199,6 +200,10 @@ export interface AppSettings {
   // configure it). Picked via a folder picker in Settings, like `vaultRoot`.
   // Has no effect in modes without a filesystem (memory / `local`).
   commandsDir?: string | null;
+  // Accent color theme id (see `client/lib/themes.ts`). Applied to <html> as a
+  // `data-theme` attribute at runtime. Optional so older settings files / the
+  // filesystem-less stores fall back to the default theme (`resolveTheme`).
+  theme?: ThemeId;
 }
 
 // One declared argument of a slash command, parsed from its `@todaily.arg`

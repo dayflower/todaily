@@ -2,9 +2,17 @@
 @import "prismjs/themes/prism.css";
 
 /*
- * Primary brand color (amber). Exposed as a `primary-*` palette so accents
- * (the brand mark, selected toggles) read from one token set rather than
+ * Primary brand color (amber by default). Exposed as a `primary-*` palette so
+ * accents (the brand mark, selected toggles) read from one token set rather than
  * hard-coded slate. Mirrors Tailwind's amber scale.
+ *
+ * These are the DEFAULT ("amber") theme values. Other themes re-color the app by
+ * overriding the same variables under `html[data-theme="<id>"]` further down —
+ * Tailwind v4 emits these to `:root` and its utilities (`bg-primary-500`, …)
+ * read them via `var()`, so swapping the attribute re-themes every usage with no
+ * component changes. The editor's link accents (`--color-link` etc.) are tokens
+ * here too so they can ride along (see the markdown rules below). Status colors
+ * stay fixed — they encode meaning, not brand (client/lib/visuals.ts).
  */
 @theme {
   --color-primary-50: #fffbeb;
@@ -17,6 +25,83 @@
   --color-primary-700: #b45309;
   --color-primary-800: #92400e;
   --color-primary-900: #78350f;
+
+  /* Editor accent tokens (markdown link / wikilink / hashtag). */
+  --color-link: #2563eb;
+  --color-wikilink: #7c3aed;
+  --color-hashtag: #0891b2;
+}
+
+/*
+ * Theme overrides. Each `html[data-theme="<id>"]` block re-colors the brand ramp;
+ * the attribute is set on <html> at runtime from the `theme` setting
+ * (client/App.tsx). `html[...]` (specificity 0,1,1) beats the `:root` (0,1,0)
+ * defaults above regardless of source order. Keep the id list in sync with
+ * `client/lib/themes.ts`. `amber` is the default and needs no block.
+ *
+ * Editor link colors (`--color-link` etc.) keep their blue / violet / cyan
+ * defaults across themes — links read as links regardless of accent — and a
+ * block only overrides one where the default clashes with that theme's hue.
+ */
+html[data-theme="ocean"] {
+  --color-primary-50: #f0f9ff;
+  --color-primary-100: #e0f2fe;
+  --color-primary-200: #bae6fd;
+  --color-primary-300: #7dd3fc;
+  --color-primary-400: #38bdf8;
+  --color-primary-500: #0ea5e9;
+  --color-primary-600: #0284c7;
+  --color-primary-700: #0369a1;
+  --color-primary-800: #075985;
+  --color-primary-900: #0c4a6e;
+  /* The whole theme is blue, so a blue link would blend in: shift link to indigo
+     and hashtag (cyan) to teal so both stay distinct from the sky accent. */
+  --color-link: #4f46e5;
+  --color-hashtag: #0d9488;
+}
+
+html[data-theme="forest"] {
+  --color-primary-50: #ecfdf5;
+  --color-primary-100: #d1fae5;
+  --color-primary-200: #a7f3d0;
+  --color-primary-300: #6ee7b7;
+  --color-primary-400: #34d399;
+  --color-primary-500: #10b981;
+  --color-primary-600: #059669;
+  --color-primary-700: #047857;
+  --color-primary-800: #065f46;
+  --color-primary-900: #064e3b;
+  /* Blue/violet/cyan links all read fine against green — no editor overrides. */
+}
+
+html[data-theme="violet"] {
+  --color-primary-50: #f5f3ff;
+  --color-primary-100: #ede9fe;
+  --color-primary-200: #ddd6fe;
+  --color-primary-300: #c4b5fd;
+  --color-primary-400: #a78bfa;
+  --color-primary-500: #8b5cf6;
+  --color-primary-600: #7c3aed;
+  --color-primary-700: #6d28d9;
+  --color-primary-800: #5b21b6;
+  --color-primary-900: #4c1d95;
+  /* The default violet wikilink would blend with the violet accent: shift it to
+     pink. Link stays blue, hashtag stays cyan. */
+  --color-wikilink: #be185d;
+}
+
+html[data-theme="rose"] {
+  --color-primary-50: #fff1f2;
+  --color-primary-100: #ffe4e6;
+  --color-primary-200: #fecdd3;
+  --color-primary-300: #fda4af;
+  --color-primary-400: #fb7185;
+  --color-primary-500: #f43f5e;
+  --color-primary-600: #e11d48;
+  --color-primary-700: #be123c;
+  --color-primary-800: #9f1239;
+  --color-primary-900: #881337;
+  /* Blue/violet/cyan links all read fine against rose — no editor overrides. */
 }
 
 /*
@@ -89,7 +174,7 @@
 
 /* ---------- markdown link ---------- */
 .md-link {
-  color: #2563eb;
+  color: var(--color-link);
   cursor: text;
 }
 
@@ -110,7 +195,7 @@
 
 .md-link:not([data-focused]) .md-link-label::before {
   content: attr(data-display);
-  color: #2563eb;
+  color: var(--color-link);
   cursor: pointer;
   text-decoration: underline;
   /* Match the editor's own font size (MarkdownEditor exposes it as a CSS var
@@ -127,10 +212,16 @@
   height: 13px;
   margin-left: 2px;
   vertical-align: middle;
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: contain;
-  background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6'/><path d='m21 3-9 9'/><path d='M15 3h6v6'/></svg>");
+  /* Drawn as a mask filled with the link color so the icon follows the theme
+     (`--color-link`). A background-image data-URI couldn't be themed — its stroke
+     color is baked into the URI; the mask uses only the SVG's alpha shape. */
+  background-color: var(--color-link);
+  -webkit-mask:
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6'/><path d='m21 3-9 9'/><path d='M15 3h6v6'/></svg>")
+    center / contain no-repeat;
+  mask:
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6'/><path d='m21 3-9 9'/><path d='M15 3h6v6'/></svg>")
+    center / contain no-repeat;
 }
 
 .md-link:not([data-focused])::after {
@@ -148,7 +239,7 @@
  * runs the editor with linkClickBehavior="open", so a plain click opens the URL
  * and cmd/ctrl+click edits it (MarkdownAutoLinkPlugin). */
 .md-auto-link {
-  color: #2563eb;
+  color: var(--color-link);
   cursor: text;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -170,7 +261,7 @@
  * literal [[...]] text and only emits the data-wikilink attribute, so styling
  * lives here (mirrors the md-link convention). */
 [data-wikilink] {
-  color: #7c3aed;
+  color: var(--color-wikilink);
   cursor: pointer;
   text-decoration: underline;
   text-decoration-style: dotted;
@@ -183,7 +274,7 @@
  * (mirrors the wikilink / md-link convention). A distinct color from wikilink's
  * purple keeps tags and wikilinks visually separable. */
 [data-hashtag] {
-  color: #0891b2;
+  color: var(--color-hashtag);
   cursor: pointer;
   font-weight: 500;
 }

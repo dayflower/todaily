@@ -262,6 +262,7 @@ if (!gotLock) {
       vaultRoot: join(userData, "vault"),
       enterToSend: true,
       hintBar: true,
+      theme: "amber",
     });
     const loaded = await settings.load();
     const vaultRoot = loaded.vaultRoot ?? join(userData, "vault");
