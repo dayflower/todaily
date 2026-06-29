@@ -6,8 +6,8 @@ import { Tooltip } from "./Tooltip";
 
 // A system milestone line (item milestones + dailyTask completions), shared by the
 // Timeline pane and the per-entity Comments pane. Same italic styling and merged
-// block (SPEC#timeline) across both, tinted to each host's palette: orange in the
-// amber Timeline pane, gray in the slate Comments pane.
+// block (SPEC#timeline) across both, tinted to each host's palette: the accent
+// (primary) in the themed Timeline pane, gray in the slate Comments pane.
 //
 // `variant` picks the palette and the keyboard cursor attribute the host's region
 // queries (`data-log-cursor-id` for the Timeline, `data-comment-cursor-id` for a
@@ -25,7 +25,7 @@ interface SystemLineProps {
   /** Drop the inter-row gap when the next line is also a system entry, so a run
    *  of milestones reads as one continuous tinted block. */
   mergeDown: boolean;
-  /** Host palette + cursor attribute (default the amber Timeline). */
+  /** Host palette + cursor attribute (default the primary-tinted Timeline). */
   variant?: "timeline" | "comments";
   /** Current cursor id, for highlighting this line when selected. */
   cursorId?: string | null;
@@ -76,7 +76,7 @@ export function SystemLine({
   const ring = isCursor ? "ring-1 ring-primary-300" : "";
   const base =
     variant === "timeline"
-      ? `text-sm ${isCursor ? `bg-primary-50/60 ${ring}` : "bg-orange-50 hover:bg-orange-100"}`
+      ? `text-sm ${isCursor ? `bg-primary-50/60 ${ring}` : "bg-primary-100/50 hover:bg-primary-100"}`
       : `rounded-sm text-sm ${isCursor ? `bg-primary-50/60 ${ring}` : "bg-slate-100/70"}`;
 
   return (

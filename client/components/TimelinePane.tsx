@@ -205,7 +205,7 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
     return (
       <section
         className={[
-          "flex min-h-0 flex-col bg-amber-50",
+          "flex min-h-0 flex-col bg-primary-50",
           // Board mode: this section IS the Main pane (fills it), with the
           // board as its flex-1 child. Notes mode (no board): a content-sized
           // Sub pane below the notes document, with its own top border.
@@ -221,11 +221,11 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
             fixed-height pane (a filling log has no boundary to drag, a collapsed
             one no height). Sits above the header, mirroring the CommentsPane. */}
         {fixedHeight && !collapsed && onResizeSubPane && (
-          // Tint the handle's resting strip to the header's amber-100 so it reads
+          // Tint the handle's resting strip to the header's primary-100 so it reads
           // as the top of the header band, not a paler seam between the board's
           // border and the header (the handle is transparent, so its wrapper's
           // color shows through at rest; the handle still tints on hover).
-          <div className="shrink-0 bg-amber-100">
+          <div className="shrink-0 bg-primary-100">
             <ResizeHandle axis="y" onPointerDown={onResizeSubPane} />
           </div>
         )}
@@ -238,18 +238,18 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
           // it's the only thing the log region renders — the bar to re-open it.
           <header
             data-pane="sub"
-            className={`shrink-0 border-b-2 bg-amber-100 px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors ${
+            className={`shrink-0 border-b-2 bg-primary-100 px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors ${
               // Collapsed, this bar is all the log region renders — match the
               // bottom breathing room to the top; expanded, the timeline follows.
               collapsed ? "pb-2.5" : "pb-1.5"
             } ${
               // Underline while this is the active keyboard region — the focused-
-              // pane cue. Inactive, a 1px amber-200 separator (drawn as a shadow so
+              // pane cue. Inactive, a 1px primary-200 separator (drawn as a shadow so
               // the reserved border-b-2 keeps the height from shifting); active, the
-              // amber border overrides it.
+              // accent border overrides it.
               active
                 ? "border-primary-400"
-                : "border-transparent shadow-[0_1px_0_0_var(--color-amber-200)]"
+                : "border-transparent shadow-[0_1px_0_0_var(--color-primary-200)]"
             }`}
           >
             <div className="flex items-center justify-between">
@@ -309,9 +309,9 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
         {/* The log region (timeline list) is the Sub pane (`data-pane="sub"`);
             the nested Composer carries its own `data-pane="composer"`, so a click
             there still maps to the composer, not the sub pane. The body is
-            transparent — the section's amber-50 shows through (mirroring the
+            transparent — the section's primary-50 shows through (mirroring the
             CommentsPane, which tints its section and leaves the body bare), so
-            this pane's warm tint tells it apart from the slate Comments pane. The
+            this pane's accent tint tells it apart from the slate Comments pane. The
             slide-open/shut animation lives in the shared CollapsiblePaneBody
             envelope. */}
         <CollapsiblePaneBody
@@ -381,7 +381,7 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                         // `entry.link.kind` to the item / dailyTask page.
                         // Merge a run of consecutive system lines into one tinted
                         // block: `space-y-0.5` puts the inter-row gap on each item's
-                        // margin-bottom (an amber-50 seam), so drop it (`mb-0`) when
+                        // margin-bottom (a primary-50 seam), so drop it (`mb-0`) when
                         // the next line is also a system entry. The per-line breathing
                         // room then comes from padding (`py-1.25`) inside the tint,
                         // so the block stays continuous with no seam.
