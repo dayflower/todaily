@@ -133,25 +133,33 @@ export function DetailPage({
           DailyTaskPage notes body). Only this region scrolls, between the fixed
           title band and the Comments pane. */}
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        <DetailSubitems
-          // Remount per item so the collapsed state is recomputed from the new
-          // item's subitem count (expanded when it has any) instead of carrying
-          // over the previously viewed item's state on navigation.
-          key={item.id}
-          item={item}
-          subItems={subItems}
-          onAddSubitem={onAddSubitem}
-          onReorderSubitems={onReorderSubitems}
-          onPromote={onPromote}
-          onOpen={onOpen}
-          itemOps={itemOps}
-          readOnly={readOnly}
-        />
+        {/* A subitem can't have its own subitems (SPEC#sub-todos), so the
+            Subitems section is omitted entirely on a subitem's detail — along
+            with the divider that would otherwise lead the Notes body. */}
+        {item.parentId == null && (
+          <>
+            <DetailSubitems
+              // Remount per item so the collapsed state is recomputed from the
+              // new item's subitem count (expanded when it has any) instead of
+              // carrying over the previously viewed item's state on navigation.
+              key={item.id}
+              item={item}
+              subItems={subItems}
+              onAddSubitem={onAddSubitem}
+              onReorderSubitems={onReorderSubitems}
+              onPromote={onPromote}
+              onOpen={onOpen}
+              itemOps={itemOps}
+              readOnly={readOnly}
+            />
 
-        {/* Divider between the Subitems list and the Notes body — stands in for
-            a "Notes" heading the user didn't want. Bleeds past the body's
-            horizontal padding (`-mx-6`) to span the full pane width. */}
-        <hr className="-mx-6 my-5 border-slate-200" />
+            {/* Divider between the Subitems list and the Notes body — stands in
+                for a "Notes" heading the user didn't want. Bleeds past the
+                body's horizontal padding (`-mx-6`) to span the full pane
+                width. */}
+            <hr className="-mx-6 my-5 border-slate-200" />
+          </>
+        )}
 
         {/* Notes: the borderless, document-style long-form body (like the
             DailyTaskPage notes), headingless. The copy button floats at the
