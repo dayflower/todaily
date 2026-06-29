@@ -73,7 +73,7 @@ export function ReplyComposer({
         autoFocus
         placeholder={`Reply…  (${keys.send.map((k) => composerKeyLabel(k, isMac)).join(" / ")} to send, Esc to close)`}
         minHeight="2rem"
-        textClassName="text-sm text-slate-700"
+        textClassName="text-base text-slate-700"
       />
     </div>
   );
