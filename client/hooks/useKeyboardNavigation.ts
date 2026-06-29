@@ -91,11 +91,10 @@ export interface UseKeyboardNavigationArgs {
   dailyTaskId: string | null;
   wikiName: string | null;
   tagName: string | null;
-  // Route-aware comment removers — App builds them (it owns persistWiki); the
-  // hook mirrors them into refs the dispatcher reads (plan §132).
-  removeActiveComment: (commentId: string) => void;
-  removeActiveCommentReply: (commentId: string, replyId: string) => void;
-  // Layer-2 mutators (item / dailyTask / note) the dispatcher routes single keys to.
+  // Layer-2 mutators (item / dailyTask) the dispatcher routes single keys to.
+  // Note / comment deletion isn't here: the keyboard delete shortcut arms the
+  // cursor line's inline delete control, which owns the removal (shared with the
+  // mouse path) — see the `remove*` cases in handleItemKey.
   changeStatus: (id: string, status: Status) => void;
   moveCard: (
     id: string,
@@ -108,8 +107,6 @@ export interface UseKeyboardNavigationArgs {
   openDetail: (id: string) => void;
   deleteItem: (id: string) => void;
   toggleExpand: (id: string) => void;
-  removeNote: (id: string) => void;
-  removeNoteReply: (parentId: string, replyId: string) => void;
   openDailyTask: (id: string) => void;
   toggleDailyTaskDone: (id: string) => void;
   toggleDailyTaskStar: (id: string) => void;
@@ -165,6 +162,19 @@ export interface KeyboardNavigation {
   runShortcut: (id: string) => void;
 }
 
+// Arm the cursor line's inline delete control (the Delete shortcut's target):
+// find the resting trash button the line marks with `data-inline-delete` (scoped
+// to the line by its `data-*-cursor-id`) and click it. The control then owns
+// confirm/cancel — Enter confirms, Escape cancels — shared with the mouse path,
+// so the keyboard never performs the deletion itself. The cursored line is always
+// mounted (and scrolled into view), so the button is present, mirroring how the
+// cursor-scroll effects below resolve the same `data-*-cursor-id` attributes.
+function armInlineDelete(cursorAttr: string, id: string): void {
+  document
+    .querySelector<HTMLElement>(`[${cursorAttr}="${id}"] [data-inline-delete]`)
+    ?.click();
+}
+
 export function useKeyboardNavigation(
   args: UseKeyboardNavigationArgs,
 ): KeyboardNavigation {
@@ -197,8 +207,6 @@ export function useKeyboardNavigation(
     dailyTaskId,
     wikiName,
     tagName,
-    removeActiveComment,
-    removeActiveCommentReply,
     changeStatus,
     moveCard,
     toggleDone,
@@ -206,8 +214,6 @@ export function useKeyboardNavigation(
     openDetail,
     deleteItem,
     toggleExpand,
-    removeNote,
-    removeNoteReply,
     openDailyTask,
     toggleDailyTaskDone,
     toggleDailyTaskStar,
@@ -318,12 +324,10 @@ export function useKeyboardNavigation(
   dailyTaskCursorIdRef.current = dailyTaskCursorId;
   const commentCursorIdRef = useRef(commentCursorId);
   commentCursorIdRef.current = commentCursorId;
-  // The active overlay route's comment list + route-aware remove handlers, plus
-  // whether ANY full-page overlay route is up — all mirrored from props so the
-  // dispatcher / visibility helpers read them via a stable ref.
+  // The active overlay route's comment list, plus whether ANY full-page overlay
+  // route is up — mirrored from props so the dispatcher / visibility helpers read
+  // them via a stable ref.
   const commentsRef = useRef<EntryLog[]>(activeComments);
-  const removeActiveCommentRef = useRef(removeActiveComment);
-  const removeActiveCommentReplyRef = useRef(removeActiveCommentReply);
   const commentsReadOnlyRef = useRef(commentsReadOnly);
   // Whether the active route is a comment-bearing surface (item / dailyTask / wiki).
   const commentSurfaceRef = useRef(commentSurface);
@@ -365,8 +369,6 @@ export function useKeyboardNavigation(
   commentSurfaceRef.current = commentSurface;
   commentsReadOnlyRef.current = commentsReadOnly;
   overlayRouteRef.current = overlayRoute;
-  removeActiveCommentRef.current = removeActiveComment;
-  removeActiveCommentReplyRef.current = removeActiveCommentReply;
 
   // The single entry point for "this pane is now focused": set the active region
   // and clear the blurred state so the underline re-appears. It does NOT arm the
@@ -923,21 +925,12 @@ export function useKeyboardNavigation(
           setReplyingLogId(action.id);
           break;
         case "removeNote":
-          confirm({ title: "Delete this note?", tone: "danger" }).then(
-            (ok) => ok && removeNote(action.id),
-          );
-          break;
         case "removeNoteReply":
-          confirm({ title: "Delete this reply?", tone: "danger" }).then(
-            (ok) => ok && removeNoteReply(action.parentId, action.id),
-          );
-          break;
         case "removeSystemLog":
-          // A system milestone on the timeline — removeNote routes through
-          // store.removeLog, which now drops any kind (SPEC#timeline).
-          confirm({ title: "Delete this entry?", tone: "danger" }).then(
-            (ok) => ok && removeNote(action.id),
-          );
+          // Arm the cursor line's inline delete (Delete → Enter confirms / Esc
+          // cancels). The inline control owns the removal, shared with the mouse
+          // path; the timeline lines key on `data-log-cursor-id`.
+          armInlineDelete("data-log-cursor-id", action.id);
           break;
         case "openDailyTask":
           openDailyTask(action.id);
@@ -963,24 +956,11 @@ export function useKeyboardNavigation(
           setCommentReplyingId(action.id);
           break;
         case "removeComment":
-          confirm({ title: "Delete this comment?", tone: "danger" }).then(
-            (ok) => ok && removeActiveCommentRef.current(action.id),
-          );
-          break;
         case "removeCommentReply":
-          confirm({ title: "Delete this reply?", tone: "danger" }).then(
-            (ok) =>
-              ok &&
-              removeActiveCommentReplyRef.current(action.parentId, action.id),
-          );
-          break;
         case "removeSystemComment":
-          // A system milestone in an entity's Comments pane — removeActiveComment
-          // filters by id, so it drops the milestone from that entity's own log
-          // independently of the timeline copy (SPEC#timeline).
-          confirm({ title: "Delete this entry?", tone: "danger" }).then(
-            (ok) => ok && removeActiveCommentRef.current(action.id),
-          );
+          // Same inline-delete arming as the timeline (Delete → Enter / Esc), but
+          // a Comments pane keys its lines on `data-comment-cursor-id`.
+          armInlineDelete("data-comment-cursor-id", action.id);
           break;
         case "changeStatus":
           changeStatus(action.id, action.status);
@@ -1027,8 +1007,6 @@ export function useKeyboardNavigation(
       openCursorMenu,
       changeStatus,
       moveCard,
-      removeNote,
-      removeNoteReply,
       openDailyTask,
       toggleDailyTaskDone,
       toggleDailyTaskStar,

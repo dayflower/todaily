@@ -828,28 +828,6 @@ export function App() {
     [selectMode, selectHorizon, changeView, view, horizon],
   );
 
-  // Route-aware comment removers for the keyboard Comments region: reuse the
-  // existing per-surface remove paths so App stays the only mutation owner.
-  // Built fresh each render (cheap; the keyboard hook mirrors them into refs).
-  const removeActiveComment = (commentId: string) => {
-    if (detailId && detailItem)
-      commentOpsForItem(detailItem.id).onRemoveComment(commentId);
-    else if (dailyTaskId && dailyTask)
-      commentOpsForDailyTask(dailyTask.id).onRemoveComment(commentId);
-    else if (wikiName && wikiPage) wiki.commentOps.onRemoveComment(commentId);
-  };
-  const removeActiveCommentReply = (commentId: string, replyId: string) => {
-    if (detailId && detailItem)
-      commentOpsForItem(detailItem.id).onRemoveCommentReply(commentId, replyId);
-    else if (dailyTaskId && dailyTask)
-      commentOpsForDailyTask(dailyTask.id).onRemoveCommentReply(
-        commentId,
-        replyId,
-      );
-    else if (wikiName && wikiPage)
-      wiki.commentOps.onRemoveCommentReply(commentId, replyId);
-  };
-
   // The full keyboard-navigation state machine (region / cursor state, the
   // Layer-1 + Layer-2 dispatchers, pane cycling / crossing, and every cursor
   // re-resolve / scroll / focus-tracking / route-settle effect) lives in this
@@ -921,8 +899,6 @@ export function App() {
     dailyTaskId,
     wikiName,
     tagName,
-    removeActiveComment,
-    removeActiveCommentReply,
     changeStatus,
     moveCard,
     toggleDone,
@@ -930,8 +906,6 @@ export function App() {
     openDetail,
     deleteItem,
     toggleExpand,
-    removeNote,
-    removeNoteReply,
     openDailyTask,
     toggleDailyTaskDone,
     toggleDailyTaskStar,

@@ -1,8 +1,7 @@
-import { Trash2 } from "lucide-react";
-import { useConfirm } from "../contexts/ConfirmContext";
+import { useState } from "react";
 import type { ItemSystemEntry } from "../domain/types";
+import { InlineDeleteButton } from "./InlineDeleteButton";
 import { TimeGutter } from "./TimeGutter";
-import { Tooltip } from "./Tooltip";
 
 // A system milestone line (item milestones + dailyTask completions), shared by the
 // Timeline pane and the per-entity Comments pane. Same italic styling and merged
@@ -57,7 +56,9 @@ export function SystemLine({
   onOpenDailyTask,
   onOpenWiki,
 }: SystemLineProps) {
-  const confirm = useConfirm();
+  // Keeps this entry's action bar visible while its delete confirm is armed, so
+  // the red "Delete?" button doesn't vanish when the pointer leaves the row.
+  const [deleteArmed, setDeleteArmed] = useState(false);
   const isCursor = entry.id === cursorId;
   const link = entry.link;
   // The message becomes a navigation button only on the Timeline, where a live
@@ -113,24 +114,16 @@ export function SystemLine({
       {onRemove && !readOnly && (
         <span
           className={`shrink-0 self-center transition-opacity ${
-            isCursor ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+            isCursor || deleteArmed
+              ? "opacity-100"
+              : "opacity-0 group-hover:opacity-100"
           }`}
         >
-          <Tooltip label="Delete entry">
-            <button
-              type="button"
-              onClick={(e) => {
-                // Don't let the click bubble to the row's cursor-move handler.
-                e.stopPropagation();
-                confirm({ title: "Delete this entry?", tone: "danger" }).then(
-                  (ok) => ok && onRemove(),
-                );
-              }}
-              className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-600"
-            >
-              <Trash2 size={12} />
-            </button>
-          </Tooltip>
+          <InlineDeleteButton
+            subject="entry"
+            onConfirm={onRemove}
+            onArmedChange={setDeleteArmed}
+          />
         </span>
       )}
     </li>

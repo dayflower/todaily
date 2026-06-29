@@ -1,7 +1,6 @@
-import { Check, Copy, MessageCircleReply, Pencil, Trash2 } from "lucide-react";
+import { Check, Copy, MessageCircleReply, Pencil } from "lucide-react";
 import type { ElementType } from "react";
-import { useCallback, useRef } from "react";
-import { useConfirm } from "../contexts/ConfirmContext";
+import { useCallback, useRef, useState } from "react";
 import { useReplySendKey } from "../contexts/ReplySendKeyContext";
 import type { CommentEntry } from "../domain/types";
 import { useCopyFeedback } from "../hooks/useCopyFeedback";
@@ -10,6 +9,7 @@ import { useSaveEditor } from "../hooks/useSaveEditor";
 import { comboOf, composerKeyLabel } from "../lib/composerKeys";
 import { isMac } from "../lib/platform";
 import { formatTime } from "../lib/visuals";
+import { InlineDeleteButton } from "./InlineDeleteButton";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { ReplyComposer } from "./ReplyComposer";
 import { TimeGutter } from "./TimeGutter";
@@ -192,7 +192,9 @@ function EntryRow({
   onReply,
 }: EntryRowProps) {
   const { copied, copy } = useCopyFeedback();
-  const confirm = useConfirm();
+  // Keeps this line's action bar visible while its delete confirm is armed, and
+  // collapses the bar to just the red "Delete?" button (the other actions hide).
+  const [deleteArmed, setDeleteArmed] = useState(false);
   // Latest edited Markdown (kept in a ref so Save reads it without a stale
   // closure). Seeded from the body each time editing starts.
   const draftRef = useRef(entry.body);
@@ -335,10 +337,12 @@ function EntryRow({
       {!readOnly && (
         <span
           className={`mt-1 shrink-0 flex gap-0.5 self-start transition-opacity ${
-            isCursor ? "opacity-100" : `opacity-0 ${hoverClass}`
+            isCursor || deleteArmed ? "opacity-100" : `opacity-0 ${hoverClass}`
           }`}
         >
-          {onReply && (
+          {/* Arming the inline delete collapses the bar to just its red "Delete?"
+              button — the sibling actions hide so the target is unambiguous. */}
+          {!deleteArmed && onReply && (
             <Tooltip label={`Reply to ${noun}`}>
               <button
                 type="button"
@@ -349,41 +353,38 @@ function EntryRow({
               </button>
             </Tooltip>
           )}
-          <Tooltip label={`Copy ${subject}`}>
-            <button
-              type="button"
-              onClick={() => copy(entry.body)}
-              className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-            >
-              {copied ? <Check size={12} /> : <Copy size={12} />}
-            </button>
-          </Tooltip>
-          <Tooltip label={`Edit ${subject}`}>
-            <button
-              type="button"
-              onClick={startEdit}
-              className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-            >
-              <Pencil size={12} />
-            </button>
-          </Tooltip>
-          <Tooltip label={`Delete ${subject}`}>
-            <button
-              type="button"
-              // Mirror the keyboard delete path's confirm (useKeyboardNavigation
-              // removeNote/removeComment/*Reply); an empty-save delete stays
-              // unprompted as a deliberate Slack-style edit (SPEC#timeline).
-              onClick={() =>
-                confirm({
-                  title: `Delete this ${subject}?`,
-                  tone: "danger",
-                }).then((ok) => ok && onRemove())
-              }
-              className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-red-600"
-            >
-              <Trash2 size={12} />
-            </button>
-          </Tooltip>
+          {!deleteArmed && (
+            <Tooltip label={`Copy ${subject}`}>
+              <button
+                type="button"
+                onClick={() => copy(entry.body)}
+                className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+              >
+                {copied ? <Check size={12} /> : <Copy size={12} />}
+              </button>
+            </Tooltip>
+          )}
+          {!deleteArmed && (
+            <Tooltip label={`Edit ${subject}`}>
+              <button
+                type="button"
+                onClick={startEdit}
+                className="cursor-pointer rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+              >
+                <Pencil size={12} />
+              </button>
+            </Tooltip>
+          )}
+          {/* The inline delete confirm replaces the modal for this hover action
+              (its generic "Delete this note?" couldn't say which line). The
+              keyboard delete path keeps the modal (useKeyboardNavigation), and an
+              empty-save delete stays unprompted as a Slack-style edit
+              (SPEC#timeline). */}
+          <InlineDeleteButton
+            subject={subject}
+            onConfirm={onRemove}
+            onArmedChange={setDeleteArmed}
+          />
         </span>
       )}
     </Wrapper>
