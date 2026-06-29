@@ -773,6 +773,18 @@ export function App() {
     [selectMode, railMode],
   );
 
+  // The detail breadcrumb's root crumb jumps to the board list the item lives
+  // on: leave the detail overlay (selectMode → "#/"), then select its horizon —
+  // or the Archived view for a terminal-archived item.
+  const openHorizon = useCallback(
+    (h: Horizon) => {
+      selectMode("todo");
+      if (h === "archived") setArchived(true);
+      else selectHorizon(h);
+    },
+    [selectMode, selectHorizon],
+  );
+
   // Keyboard shortcuts (Layer 1 — modifier-based). The registry in
   // `lib/shortcuts.ts` maps keys to action ids; this dispatcher maps ids to the
   // existing handlers. Board actions first land on the Todo board (`selectMode`
@@ -1279,6 +1291,7 @@ export function App() {
                             onPromote={promoteItem}
                             onBack={backToBoard}
                             onOpen={openDetail}
+                            onOpenHorizon={openHorizon}
                             itemOps={itemOps}
                             noteOps={noteOps}
                             commentOps={commentOpsForItem(detailItem.id)}

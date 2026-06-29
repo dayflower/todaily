@@ -1,7 +1,7 @@
 import { ArrowLeft, RotateCcw } from "lucide-react";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import type { CommentOps } from "../domain/comments";
-import type { ItemOps, NoteOps, TodoItem } from "../domain/types";
+import type { Horizon, ItemOps, NoteOps, TodoItem } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { type CommentPaneProps, CommentsRegion } from "./CommentsRegion";
 import { CopyButton } from "./CopyButton";
@@ -29,6 +29,9 @@ interface Props {
   onPromote: (id: string) => void;
   onBack: () => void;
   onOpen: (id: string) => void;
+  /** Jump from the breadcrumb's root crumb to the board list this item lives on
+   *  (its horizon, or the Archived view for a terminal-archived item). */
+  onOpenHorizon: (h: Horizon) => void;
   /** The id-taking item-mutation callbacks (status/horizon/size/star/rename/
    *  done/delete/tags), bundled by App. Drives both this item and its subitem
    *  rows, so the callbacks stay id-taking rather than pre-bound. */
@@ -60,6 +63,7 @@ export function DetailPage({
   onPromote,
   onBack,
   onOpen,
+  onOpenHorizon,
   itemOps,
   noteOps,
   commentOps,
@@ -122,6 +126,7 @@ export function DetailPage({
         // single-level (SPEC#sub-todos). The picker disables when this is false.
         canNest={subItems.length === 0}
         onOpen={onOpen}
+        onOpenHorizon={onOpenHorizon}
         onBack={onBack}
         itemOps={itemOps}
         noteOps={noteOps}

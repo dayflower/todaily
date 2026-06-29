@@ -2,6 +2,7 @@ import {
   Archive,
   ChevronRight,
   Flag,
+  ListTodo,
   Star,
   Trash2,
   X,
@@ -11,7 +12,8 @@ import { useCallback, useState } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
-import type { ItemOps, NoteOps, TodoItem } from "../domain/types";
+import type { Horizon, ItemOps, NoteOps, TodoItem } from "../domain/types";
+import { HORIZON_LABEL } from "../domain/types";
 import { comboOf } from "../lib/composerKeys";
 import { ageLabel, formatDate } from "../lib/visuals";
 import { DoneCheckbox } from "./DoneCheckbox";
@@ -34,6 +36,9 @@ interface Props {
   // (single-level sub-todos, SPEC#sub-todos), so the picker shows disabled.
   canNest: boolean;
   onOpen: (id: string) => void;
+  /** Jump from the breadcrumb's root crumb to the board list this item lives on
+   *  (its horizon, or the Archived view for a terminal-archived item). */
+  onOpenHorizon: (h: Horizon) => void;
   // Delete returns to the board, so the band needs the back action.
   onBack: () => void;
   itemOps: ItemOps;
@@ -51,6 +56,7 @@ export function DetailTitleBand({
   parentCandidates,
   canNest,
   onOpen,
+  onOpenHorizon,
   onBack,
   itemOps,
   noteOps,
@@ -130,38 +136,46 @@ export function DetailTitleBand({
         </div>
       )}
 
-      {/* Parent row: the breadcrumb to the parent (when nested) plus the parent
-          picker to set / change / clear it (SPEC#sub-todos). Editable items
-          always show the picker so a top-level item can be nested too; the
-          picker's "No parent" option is the detach (promote) action. */}
-      {(parent || !readOnly) && (
-        <nav className="flex items-center gap-1 text-sm text-slate-400">
-          {parent ? (
-            <>
-              <button
-                type="button"
-                onClick={() => onOpen(parent.id)}
-                className="cursor-pointer truncate text-slate-500 hover:text-slate-700 hover:underline"
-              >
-                {parent.title}
-              </button>
-              <ChevronRight size={14} className="shrink-0" />
-              <span className="truncate text-slate-400">{item.title}</span>
-            </>
-          ) : (
-            <span className="text-slate-400">Top level</span>
-          )}
-          {!readOnly && (
-            <ParentPicker
-              currentParent={parent}
-              candidates={parentCandidates}
-              onSelect={(parentId) => itemOps.onChangeParent(item.id, parentId)}
-              disabled={!canNest}
-              disabledReason="Items with subitems can't be nested (single-level subtasks)."
-            />
-          )}
-        </nav>
-      )}
+      {/* Breadcrumb row, rooted in the board list this item lives on: the root
+          crumb (its horizon, clickable to jump back there) › parent (when
+          nested) › this item. The parent picker to set / change / clear the
+          parent trails it (SPEC#sub-todos); editable items always show it so a
+          top-level item can be nested too, with "No parent" as the detach
+          (promote) action. */}
+      <nav className="flex items-center gap-1 text-sm text-slate-400">
+        <Tooltip label={`Go to ${HORIZON_LABEL[item.horizon]} list`}>
+          <button
+            type="button"
+            onClick={() => onOpenHorizon(item.horizon)}
+            className="flex shrink-0 cursor-pointer items-center text-slate-400 hover:text-slate-700"
+          >
+            <ListTodo size={14} />
+          </button>
+        </Tooltip>
+        {parent && (
+          <>
+            <ChevronRight size={14} className="shrink-0" />
+            <button
+              type="button"
+              onClick={() => onOpen(parent.id)}
+              className="cursor-pointer truncate text-slate-500 hover:text-slate-700 hover:underline"
+            >
+              {parent.title}
+            </button>
+          </>
+        )}
+        <ChevronRight size={14} className="shrink-0" />
+        <span className="truncate text-slate-400">{item.title}</span>
+        {!readOnly && (
+          <ParentPicker
+            currentParent={parent}
+            candidates={parentCandidates}
+            onSelect={(parentId) => itemOps.onChangeParent(item.id, parentId)}
+            disabled={!canNest}
+            disabledReason="Items with subitems can't be nested (single-level subtasks)."
+          />
+        )}
+      </nav>
 
       {/* Title row: star + title (left, single-line truncated) with the
           trash action right-aligned. */}
