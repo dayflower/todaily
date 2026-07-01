@@ -291,6 +291,8 @@ export function App() {
     quickAddSubitem,
     editNote,
     removeNote,
+    setNoteImportant,
+    setNoteReplyImportant,
     addNoteReply,
     editNoteReply,
     removeNoteReply,
@@ -1379,6 +1381,8 @@ export function App() {
                             onSend={onSend}
                             onEditLog={editNote}
                             onRemoveLog={removeNote}
+                            onSetLogImportant={setNoteImportant}
+                            onSetReplyImportant={setNoteReplyImportant}
                             onAddReply={addNoteReply}
                             onEditReply={editNoteReply}
                             onRemoveReply={removeNoteReply}
@@ -1417,6 +1421,8 @@ export function App() {
                           onAddTodo={onAddTodo}
                           onEditLog={editNote}
                           onRemoveLog={removeNote}
+                          onSetLogImportant={setNoteImportant}
+                          onSetReplyImportant={setNoteReplyImportant}
                           onAddReply={addNoteReply}
                           onEditReply={editNoteReply}
                           onRemoveReply={removeNoteReply}

@@ -1,4 +1,4 @@
-import { Check, Copy, MessageCircleReply, Pencil } from "lucide-react";
+import { Check, Copy, MessageCircleReply, Pencil, Star } from "lucide-react";
 import type { ElementType } from "react";
 import { useCallback, useRef, useState } from "react";
 import { useReplySendKey } from "../contexts/ReplySendKeyContext";
@@ -30,6 +30,8 @@ interface ThreadEntry {
   body: string;
   createdAt: string;
   editedAt?: string | null;
+  // "Favorite" mark for later Markdown review (SPEC#timeline) — a ⭐ in the export.
+  important?: boolean;
   replies?: CommentEntry[];
 }
 
@@ -57,6 +59,11 @@ interface ThreadLineProps {
   onReplyingDone?: () => void;
   onEdit: (body: string) => void;
   onRemove: () => void;
+  /** Set the entry's "favorite" mark. Absent on read-only / per-item surfaces
+   *  (Comments panes) — the action only renders when provided. */
+  onSetImportant?: (important: boolean) => void;
+  /** Set a reply's "favorite" mark. Same opt-in as `onSetImportant`. */
+  onSetReplyImportant?: (replyId: string, important: boolean) => void;
   onAddReply: (body: string) => void;
   onEditReply: (replyId: string, body: string) => void;
   onRemoveReply: (replyId: string) => void;
@@ -76,6 +83,8 @@ export function ThreadLine({
   onReplyingDone,
   onEdit,
   onRemove,
+  onSetImportant,
+  onSetReplyImportant,
   onAddReply,
   onEditReply,
   onRemoveReply,
@@ -107,6 +116,7 @@ export function ThreadLine({
         onEditingDone={onEditingDone}
         onEdit={onEdit}
         onRemove={onRemove}
+        onSetImportant={onSetImportant}
         onReply={() => setReplying(true)}
       />
       {(replies.length > 0 || replying) && (
@@ -134,6 +144,11 @@ export function ThreadLine({
                   onEditingDone={onEditingDone}
                   onEdit={(body) => onEditReply(reply.id, body)}
                   onRemove={() => onRemoveReply(reply.id)}
+                  onSetImportant={
+                    onSetReplyImportant
+                      ? (important) => onSetReplyImportant(reply.id, important)
+                      : undefined
+                  }
                 />
               ))}
             </ul>
@@ -167,6 +182,8 @@ interface EntryRowProps {
   onEditingDone?: () => void;
   onEdit: (body: string) => void;
   onRemove: () => void;
+  /** Present → render the "favorite" star toggle + at-rest indicator. */
+  onSetImportant?: (important: boolean) => void;
   /** Present (main entry only) → render the reply action. */
   onReply?: () => void;
 }
@@ -189,6 +206,7 @@ function EntryRow({
   onEditingDone,
   onEdit,
   onRemove,
+  onSetImportant,
   onReply,
 }: EntryRowProps) {
   const { copied, copy } = useCopyFeedback();
@@ -321,6 +339,22 @@ function EntryRow({
       }`}
     >
       <TimeGutter at={entry.createdAt} show={showTime} />
+      {/* At-rest "favorite" indicator: a chunky accent (theme primary) vertical
+          bar drawn between the time gutter and the body when marked. `self-stretch`
+          spans the whole entry, so it grows with a multi-line body. The slot is
+          reserved (transparent) whenever the surface supports the mark, so a
+          marked and an unmarked row keep their body text on the same column — the
+          bar appears/disappears in place rather than shifting the text. The star
+          itself only appears on hover (the toggle in the action bar); the bar is
+          the only persistent cue (and reads as a ⭐ prefix in the export). */}
+      {(onSetImportant || entry.important) && (
+        <span
+          aria-hidden
+          className={`my-0.5 w-[3px] shrink-0 self-stretch rounded-full ${
+            entry.important ? "bg-primary-400" : "bg-transparent"
+          }`}
+        />
+      )}
       <div className="min-w-0 flex-1">
         <MarkdownEditor
           key={`view-${entry.id}-${entry.editedAt ?? ""}`}
@@ -336,10 +370,39 @@ function EntryRow({
       )}
       {!readOnly && (
         <span
-          className={`mt-1 shrink-0 flex gap-0.5 self-start transition-opacity ${
+          // Boxed to the body's first-line height (h-6) and centered, so the
+          // hover actions sit on the line — not floating above it.
+          className={`flex h-6 shrink-0 items-center gap-0.5 self-start transition-opacity ${
             isCursor || deleteArmed ? "opacity-100" : `opacity-0 ${hoverClass}`
           }`}
         >
+          {/* "Favorite" toggle — filled star when marked. Only the action bar
+              shows it (on hover / cursor); the persistent cue is the accent rule
+              left of the body, so we don't keep a star on-screen at rest. */}
+          {!deleteArmed && onSetImportant && (
+            <Tooltip
+              label={
+                entry.important
+                  ? `Unmark ${subject} as important`
+                  : `Mark ${subject} as important`
+              }
+            >
+              <button
+                type="button"
+                onClick={() => onSetImportant(!entry.important)}
+                className={`cursor-pointer rounded p-0.5 ${
+                  entry.important
+                    ? "text-amber-400 hover:text-amber-500"
+                    : "text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+                }`}
+              >
+                <Star
+                  size={12}
+                  className={entry.important ? "fill-amber-400" : undefined}
+                />
+              </button>
+            </Tooltip>
+          )}
           {/* Arming the inline delete collapses the bar to just its red "Delete?"
               button — the sibling actions hide so the target is unambiguous. */}
           {!deleteArmed && onReply && (

@@ -197,6 +197,41 @@ describe("MemoryStore", () => {
     await expect(store.appendLogReply("nope", "x")).rejects.toThrow();
   });
 
+  test("setLogImportant toggles a note's favorite mark", async () => {
+    const store = new MemoryStore([]);
+    const entry = await store.appendLog("important note");
+    expect(entry.kind === "activity" && entry.important).toBeFalsy();
+
+    const marked = await store.setLogImportant(entry.id, true);
+    expect(marked.kind === "activity" && marked.important).toBe(true);
+
+    const unmarked = await store.setLogImportant(entry.id, false);
+    expect(unmarked.kind === "activity" && unmarked.important).toBe(false);
+  });
+
+  test("setLogImportant rejects an unknown id", async () => {
+    const store = new MemoryStore([]);
+    await expect(store.setLogImportant("nope", true)).rejects.toThrow();
+  });
+
+  test("setLogReplyImportant toggles a reply's favorite mark", async () => {
+    const store = new MemoryStore([]);
+    const note = await store.appendLog("parent note");
+    const withReply = await store.appendLogReply(note.id, "a reply");
+    const replyId =
+      withReply.kind === "activity" ? withReply.replies[0].id : "";
+
+    const marked = await store.setLogReplyImportant(note.id, replyId, true);
+    expect(marked.kind === "activity" && marked.replies[0].important).toBe(
+      true,
+    );
+
+    const unmarked = await store.setLogReplyImportant(note.id, replyId, false);
+    expect(unmarked.kind === "activity" && unmarked.replies[0].important).toBe(
+      false,
+    );
+  });
+
   test("timeline interleaves a note and a curated created event in time order", async () => {
     const store = new MemoryStore([]);
     // A `create` produces a curated `created` event; a note is its own stream.

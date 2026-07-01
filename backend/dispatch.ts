@@ -68,6 +68,17 @@ export const dispatch: Record<string, Handler> = {
   "todaily:log-edit": ({ service }, [id, body]) =>
     service.editLog(id as string, body as string),
   "todaily:log-remove": ({ service }, [id]) => service.removeLog(id as string),
+  "todaily:log-set-important": ({ service }, [id, important]) =>
+    service.setLogImportant(id as string, important as boolean),
+  "todaily:log-reply-set-important": (
+    { service },
+    [parentId, replyId, important],
+  ) =>
+    service.setLogReplyImportant(
+      parentId as string,
+      replyId as string,
+      important as boolean,
+    ),
   "todaily:log-reply-append": ({ service }, [parentId, body]) =>
     service.appendLogReply(parentId as string, body as string),
   "todaily:log-reply-edit": ({ service }, [parentId, replyId, body]) =>

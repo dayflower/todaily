@@ -148,4 +148,88 @@ describe("entryToMarkdown / parseLogs", () => {
   test("empty section parses to no entries", () => {
     expect(parseLogs("")).toEqual([]);
   });
+
+  test("a favorite comment round-trips its ⭐ mark", () => {
+    const md = entryToMarkdown({
+      id: "c1",
+      body: "important note",
+      createdAt: "2026-06-05T10:00:00Z",
+      important: true,
+    });
+    expect(md).toBe("- 2026-06-05T10:00:00Z ⭐ important note");
+    const parsed = parseLogs(md);
+    expect(parsed[0]).toEqual(
+      expect.objectContaining({
+        body: "important note",
+        createdAt: "2026-06-05T10:00:00Z",
+        important: true,
+      }),
+    );
+  });
+
+  test("a plain comment parses with no `important` / `replies` keys", () => {
+    const parsed = parseLogs("- 2026-06-05T10:00:00Z plain");
+    expect(parsed[0]).not.toHaveProperty("important");
+    expect(parsed[0]).not.toHaveProperty("replies");
+  });
+
+  test("replies (and their ⭐ marks) round-trip as nested bullets", () => {
+    const md = entryToMarkdown({
+      id: "c1",
+      body: "parent",
+      createdAt: "2026-06-05T10:00:00Z",
+      replies: [
+        {
+          id: "r1",
+          body: "a reply",
+          createdAt: "2026-06-05T10:01:00Z",
+        },
+        {
+          id: "r2",
+          body: "fav reply\nsecond line",
+          createdAt: "2026-06-05T10:02:00Z",
+          important: true,
+        },
+      ],
+    });
+    expect(md).toBe(
+      [
+        "- 2026-06-05T10:00:00Z parent",
+        "  - 2026-06-05T10:01:00Z a reply",
+        "  - 2026-06-05T10:02:00Z ⭐ fav reply",
+        "    second line",
+      ].join("\n"),
+    );
+    const parsed = parseLogs(md);
+    expect(parsed).toHaveLength(1);
+    const entry = parsed[0];
+    if (entry.kind === "system") throw new Error("expected a comment");
+    expect(entry.replies).toHaveLength(2);
+    expect(entry.replies?.[0]).toEqual(
+      expect.objectContaining({ body: "a reply" }),
+    );
+    expect(entry.replies?.[0]).not.toHaveProperty("important");
+    expect(entry.replies?.[1]).toEqual(
+      expect.objectContaining({
+        body: "fav reply\nsecond line",
+        important: true,
+      }),
+    );
+  });
+
+  test("a comment body's own `- ` list item is not mistaken for a reply", () => {
+    // The list line is serialized two-space-indented; its first token is not an
+    // ISO timestamp, so it stays a body continuation rather than a reply bullet.
+    const md = entryToMarkdown({
+      id: "c1",
+      body: "intro\n- bullet one\n- bullet two",
+      createdAt: "2026-06-05T10:00:00Z",
+    });
+    const parsed = parseLogs(md);
+    expect(parsed).toHaveLength(1);
+    const entry = parsed[0];
+    if (entry.kind === "system") throw new Error("expected a comment");
+    expect(entry.body).toBe("intro\n- bullet one\n- bullet two");
+    expect(entry.replies).toBeUndefined();
+  });
 });

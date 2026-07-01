@@ -29,6 +29,12 @@ interface Props {
   onSend: (markdown: string) => void;
   onEditLog: (id: string, body: string) => void;
   onRemoveLog: (id: string) => void;
+  onSetLogImportant: (id: string, important: boolean) => void;
+  onSetReplyImportant: (
+    parentId: string,
+    replyId: string,
+    important: boolean,
+  ) => void;
   onAddReply: (parentId: string, body: string) => void;
   onEditReply: (parentId: string, replyId: string, body: string) => void;
   onRemoveReply: (parentId: string, replyId: string) => void;
@@ -87,6 +93,8 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       onSend,
       onEditLog,
       onRemoveLog,
+      onSetLogImportant,
+      onSetReplyImportant,
       onAddReply,
       onEditReply,
       onRemoveReply,
@@ -172,6 +180,8 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
           onSend={onSend}
           onEditLog={onEditLog}
           onRemoveLog={onRemoveLog}
+          onSetLogImportant={onSetLogImportant}
+          onSetReplyImportant={onSetReplyImportant}
           onAddReply={onAddReply}
           onEditReply={onEditReply}
           onRemoveReply={onRemoveReply}

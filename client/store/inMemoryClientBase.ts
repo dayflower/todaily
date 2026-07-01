@@ -99,6 +99,16 @@ export abstract class InMemoryClientBase implements TodoClient {
   removeLog(id: string): Promise<void> {
     return this.core.removeLog(id);
   }
+  setLogImportant(id: string, important: boolean): Promise<LogEntry> {
+    return this.core.setLogImportant(id, important);
+  }
+  setLogReplyImportant(
+    parentId: string,
+    replyId: string,
+    important: boolean,
+  ): Promise<LogEntry> {
+    return this.core.setLogReplyImportant(parentId, replyId, important);
+  }
   appendLogReply(parentId: string, body: string): Promise<LogEntry> {
     return this.core.appendLogReply(parentId, body);
   }

@@ -91,6 +91,12 @@ export function SystemLine({
       }`}
     >
       <TimeGutter at={entry.createdAt} show={showTime} />
+      {/* Reserve the same width + gap as a note / comment's "favorite" bar slot
+          (ThreadLine), so a system line's message sits on the same column as the
+          entries around it. Both panes carry the slot (Timeline notes and Comments
+          comments are both markable). */}
+      <span aria-hidden className="w-[3px] shrink-0" />
+
       {onClick ? (
         <button
           type="button"

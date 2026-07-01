@@ -17,7 +17,9 @@ function timeOfDay(iso: string): string {
 // One Markdown block per timeline entry: a time-prefixed bullet. System lines get
 // a ℹ️ marker and their pre-rendered `message`; user notes render their (possibly
 // multi-line) body with continuation lines indented under the bullet, followed by
-// any one-level thread replies as further-indented child bullets.
+// any one-level thread replies as further-indented child bullets. A note or reply
+// marked "favorite" (SPEC#timeline) gets a ⭐ prefix right after its time, so the
+// mark survives into the daily-log export for later review.
 export function entryToMarkdown(entry: LogEntry): string {
   const time = timeOfDay(entry.createdAt);
   if (entry.kind === "system") {
@@ -25,13 +27,15 @@ export function entryToMarkdown(entry: LogEntry): string {
   }
   const lines = entry.body.trimEnd().split("\n");
   const [first = "", ...rest] = lines;
-  const head = `- ${time} ${first}`;
+  const mark = entry.important ? "⭐ " : "";
+  const head = `- ${time} ${mark}${first}`;
   const out = [head, ...rest.map((l) => `  ${l}`)];
   // Each reply becomes a nested bullet (time-prefixed), its own continuation
   // lines indented one level deeper so the whole thread reads as a sub-list.
   for (const reply of entry.replies ?? []) {
     const [rFirst = "", ...rRest] = reply.body.trimEnd().split("\n");
-    out.push(`  - ${timeOfDay(reply.createdAt)} ${rFirst}`);
+    const rMark = reply.important ? "⭐ " : "";
+    out.push(`  - ${timeOfDay(reply.createdAt)} ${rMark}${rFirst}`);
     for (const l of rRest) out.push(`    ${l}`);
   }
   return out.join("\n");

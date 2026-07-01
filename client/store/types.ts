@@ -70,6 +70,14 @@ export interface TodoStore {
   editLog(id: string, body: string): Promise<LogEntry>;
   // Physical delete for the first cut (SPEC#non-goals).
   removeLog(id: string): Promise<void>;
+  // Set the "favorite" mark on a user note / reply (SPEC#timeline). Display-only;
+  // surfaces as a ⭐ prefix in the daily-log export. System lines are immutable.
+  setLogImportant(id: string, important: boolean): Promise<LogEntry>;
+  setLogReplyImportant(
+    parentId: string,
+    replyId: string,
+    important: boolean,
+  ): Promise<LogEntry>;
 
   // One-level thread replies on a user note (SPEC#timeline). Replies hang only off
   // user entries (system lines are immutable); each call returns the updated

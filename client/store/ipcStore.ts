@@ -90,6 +90,16 @@ export class IpcStore implements TodoClient {
   removeLog(id: string): Promise<void> {
     return bridge().removeLog(id);
   }
+  setLogImportant(id: string, important: boolean): Promise<LogEntry> {
+    return bridge().setLogImportant(id, important);
+  }
+  setLogReplyImportant(
+    parentId: string,
+    replyId: string,
+    important: boolean,
+  ): Promise<LogEntry> {
+    return bridge().setLogReplyImportant(parentId, replyId, important);
+  }
   appendLogReply(parentId: string, body: string): Promise<LogEntry> {
     return bridge().appendLogReply(parentId, body);
   }

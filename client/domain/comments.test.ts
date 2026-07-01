@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   makeCommentOps,
   withCommentEdited,
+  withCommentImportant,
   withReplyAppended,
   withReplyEdited,
+  withReplyImportant,
   withReplyRemoved,
 } from "./comments";
 import type { CommentEntry, EntryLog, ItemSystemEntry } from "./types";
@@ -70,6 +72,48 @@ describe("withReplyEdited", () => {
       editedAt: "t",
     });
     expect((next[0] as CommentEntry).replies?.[0].body).toBe("r1"); // sibling untouched
+  });
+});
+
+describe("withCommentImportant", () => {
+  it("sets the favorite mark on the matching comment only", () => {
+    const comments = [comment("a"), comment("b")];
+    const next = withCommentImportant(comments, "a", true);
+    expect(next[0]).toEqual({
+      id: "a",
+      body: "a",
+      createdAt: "a-created",
+      important: true,
+    });
+    expect(next[1]).toBe(comments[1]); // sibling untouched
+  });
+
+  it("clears the mark when passed false", () => {
+    const comments = [{ ...comment("a"), important: true }];
+    expect(withCommentImportant(comments, "a", false)[0]).toMatchObject({
+      important: false,
+    });
+  });
+
+  it("is a no-op for an unknown id", () => {
+    const comments = [comment("a")];
+    expect(withCommentImportant(comments, "x", true)).toEqual(comments);
+  });
+});
+
+describe("withReplyImportant", () => {
+  it("sets the mark on the matching reply only", () => {
+    const comments = [comment("a", [comment("r1"), comment("r2")])];
+    const next = withReplyImportant(comments, "a", "r2", true);
+    expect((next[0] as CommentEntry).replies?.[1]).toEqual({
+      id: "r2",
+      body: "r2",
+      createdAt: "r2-created",
+      important: true,
+    });
+    expect((next[0] as CommentEntry).replies?.[0]).not.toHaveProperty(
+      "important",
+    );
   });
 });
 
@@ -154,6 +198,21 @@ describe("makeCommentOps", () => {
       body: "new",
       createdAt: "r1-created",
       editedAt: "now-stamp",
+    });
+  });
+
+  it("onSetCommentImportant marks the matching comment", () => {
+    const { state, ops } = host([comment("a")]);
+    ops.onSetCommentImportant("a", true);
+    expect(state.logs[0]).toMatchObject({ id: "a", important: true });
+  });
+
+  it("onSetCommentReplyImportant marks the matching reply", () => {
+    const { state, ops } = host([comment("a", [comment("r1")])]);
+    ops.onSetCommentReplyImportant("a", "r1", true);
+    expect((state.logs[0] as CommentEntry).replies?.[0]).toMatchObject({
+      id: "r1",
+      important: true,
     });
   });
 

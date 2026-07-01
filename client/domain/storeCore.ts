@@ -326,6 +326,17 @@ export class StoreCore {
     return clone(entry);
   }
 
+  // Set the "favorite" mark on a user note (SPEC#timeline). Display-only; fires no
+  // milestone. System entries are immutable — a non-`activity` / missing id is rejected.
+  async setLogImportant(id: string, important: boolean): Promise<LogEntry> {
+    const entry = this.state.logs.find((l) => l.id === id);
+    if (entry?.kind !== "activity")
+      throw new Error(`TodoService.setLogImportant: unknown user log ${id}`);
+    entry.important = important;
+    this.persist();
+    return clone(entry);
+  }
+
   // Physical delete for the first cut (SPEC#non-goals): drop the entry from `logs[]`.
   // Both activity notes and system milestones are removable from the day-scoped
   // timeline (SPEC#timeline); system entries stay immutable as to *editing*
@@ -368,6 +379,23 @@ export class StoreCore {
     if (!reply)
       throw new Error(`TodoService.editLogReply: unknown reply ${replyId}`);
     reply.body = body;
+    this.persist();
+    return clone(parent);
+  }
+
+  // Set the "favorite" mark on a reply (SPEC#timeline), mirroring setLogImportant.
+  async setLogReplyImportant(
+    parentId: string,
+    replyId: string,
+    important: boolean,
+  ): Promise<LogEntry> {
+    const parent = this.userNote(parentId);
+    const reply = parent.replies.find((r) => r.id === replyId);
+    if (!reply)
+      throw new Error(
+        `TodoService.setLogReplyImportant: unknown reply ${replyId}`,
+      );
+    reply.important = important;
     this.persist();
     return clone(parent);
   }

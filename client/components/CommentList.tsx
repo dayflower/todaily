@@ -112,6 +112,16 @@ export function CommentList({
               onReplyingDone={onCommentReplyingDone}
               onEdit={(body) => commentOps.onEditComment(entry.id, body)}
               onRemove={() => commentOps.onRemoveComment(entry.id)}
+              onSetImportant={(important) =>
+                commentOps.onSetCommentImportant(entry.id, important)
+              }
+              onSetReplyImportant={(replyId, important) =>
+                commentOps.onSetCommentReplyImportant(
+                  entry.id,
+                  replyId,
+                  important,
+                )
+              }
               onAddReply={(body) =>
                 commentOps.onAddCommentReply(entry.id, body)
               }

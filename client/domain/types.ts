@@ -44,6 +44,12 @@ export interface CommentEntry {
   body: string; // Markdown
   createdAt: string; // ISO
   editedAt?: string | null; // set when edited; absent/null if never edited
+  // "Favorite" mark for later Markdown review (SPEC#timeline). Display-only — no
+  // milestone, no sorting/filtering. Surfaces as a ⭐ prefix in the daily-log
+  // export. Optional: blobs written before this field read back as falsy. Only
+  // exercised for Timeline replies today; per-item comments may carry it but the
+  // per-item UI / codec ignore it.
+  important?: boolean;
   // One-level thread of replies hung off a top-level comment (Slack-style),
   // mirroring ActivityLogEntry.replies. Replies themselves never carry
   // sub-replies. Absent on blobs written before this field — readers default a
@@ -258,6 +264,11 @@ export interface ActivityLogEntry {
   createdAt: string; // ISO 8601
   body: string; // Markdown (Lexical-edited)
   editedAt: string | null; // set when edited; null if never edited
+  // "Favorite" mark for later Markdown review (SPEC#timeline). Display-only — fires
+  // no milestone, drives no sorting/filtering (like the item `urgent`/`important`
+  // axes). Surfaces as a ⭐ prefix in the daily-log export. Optional: blobs written
+  // before this field read back as falsy.
+  important?: boolean;
   // Reserved for a later logical-delete switch (SPEC#non-goals). The first cut deletes
   // physically (drop from logs[]), so this stays null in practice for now.
   deletedAt: string | null;

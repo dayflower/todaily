@@ -43,6 +43,19 @@ const bridge: TodaiilyBridge = {
   editLog: (id: string, body: string) =>
     ipcRenderer.invoke("todaily:log-edit", id, body),
   removeLog: (id: string) => ipcRenderer.invoke("todaily:log-remove", id),
+  setLogImportant: (id: string, important: boolean) =>
+    ipcRenderer.invoke("todaily:log-set-important", id, important),
+  setLogReplyImportant: (
+    parentId: string,
+    replyId: string,
+    important: boolean,
+  ) =>
+    ipcRenderer.invoke(
+      "todaily:log-reply-set-important",
+      parentId,
+      replyId,
+      important,
+    ),
   appendLogReply: (parentId: string, body: string) =>
     ipcRenderer.invoke("todaily:log-reply-append", parentId, body),
   editLogReply: (parentId: string, replyId: string, body: string) =>

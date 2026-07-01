@@ -64,6 +64,38 @@ export function withReplyEdited(
   );
 }
 
+// Set the "favorite" mark on one top-level comment (SPEC#timeline). Display-only;
+// surfaces as a ⭐ prefix in the entity's serialized log. Unknown id / system
+// entry is a no-op.
+export function withCommentImportant(
+  logs: EntryLog[],
+  commentId: string,
+  important: boolean,
+): EntryLog[] {
+  return logs.map((e) =>
+    isCommentEntry(e) && e.id === commentId ? { ...e, important } : e,
+  );
+}
+
+// Set the "favorite" mark on one reply within a comment's thread.
+export function withReplyImportant(
+  logs: EntryLog[],
+  commentId: string,
+  replyId: string,
+  important: boolean,
+): EntryLog[] {
+  return logs.map((e) =>
+    isCommentEntry(e) && e.id === commentId
+      ? {
+          ...e,
+          replies: (e.replies ?? []).map((r) =>
+            r.id === replyId ? { ...r, important } : r,
+          ),
+        }
+      : e,
+  );
+}
+
 // Drop one reply from a comment's thread.
 export function withReplyRemoved(
   logs: EntryLog[],
@@ -85,6 +117,12 @@ export interface CommentOps {
   onAddComment: (body: string) => void;
   onRemoveComment: (commentId: string) => void;
   onEditComment: (commentId: string, body: string) => void;
+  onSetCommentImportant: (commentId: string, important: boolean) => void;
+  onSetCommentReplyImportant: (
+    commentId: string,
+    replyId: string,
+    important: boolean,
+  ) => void;
   onAddCommentReply: (commentId: string, body: string) => void;
   onEditCommentReply: (
     commentId: string,
@@ -119,6 +157,10 @@ export function makeCommentOps(deps: {
       apply(getLogs().filter((e) => e.id !== commentId)),
     onEditComment: (commentId, body) =>
       apply(withCommentEdited(getLogs(), commentId, body, now())),
+    onSetCommentImportant: (commentId, important) =>
+      apply(withCommentImportant(getLogs(), commentId, important)),
+    onSetCommentReplyImportant: (commentId, replyId, important) =>
+      apply(withReplyImportant(getLogs(), commentId, replyId, important)),
     onAddCommentReply: (commentId, body) =>
       apply(
         withReplyAppended(getLogs(), commentId, {

@@ -37,6 +37,14 @@ interface Props {
   onEditLog: (id: string, body: string) => void;
   /** Delete a user note (physical delete for the first cut, `store.removeLog`). */
   onRemoveLog: (id: string) => void;
+  /** Set a note's "favorite" mark (`store.setLogImportant`). */
+  onSetLogImportant: (id: string, important: boolean) => void;
+  /** Set a reply's "favorite" mark (`store.setLogReplyImportant`). */
+  onSetReplyImportant: (
+    parentId: string,
+    replyId: string,
+    important: boolean,
+  ) => void;
   /** Add a one-level thread reply to a user note (`store.appendLogReply`). */
   onAddReply: (parentId: string, body: string) => void;
   /** Edit a note reply (`store.editLogReply`). */
@@ -146,6 +154,8 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
       onAddTodo,
       onEditLog,
       onRemoveLog,
+      onSetLogImportant,
+      onSetReplyImportant,
       onAddReply,
       onEditReply,
       onRemoveReply,
@@ -364,6 +374,8 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                               showTime={showTime}
                               onEdit={onEditLog}
                               onRemove={onRemoveLog}
+                              onSetImportant={onSetLogImportant}
+                              onSetReplyImportant={onSetReplyImportant}
                               onAddReply={onAddReply}
                               onEditReply={onEditReply}
                               onRemoveReply={onRemoveReply}
@@ -433,6 +445,12 @@ interface LogBubbleProps {
   showTime: boolean;
   onEdit: (id: string, body: string) => void;
   onRemove: (id: string) => void;
+  onSetImportant: (id: string, important: boolean) => void;
+  onSetReplyImportant: (
+    parentId: string,
+    replyId: string,
+    important: boolean,
+  ) => void;
   onAddReply: (parentId: string, body: string) => void;
   onEditReply: (parentId: string, replyId: string, body: string) => void;
   onRemoveReply: (parentId: string, replyId: string) => void;
@@ -461,6 +479,8 @@ function LogBubble({
   showTime,
   onEdit,
   onRemove,
+  onSetImportant,
+  onSetReplyImportant,
   onAddReply,
   onEditReply,
   onRemoveReply,
@@ -485,6 +505,10 @@ function LogBubble({
       onReplyingDone={onForceReplyDone}
       onEdit={(body) => onEdit(entry.id, body)}
       onRemove={() => onRemove(entry.id)}
+      onSetImportant={(important) => onSetImportant(entry.id, important)}
+      onSetReplyImportant={(replyId, important) =>
+        onSetReplyImportant(entry.id, replyId, important)
+      }
       onAddReply={(body) => onAddReply(entry.id, body)}
       onEditReply={(replyId, body) => onEditReply(entry.id, replyId, body)}
       onRemoveReply={(replyId) => onRemoveReply(entry.id, replyId)}

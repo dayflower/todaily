@@ -26,6 +26,8 @@ interface CommentLineProps {
   onReplyingDone?: () => void;
   onEdit: (body: string) => void;
   onRemove: () => void;
+  onSetImportant: (important: boolean) => void;
+  onSetReplyImportant: (replyId: string, important: boolean) => void;
   onAddReply: (body: string) => void;
   onEditReply: (replyId: string, body: string) => void;
   onRemoveReply: (replyId: string) => void;
@@ -43,6 +45,8 @@ export function CommentLine({
   onReplyingDone,
   onEdit,
   onRemove,
+  onSetImportant,
+  onSetReplyImportant,
   onAddReply,
   onEditReply,
   onRemoveReply,
@@ -62,6 +66,8 @@ export function CommentLine({
       onReplyingDone={onReplyingDone}
       onEdit={onEdit}
       onRemove={onRemove}
+      onSetImportant={onSetImportant}
+      onSetReplyImportant={onSetReplyImportant}
       onAddReply={onAddReply}
       onEditReply={onEditReply}
       onRemoveReply={onRemoveReply}

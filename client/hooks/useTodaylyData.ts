@@ -179,6 +179,12 @@ export interface TodaylyData {
   // Timeline mutators.
   editNote: (id: string, body: string) => void;
   removeNote: (id: string) => void;
+  setNoteImportant: (id: string, important: boolean) => void;
+  setNoteReplyImportant: (
+    parentId: string,
+    replyId: string,
+    important: boolean,
+  ) => void;
   addNoteReply: (parentId: string, body: string) => void;
   editNoteReply: (parentId: string, replyId: string, body: string) => void;
   removeNoteReply: (parentId: string, replyId: string) => void;
@@ -888,6 +894,21 @@ export function useTodaylyData({
     [refreshTimeline, notify],
   );
 
+  // Toggle the "favorite" mark on a note (SPEC#timeline). Display-only; touches
+  // only the user entry, so only the timeline needs re-syncing.
+  const setNoteImportant = useCallback(
+    (id: string, important: boolean) => {
+      store
+        .setLogImportant(id, important)
+        .then(() => refreshTimeline())
+        .catch((err) => {
+          console.error("Todaily: mark note failed", err);
+          notify("Could not update note.", "error");
+        });
+    },
+    [refreshTimeline, notify],
+  );
+
   // One-level thread replies on an activity-log note (SPEC#timeline). Each touches
   // only the parent user entry's `replies`, so only the timeline needs re-syncing.
   const addNoteReply = useCallback(
@@ -924,6 +945,19 @@ export function useTodaylyData({
         .catch((err) => {
           console.error("Todaily: delete reply failed", err);
           notify("Could not delete reply.", "error");
+        });
+    },
+    [refreshTimeline, notify],
+  );
+
+  const setNoteReplyImportant = useCallback(
+    (parentId: string, replyId: string, important: boolean) => {
+      store
+        .setLogReplyImportant(parentId, replyId, important)
+        .then(() => refreshTimeline())
+        .catch((err) => {
+          console.error("Todaily: mark reply failed", err);
+          notify("Could not update reply.", "error");
         });
     },
     [refreshTimeline, notify],
@@ -1153,6 +1187,8 @@ export function useTodaylyData({
     quickAddSubitem,
     editNote,
     removeNote,
+    setNoteImportant,
+    setNoteReplyImportant,
     addNoteReply,
     editNoteReply,
     removeNoteReply,

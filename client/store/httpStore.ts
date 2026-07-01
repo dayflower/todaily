@@ -105,6 +105,23 @@ export class HttpStore implements TodoClient {
   removeLog(id: string): Promise<void> {
     return call("todaily:log-remove", [id]) as Promise<void>;
   }
+  setLogImportant(id: string, important: boolean): Promise<LogEntry> {
+    return call("todaily:log-set-important", [
+      id,
+      important,
+    ]) as Promise<LogEntry>;
+  }
+  setLogReplyImportant(
+    parentId: string,
+    replyId: string,
+    important: boolean,
+  ): Promise<LogEntry> {
+    return call("todaily:log-reply-set-important", [
+      parentId,
+      replyId,
+      important,
+    ]) as Promise<LogEntry>;
+  }
   appendLogReply(parentId: string, body: string): Promise<LogEntry> {
     return call("todaily:log-reply-append", [
       parentId,

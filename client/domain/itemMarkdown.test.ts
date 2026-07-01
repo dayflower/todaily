@@ -152,6 +152,41 @@ describe("serializeItem / parseItem round-trip", () => {
     expect("body" in parsed.logs[1] && parsed.logs[1].body).toBe("a note");
   });
 
+  test("comment favorites + replies round-trip (ids minted fresh)", () => {
+    const item = makeItem({
+      logs: [
+        {
+          id: "c1",
+          body: "important parent",
+          createdAt: "2026-06-05T10:00:00Z",
+          important: true,
+          replies: [
+            { id: "r1", body: "a reply", createdAt: "2026-06-05T10:01:00Z" },
+            {
+              id: "r2",
+              body: "fav reply",
+              createdAt: "2026-06-05T10:02:00Z",
+              important: true,
+            },
+          ],
+        },
+      ],
+    });
+    const parsed = parseItem(serializeItem(item));
+    expect(parsed.logs).toHaveLength(1);
+    const entry = parsed.logs[0];
+    if (entry.kind === "system") throw new Error("expected a comment");
+    expect(entry.important).toBe(true);
+    expect(entry.body).toBe("important parent");
+    expect(entry.replies).toHaveLength(2);
+    expect(entry.replies?.[0]).toMatchObject({ body: "a reply" });
+    expect(entry.replies?.[0]).not.toHaveProperty("important");
+    expect(entry.replies?.[1]).toMatchObject({
+      body: "fav reply",
+      important: true,
+    });
+  });
+
   test("comment ids are not preserved (minted fresh)", () => {
     const item = makeItem({
       logs: [{ id: "original", body: "x", createdAt: "2026-06-05T10:00:00Z" }],

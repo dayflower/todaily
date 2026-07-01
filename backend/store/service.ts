@@ -142,6 +142,18 @@ export class TodoService implements TodoStore {
     return this.items.removeLog(id);
   }
 
+  setLogImportant(id: string, important: boolean): Promise<LogEntry> {
+    return this.items.setLogImportant(id, important);
+  }
+
+  setLogReplyImportant(
+    parentId: string,
+    replyId: string,
+    important: boolean,
+  ): Promise<LogEntry> {
+    return this.items.setLogReplyImportant(parentId, replyId, important);
+  }
+
   appendLogReply(parentId: string, body: string): Promise<LogEntry> {
     return this.items.appendLogReply(parentId, body);
   }
