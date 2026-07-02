@@ -148,7 +148,9 @@ describe("ItemService (vault-independent core)", () => {
     await markDone(svc, m, true);
     await markDone(svc, m, false);
     await markDone(svc, m, true);
-    const dones = (await svc.timeline()).filter((e) => e.kind === "system");
+    const dones = (await svc.timeline()).filter(
+      (e) => e.kind === "system" && e.type === "daily-task.done",
+    );
     expect(dones).toHaveLength(1);
   });
 });

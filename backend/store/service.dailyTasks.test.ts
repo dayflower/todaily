@@ -100,6 +100,56 @@ describe("TodoService dailyTasks", () => {
     ]);
   });
 
+  test("addDailyTasks appends a dual-written daily-task.created entry per task", async () => {
+    const { service } = await openService();
+    const created = await service.addDailyTasks(["Standup", "Retro"]);
+
+    const timeline = await service.timeline();
+    const creates = timeline.filter(
+      (e) => e.kind === "system" && e.type === "daily-task.created",
+    );
+    expect(creates).toHaveLength(2);
+    const standup = creates.find(
+      (e) =>
+        e.kind === "system" && e.message === "Created daily task 'Standup'",
+    );
+    expect(standup?.kind === "system" && standup.link).toEqual({
+      kind: "daily-task",
+      id: created[0].id,
+    });
+
+    // Dual-written: the milestone also lands on the new task's own log.
+    expect(created[0].logs).toHaveLength(1);
+    expect(created[0].logs[0]).toMatchObject({
+      kind: "system",
+      message: "Created daily task 'Standup'",
+    });
+  });
+
+  test("removeDailyTask appends a Timeline-only daily-task.deleted entry", async () => {
+    const { service } = await openService();
+    const [a] = await service.addDailyTasks(["Standup"]);
+
+    await service.removeDailyTask(a.id);
+    const deletes = (await service.timeline()).filter(
+      (e) => e.kind === "system" && e.type === "daily-task.deleted",
+    );
+    expect(deletes).toHaveLength(1);
+    if (deletes[0]?.kind === "system") {
+      expect(deletes[0].message).toBe("Deleted daily task 'Standup'");
+      expect(deletes[0].link).toEqual({ kind: "daily-task", id: a.id });
+      expect(deletes[0].subjectTitle).toBe("Standup");
+    }
+
+    // Idempotent: removing an unknown id appends nothing.
+    await service.removeDailyTask("nope");
+    expect(
+      (await service.timeline()).filter(
+        (e) => e.kind === "system" && e.type === "daily-task.deleted",
+      ),
+    ).toHaveLength(1);
+  });
+
   test("checking done stamps completedAt and appends an immutable system entry", async () => {
     const { service } = await openService();
     const [m] = await service.addDailyTasks(["Standup"]);

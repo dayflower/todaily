@@ -290,6 +290,44 @@ export function wikiDeletedEntry(name: string, at: string): SystemLogEntry {
   };
 }
 
+// The creation milestone for a daily task, stamped `at`. Dual-written like
+// `item.created` (`createdEntry`): once into the day-scoped Timeline and once,
+// lighter, onto the task's own `logs[]`. Daily tasks carry no horizon, so the
+// message names only the title.
+export function dailyTaskCreatedEntry(
+  dailyTask: DailyTask,
+  at: string,
+): SystemLogEntry {
+  return {
+    kind: "system",
+    id: newString(),
+    createdAt: at,
+    type: "daily-task.created",
+    message: `Created daily task '${dailyTask.title}'`,
+    link: { kind: "daily-task", id: dailyTask.id },
+    subjectTitle: dailyTask.title,
+  };
+}
+
+// The deletion milestone for a daily task, stamped `at`. Timeline-only (mirrors
+// `item.deleted` in `curatedSystemEntries`): the task is being removed, so there
+// is no entity `logs[]` to dual-write onto — the entry is its own record and
+// falls back to `subjectTitle`.
+export function dailyTaskDeletedEntry(
+  dailyTask: DailyTask,
+  at: string,
+): SystemLogEntry {
+  return {
+    kind: "system",
+    id: newString(),
+    createdAt: at,
+    type: "daily-task.deleted",
+    message: `Deleted daily task '${dailyTask.title}'`,
+    link: { kind: "daily-task", id: dailyTask.id },
+    subjectTitle: dailyTask.title,
+  };
+}
+
 // The system entry for a daily task completion (the row's checkbox). Appended once,
 // the first time the dailyTask is checked (the store guards on
 // `DailyTask.completedAt`).

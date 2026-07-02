@@ -25,6 +25,8 @@ import { newString } from "../lib/hqid7";
 import {
   commandRanEntry,
   curatedSystemEntries,
+  dailyTaskCreatedEntry,
+  dailyTaskDeletedEntry,
   dailyTaskDoneEntry,
   dailyTaskPromotedEntry,
   dailyTaskStarEntry,
@@ -431,7 +433,7 @@ export class StoreCore {
     const at = now();
     if (titles.length > 0) this.ensureSession(at);
     for (const title of titles) {
-      this.state.dailyTasks.push({
+      const task: DailyTask = {
         id: newString(),
         title,
         done: false,
@@ -442,7 +444,11 @@ export class StoreCore {
         logs: [],
         createdAt: at,
         updatedAt: at,
-      });
+      };
+      this.state.dailyTasks.push(task);
+      // A creation is a milestone (mirrors `item.created` in `create`): dual-write
+      // it to the Timeline and the new task's own log.
+      this.dualWrite([dailyTaskCreatedEntry(task, at)], task);
     }
     if (titles.length > 0) this.persist();
     return clone(this.state.dailyTasks);
@@ -499,9 +505,15 @@ export class StoreCore {
   // `dailyTasks[]` before any export exists. A daily task that already survived
   // an end-of-day has been cleared from the list and is no longer reachable here.
   async removeDailyTask(id: string): Promise<void> {
-    const before = this.state.dailyTasks.length;
+    const task = this.state.dailyTasks.find((m) => m.id === id);
+    if (!task) return;
+    const at = now();
+    this.ensureSession(at);
     this.state.dailyTasks = this.state.dailyTasks.filter((m) => m.id !== id);
-    if (this.state.dailyTasks.length !== before) this.persist();
+    // A deletion is a milestone (mirrors `item.deleted` in `remove`): push it
+    // Timeline-only — the task is gone, so there is no surviving log to write onto.
+    this.state.logs.push(dailyTaskDeletedEntry(task, at));
+    this.persist();
   }
 
   // Promote a Daily task into a Todo item (SPEC#daily-tasks): mint a new item

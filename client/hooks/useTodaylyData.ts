@@ -981,6 +981,9 @@ export function useTodaylyData({
         .addDailyTasks(titles)
         .then((list) => {
           setDailyTasks(list);
+          // Each new task emits a "Created daily task" system message, so
+          // re-sync the timeline (mirrors `patchDailyTask`).
+          void refreshTimeline();
           const added = list.slice(list.length - drafts.length);
           const patches = drafts
             .map((d, i) => {
@@ -1010,7 +1013,7 @@ export function useTodaylyData({
           notify("Could not add dailyTasks.", "error");
         });
     },
-    [notify],
+    [notify, refreshTimeline],
   );
 
   // Optimistic dailyTask field write (mirrors `patch` for items): apply locally,
@@ -1097,13 +1100,20 @@ export function useTodaylyData({
     (id: string) => {
       const snapshot = dailyTasksRef.current;
       setDailyTasks((ms) => ms.filter((m) => m.id !== id));
-      store.removeDailyTask(id).catch((err) => {
-        console.error("Todaily: remove dailyTask failed — rolling back", err);
-        setDailyTasks(snapshot);
-        notify("Delete failed — reverted.", "error");
-      });
+      store
+        .removeDailyTask(id)
+        .then(() => {
+          // The removal emits a "Deleted daily task" system message, so re-sync
+          // the timeline (mirrors `patchDailyTask`).
+          void refreshTimeline();
+        })
+        .catch((err) => {
+          console.error("Todaily: remove dailyTask failed — rolling back", err);
+          setDailyTasks(snapshot);
+          notify("Delete failed — reverted.", "error");
+        });
     },
-    [notify],
+    [notify, refreshTimeline],
   );
 
   // Promote a daily task into a Todo item (SPEC#daily-tasks). A multi-entity

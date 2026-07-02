@@ -1,4 +1,3 @@
-// Vendored from ../prestrack/src/utils/hqid7.ts (keep in sync with the source).
 // TypeScript port of https://github.com/Hypersequent/hqid7
 //
 // Generates UUIDv7 identifiers (RFC 9562) encoded as 23-character
