@@ -95,7 +95,7 @@ export function SystemLine({
           (ThreadLine), so a system line's message sits on the same column as the
           entries around it. Both panes carry the slot (Timeline notes and Comments
           comments are both markable). */}
-      <span aria-hidden className="w-[3px] shrink-0" />
+      <span aria-hidden className="w-0.75 shrink-0" />
 
       {onClick ? (
         <button

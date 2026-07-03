@@ -350,7 +350,7 @@ function EntryRow({
       {(onSetImportant || entry.important) && (
         <span
           aria-hidden
-          className={`my-0.5 w-[3px] shrink-0 self-stretch rounded-full ${
+          className={`my-0.5 w-0.75 shrink-0 self-stretch rounded-full ${
             entry.important ? "bg-primary-400" : "bg-transparent"
           }`}
         />
