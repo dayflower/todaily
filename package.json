@@ -45,6 +45,7 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json --composite false",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "lint:tw": "tw-lint \"client/**/*.{tsx,html,css}\"",
     "test": "vitest run --project node",
     "test:browser": "vitest run --project browser",
     "test:all": "vitest run",
@@ -72,6 +73,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.4.16",
+    "@dayflower/tw-lint": "^0.4.0",
     "@shockpkg/icon-encoder": "^3.2.3",
     "@tailwindcss/vite": "^4.3.0",
     "@types/node": "^25.9.2",

@@ -14,6 +14,7 @@ npm run start        # electron-vite preview (run the built app)
 npm run typecheck    # tsc --noEmit across tsconfig.node.json + tsconfig.web.json
 npm test             # unit tests (vitest)
 npx biome check      # lint + format check (add --write to apply fixes)
+npm run lint:tw      # Tailwind CSS lint (@dayflower/tw-lint, drives the TW language server)
 ```
 
 ## Tech stack
