@@ -152,7 +152,7 @@ describe("sortSubitemsDoneToBottom", () => {
     item({ id: "p1", parentId: "p", status: "done" }),
     item({ id: "p2", parentId: "p", status: "inbox" }),
     item({ id: "p3", parentId: "p", status: "dropped" }),
-    item({ id: "p4", parentId: "p", status: "next" }),
+    item({ id: "p4", parentId: "p", status: "doing" }),
     item({ id: "q" }),
     item({ id: "q1", parentId: "q", status: "done" }),
   ];
