@@ -282,7 +282,7 @@ function EntryRow({
           <div
             className="rounded-lg border border-slate-200 focus-within:border-primary-300"
             onKeyDown={(e) => {
-              if (e.key === "Escape") {
+              if (e.key === "Escape" && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 finishEdit();
               }

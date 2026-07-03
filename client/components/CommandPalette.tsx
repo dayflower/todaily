@@ -186,7 +186,7 @@ export function CommandPalette({
   // List-view key handling on the search input: arrows move the highlight,
   // Enter selects, Escape closes.
   const onListKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Escape") {
+    if (e.key === "Escape" && !e.nativeEvent.isComposing) {
       e.preventDefault();
       onClose();
     } else if (e.key === "ArrowDown") {
@@ -286,7 +286,7 @@ export function CommandPalette({
                       })
                     }
                     onKeyDown={(e) => {
-                      if (e.key === "Escape") {
+                      if (e.key === "Escape" && !e.nativeEvent.isComposing) {
                         e.preventDefault();
                         setArgsFor(null);
                       }

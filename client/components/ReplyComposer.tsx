@@ -40,7 +40,7 @@ export function ReplyComposer({
       ref={wrapperRef}
       className="px-2 py-1"
       onKeyDown={(e) => {
-        if (e.key === "Escape") {
+        if (e.key === "Escape" && !e.nativeEvent.isComposing) {
           e.preventDefault();
           onExit();
         }

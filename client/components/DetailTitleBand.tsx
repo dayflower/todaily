@@ -210,7 +210,8 @@ export function DetailTitleBand({
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing)
                 commitTitle();
-              if (e.key === "Escape") setEditingTitle(false);
+              if (e.key === "Escape" && !e.nativeEvent.isComposing)
+                setEditingTitle(false);
             }}
             className="flex-1 rounded border border-primary-300 px-1 text-2xl font-semibold text-slate-800 focus:outline-none"
           />
@@ -355,7 +356,8 @@ export function DetailTitleBand({
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.nativeEvent.isComposing)
                     commitDue();
-                  if (e.key === "Escape") setEditingDue(false);
+                  if (e.key === "Escape" && !e.nativeEvent.isComposing)
+                    setEditingDue(false);
                 }}
                 className="w-32 rounded border border-primary-300 py-0.5 pr-6 pl-1.5 text-xs text-slate-700 focus:outline-none"
               />

@@ -130,7 +130,8 @@ export function WikiPage({
             onBlur={commitName}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing) commitName();
-              if (e.key === "Escape") setEditingName(false);
+              if (e.key === "Escape" && !e.nativeEvent.isComposing)
+                setEditingName(false);
             }}
             className="flex-1 rounded border border-primary-300 px-1 text-2xl font-semibold text-slate-800 focus:outline-none"
           />

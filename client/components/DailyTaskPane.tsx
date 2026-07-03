@@ -299,7 +299,8 @@ function DailyTaskRow({
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) commit();
-            if (e.key === "Escape") setEditing(false);
+            if (e.key === "Escape" && !e.nativeEvent.isComposing)
+              setEditing(false);
           }}
           className="min-w-0 flex-1 rounded border border-primary-300 px-1 py-0.5 text-sm text-slate-800 focus:outline-none"
         />
@@ -387,7 +388,7 @@ function DailyTaskComposer({ onCancel, onAdd }: DailyTaskComposerProps) {
       className="animate-fade-in absolute inset-0 z-30 bg-slate-900/10"
       onClick={onCancel}
       onKeyDown={(e) => {
-        if (e.key === "Escape") onCancel();
+        if (e.key === "Escape" && !e.nativeEvent.isComposing) onCancel();
       }}
       role="presentation"
     >
@@ -406,7 +407,7 @@ function DailyTaskComposer({ onCancel, onAdd }: DailyTaskComposerProps) {
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") onAdd(draft);
-            if (e.key === "Escape") onCancel();
+            if (e.key === "Escape" && !e.nativeEvent.isComposing) onCancel();
           }}
           spellCheck={spellCheck}
           rows={6}

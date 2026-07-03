@@ -291,7 +291,9 @@ export function ItemRow({
           onBlur={commit}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) commit();
-            if (e.key === "Escape") {
+            // Guard against IME: Escape during composition only cancels the
+            // conversion, so it must not tear down a freshly created row.
+            if (e.key === "Escape" && !e.nativeEvent.isComposing) {
               if (item.title === "") onDelete(item.id);
               finishEdit();
             }
