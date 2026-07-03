@@ -16,6 +16,7 @@ import type {
   WikiPage,
   WikiRef,
 } from "../domain/types";
+import type { SplitGranularity } from "../lib/splitGranularity";
 import type { ThemeId } from "../lib/themes";
 
 export type {
@@ -212,6 +213,13 @@ export interface AppSettings {
   // `data-theme` attribute at runtime. Optional so older settings files / the
   // filesystem-less stores fall back to the default theme (`resolveTheme`).
   theme?: ThemeId;
+  // Date-folder granularity for the Markdown file tree, chosen independently for
+  // `todo/` and `daily/` (see `client/lib/splitGranularity.ts`). Like `vaultRoot`,
+  // a change does NOT move existing files and takes effect on the next launch (the
+  // Vault is bound once at boot). Optional so older settings files / the
+  // filesystem-less stores fall back to the default `month` layout (`resolveSplit`).
+  todoSplit?: SplitGranularity;
+  dailySplit?: SplitGranularity;
 }
 
 // One declared argument of a slash command, parsed from its `@todaily.arg`

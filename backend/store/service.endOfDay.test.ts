@@ -313,8 +313,8 @@ describe("TodoService.endOfDay (file-tree pipeline)", () => {
     if (!summary) throw new Error("expected a summary");
     expect(summary.itemFileCount).toBe(1);
     // The mirrored file reflects the rename.
-    const monthDir = vault.itemMonthDir({ ...created, title: "Renamed" });
-    const keys = (await blobs.list(`${monthDir}/`)).map((e) => e.key);
+    const dir = vault.itemDir({ ...created, title: "Renamed" });
+    const keys = (await blobs.list(`${dir}/`)).map((e) => e.key);
     expect(keys.some((k) => k.includes("Renamed"))).toBe(true);
   });
 

@@ -6,17 +6,28 @@
 // `archived.md`. A concrete root (a local directory, an S3 prefix) lives in the
 // `Blobs` backend, not here, so the same `Vault` works for every backend.
 //
-// The layout pins each per-item file to its **creation month** (todo/YYYYMM/), so
-// archive/restore never moves a file — it is index-only. `id` (frontmatter) is
-// the canonical identity; the filename is a best-effort human label, so a title
-// rename is tolerated (resolve by id on read). The filename is day-precision
-// (YYYYMMDD <slug>), so two items created the same day with the same title share
-// a key — the later write wins (single-user, same-day same-title is rare).
+// The layout pins each per-item file to its **creation-time date folder**
+// (todo/<date>/, default `todo/YYYYMM/`), so archive/restore never moves a file —
+// it is index-only. `id` (frontmatter) is the canonical identity; the filename is
+// a best-effort human label, so a title rename is tolerated (resolve by id on
+// read). The filename is day-precision (YYYYMMDD <slug>), so two items created the
+// same day with the same title share a key — the later write wins (single-user,
+// same-day same-title is rare).
+//
+// The date-folder granularity is user-configurable per top-level folder (none /
+// YYYY / YYYYMM / YYYYMMDD, chosen independently for `todo/` and `daily/`, see
+// `client/lib/splitGranularity.ts`). It is bound once at construction; a change
+// takes effect on the next launch and does not move existing files (SPEC#persistence).
 //
 // Local time is used for path day-keys (matching `localDayKey` in timeline.ts);
 // the ISO timestamps stored *inside* the file keep their original offset.
 
 import type { TodoItem } from "../../client/domain/types";
+import {
+  DEFAULT_SPLIT,
+  dateDir,
+  type SplitGranularity,
+} from "../../client/lib/splitGranularity";
 
 function pad(n: number): string {
   return `${n}`.padStart(2, "0");
@@ -59,10 +70,23 @@ export function slug(title: string): string {
 }
 
 export class Vault {
-  // The month folder a per-item file lives in (creation month, local time).
-  itemMonthDir(item: TodoItem): string {
-    const { year, month } = localParts(item.createdAt);
-    return `todo/${year}${month}`;
+  private readonly splits: { todo: SplitGranularity; daily: SplitGranularity };
+
+  constructor(
+    splits: { todo: SplitGranularity; daily: SplitGranularity } = {
+      todo: DEFAULT_SPLIT,
+      daily: DEFAULT_SPLIT,
+    },
+  ) {
+    this.splits = splits;
+  }
+
+  // The date folder a per-item file lives in (creation-time local date). Under
+  // the `none` granularity there is no date folder, so files sit under `todo/`.
+  itemDir(item: TodoItem): string {
+    const { year, month, day } = localParts(item.createdAt);
+    const sub = dateDir(this.splits.todo, { year, month, day });
+    return sub ? `todo/${sub}` : "todo";
   }
 
   // The Obsidian wikilink target for an item's per-item file: the filename stem
@@ -74,9 +98,10 @@ export class Vault {
     return `${stamp} ${slug(item.title)}`;
   }
 
-  // todo/YYYYMM/<YYYYMMDD> <slug>.md (creation local day).
+  // todo/<date>/<YYYYMMDD> <slug>.md (creation local day; date folder per
+  // the configured `todo` granularity, absent under `none`).
   itemPath(item: TodoItem): string {
-    return `${this.itemMonthDir(item)}/${this.itemLinkTarget(item)}.md`;
+    return `${this.itemDir(item)}/${this.itemLinkTarget(item)}.md`;
   }
 
   archivedIndexPath(): string {
@@ -108,13 +133,16 @@ export class Vault {
     return `${this.wikiDir()}/${segments.join("/")}.md`;
   }
 
-  // The directory holding a given day's daily log.
+  // The directory holding a given day's daily log (date folder per the configured
+  // `daily` granularity, absent under `none` → files sit under `daily/`).
   dailyDir(day: Date): string {
-    const { year, month } = dayParts(day);
-    return `daily/${year}${month}`;
+    const { year, month, day: d } = dayParts(day);
+    const sub = dateDir(this.splits.daily, { year, month, day: d });
+    return sub ? `daily/${sub}` : "daily";
   }
 
-  // daily/YYYYMM/YYYYMMDD.md (local day).
+  // daily/<date>/YYYYMMDD.md (local day; the filename stays day-precision
+  // regardless of the folder granularity).
   dailyPath(day: Date): string {
     const { year, month, day: d } = dayParts(day);
     return `${this.dailyDir(day)}/${year}${month}${d}.md`;

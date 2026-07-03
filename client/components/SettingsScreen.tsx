@@ -1,5 +1,6 @@
 import { AlertTriangle, FolderOpen, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useConfirm } from "../contexts/ConfirmContext";
 import {
   COMPOSER_KEYS,
   composerKeyLabel,
@@ -8,6 +9,11 @@ import {
   resolveReplyKeys,
 } from "../lib/composerKeys";
 import { isMacPlatform } from "../lib/shortcuts";
+import {
+  resolveSplit,
+  SPLIT_GRANULARITIES,
+  type SplitGranularity,
+} from "../lib/splitGranularity";
 import { resolveTheme, THEMES } from "../lib/themes";
 import { useFocusTrap } from "../lib/useFocusTrap";
 import type { AppSettings, ComposerKey } from "../store/types";
@@ -135,6 +141,29 @@ export function SettingsScreen({
   const hintBar = settings?.hintBar ?? true;
   const spellCheck = settings?.spellCheck ?? false;
   const theme = resolveTheme(settings?.theme);
+  const todoSplit = resolveSplit(settings?.todoSplit);
+  const dailySplit = resolveSplit(settings?.dailySplit);
+  const confirm = useConfirm();
+  // Bumped after a layout confirm resolves so the controlled <select> re-renders
+  // back to its bound value — otherwise a *cancelled* change would leave the
+  // native dropdown showing the rejected option (no settings change → no re-render).
+  const [, forceRerender] = useState(0);
+
+  // Changing a date-folder granularity is a "does not move existing files, takes
+  // effect after a restart" change (like the vault root), so warn before applying.
+  const changeSplit = async (kind: "todo" | "daily", g: SplitGranularity) => {
+    if (g === (kind === "todo" ? todoSplit : dailySplit)) return;
+    const ok = await confirm({
+      title: "Change directory layout?",
+      body: "Existing files will not be moved. New files use the selected layout, and the change takes effect after a restart.",
+      confirmLabel: "Change",
+    });
+    if (ok) {
+      onUpdateSettings(kind === "todo" ? { todoSplit: g } : { dailySplit: g });
+    } else {
+      forceRerender((n) => n + 1);
+    }
+  };
   // The composer's resolved send/newline pair, and the reply pair (which matches
   // the composer by default — a two-tier setting below).
   const composerKeys = resolveComposerKeys(settings);
@@ -289,6 +318,58 @@ export function SettingsScreen({
                         @todaily.*
                       </kbd>{" "}
                       comments.
+                    </p>
+                  </section>
+
+                  <section className="space-y-3">
+                    <div>
+                      <h2 className="text-sm font-semibold text-slate-700">
+                        Directory layout
+                      </h2>
+                      <p className="mt-1 text-sm text-slate-500">
+                        How Markdown files are grouped into date folders under
+                        the vault. Chosen separately for tasks and daily logs.
+                      </p>
+                    </div>
+
+                    {(
+                      [
+                        { kind: "todo", label: "Task files", value: todoSplit },
+                        {
+                          kind: "daily",
+                          label: "Daily log files",
+                          value: dailySplit,
+                        },
+                      ] as const
+                    ).map(({ kind, label, value }) => (
+                      <label
+                        key={kind}
+                        className="flex items-center justify-between gap-3 text-sm"
+                      >
+                        <span className="text-slate-600">{label}</span>
+                        <select
+                          value={value}
+                          onChange={(e) =>
+                            changeSplit(
+                              kind,
+                              e.target.value as SplitGranularity,
+                            )
+                          }
+                          className="cursor-pointer rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-sm text-slate-700 hover:bg-slate-50 focus:border-primary-400 focus:outline-none"
+                        >
+                          {SPLIT_GRANULARITIES.map((g) => (
+                            <option key={g.id} value={g.id}>
+                              {g.label} (
+                              {g.example.replace("todo/", `${kind}/`)})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+
+                    <p className="text-xs text-slate-400">
+                      Changing the layout does not move existing files and takes
+                      effect after a restart.
                     </p>
                   </section>
                 </>

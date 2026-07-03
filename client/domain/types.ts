@@ -189,7 +189,7 @@ export interface NoteOps {
 // the registration popover (markers like `- ` / `- [ ] ` stripped) becomes one
 // DailyTask; the title links to its notes page (long-form `notes` Markdown +
 // threaded `comments`, mirroring an item's note surface). Day-scoped — at end of
-// day the pipeline inlines each daily task into that day's `daily/YYYYMM/` log
+// day the pipeline inlines each daily task into that day's `daily/<date>/` log
 // (there are no per-task files) and then clears the day's list (like `logs`).
 // `comments` reuses the item CommentEntry shape; the store mints `id` and stamps
 // `createdAt` / `updatedAt`.

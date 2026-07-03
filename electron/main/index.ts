@@ -5,6 +5,7 @@ import { FsBlobs } from "../../backend/store/blobs";
 import { FileStore } from "../../backend/store/fileStore";
 import { TodoService } from "../../backend/store/service";
 import { Vault } from "../../backend/store/vault";
+import { resolveSplit } from "../../client/lib/splitGranularity";
 import type { AppSettings } from "../../client/store/types";
 // Generated from icons/app.png by `npm run gen:icons`. `?asset&asarUnpack`
 // resolves to an on-disk path in both dev and the packaged app (kept outside the
@@ -263,10 +264,15 @@ if (!gotLock) {
       enterToSend: true,
       hintBar: true,
       theme: "amber",
+      todoSplit: "month",
+      dailySplit: "month",
     });
     const loaded = await settings.load();
     const vaultRoot = loaded.vaultRoot ?? join(userData, "vault");
-    const vault = new Vault();
+    const vault = new Vault({
+      todo: resolveSplit(loaded.todoSplit),
+      daily: resolveSplit(loaded.dailySplit),
+    });
     // The file-tree backend (vault keys → files under vaultRoot) and the JSON
     // blob backend (data.json under userData) are separate `Blobs` roots.
     const vaultBlobs = new FsBlobs(vaultRoot);

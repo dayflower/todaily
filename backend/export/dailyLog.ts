@@ -94,7 +94,7 @@ function pushSection(body: string[], heading: string, rows: string[]): void {
 // Render the day's record to `dailyKey` via `blobs` (written atomically by the
 // backend) and return the number of timeline entries written (the Activity
 // section's size, used for the export summary). The caller owns the key
-// convention — under the vault that is `daily/YYYYMM/YYYYMMDD.md`. The file's
+// convention — under the vault that is `daily/<date>/YYYYMMDD.md`. The file's
 // `# heading` stays the readable `YYYY-MM-DD` day key.
 export async function exportDailyLog(
   blobs: Blobs,

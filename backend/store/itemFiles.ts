@@ -1,6 +1,6 @@
 // Per-item Markdown file IO.
 //
-// Writes/reads the `todo/YYYYMM/<YYYYMMDD> <title>.md` files via the pure
+// Writes/reads the `todo/<date>/<YYYYMMDD> <title>.md` files via the pure
 // `serializeItem` / `parseItem` (client/domain/itemMarkdown.ts) over the `Blobs`
 // abstraction. The `id` in frontmatter is canonical: on a title change the old
 // slug file is removed before the new one is written (best effort), and a lookup
@@ -27,7 +27,7 @@ async function frontmatterId(
 
 // Write (or refresh) an item's Markdown file. On a title change the slug — and
 // thus the key — changes, so first drop any existing file for this id in the
-// same month folder (best effort; a failed remove leaves a stale-named duplicate
+// same date folder (best effort; a failed remove leaves a stale-named duplicate
 // that still resolves by id on read).
 export async function writeItemFile(
   blobs: Blobs,
@@ -35,7 +35,7 @@ export async function writeItemFile(
   item: TodoItem,
 ): Promise<void> {
   const target = vault.itemPath(item);
-  for (const entry of await blobs.list(`${vault.itemMonthDir(item)}/`)) {
+  for (const entry of await blobs.list(`${vault.itemDir(item)}/`)) {
     if (entry.key === target || !entry.key.endsWith(".md")) continue;
     if ((await frontmatterId(blobs, entry.key)) === item.id) {
       await blobs.remove(entry.key);

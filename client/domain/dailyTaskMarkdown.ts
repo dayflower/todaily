@@ -1,7 +1,7 @@
 // DailyTask content predicate (right-pane Daily tasks list, end-of-day export).
 //
 // Daily tasks have no per-task Markdown files: at end of day each is inlined into
-// the day's `daily/YYYYMM/YYYYMMDD.md` log (SPEC#daily-tasks), so there is no
+// the day's `daily/<date>/YYYYMMDD.md` log (SPEC#daily-tasks), so there is no
 // serializer here. This module holds only the shared "does it carry content?"
 // test used both by the daily-log export (to decide which tasks get a `###`
 // subsection) and by the Daily tasks list (to flag rows that have notes/comments).

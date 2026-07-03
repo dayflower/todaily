@@ -138,16 +138,18 @@ Shared behavior lives in `client/domain/` (pure TS, imported by both renderer an
 
 ```
 <vault>/
-  todo/YYYYMM/<YYYYMMDD> <slug>.md     # one file per item (active + archived)
+  todo/<date>/<YYYYMMDD> <slug>.md     # one file per item (active + archived)
   todo/archived.md                     # index of archived items (link + archivedAt + title)
-  daily/YYYYMM/YYYYMMDD.md             # the day's exported Timeline + inlined daily tasks
+  daily/<date>/YYYYMMDD.md             # the day's exported Timeline + inlined daily tasks
   wiki/<...>/<slug>.md                 # one standalone Wiki page (`/` nests)
 ```
+
+The `<date>` folder granularity is **user-configurable** (Settings → Directory layout), independently for `todo/` and `daily/`: none (no date folder), `YYYY`, `YYYYMM` (the default), or `YYYYMMDD`. Like `vaultRoot`, the layout is bound once at boot — a change takes effect on the next launch and does **not** move existing files (`vault.ts`; `splitGranularity.ts` owns the choices + `dateDir` helper). `wiki/` is never date-partitioned.
 
 Invariants:
 
 - **`items` holds active items only.** An item's archived-ness is derived from *where it lives*: in `items` → active; listed in `archived.md` → archived. Archived items are **evicted** from the JSON, so their file becomes their only store. Hence the Archived view is built from the `archived.md` index (not `list()`), is read-only and list-only (no kanban — status is frozen), and opens an item by parsing its per-item file.
-- **File placement is stable.** A per-item file stays in its creation-month folder whether active or archived, so archive / restore never moves a file: archive = freshen file + append to `archived.md` + drop from JSON; restore = remove the `archived.md` line + parse the file back into `items`.
+- **File placement is stable.** A per-item file stays in its creation-time date folder whether active or archived, so archive / restore never moves a file: archive = freshen file + append to `archived.md` + drop from JSON; restore = remove the `archived.md` line + parse the file back into `items`. (Reads locate a file by scanning `todo/` for its frontmatter `id`, so a layout that changed since a file was written still resolves.)
 - **Export is mostly one-way.** Writing the tree is an export for Obsidian / AI agents. The **only** read-back path is archived items (browse / restore); general external-edit reconciliation is a non-goal.
 - **Write timing:** per-item and daily files are (re)written at [End of day](#end-of-day) (per-item files also for items changed that day). Daily tasks have **no files of their own** — they are inlined into that day's daily file (see [Daily tasks](#daily-tasks)). Wiki pages are the exception — written on edit, since they are durable, not day-scoped.
 
@@ -162,7 +164,7 @@ Security: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`; t
 A single user-triggered pipeline (`endOfDay`, a Rail button) finalizes the day in one step:
 
 1. Mirror today's items to per-item Markdown files.
-2. Export the day's `logs` + daily `notes` + daily tasks to `daily/YYYYMM/YYYYMMDD.md` (daily tasks are **inlined** into it — no per-task files).
+2. Export the day's `logs` + daily `notes` + daily tasks to `daily/<date>/YYYYMMDD.md` (daily tasks are **inlined** into it — no per-task files).
 3. Archive `done` top-level items into the tree (`archived.md` row + per-item file, stamping `archivedAt`), cascading to all their children.
 4. Clear the day's `logs`, `dailyTasks`, and `notes`; push `todaily:store-changed`.
 
@@ -216,7 +218,7 @@ Layout is flat and chronological (each entry time-prefixed, e.g. `14:32`); riche
 
 ## Daily tasks
 
-The Daily tasks pane lists the day's Daily tasks; each has its own notes page (`#/daily-task/:id`). A Daily task is the day's **simple, routine to-do** — lightweight (activity-like), in contrast to the heavier, has-a-completion-condition Todo item (project-like). It is **day-scoped** like the Timeline — it lives in JSON only for the current day, is inlined into that day's `daily/YYYYMM/` file at End of day, then cleared.
+The Daily tasks pane lists the day's Daily tasks; each has its own notes page (`#/daily-task/:id`). A Daily task is the day's **simple, routine to-do** — lightweight (activity-like), in contrast to the heavier, has-a-completion-condition Todo item (project-like). It is **day-scoped** like the Timeline — it lives in JSON only for the current day, is inlined into that day's `daily/<date>/` file at End of day, then cleared.
 
 - **No special semantics.** Todaily treats a Daily task as a plain entity — there is no built-in notion of a "meeting" or any other category. If the user wants to mark some as meetings (or anything else), that is just a user-applied **tag** ([Tags](#tags)); the app never special-cases it.
 - **Not a Todo item.** No status / horizon / size / parent — a separate, simpler entity, never archived (the day's daily log is its durable record).

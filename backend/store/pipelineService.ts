@@ -56,7 +56,7 @@ export class PipelineService {
   //   1. Mirror to per-item files every item changed today (updatedAt local-day
   //      is today, OR referenced by a today system log entry), plus every done
   //      item about to be archived (force-written so its file isn't stale).
-  //   2. Write daily/YYYYMM/YYYYMMDD.md from the day's timeline, with the day's
+  //   2. Write daily/<date>/YYYYMMDD.md from the day's timeline, with the day's
   //      daily tasks inlined as a section (no per-task files, SPEC#daily-tasks).
   //   3. Archive done items: write the final archived file + an archived.md row,
   //      then drop them from `items` (archive is index-only — no horizon mutation
