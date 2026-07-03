@@ -13,8 +13,9 @@ npm run build        # electron-vite build → out/{main,preload,renderer}
 npm run start        # electron-vite preview (run the built app)
 npm run typecheck    # tsc --noEmit across tsconfig.node.json + tsconfig.web.json
 npm test             # unit tests (vitest)
-npx biome check      # lint + format check (add --write to apply fixes)
+npm run lint         # biome check: lint + format (lint:fix applies fixes)
 npm run lint:tw      # Tailwind CSS lint (@dayflower/tw-lint, drives the TW language server)
+npm run lint:all     # biome check + tw-lint together
 ```
 
 ## Tech stack
@@ -62,7 +63,7 @@ notes/SPEC.md        # canonical design — start here
 - IDs are minted client-side with `newString()` from `client/lib/hqid7.ts`.
 - `client/domain/` is pure TS (no React / DOM / Node) so main and renderer share it.
 - Code comments cite the spec as `SPEC#anchor` (e.g. `SPEC#persistence`).
-- Match the surrounding code's style; run `npx biome check` before considering work done.
+- Match the surrounding code's style; run `npm run lint` (biome) — and `npm run lint:tw` for Tailwind changes — before considering work done.
 
 ## Git workflow
 
