@@ -23,6 +23,9 @@ interface Props {
   // Reorder this item's subitems by drag (moves `dragId` to `targetId`'s slot
   // among its siblings) — wired into the Subitems list (SPEC#sub-todos).
   onReorderSubitems: (dragId: string, targetId: string) => void;
+  // One-shot: sink this item's finished subitems to the bottom of the Subitems
+  // list (open → done → dropped bands) — a bulk manual reorder (SPEC#sub-todos).
+  onSortSubitemsDoneToBottom: (parentId: string) => void;
   // Promote a subtask to a top-level item (clears `parentId`). Offered on a
   // subitem's own page (the breadcrumb row) and per-row in a parent's Subitems
   // list (SPEC#sub-todos).
@@ -60,6 +63,7 @@ export function DetailPage({
   parentCandidates,
   onAddSubitem,
   onReorderSubitems,
+  onSortSubitemsDoneToBottom,
   onPromote,
   onBack,
   onOpen,
@@ -152,6 +156,7 @@ export function DetailPage({
               subItems={subItems}
               onAddSubitem={onAddSubitem}
               onReorderSubitems={onReorderSubitems}
+              onSortDoneToBottom={onSortSubitemsDoneToBottom}
               onPromote={onPromote}
               onOpen={onOpen}
               itemOps={itemOps}

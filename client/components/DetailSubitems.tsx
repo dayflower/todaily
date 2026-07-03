@@ -11,18 +11,22 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ChevronRight } from "lucide-react";
+import { ArrowDownToLine, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import type { ItemOps, TodoItem } from "../domain/types";
 import { ItemRow } from "./ItemRow";
 import { StatusPill } from "./StatusPill";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   item: TodoItem;
   subItems: TodoItem[];
   onAddSubitem: (parentId: string, text: string) => void;
   onReorderSubitems: (dragId: string, targetId: string) => void;
+  // One-shot: sink finished subitems to the bottom (open → done → dropped
+  // bands), mirroring the List pane's sort-done action (SPEC#sub-todos).
+  onSortDoneToBottom: (parentId: string) => void;
   onPromote: (id: string) => void;
   onOpen: (id: string) => void;
   itemOps: ItemOps;
@@ -94,6 +98,7 @@ export function DetailSubitems({
   subItems,
   onAddSubitem,
   onReorderSubitems,
+  onSortDoneToBottom,
   onPromote,
   onOpen,
   itemOps,
@@ -114,26 +119,57 @@ export function DetailSubitems({
       onReorderSubitems(String(active.id), String(over.id));
     }
   };
+  // Offer the sink action only when it would actually reorder something: an open
+  // subitem coexisting with any finished one, or both terminal kinds present (so
+  // done can be ranked above dropped). Mirrors App's `canSortDone`.
+  const canSort = (() => {
+    let open = false;
+    let done = false;
+    let dropped = false;
+    for (const c of subItems) {
+      if (c.status === "done") done = true;
+      else if (c.status === "dropped") dropped = true;
+      else open = true;
+    }
+    return (open && (done || dropped)) || (done && dropped);
+  })();
 
   return (
     <section>
-      <button
-        type="button"
-        onClick={() => setSubitemsCollapsed((c) => !c)}
-        className="mb-1 flex items-center gap-1 text-xs font-semibold uppercase text-slate-400 transition-colors hover:text-slate-600"
-      >
-        <ChevronRight
-          size={12}
-          className={[
-            "transition-transform",
-            subitemsCollapsed ? "" : "rotate-90",
-          ].join(" ")}
-        />
-        Subitems
-        {subItems.length > 0 && (
-          <span className="font-normal normal-case">({subItems.length})</span>
+      <div className="mb-1 flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => setSubitemsCollapsed((c) => !c)}
+          className="flex items-center gap-1 text-xs font-semibold uppercase text-slate-400 transition-colors hover:text-slate-600"
+        >
+          <ChevronRight
+            size={12}
+            className={[
+              "transition-transform",
+              subitemsCollapsed ? "" : "rotate-90",
+            ].join(" ")}
+          />
+          Subitems
+          {subItems.length > 0 && (
+            <span className="font-normal normal-case">({subItems.length})</span>
+          )}
+        </button>
+        {/* One-shot "sink finished to bottom" — shown only when expanded and
+            editable, and only when it would move something. A one-shot action
+            (not a toggle), matching the List pane's toolbar button. */}
+        {!subitemsCollapsed && !readOnly && canSort && (
+          <Tooltip label="Sort finished to bottom">
+            <button
+              type="button"
+              onClick={() => onSortDoneToBottom(item.id)}
+              aria-label="Sort finished to bottom"
+              className="grid size-6 place-items-center rounded text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-600 active:scale-95"
+            >
+              <ArrowDownToLine size={14} />
+            </button>
+          </Tooltip>
         )}
-      </button>
+      </div>
       {subitemsCollapsed ? null : subItems.length === 0 ? (
         <p className="text-sm text-slate-400">None</p>
       ) : readOnly ? (

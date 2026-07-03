@@ -249,6 +249,30 @@ export function sortDoneToBottom(
   return out;
 }
 
+// One-shot "sink finished to the bottom" reorder scoped to a single parent's
+// subitems (the detail page's Subitems section). Siblings settle into three
+// stable bands — still-open first, then `done`, then `dropped` — mirroring the
+// List pane's `sortDoneToBottom`, but ranked among siblings only. Each sibling
+// slot is refilled in place like `moveSubitem`, so the parent and unrelated
+// rows keep their array slot. Returns `items` unchanged when nothing moves.
+export function sortSubitemsDoneToBottom(
+  items: TodoItem[],
+  parentId: string,
+): TodoItem[] {
+  const siblings = items.filter((it) => it.parentId === parentId);
+  const order = [
+    ...siblings.filter((it) => !isTerminal(it.status)),
+    ...siblings.filter((it) => it.status === "done"),
+    ...siblings.filter((it) => it.status === "dropped"),
+  ];
+  if (order.every((it, i) => it === siblings[i])) return items;
+
+  let si = 0;
+  return items.map((it) =>
+    it.parentId === parentId ? (order[si++] ?? it) : it,
+  );
+}
+
 export interface SubStat {
   total: number;
   done: number;

@@ -6,6 +6,7 @@ import {
   moveSubitem,
   parentCandidates,
   sortDoneToBottom,
+  sortSubitemsDoneToBottom,
   terminalItemIds,
 } from "./selectors";
 import type { Horizon, TodoItem } from "./types";
@@ -140,6 +141,43 @@ describe("moveSubitem", () => {
     expect(moveSubitem(items, "p1", "p")).toBe(items);
     expect(moveSubitem(items, "p1", "p1")).toBe(items);
     expect(moveSubitem(items, "nope", "p1")).toBe(items);
+  });
+});
+
+describe("sortSubitemsDoneToBottom", () => {
+  // One parent with mixed-status children, plus a second project to prove
+  // unrelated rows keep their slots.
+  const tree = () => [
+    item({ id: "p" }),
+    item({ id: "p1", parentId: "p", status: "done" }),
+    item({ id: "p2", parentId: "p", status: "inbox" }),
+    item({ id: "p3", parentId: "p", status: "dropped" }),
+    item({ id: "p4", parentId: "p", status: "next" }),
+    item({ id: "q" }),
+    item({ id: "q1", parentId: "q", status: "done" }),
+  ];
+
+  test("sinks finished siblings into open → done → dropped bands", () => {
+    const out = sortSubitemsDoneToBottom(tree(), "p").map((i) => i.id);
+    // Open rows keep their relative order (p2 before p4), then done, then
+    // dropped; the parent, its slot, and the other project are untouched.
+    expect(out).toEqual(["p", "p2", "p4", "p1", "p3", "q", "q1"]);
+  });
+
+  test("is a no-op (same array) when siblings are already in band order", () => {
+    const items = [
+      item({ id: "p" }),
+      item({ id: "p1", parentId: "p", status: "inbox" }),
+      item({ id: "p2", parentId: "p", status: "done" }),
+      item({ id: "p3", parentId: "p", status: "dropped" }),
+    ];
+    expect(sortSubitemsDoneToBottom(items, "p")).toBe(items);
+  });
+
+  test("leaves other parents' siblings in place", () => {
+    // Sorting `q` must not disturb `p`'s already-out-of-band children.
+    const out = sortSubitemsDoneToBottom(tree(), "q").map((i) => i.id);
+    expect(out).toEqual(["p", "p1", "p2", "p3", "p4", "q", "q1"]);
   });
 });
 

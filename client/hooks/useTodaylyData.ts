@@ -17,6 +17,7 @@ import {
   moveSubitem,
   moveTopLevel,
   sortDoneToBottom,
+  sortSubitemsDoneToBottom,
 } from "../domain/selectors";
 import { subitemDrafts } from "../domain/subitems";
 import type {
@@ -173,6 +174,7 @@ export interface TodaylyData {
   reorder: (dragId: string, targetId: string) => void;
   reorderSubitems: (dragId: string, targetId: string) => void;
   sortDoneToBottom: (visibleTopIds: string[]) => void;
+  sortSubitemsDoneToBottom: (parentId: string) => void;
   addSubitem: (parentId: string, text: string) => Promise<void>;
   quickAdd: () => Promise<void>;
   quickAddSubitem: (parentId: string) => Promise<void>;
@@ -695,6 +697,26 @@ export function useTodaylyData({
     [notify],
   );
 
+  // One-shot reorder of a parent's subitems so finished ones sink to the bottom
+  // of the detail page's Subitems section (open → done → dropped bands). A bulk
+  // manual reorder, persisted like a drag — mirrors `sortDoneToBottom_` but
+  // scoped to one parent's siblings (SPEC#sub-todos).
+  const sortSubitemsDoneToBottom_ = useCallback(
+    (parentId: string) => {
+      const snapshot = itemsRef.current;
+      const next = sortSubitemsDoneToBottom(snapshot, parentId);
+      if (next === snapshot) return;
+      animateViewTransition(() => setItems(next));
+      const orderedIds = next.map((it) => it.id);
+      store.reorder(orderedIds).catch((err) => {
+        console.error("Todaily: sort subitems failed — rolling back", err);
+        setItems(snapshot);
+        notify("Sort failed — reverted.", "error");
+      });
+    },
+    [notify],
+  );
+
   // Composer send pipeline (SPEC#timeline): parse the Markdown draft into TODO
   // item(s) and/or a note, then dispatch — `store.create` per parsed item (and
   // its sub-items, fixed to the Today horizon) and `store.appendLog` for the
@@ -1192,6 +1214,7 @@ export function useTodaylyData({
     reorder,
     reorderSubitems,
     sortDoneToBottom: sortDoneToBottom_,
+    sortSubitemsDoneToBottom: sortSubitemsDoneToBottom_,
     addSubitem,
     quickAdd,
     quickAddSubitem,

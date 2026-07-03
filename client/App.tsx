@@ -286,6 +286,7 @@ export function App() {
     reorder,
     reorderSubitems,
     sortDoneToBottom,
+    sortSubitemsDoneToBottom,
     addSubitem,
     quickAdd,
     quickAddSubitem,
@@ -1274,6 +1275,9 @@ export function App() {
                             )}
                             onAddSubitem={addSubitem}
                             onReorderSubitems={reorderSubitems}
+                            onSortSubitemsDoneToBottom={
+                              sortSubitemsDoneToBottom
+                            }
                             onPromote={promoteItem}
                             onBack={backToBoard}
                             onOpen={openDetail}
