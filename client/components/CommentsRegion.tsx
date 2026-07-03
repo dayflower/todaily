@@ -27,6 +27,10 @@ export interface CommentPaneProps {
   onCommentReplyingDone?: () => void;
   /** Whether the comments region is active — underlines the Comments header. */
   commentsActive?: boolean;
+  /** Whether read-only system milestones show in the thread (view preference). */
+  showSystemMessages: boolean;
+  /** Flip the system-message visibility from the Comments header. */
+  onToggleSystemMessages: () => void;
   /** ↑ at the comment composer's first line — jump the cursor to the newest comment. */
   onComposerArrowUp?: () => void;
   /** Focus entered the comment composer — App leaves the comments region (ring clears). */
@@ -69,12 +73,17 @@ export function CommentsRegion({
   commentReplyingId,
   onCommentReplyingDone,
   commentsActive,
+  showSystemMessages,
+  onToggleSystemMessages,
   onComposerArrowUp,
   onComposerFocus,
   subPaneHeight,
   onResizeSubPane,
 }: Props) {
   const { subPaneCollapsed, toggleBottom } = usePaneLayout();
+  // Hide read-only system milestones when the view preference is off (the count
+  // badge stays comment-only regardless — system entries never counted).
+  const visibleLogs = showSystemMessages ? logs : logs.filter(isCommentEntry);
   return (
     <CommentsPane
       count={logs.filter(isCommentEntry).length}
@@ -84,6 +93,8 @@ export function CommentsRegion({
       collapsed={subPaneCollapsed}
       onToggleCollapsed={toggleBottom}
       active={commentsActive}
+      showSystemMessages={showSystemMessages}
+      onToggleSystemMessages={onToggleSystemMessages}
       composer={
         // Pinned composer. Reuses the activity-log Composer so comment entry
         // matches the timeline: Enter sends, Shift+Enter inserts a newline.
@@ -101,7 +112,7 @@ export function CommentsRegion({
       }
     >
       <CommentList
-        logs={logs}
+        logs={visibleLogs}
         commentOps={commentOps}
         readOnly={readOnly}
         commentCursorId={commentCursorId}

@@ -49,6 +49,8 @@ interface Params {
   expanded: Set<string>;
   timeline: LogEntry[];
   showSystemMessages: boolean;
+  /** Same preference for the Comments pane — filters the comment cursor order. */
+  showSystemMessagesInComments: boolean;
   dailyTasks: DailyTask[];
   archived: boolean;
   archivedRefCount: number;
@@ -115,6 +117,7 @@ export function useBoardDerivations({
   expanded,
   timeline,
   showSystemMessages,
+  showSystemMessagesInComments,
   dailyTasks,
   archived,
   archivedRefCount,
@@ -289,10 +292,18 @@ export function useBoardDerivations({
           ? wikiPage.logs
           : EMPTY_LOGS;
 
-  // The full entity log drives keyboard navigation: comments AND system
-  // milestones are cursor stops (both are deletable, SPEC#timeline). Memoized on
-  // `activeLogs` so the order stays stable across renders that don't touch it.
-  const activeComments = useMemo<EntryLog[]>(() => activeLogs, [activeLogs]);
+  // The entity log drives keyboard navigation: comments AND system milestones are
+  // cursor stops (both are deletable, SPEC#timeline) — but only the ones the
+  // Comments pane actually renders. With system messages hidden they drop out of
+  // the cursor order too, so the cursor can't land on a hidden line (mirrors
+  // `visibleTimeline`). Memoized so the order stays stable across unrelated renders.
+  const activeComments = useMemo<EntryLog[]>(
+    () =>
+      showSystemMessagesInComments
+        ? activeLogs
+        : activeLogs.filter((e) => e.kind !== "system"),
+    [activeLogs, showSystemMessagesInComments],
+  );
 
   const commentOrder = useMemo(
     // Comments + their replies + system milestones, flattened so each is its own

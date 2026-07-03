@@ -1,3 +1,4 @@
+import { Captions, CaptionsOff } from "lucide-react";
 import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
@@ -34,6 +35,10 @@ interface Props {
    * header to mark the focused pane (mirrors the timeline / dailyTasks panes).
    */
   active?: boolean;
+  /** Whether read-only system milestones show in the thread (view preference). */
+  showSystemMessages: boolean;
+  /** Flip the system-message visibility (the header toggle). */
+  onToggleSystemMessages: () => void;
 }
 
 // The Slack-style Comments pane shared by the item / dailyTask / wiki views:
@@ -50,6 +55,8 @@ export function CommentsPane({
   collapsed,
   onToggleCollapsed,
   active = false,
+  showSystemMessages,
+  onToggleSystemMessages,
 }: Props) {
   const { scrollRef, pinToBottom } = useStickToBottom<HTMLDivElement>();
 
@@ -84,35 +91,68 @@ export function CommentsPane({
         </div>
       )}
 
-      {/* Clickable header: chevron + label + count badge. Toggles the pane. */}
-      <Tooltip label={collapsed ? "Show comments" : "Hide comments"}>
-        <button
-          type="button"
-          onClick={onToggleCollapsed}
-          aria-expanded={!collapsed}
-          className={`flex w-full shrink-0 cursor-pointer items-center gap-1.5 border-b-2 bg-slate-100 px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors hover:text-slate-600 ${
-            // Collapsed, this bar is the whole pane — give its bottom edge the same
-            // breathing room as the top; expanded, the scroll list sits right below.
-            collapsed ? "pb-2.5" : "pb-1.5"
-          } ${
-            // Underline the header while this is the active keyboard region — the
-            // focused-pane cue. Inactive, a 1px slate-200 separator (drawn as a
-            // shadow so the reserved border-b-2 keeps the height from shifting);
-            // active, the amber border overrides it.
-            active
-              ? "border-primary-400"
-              : "border-transparent shadow-[0_1px_0_0_var(--color-slate-200)]"
-          }`}
-        >
-          <CollapseChevron collapsed={collapsed} />
-          Comments
-          {count > 0 && (
-            <span className="rounded-full bg-slate-200 px-1.5 text-[10px] font-medium normal-case tabular-nums text-slate-500">
-              {count}
-            </span>
-          )}
-        </button>
-      </Tooltip>
+      {/* Header: a collapse toggle (chevron + label + count badge) on the left and
+          the system-message visibility toggle on the right (mirrors the Activity
+          header's layout). */}
+      <div
+        className={`flex w-full shrink-0 items-center justify-between border-b-2 bg-slate-100 px-3 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400 transition-colors ${
+          // Collapsed, this bar is the whole pane — give its bottom edge the same
+          // breathing room as the top; expanded, the scroll list sits right below.
+          collapsed ? "pb-2.5" : "pb-1.5"
+        } ${
+          // Underline the header while this is the active keyboard region — the
+          // focused-pane cue. Inactive, a 1px slate-200 separator (drawn as a
+          // shadow so the reserved border-b-2 keeps the height from shifting);
+          // active, the amber border overrides it.
+          active
+            ? "border-primary-400"
+            : "border-transparent shadow-[0_1px_0_0_var(--color-slate-200)]"
+        }`}
+      >
+        <Tooltip label={collapsed ? "Show comments" : "Hide comments"}>
+          <button
+            type="button"
+            onClick={onToggleCollapsed}
+            aria-expanded={!collapsed}
+            // A button doesn't inherit text-transform/letter-spacing — repeat them
+            // so the label renders "COMMENTS" like the other panes' headers.
+            className="flex cursor-pointer items-center gap-1.5 uppercase tracking-wide hover:text-slate-600"
+          >
+            <CollapseChevron collapsed={collapsed} />
+            Comments
+            {count > 0 && (
+              <span className="rounded-full bg-slate-200 px-1.5 text-[10px] font-medium normal-case tabular-nums text-slate-500">
+                {count}
+              </span>
+            )}
+          </button>
+        </Tooltip>
+        {/* System-message visibility toggle — hides/shows the read-only milestone
+            lines so the thread can read as pure comments. Hidden while collapsed
+            (nothing below to filter), mirroring the Activity header. */}
+        {!collapsed && (
+          <Tooltip
+            label={
+              showSystemMessages
+                ? "Hide system messages"
+                : "Show system messages"
+            }
+          >
+            <button
+              type="button"
+              onClick={onToggleSystemMessages}
+              aria-pressed={!showSystemMessages}
+              className="-my-1 flex cursor-pointer items-center rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
+            >
+              {showSystemMessages ? (
+                <Captions size={14} />
+              ) : (
+                <CaptionsOff size={14} />
+              )}
+            </button>
+          </Tooltip>
+        )}
+      </div>
 
       {/* Collapsible body. The expanded height is the draggable `subPaneHeight`,
           carried on the inner flex box; the slide-open/shut animation lives in

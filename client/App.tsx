@@ -82,6 +82,16 @@ export function App() {
     "todaily.showSystemMessages",
     { defaultValue: true, storedTruthy: "not-false" },
   );
+  // The same preference for the per-entity Comments pane (item / dailyTask / wiki),
+  // kept independent of the timeline flag so each region controls its own view.
+  // The toggle lives in the Comments header (CommentsPane). Like the timeline
+  // flag, when off the system milestones are filtered out of both the rendered
+  // comment thread AND the comment keyboard-cursor order.
+  const [showSystemMessagesInComments, toggleSystemMessagesInComments] =
+    usePersistentToggle("todaily.showSystemMessagesInComments", {
+      defaultValue: true,
+      storedTruthy: "not-false",
+    });
   // Drag-resizable pane boundaries (persisted to localStorage). The Rail width
   // and Composer height stay fixed by design, so only the DailyTasks-pane width
   // and the Sub pane (comments / activity log) height are adjustable.
@@ -420,6 +430,7 @@ export function App() {
     expanded,
     timeline,
     showSystemMessages,
+    showSystemMessagesInComments,
     dailyTasks,
     archived,
     archivedRefCount: archivedRefs.length,
@@ -949,6 +960,8 @@ export function App() {
       commentReplyingId,
       onCommentReplyingDone: () => setCommentReplyingId(null),
       commentsActive: activeRegion === "comments",
+      showSystemMessages: showSystemMessagesInComments,
+      onToggleSystemMessages: toggleSystemMessagesInComments,
       onComposerArrowUp: composerArrowUp,
       onComposerFocus: composerFocused,
       subPaneHeight: subPaneResize.size,
@@ -962,6 +975,8 @@ export function App() {
       commentReplyingId,
       setCommentReplyingId,
       activeRegion,
+      showSystemMessagesInComments,
+      toggleSystemMessagesInComments,
       cursorToComment,
       composerArrowUp,
       composerFocused,
