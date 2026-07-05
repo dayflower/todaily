@@ -49,12 +49,12 @@ The window is three columns; the center column stacks a **Main pane** over a **S
 └──────┴────────────────────────────┴───────────┘
 ```
 
-- **Rail** — thin left nav: home, the Main-mode toggle (Todo / Notes / Wiki / Tags), Settings, Start day / End of day. Main mode is renderer-only state (not persisted; defaults to Todo).
+- **Rail** — thin left nav: home, the Main-mode toggle (Todo / Notes / Wiki / Tags), Settings, Start day / End of day. Main mode is derived from the hash (`#/` / `#/notes` / `#/wiki` / `#/tags`), so switching modes is a real history step; it is not persisted across launches (a bare hash defaults to Todo).
 - **Main pane** — swappable: the TODO board, a Todo item detail page, the daily-notes document, a Wiki page, a Daily task detail page, or the Tags index. In Todo mode the board is a **collapsible overlay** floating over the Sub pane (z-index, not layout flow), so collapsing it never disturbs the Timeline's scroll position.
 - **Sub pane** — the Timeline (Todo / daily-notes modes) or a Comments pane (detail pages). The **Composer** is pinned at its bottom in both.
 - **Daily tasks pane** — the day's Daily tasks, present in every mode.
 
-Detail pages render in the center column via hash routes (`#/item/:id`, `#/wiki/:name`, `#/daily-task/:id`, `#/tag/:name`); the Rail stays. Hash routing is deliberate — the static demo build needs no server rewrites. Pane sizes are user-draggable; the controls are UI detail (the components are the truth).
+Detail pages render in the center column via hash routes (`#/item/:id`, `#/wiki/:name`, `#/daily-task/:id`, `#/tag/:name`); the Rail stays. The hash is the **single source of truth for the whole navigable location** — not just the detail overlays but also the Main mode (`#/notes` / `#/wiki` / `#/tags`) and the Settings overlay (`#/settings`) — so browser back/forward walks the entire model. Back/forward is driven by the native `window.history` (the ‹ / › titlebar chevrons and `⌘[` / `⌘]`, so OS/Electron gestures agree); a monotonic index kept in `history.state` only tells the buttons whether a back/forward entry exists (there is no web API to query the forward stack). Board-local lenses (horizon tab, List/Kanban, filters, Cold/Archived) are *not* history entries — they are in-board tweaks, matching the `⌃[`/`⌃]` horizon nav that deliberately stays distinct from history. Hash routing is deliberate — the static demo build needs no server rewrites. Pane sizes are user-draggable; the controls are UI detail (the components are the truth).
 
 ---
 

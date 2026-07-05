@@ -44,7 +44,13 @@ import { useBoardDerivations } from "./hooks/useBoardDerivations";
 import { useCommands } from "./hooks/useCommands";
 import { useKeyboardNavigation } from "./hooks/useKeyboardNavigation";
 import { useLazyRouteData } from "./hooks/useLazyRouteData";
-import { navigate, useRoute } from "./hooks/useRoute";
+import {
+  goBack,
+  goForward,
+  hashForMode,
+  navigate,
+  useRoute,
+} from "./hooks/useRoute";
 import { useToast } from "./hooks/useToast";
 import { useTodaylyData } from "./hooks/useTodaylyData";
 import { useWikiPage } from "./hooks/useWikiPage";
@@ -123,11 +129,11 @@ export function App() {
       defaultValue: true,
       storedTruthy: "not-false",
     });
-  // The Main pane's mode: `todo` shows the activity
-  // log with the floating TODO board, `notes` swaps the whole column for the
-  // full-page daily-notes document (like the Daily task notes view). Renderer-only
-  // state — not persisted; defaults to `todo` on launch.
-  const [mode, setMode] = useState<MainMode>("todo");
+  // The Main pane's mode (`todo` / `notes` / `wiki` / `tags`) is now derived from
+  // the hash (see `useRoute` below) so mode switches sit on the browser history
+  // stack: `todo` shows the activity log with the floating TODO board, `notes`
+  // swaps the whole column for the full-page daily-notes document, etc. Not
+  // persisted; a bare hash (`#/`) is `todo` on launch.
   // The summary the most recent EOD returned (worked time + "what you got done
   // today" stats), for the post-EOD greeting. Set on EOD, cleared on undo /
   // start-day. `null` in no-vault modes (and before any EOD this session).
@@ -163,13 +169,13 @@ export function App() {
   // single capture surface (SPEC#timeline) — to be focused once it has rendered.
   // Passed into `useTodaylyData`, which subscribes it alongside the store.
   const focusCapture = useCallback(() => {
-    navigate("#/");
-    setArchived(false);
     // The composer (the single capture surface) is hosted by the Todo (TimelinePane)
-    // and Notes (DailyNotesPage) views but NOT the Wiki / Tags index, so fall back
-    // to Todo when capturing from those; the other two are left as-is. Then reveal
-    // the board and flag the composer to focus.
-    setMode((m) => (m === "wiki" || m === "tags" ? "todo" : m));
+    // and Notes (DailyNotesPage) views but NOT the Wiki / Tags index / a detail
+    // overlay, so navigate to the Todo board unless we're already on the Notes
+    // document (which also hosts the composer). Then reveal the board and flag the
+    // composer to focus.
+    navigate(window.location.hash === "#/notes" ? "#/notes" : "#/");
+    setArchived(false);
     setBoardCollapsed(false);
     // Expand the Sub pane so the composer (the capture surface) is mounted
     // and focusable; a collapsed pane hides it.
@@ -220,12 +226,12 @@ export function App() {
   // seeds it; the keyboard hook takes it as a prop. `null` until the first arrow /
   // pointer lands it.
   const [cursorId, setCursorId] = useState<string | null>(null);
-  // Settings modal: `settingsOpen` toggles the
-  // dialog; its contents (`settings`) are loaded on demand by `useLazyRouteData`.
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  // The gear (and the macOS app-menu "Settings…" item) open the settings modal.
-  // Defined here so `useTodaylyData` can subscribe it to the app-menu ping.
-  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  // Settings is a route (`#/settings`) now, so opening / closing it is
+  // back/forward-navigable; `settingsOpen` is derived from the hash by `useRoute`
+  // and its contents (`settings`) are loaded on demand by `useLazyRouteData`.
+  // The gear (and the macOS app-menu "Settings…" item) navigate to it. Defined
+  // here so `useTodaylyData` can subscribe it to the app-menu ping.
+  const openSettings = useCallback(() => navigate("#/settings"), []);
   // The ⌘K Command palette (SPEC#commands): runs an external script the user
   // keeps in the configured commands directory. Renderer-only state.
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -253,10 +259,14 @@ export function App() {
     wikiName,
     dailyTaskId,
     tagName,
+    settingsOpen,
+    mode,
     wikiListVisible,
     tagsIndexVisible,
     railMode,
-  } = useRoute(mode, settingsOpen);
+    canGoBack,
+    canGoForward,
+  } = useRoute();
 
   // The day-scoped data layer: items / timeline / dailyTasks / daily-notes /
   // session state + the initial load / store-changed re-sync + every optimistic
@@ -586,9 +596,7 @@ export function App() {
     // out of focus mode (reveal the Sub pane), and force the Timeline pane to
     // a usable height — so the post-EOD greeting / undo and a fresh day's log are
     // right there to act on. Done up front so the transition feels immediate.
-    setSettingsOpen(false);
-    navigate("#/");
-    setMode("notes");
+    navigate("#/notes"); // jump to the Daily notes view (also closes Settings)
     setSubPaneCollapsed(false); // persists through the hook
     subPaneResize.setSize(Math.round(window.innerHeight * 0.4));
 
@@ -750,7 +758,15 @@ export function App() {
     (id: string) => navigate(`#/daily-task/${id}`),
     [],
   );
-  const backToBoard = useCallback(() => navigate("#/"), []);
+  // The single "back" action behind every back affordance (the ‹ chevron, the
+  // non-mac in-pane `← Back` buttons, the detail-band's post-delete back, and
+  // Escape's overlay-close): step one entry back in history so a wikilink chain
+  // (board → item → wiki) unwinds page by page. Falls back to the board when
+  // there's nothing behind us (e.g. the app opened straight onto an overlay).
+  const backToBoard = useCallback(
+    () => (canGoBack ? goBack() : navigate("#/")),
+    [canGoBack],
+  );
 
   // Promote a daily task into a Todo item: confirm first (it's one-way and removes
   // the daily task — SPEC#daily-tasks), then create + remove via the store and open
@@ -772,16 +788,12 @@ export function App() {
     [confirm, promoteDailyTask, notify],
   );
 
-  // Selecting a main-column mode from the Rail always lands on that mode's main
-  // view: leave any overlaying page (item / wiki / dailyTask detail) by returning
-  // to the board route and close Settings, so the click has a visible result.
-  // While such an overlay is up the Rail shows no mode as selected (see
-  // `railMode`) — the "shadow" no-mode state — and Back returns to this `mode`.
-  const selectMode = useCallback((m: MainMode) => {
-    setSettingsOpen(false);
-    navigate("#/");
-    setMode(m);
-  }, []);
+  // Selecting a main-column mode from the Rail navigates to that mode's hash
+  // (`#/` / `#/notes` / `#/wiki` / `#/tags`), which leaves any overlaying page or
+  // Settings and lands on the mode's main view — a real history entry, so Back
+  // returns to the previous mode / page. While an overlay is up the Rail shows no
+  // mode as selected (see `railMode`) — the "shadow" no-mode state.
+  const selectMode = useCallback((m: MainMode) => navigate(hashForMode(m)), []);
 
   // The Rail's mode click. Re-clicking the already-active Todo button toggles the
   // board pane (the same action as ⌘⇧T) rather than being a no-op; every other
@@ -938,9 +950,10 @@ export function App() {
     togglePalette,
     endOfDay,
     backToBoard,
+    goBack,
+    goForward,
     setEditingItemId,
     setShowHelp,
-    setSettingsOpen,
     setBoardCollapsed,
     setArchived,
     setFilters,
@@ -1122,31 +1135,26 @@ export function App() {
       />
     );
 
-  // The macOS titlebar's content tracks the active route (mirroring the main
-  // column's precedence below): the back-navigable sub-pages (detail / wiki /
-  // dailyTask) surface their "← Back │ <section>" header here — the in-pane header
-  // is dropped on mac — while the board / notes modes and the modal-style
-  // Settings overlay (which keeps its own X) show a plain section label.
-  const titleBarHeader: { label: string; onBack?: () => void } = settingsOpen
-    ? { label: "Settings" }
+  // The macOS titlebar's section label tracks the active route (mirroring the
+  // main column's precedence below). The ‹ / › chevrons are history-driven now
+  // (see the TitleBar render), independent of which route is up.
+  const titleBarLabel: string = settingsOpen
+    ? "Settings"
     : detailId && detailItem
-      ? { label: "Todo", onBack: backToBoard }
+      ? "Todo"
       : wikiName
-        ? { label: "Wiki", onBack: backToBoard }
+        ? "Wiki"
         : dailyTaskId
-          ? { label: "Daily task notes", onBack: backToBoard }
+          ? "Daily task notes"
           : tagName
-            ? { label: "Tag", onBack: backToBoard }
-            : {
-                label:
-                  mode === "todo"
-                    ? "Todo"
-                    : mode === "notes"
-                      ? "Daily notes"
-                      : mode === "tags"
-                        ? "Tags"
-                        : "Wiki",
-              };
+            ? "Tag"
+            : mode === "todo"
+              ? "Todo"
+              : mode === "notes"
+                ? "Daily notes"
+                : mode === "tags"
+                  ? "Tags"
+                  : "Wiki";
 
   // The working-day date, shown at the right of the macOS titlebar as a compact
   // YYYYMMDD stamp. Derived from the session's start time (the canonical "today",
@@ -1216,13 +1224,15 @@ export function App() {
             <div className="flex h-screen flex-col bg-white text-slate-800">
               {/* macOS only: a primary-colored unified titlebar painted by the renderer
           (the native one is hidden — see TitleBar / electron main). It hosts the
-          active route's header (the in-pane header is dropped on mac) — a plain
-          section label for the board / notes modes, "← Back │ <section>" for
-          sub-pages (see `titleBarHeader`). */}
+          active route's section label (the in-pane header is dropped on mac) plus
+          the history-driven ‹ / › chevrons. */}
               {isMac && (
                 <TitleBar
-                  label={titleBarHeader.label}
-                  onBack={titleBarHeader.onBack}
+                  label={titleBarLabel}
+                  canGoBack={canGoBack}
+                  canGoForward={canGoForward}
+                  onBack={goBack}
+                  onForward={goForward}
                   workspaceDate={workspaceDate}
                   dailyTasksVisible={dailyTasksVisible}
                   onToggleDailyTasks={toggleDailyTasks}
@@ -1240,17 +1250,18 @@ export function App() {
                   onToggleFocus={toggleBottom}
                 />
                 {settingsOpen ? (
-                  // Full-screen settings (Phase 5.1): spans everything right of the rail
-                  // — the Main pane AND the Daily tasks pane — reading as an overlay that
-                  // opened. Dismissed by its own X button (in its content) or Escape, not
-                  // a titlebar back link. The gear always wins over the other routes.
+                  // Full-screen settings (`#/settings`): spans everything right of the
+                  // rail — the Main pane AND the Daily tasks pane — reading as an overlay
+                  // that opened. Dismissed by its own X button / Escape (both call
+                  // `onClose` → history back) or the titlebar ‹ chevron. The gear always
+                  // wins over the other routes.
                   <div className="flex min-h-0 flex-1 flex-col">
                     <SettingsScreen
                       settings={settings}
                       loading={settingsLoading}
                       hasFileSystem={store.hasFileSystem}
                       pathsEditable={store.pathsEditable}
-                      onClose={() => setSettingsOpen(false)}
+                      onClose={backToBoard}
                       onChangeVault={changeVault}
                       onChangeCommandsDir={changeCommandsDir}
                       onUpdateSettings={updateSettings}

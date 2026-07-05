@@ -96,6 +96,8 @@ export const ShortcutId = {
   HorizonAll: "horizon.all",
   HorizonPrev: "horizon.prev",
   HorizonNext: "horizon.next",
+  HistoryBack: "history.back",
+  HistoryForward: "history.forward",
   // Palette-only horizon jumps (no key binding): show a specific horizon's board
   // directly. Dispatched by `runShortcut` but absent from `SHORTCUTS`, so they
   // never appear in the help sheet / hint bar — only in the ⌘K palette.
@@ -198,6 +200,21 @@ export const SHORTCUTS: ShortcutDef[] = [
     label: "Toggle List / Kanban",
     group: "Navigation",
     combo: { key: "v", mod: true, shift: true },
+  },
+  // Browser-style history back / forward — ⌘[ / ⌘] (Ctrl elsewhere). The ⌃[/⌃]
+  // pair above is deliberately used for horizon nav so these stay free for the
+  // OS/browser history idiom (see the Combo.ctrl doc).
+  {
+    id: ShortcutId.HistoryBack,
+    label: "Back (navigation history)",
+    group: "Navigation",
+    combo: { key: "[", mod: true },
+  },
+  {
+    id: ShortcutId.HistoryForward,
+    label: "Forward (navigation history)",
+    group: "Navigation",
+    combo: { key: "]", mod: true },
   },
   // Panes
   {

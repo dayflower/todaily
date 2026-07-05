@@ -7,12 +7,14 @@ interface Props {
    * hoisted out of the in-pane mini-header into the titlebar on macOS.
    */
   label: string;
-  /**
-   * Back navigation for a sub-page (its own in-pane header is dropped on mac).
-   * Drives the browser-style back chevron: live when set, disabled when absent
-   * (board / notes modes), so the chevron is always shown and never reflows.
-   */
-  onBack?: () => void;
+  /** Whether a history entry exists behind the current one (enables ‹). */
+  canGoBack: boolean;
+  /** Whether a forward history entry exists ahead (enables ›). */
+  canGoForward: boolean;
+  /** Step one entry back in the navigation history (browser-style ‹). */
+  onBack: () => void;
+  /** Step one entry forward in the navigation history (browser-style ›). */
+  onForward: () => void;
   /**
    * The working-day date as a compact YYYYMMDD stamp, fixed when `Start day`
    * opens the session (derived from `session.startedAt` — SPEC#persistence).
@@ -33,7 +35,10 @@ interface Props {
 // width, so the label starts just to their right).
 export function TitleBar({
   label,
+  canGoBack,
+  canGoForward,
   onBack,
+  onForward,
   workspaceDate,
   dailyTasksVisible,
   onToggleDailyTasks,
@@ -44,19 +49,19 @@ export function TitleBar({
       style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
     >
       {/* Browser-style back/forward chevrons: ‹ › <date-chip> <label>. Both are
-          always present so the row never shifts. Back is live only on pages with a
-          back target (otherwise disabled); forward has no target in this app, so it
-          is permanently disabled — it reads as a familiar nav affordance. Disabled
-          buttons drop the drag-region opt-out so their dead area stays draggable. */}
+          always present so the row never shifts, and both walk the navigation
+          history (SPEC#layout): each is live only when that direction has an entry
+          (otherwise disabled). Disabled buttons drop the drag-region opt-out so
+          their dead area stays draggable. */}
       <div className="flex items-center gap-0.5">
         <button
           type="button"
           onClick={onBack}
-          disabled={!onBack}
+          disabled={!canGoBack}
           aria-label="Back"
           className="grid size-7 place-items-center rounded-lg enabled:cursor-pointer enabled:text-primary-700 enabled:hover:bg-primary-200 disabled:cursor-default disabled:text-primary-300"
           style={
-            onBack
+            canGoBack
               ? ({ WebkitAppRegion: "no-drag" } as React.CSSProperties)
               : undefined
           }
@@ -65,9 +70,15 @@ export function TitleBar({
         </button>
         <button
           type="button"
-          disabled
+          onClick={onForward}
+          disabled={!canGoForward}
           aria-label="Forward"
-          className="grid size-7 cursor-default place-items-center rounded-lg text-primary-300"
+          className="grid size-7 place-items-center rounded-lg enabled:cursor-pointer enabled:text-primary-700 enabled:hover:bg-primary-200 disabled:cursor-default disabled:text-primary-300"
+          style={
+            canGoForward
+              ? ({ WebkitAppRegion: "no-drag" } as React.CSSProperties)
+              : undefined
+          }
         >
           <ChevronRight size={18} />
         </button>

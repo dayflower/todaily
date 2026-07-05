@@ -613,28 +613,28 @@ export function pickCrossPane(
   return visible[i + dir] ?? null;
 }
 
-// What Escape does, by precedence: close the topmost overlay (help → settings →
-// any detail/wiki/dailyTask/tag route), else "blur" the focused pane (dim the cue,
-// keep the position), else pass through (already blurred → let Escape propagate).
-// The executor performs the matching side effect — including the DOM blur of any
-// focused native control in the `blurPane` case.
+// What Escape does, by precedence: close the help overlay, else step back out of
+// any detail/wiki/dailyTask/tag route (a history back), else "blur" the focused
+// pane (dim the cue, keep the position), else pass through (already blurred → let
+// Escape propagate). Settings (`#/settings`) is a route now and owns its own
+// Escape close (SettingsScreen), so it is not special-cased here — on the
+// Settings route Escape falls through to `blurPane`, harmless while SettingsScreen
+// navigates back. The executor performs the matching side effect — including the
+// DOM blur of any focused native control in the `blurPane` case.
 export type BackAction =
   | { type: "closeHelp" }
-  | { type: "closeSettings" }
   | { type: "backToBoard" }
   | { type: "blurPane" }
   | { type: "passthrough" };
 
 export interface BackSnapshot {
   showHelp: boolean;
-  settingsOpen: boolean;
   hasOverlayRoute: boolean; // detailId || wikiName || dailyTaskId || tagName
   paneFocusHidden: boolean;
 }
 
 export function decideBack(snap: BackSnapshot): BackAction {
   if (snap.showHelp) return { type: "closeHelp" };
-  if (snap.settingsOpen) return { type: "closeSettings" };
   if (snap.hasOverlayRoute) return { type: "backToBoard" };
   if (!snap.paneFocusHidden) return { type: "blurPane" };
   return { type: "passthrough" };

@@ -1,6 +1,7 @@
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 import { type CSSProperties, useMemo } from "react";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
+import { navigate } from "../hooks/useRoute";
 import {
   HASHTAG_TRANSFORMER,
   HashtagNode,
@@ -102,7 +103,7 @@ const EXTRA_TRANSFORMERS = [WIKILINK_TRANSFORMER, HASHTAG_TRANSFORMER];
 // links are clickable everywhere (detail / wiki / composer / read-only notes)
 // without each call site wiring a handler. Overridable via `onWikiLinkClick`.
 function navigateToWiki(name: string): void {
-  window.location.hash = `#/wiki/${encodeURIComponent(name)}`;
+  navigate(`#/wiki/${encodeURIComponent(name)}`);
 }
 
 // Default hashtag navigation: route to the cross-cutting tag search page via the
@@ -111,7 +112,7 @@ function navigateToWiki(name: string): void {
 // notes) and lands on a page listing everything tagged `foo`. Overridable via
 // `onHashtagClick`.
 function navigateToTag(tag: string): void {
-  window.location.hash = `#/tag/${encodeURIComponent(tag)}`;
+  navigate(`#/tag/${encodeURIComponent(tag)}`);
 }
 
 interface Props {

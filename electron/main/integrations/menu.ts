@@ -10,7 +10,12 @@
 // Note: on macOS, env vars only reach the app when launched from a terminal
 // (Finder/Dock launches don't inherit the shell environment).
 
-import { app, Menu, type MenuItemConstructorOptions } from "electron";
+import {
+  app,
+  BrowserWindow,
+  Menu,
+  type MenuItemConstructorOptions,
+} from "electron";
 
 export interface AppMenuHandlers {
   // Open the renderer's settings overlay (the app-menu "Settings…" item). On
@@ -79,6 +84,38 @@ export function installAppMenu(handlers: AppMenuHandlers): void {
     // Keep Edit so the Lexical editor's undo/redo/cut/copy/paste/selectAll
     // shortcuts stay wired to the menu.
     { role: "editMenu" },
+    // History back / forward (SPEC#layout). The accelerators MUST live on a menu
+    // item: on macOS the OS/Chromium reserves ⌘[ / ⌘] as browser Back / Forward
+    // and consumes the keydown in the menu key-equivalent pass — before the web
+    // contents' `before-input-event` or the renderer ever see it — so a renderer
+    // binding can't fire. Claiming the accelerator here wins that pass and routes
+    // to the webContents session history (which the renderer's hash `pushState`
+    // entries live in, so the traversal fires `popstate` and the route model
+    // updates as if it had walked its own history). The ‹ / › titlebar chevrons +
+    // the ⌘K palette stay on the renderer path.
+    {
+      label: "History",
+      submenu: [
+        {
+          label: "Back",
+          accelerator: "CmdOrCtrl+[",
+          click: () => {
+            const nav =
+              BrowserWindow.getFocusedWindow()?.webContents.navigationHistory;
+            if (nav?.canGoBack()) nav.goBack();
+          },
+        },
+        {
+          label: "Forward",
+          accelerator: "CmdOrCtrl+]",
+          click: () => {
+            const nav =
+              BrowserWindow.getFocusedWindow()?.webContents.navigationHistory;
+            if (nav?.canGoForward()) nav.goForward();
+          },
+        },
+      ],
+    },
     ...(showDevMenu()
       ? [
           {

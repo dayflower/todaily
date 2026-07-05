@@ -774,7 +774,6 @@ describe("decideBack", () => {
   function back(over: Partial<BackSnapshot> = {}): BackSnapshot {
     return {
       showHelp: false,
-      settingsOpen: false,
       hasOverlayRoute: false,
       paneFocusHidden: false,
       ...over,
@@ -782,16 +781,9 @@ describe("decideBack", () => {
   }
 
   it("closes help first, ahead of everything else", () => {
-    expect(
-      decideBack(
-        back({ showHelp: true, settingsOpen: true, hasOverlayRoute: true }),
-      ),
-    ).toEqual({ type: "closeHelp" });
-  });
-  it("closes settings before an overlay route", () => {
-    expect(
-      decideBack(back({ settingsOpen: true, hasOverlayRoute: true })),
-    ).toEqual({ type: "closeSettings" });
+    expect(decideBack(back({ showHelp: true, hasOverlayRoute: true }))).toEqual(
+      { type: "closeHelp" },
+    );
   });
   it("returns to the board from an overlay route", () => {
     expect(decideBack(back({ hasOverlayRoute: true }))).toEqual({

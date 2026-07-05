@@ -126,11 +126,12 @@ export interface UseKeyboardNavigationArgs {
   togglePalette: () => void;
   endOfDay: () => void;
   backToBoard: () => void;
+  goBack: () => void;
+  goForward: () => void;
   // Shared App-owned state the dispatcher touches (kept in App because other
   // surfaces own / consume them).
   setEditingItemId: (id: string | null) => void;
   setShowHelp: Dispatch<SetStateAction<boolean>>;
-  setSettingsOpen: Dispatch<SetStateAction<boolean>>;
   setBoardCollapsed: Dispatch<SetStateAction<boolean>>;
   setArchived: Dispatch<SetStateAction<boolean>>;
   setFilters: Dispatch<SetStateAction<Filters>>;
@@ -232,9 +233,10 @@ export function useKeyboardNavigation(
     togglePalette,
     endOfDay,
     backToBoard,
+    goBack,
+    goForward,
     setEditingItemId,
     setShowHelp,
-    setSettingsOpen,
     setBoardCollapsed,
     setArchived,
     setFilters,
@@ -691,6 +693,12 @@ export function useKeyboardNavigation(
         case ShortcutId.HorizonNext:
           cycleHorizon(1);
           break;
+        case ShortcutId.HistoryBack:
+          goBack();
+          break;
+        case ShortcutId.HistoryForward:
+          goForward();
+          break;
         case ShortcutId.HorizonToday:
           selectMode("todo");
           selectHorizon("today");
@@ -789,6 +797,8 @@ export function useKeyboardNavigation(
       openSettings,
       togglePalette,
       endOfDay,
+      goBack,
+      goForward,
       setBoardCollapsed,
       setArchived,
       setFilters,
@@ -798,22 +808,19 @@ export function useKeyboardNavigation(
     ],
   );
 
-  // Escape → close the topmost overlay (help → settings → a detail/wiki/dailyTask/
-  // tag route), then "blur" the focused pane: hide its underline + cursor ring
-  // while RETAINING which pane / cursor was focused. Returns true when consumed.
+  // Escape → close the help overlay, else step back out of a detail/wiki/dailyTask/
+  // tag route (history back), then "blur" the focused pane: hide its underline +
+  // cursor ring while RETAINING which pane / cursor was focused. Settings owns its
+  // own Escape close (SettingsScreen). Returns true when consumed.
   const handleBack = useCallback((): boolean => {
     const action = decideBack({
       showHelp,
-      settingsOpen,
       hasOverlayRoute: !!(detailId || wikiName || dailyTaskId || tagName),
       paneFocusHidden,
     });
     switch (action.type) {
       case "closeHelp":
         setShowHelp(false);
-        return true;
-      case "closeSettings":
-        setSettingsOpen(false);
         return true;
       case "backToBoard":
         backToBoard();
@@ -837,7 +844,6 @@ export function useKeyboardNavigation(
     }
   }, [
     showHelp,
-    settingsOpen,
     detailId,
     wikiName,
     dailyTaskId,
@@ -845,7 +851,6 @@ export function useKeyboardNavigation(
     backToBoard,
     paneFocusHidden,
     setShowHelp,
-    setSettingsOpen,
   ]);
 
   // Layer-2 dispatcher (Phases A–C): unmodified single-key commands acting on the
