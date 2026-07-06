@@ -313,4 +313,9 @@ export abstract class InMemoryClientBase implements TodoClient {
   onOpenSettings(_onOpen: () => void): () => void {
     return () => {};
   }
+  // No Electron main process, so no navigation-history push — the flags stay
+  // `{ false, false }` (the ‹ / › chevrons render disabled).
+  onHistoryState(): () => void {
+    return () => {};
+  }
 }

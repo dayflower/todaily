@@ -185,6 +185,25 @@ function createWindow(): BrowserWindow {
     if (openExternal(url)) event.preventDefault();
   });
 
+  // History back / forward state (SPEC#layout): the webContents session history
+  // is the single source of truth for whether a back / forward entry exists — it
+  // natively answers the "is there a forward entry?" question the renderer can't,
+  // and (unlike an in-memory index) survives a renderer reload. Push the current
+  // `{ canGoBack, canGoForward }` to the renderer on every same-document nav (hash
+  // / pushState / history traversal — `did-navigate-in-page`) plus the initial /
+  // cross-document load (`did-navigate`), so the ‹ / › chevrons track it. The
+  // renderer starts at `{ false, false }` (correct on the board at launch), so an
+  // initial push that races ahead of the renderer's subscription is harmless.
+  const pushHistoryState = () => {
+    const nav = win.webContents.navigationHistory;
+    win.webContents.send("todaily:history-state", {
+      canGoBack: nav.canGoBack(),
+      canGoForward: nav.canGoForward(),
+    });
+  };
+  win.webContents.on("did-navigate-in-page", pushHistoryState);
+  win.webContents.on("did-navigate", pushHistoryState);
+
   win.on("ready-to-show", () => {
     if (savedMaximized) win.maximize();
     win.show();

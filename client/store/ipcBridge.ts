@@ -16,6 +16,7 @@ import type {
   ArchivedRef,
   CommandRunResult,
   ExportSummary,
+  HistoryState,
   SessionState,
   SlashCommand,
   TagCount,
@@ -103,4 +104,5 @@ export interface TodaiilyBridge {
   onFocusCapture(cb: () => void): () => void;
   onOpenSettings(cb: () => void): () => void;
   onStoreChanged(cb: () => void): () => void;
+  onHistoryState(cb: (state: HistoryState) => void): () => void;
 }

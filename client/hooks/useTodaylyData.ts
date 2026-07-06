@@ -33,7 +33,7 @@ import type {
 import { newString } from "../lib/hqid7";
 import { animateViewTransition } from "../lib/viewTransition";
 import { store } from "../store";
-import type { SessionState } from "../store/types";
+import type { HistoryState, SessionState } from "../store/types";
 
 // Defaults for the store-owned `NewTodoItem` shape; callers fill title / status
 // and override the rest. `horizon` defaults to `today` (the Composer's landing
@@ -133,6 +133,10 @@ export interface TodaylyData {
   dailyNotes: string;
   session: SessionState;
   loading: boolean;
+  // Browser-history back / forward availability, pushed from Electron main
+  // (SPEC#layout); `false` outside Electron. Drives the ‹ / › titlebar chevrons.
+  canGoBack: boolean;
+  canGoForward: boolean;
   // Live mirrors for stale-closure-free reads (consumed by the keyboard nav).
   itemsRef: MutableRefObject<TodoItem[]>;
   dailyTasksRef: MutableRefObject<DailyTask[]>;
@@ -240,6 +244,13 @@ export function useTodaylyData({
     lastSessionDay: null,
   });
   const [loading, setLoading] = useState(true);
+  // Browser-history back / forward availability, pushed from the Electron main
+  // process on every navigation (SPEC#layout). `{ false, false }` outside Electron
+  // (no main to push) — the ‹ / › chevrons render disabled there.
+  const [historyNav, setHistoryNav] = useState<HistoryState>({
+    canGoBack: false,
+    canGoForward: false,
+  });
 
   // A live mirror of `items` so mutators can read the current record without a
   // stale closure, and capture a precise snapshot for optimistic rollback.
@@ -324,11 +335,13 @@ export function useTodaylyData({
     });
     const unsubscribeCapture = store.onFocusCapture(focusCapture);
     const unsubscribeSettings = store.onOpenSettings(openSettings);
+    const unsubscribeHistory = store.onHistoryState(setHistoryNav);
     return () => {
       alive = false;
       unsubscribe();
       unsubscribeCapture();
       unsubscribeSettings();
+      unsubscribeHistory();
     };
   }, [refresh, notify, focusCapture, openSettings]);
 
@@ -1188,6 +1201,8 @@ export function useTodaylyData({
     dailyNotes,
     session,
     loading,
+    canGoBack: historyNav.canGoBack,
+    canGoForward: historyNav.canGoForward,
     itemsRef,
     dailyTasksRef,
     refresh,

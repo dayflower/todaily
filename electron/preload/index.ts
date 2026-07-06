@@ -26,6 +26,14 @@ function subscribe(channel: string, cb: () => void): () => void {
   return () => ipcRenderer.removeListener(channel, listener);
 }
 
+// Like `subscribe`, but forwards the event's payload — for pings that carry data
+// (e.g. the history back/forward state, SPEC#layout).
+function subscribeWith<T>(channel: string, cb: (value: T) => void): () => void {
+  const listener = (_e: IpcRendererEvent, value: T) => cb(value);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+}
+
 const bridge: TodaiilyBridge = {
   list: () => ipcRenderer.invoke("todaily:list"),
   get: (id: string) => ipcRenderer.invoke("todaily:get", id),
@@ -112,6 +120,7 @@ const bridge: TodaiilyBridge = {
   onFocusCapture: (cb: () => void) => subscribe("todaily:focus-capture", cb),
   onOpenSettings: (cb: () => void) => subscribe("todaily:open-settings", cb),
   onStoreChanged: (cb: () => void) => subscribe("todaily:store-changed", cb),
+  onHistoryState: (cb) => subscribeWith("todaily:history-state", cb),
 };
 
 contextBridge.exposeInMainWorld("todaily", bridge);

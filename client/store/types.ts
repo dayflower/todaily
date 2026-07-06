@@ -286,6 +286,16 @@ export interface ExportSummary {
   longestDone: { title: string; days: number } | null;
 }
 
+// Browser-style back / forward availability, pushed from the Electron main
+// process (SPEC#layout). The webContents session history is the source of truth —
+// it natively knows whether a forward entry exists and survives a renderer
+// reload, which an in-renderer index can't. `{ false, false }` outside Electron
+// (no main to push).
+export interface HistoryState {
+  canGoBack: boolean;
+  canGoForward: boolean;
+}
+
 // What `App.tsx` actually talks to: the storage interface (above) plus the two
 // main-initiated toolbar actions (SPEC#layout / SPEC#non-goals) and a change subscription, so
 // the renderer never reaches for `window.todaily` directly (SPEC#storage).
@@ -400,4 +410,11 @@ export interface TodoClient extends TodoStore {
   // Returns an unsubscribe fn. A no-op where there is no app menu (the
   // in-memory store, the `local` demo, the HTTP target).
   onOpenSettings(onOpen: () => void): () => void;
+
+  // Subscribe to the back / forward availability pushed by main on every
+  // navigation (SPEC#layout `todaily:history-state`), driving the ‹ / › chevrons.
+  // Returns an unsubscribe fn. A no-op where there is no main process (the
+  // in-memory store, the `local` demo, the HTTP target) — the flags stay
+  // `{ false, false }` there.
+  onHistoryState(onState: (state: HistoryState) => void): () => void;
 }

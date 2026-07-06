@@ -21,61 +21,24 @@ export interface Route {
   tagsIndexVisible: boolean;
   /** The mode the Rail highlights — null while any overlay route / Settings is up. */
   railMode: MainMode | null;
-  /** Whether a history entry exists behind the current one (drives the ‹ button). */
-  canGoBack: boolean;
-  /** Whether a forward history entry exists ahead (drives the › button). */
-  canGoForward: boolean;
 }
 
-// --- History-aware hash router --------------------------------------------
+// --- Hash router ----------------------------------------------------------
 // The hash is the single source of truth for the full navigable location —
 // including the Main mode (`#/notes` / `#/wiki` / `#/tags`) and Settings
 // (`#/settings`), not just the detail overlays — so browser back/forward moves
-// through the whole model. We drive back/forward with the native
-// `window.history` (so OS/Electron gestures agree) and keep a monotonic index
-// in `history.state` (`tdIdx`) purely to compute the ‹ / › button enabled state:
-// there is no web API to ask whether a forward entry exists, so we track the
-// high-water mark ourselves.
+// through the whole model. Back/forward is driven by the native `window.history`
+// (so OS/Electron gestures agree); whether a back/forward entry EXISTS (the ‹ / ›
+// button enabled state) is answered authoritatively by the Electron main process
+// from the webContents session history and pushed to the renderer as a
+// `HistoryState` (see `store.onHistoryState`) — the browser has no API to query
+// the forward stack itself.
 
-const NAV_EVENT = "todaily:navigate";
-
-// The highest index ever pushed on the current branch (in-memory). A push
-// truncates any forward stack, so it resets down to the pushed index. Lost on
-// reload — the first render after a reload conservatively reports no forward
-// entry, which is correct on a cold start.
-let maxIdx = 0;
-
-interface HistoryState {
-  tdIdx?: number;
-}
-
-function readIdx(): number {
-  const s = window.history.state as HistoryState | null;
-  return typeof s?.tdIdx === "number" ? s.tdIdx : 0;
-}
-
-// Stamp the current entry with an index on first use so `readIdx` has a base to
-// count from (the initial entry's state is null until we replace it).
-function ensureStamped(): void {
-  if (
-    typeof (window.history.state as HistoryState | null)?.tdIdx !== "number"
-  ) {
-    window.history.replaceState({ tdIdx: readIdx() }, "", window.location.hash);
-  }
-  maxIdx = Math.max(maxIdx, readIdx());
-}
-
-export function navigate(hash: string, opts?: { replace?: boolean }) {
-  const target = hash || "#/";
-  const idx = opts?.replace ? readIdx() : readIdx() + 1;
-  const method = opts?.replace ? "replaceState" : "pushState";
-  window.history[method]({ tdIdx: idx }, "", target);
-  // A push discards the forward stack, so the high-water mark drops to it; a
-  // replace keeps whatever forward entries existed.
-  maxIdx = opts?.replace ? Math.max(maxIdx, idx) : idx;
-  // pushState / replaceState fire neither `hashchange` nor `popstate`, so nudge
-  // the subscribers ourselves.
-  window.dispatchEvent(new Event(NAV_EVENT));
+export function navigate(hash: string) {
+  // Assigning the hash creates a session-history entry (a same-document nav) and
+  // fires `hashchange`, which `useHashRoute` below listens for. Navigating to the
+  // current hash is a no-op (no duplicate entry), which is what we want.
+  window.location.hash = hash || "#/";
 }
 
 export function goBack() {
@@ -100,51 +63,31 @@ export function hashForMode(mode: MainMode): string {
   }
 }
 
-// Tiny hash router so the detail view is a real, back-button-able page. Reads
-// the hash + the history index on every navigation (`popstate` for back/forward
-// & gestures, our own `NAV_EVENT` for pushState, and `hashchange` as a safety
-// net for any stray raw hash write).
-function useHashRoute(): {
-  hash: string;
-  canGoBack: boolean;
-  canGoForward: boolean;
-} {
-  const [state, setState] = useState(() => {
-    ensureStamped();
-    return {
-      hash: window.location.hash,
-      canGoBack: readIdx() > 0,
-      canGoForward: readIdx() < maxIdx,
-    };
-  });
+// Tiny hash router so the detail view is a real, back-button-able page. Tracks
+// the hash on every navigation: `hashchange` for our own `navigate` (and any
+// stray hash write), `popstate` for back/forward & OS/Electron gestures.
+function useHashRoute(): string {
+  const [hash, setHash] = useState(() => window.location.hash);
   useEffect(() => {
-    const onChange = () => {
-      maxIdx = Math.max(maxIdx, readIdx());
-      setState({
-        hash: window.location.hash,
-        canGoBack: readIdx() > 0,
-        canGoForward: readIdx() < maxIdx,
-      });
-    };
+    const onChange = () => setHash(window.location.hash);
     window.addEventListener("hashchange", onChange);
     window.addEventListener("popstate", onChange);
-    window.addEventListener(NAV_EVENT, onChange);
     return () => {
       window.removeEventListener("hashchange", onChange);
       window.removeEventListener("popstate", onChange);
-      window.removeEventListener(NAV_EVENT, onChange);
     };
   }, []);
-  return state;
+  return hash;
 }
 
 // Parse the current hash into the active route + the derived visibility flags
 // the renderer branches on. Everything — the overlay routes, the Main mode, and
 // the Settings overlay — is derived from the hash, so back/forward restores it
 // all. The Rail's highlighted mode goes "shadow" (null) under any overlay route
-// or Settings. Pure derivation on top of the hash + history-index subscription.
+// or Settings. The ‹ / › enabled state is NOT here — it comes from the main
+// process via `store.onHistoryState` (see useTodaylyData).
 export function useRoute(): Route {
-  const { hash, canGoBack, canGoForward } = useHashRoute();
+  const hash = useHashRoute();
   const detailId = hash.startsWith("#/item/")
     ? hash.slice("#/item/".length)
     : null;
@@ -205,7 +148,5 @@ export function useRoute(): Route {
     wikiListVisible,
     tagsIndexVisible,
     railMode,
-    canGoBack,
-    canGoForward,
   };
 }

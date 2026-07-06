@@ -272,4 +272,9 @@ export class HttpStore implements TodoClient {
   onOpenSettings(): () => void {
     return () => {};
   }
+  // No Electron main process, so no navigation-history push — the flags stay
+  // `{ false, false }` and the ‹ / › chevrons render disabled.
+  onHistoryState(): () => void {
+    return () => {};
+  }
 }

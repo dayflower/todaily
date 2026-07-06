@@ -264,8 +264,6 @@ export function App() {
     wikiListVisible,
     tagsIndexVisible,
     railMode,
-    canGoBack,
-    canGoForward,
   } = useRoute();
 
   // The day-scoped data layer: items / timeline / dailyTasks / daily-notes /
@@ -280,6 +278,8 @@ export function App() {
     dailyNotes,
     session,
     loading,
+    canGoBack,
+    canGoForward,
     refresh,
     refreshTimeline,
     itemsRef,

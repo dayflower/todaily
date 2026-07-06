@@ -19,6 +19,7 @@ import type {
   ArchivedRef,
   CommandRunResult,
   ExportSummary,
+  HistoryState,
   SessionState,
   SlashCommand,
   TagCount,
@@ -221,5 +222,9 @@ export class IpcStore implements TodoClient {
   // App-menu "Settings…" ping (SPEC#storage).
   onOpenSettings(onOpen: () => void): () => void {
     return bridge().onOpenSettings(onOpen);
+  }
+  // Back / forward availability pushed by main on every navigation (SPEC#layout).
+  onHistoryState(onState: (state: HistoryState) => void): () => void {
+    return bridge().onHistoryState(onState);
   }
 }
