@@ -170,14 +170,14 @@ export function useWikiPage({
   }, [confirm, notify, refreshTimeline, name]);
 
   // Create a fresh scratch page from the Wiki index. The name is a local
-  // date+time stamp (`YYYYMMDD-HHMMSS`) — short, time-sortable, and unique enough
+  // date+time stamp (`YYYYMMDD HHMMSS`) — short, time-sortable, and unique enough
   // for quick memos. Creation is Obsidian-style lazy: this only navigates to the
   // (not-yet-existing) page; the empty editor opens and the first edit writes the
   // file, after which it shows up in the index.
   const newWikiPage = useCallback(() => {
     const d = new Date();
     const p = (n: number) => `${n}`.padStart(2, "0");
-    const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+    const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
     navigate(`#/wiki/${encodeURIComponent(stamp)}`);
   }, []);
 
