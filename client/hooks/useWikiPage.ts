@@ -3,6 +3,7 @@ import {
   type SetStateAction,
   useCallback,
   useMemo,
+  useRef,
 } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { type CommentOps, makeCommentOps } from "../domain/comments";
@@ -78,6 +79,16 @@ export function useWikiPage({
       },
     [page, name],
   );
+  // The mutation callbacks below build the next full page off the CURRENT page,
+  // never a captured snapshot. Each `saveWiki` sends the whole page (no field
+  // merge, unlike the item `patch`), so a callback closing over a stale `base`
+  // would silently clobber fields another write just changed. The worst offender
+  // is the debounced Markdown body editor: its `onChange` fires long after it was
+  // bound (mount-normalization, later edits), and a snapshot-bound one would
+  // re-save the page with a pre-toggle `starred` / `tags`, wiping the star
+  // (SPEC#wiki). Reading the latest page through a ref keeps every write current.
+  const baseRef = useRef(base);
+  baseRef.current = base;
 
   const persistWiki = useCallback(
     (next: WikiPageModel) => {
@@ -99,38 +110,46 @@ export function useWikiPage({
     [notify, refreshTimeline, setWikiPage],
   );
 
+  // Stable callbacks that read the latest page from `baseRef` (see above), so the
+  // editor's debounced `onChange` isn't re-bound on every page change — its timer
+  // survives across renders and, when it fires, merges the body onto the current
+  // page rather than a pre-toggle snapshot.
   const onChangeBody = useCallback(
-    (body: string) => persistWiki({ ...base, body }),
-    [persistWiki, base],
+    (body: string) => persistWiki({ ...baseRef.current, body }),
+    [persistWiki],
   );
   const onAddTag = useCallback(
     (tag: string) => {
-      if (!base.tags.includes(tag))
-        persistWiki({ ...base, tags: [...base.tags, tag] });
+      const cur = baseRef.current;
+      if (!cur.tags.includes(tag))
+        persistWiki({ ...cur, tags: [...cur.tags, tag] });
     },
-    [persistWiki, base],
+    [persistWiki],
   );
   const onRemoveTag = useCallback(
-    (tag: string) =>
-      persistWiki({ ...base, tags: base.tags.filter((t) => t !== tag) }),
-    [persistWiki, base],
+    (tag: string) => {
+      const cur = baseRef.current;
+      persistWiki({ ...cur, tags: cur.tags.filter((t) => t !== tag) });
+    },
+    [persistWiki],
   );
   // Toggle the current page's star (the page header). Routes through `persistWiki`
   // like tags, so `saveWiki` dual-writes a `wiki.starred` milestone (SPEC#wiki).
   const onToggleStar = useCallback(
-    () => persistWiki({ ...base, starred: !base.starred }),
-    [persistWiki, base],
+    () =>
+      persistWiki({ ...baseRef.current, starred: !baseRef.current.starred }),
+    [persistWiki],
   );
 
   const commentOps = useMemo<CommentOps>(
     () =>
       makeCommentOps({
-        getLogs: () => base.logs,
-        apply: (logs) => persistWiki({ ...base, logs }),
+        getLogs: () => baseRef.current.logs,
+        apply: (logs) => persistWiki({ ...baseRef.current, logs }),
         newId: newString,
         now: () => new Date().toISOString(),
       }),
-    [persistWiki, base],
+    [persistWiki],
   );
 
   // Rename the current page (SPEC#wiki). A never-saved page (no file yet) is
@@ -233,8 +252,13 @@ export function useWikiPage({
       store
         .getWiki(target)
         .then((p) => {
-          // A listed page always has a file; if it raced with a delete, bail.
-          if (!p) return;
+          // A listed page always has a file; if it raced with a delete, the save
+          // can't happen — undo the optimistic row flip by re-listing so the UI
+          // matches disk (rather than showing a star that never persisted).
+          if (!p) {
+            void refreshWikiList();
+            return;
+          }
           return store
             .saveWiki({ ...p, starred: !current })
             .then(() => refreshTimeline());
