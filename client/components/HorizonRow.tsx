@@ -6,19 +6,21 @@ import {
   AlignLeft,
   Check,
   CornerDownRight,
+  Flag,
   Hash,
   ListChecks,
+  Zap,
 } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
 import type { SubStat } from "../domain/selectors";
 import type { Size, Status, TodoItem } from "../domain/types";
-import { ageLabel, daysSince, formatDate } from "../lib/visuals";
+import { daysSince, formatDate } from "../lib/visuals";
 import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
-import { MatrixToggles } from "./MatrixToggle";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
+import { TagChips } from "./TagChips";
 import { Tooltip } from "./Tooltip";
 
 export interface RowDragProps {
@@ -56,48 +58,41 @@ export function HorizonRow({
   onChangeStatus,
   onChangeSize,
   onToggleStar,
-  onToggleUrgent,
-  onToggleImportant,
   onToggleDone,
   subStats,
   subItems,
   drag,
   parentCrumb,
 }: Props) {
-  const dayAnchor = useDayAnchor();
   const done = item.status === "done";
   // `dropped` mirrors done's struck title but disables the quick-toggle checkbox
   // (the status is changed only via the status pill).
   const dropped = item.status === "dropped";
   const struck = done || dropped;
-  const waitingDays =
-    item.status === "waiting"
-      ? daysSince(item.waitingSince ?? item.updatedAt, dayAnchor ?? undefined)
-      : 0;
   const hasDetail = item.description.trim() !== "";
 
-  const titleHover = useHoverPopover(item.title, { whenTruncated: true });
-  const detailHover = useHoverPopover(
-    <DetailPreview text={item.description} />,
+  // A single row-level popover aggregates the metadata trimmed from the row
+  // (waiting age, matrix flags, tags, created date, sub-items, detail) so the
+  // row itself stays scannable. Read-only — the row keeps its own interactive
+  // controls, and the portal is pointer-events-none.
+  const rowHover = useHoverPopover(
+    <HorizonRowSummary item={item} subItems={subItems ?? []} />,
   );
-  const subHover = useHoverPopover(<SubItemList items={subItems ?? []} />);
-  const tagsHover = useHoverPopover(
-    <span className="flex flex-wrap gap-1">
-      {item.tags.map((t) => (
-        <span key={t} className="text-slate-600">
-          #{t}
-        </span>
-      ))}
-    </span>,
-  );
+  // Merge the drag ref with the hover trigger ref onto the row element.
+  const setRowRef = (el: HTMLElement | null) => {
+    drag?.setNodeRef(el);
+    rowHover.triggerProps.ref(el);
+  };
 
   return (
     <div
-      ref={drag?.setNodeRef}
+      ref={setRowRef}
       style={drag?.style}
       {...drag?.attributes}
       {...drag?.listeners}
       onClick={() => onOpen(item.id)}
+      onMouseEnter={rowHover.triggerProps.onMouseEnter}
+      onMouseLeave={rowHover.triggerProps.onMouseLeave}
       className={[
         "group flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-1.5 shadow-sm hover:border-slate-300",
         drag ? "cursor-grab active:cursor-grabbing" : "",
@@ -152,7 +147,6 @@ export function HorizonRow({
       )}
 
       <span
-        {...titleHover.triggerProps}
         className={[
           "min-w-0 flex-1 truncate text-sm",
           struck ? "line-through text-slate-400" : "text-slate-800",
@@ -160,19 +154,14 @@ export function HorizonRow({
       >
         {item.title}
       </span>
-      {titleHover.popover}
 
-      {/* meta: indicators → waiting → tags (icon) → size → age */}
+      {/* meta: detail hint → sub-tasks → size → tags hint (rest is on hover) */}
       <div className="flex shrink-0 items-center gap-2 text-[11px] text-slate-400">
         {hasDetail && (
-          <span {...detailHover.triggerProps} className="shrink-0">
-            <AlignLeft size={12} aria-label="has details" />
-            {detailHover.popover}
-          </span>
+          <AlignLeft size={12} aria-label="has details" className="shrink-0" />
         )}
         {subStats && subStats.total > 0 && (
           <span
-            {...subHover.triggerProps}
             className={[
               "flex shrink-0 items-center gap-0.5",
               subStats.done === subStats.total ? "text-emerald-600" : "",
@@ -180,39 +169,60 @@ export function HorizonRow({
           >
             <ListChecks size={12} />
             {subStats.done}/{subStats.total}
-            {subHover.popover}
-          </span>
-        )}
-        {item.status === "waiting" && (
-          <span className="shrink-0 text-amber-600">{waitingDays}d</span>
-        )}
-        {item.tags.length > 0 && (
-          <span {...tagsHover.triggerProps} className="shrink-0">
-            <Hash size={12} aria-label="has tags" />
-            {tagsHover.popover}
           </span>
         )}
         <SizePill size={item.size} onChange={(s) => onChangeSize(item.id, s)} />
-        <MatrixToggles
-          item={item}
-          onToggleImportant={onToggleImportant}
-          onToggleUrgent={onToggleUrgent}
-          size={14}
-          revealOnHover
-        />
-        {/* age doubles as a link to the full detail page */}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpen(item.id);
-          }}
-          title={formatDate(item.createdAt)}
-          className="w-12 cursor-pointer rounded text-right hover:text-slate-600 hover:underline"
-        >
-          {ageLabel(item.createdAt, dayAnchor ?? undefined)}
-        </button>
+        {item.tags.length > 0 && (
+          <Hash size={12} aria-label="has tags" className="shrink-0" />
+        )}
       </div>
+      {rowHover.popover}
+    </div>
+  );
+}
+
+// Read-only summary shown in the row's hover popover. Surfaces the metadata
+// trimmed from the row so the board stays scannable; each section renders only
+// when it has content.
+function HorizonRowSummary({
+  item,
+  subItems,
+}: {
+  item: TodoItem;
+  subItems: TodoItem[];
+}) {
+  const dayAnchor = useDayAnchor();
+  const waitingDays =
+    item.status === "waiting"
+      ? daysSince(item.waitingSince ?? item.updatedAt, dayAnchor ?? undefined)
+      : 0;
+  const hasDetail = item.description.trim() !== "";
+  return (
+    <div className="space-y-2">
+      <div className="font-medium text-slate-800">{item.title}</div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <StatusPill status={item.status} readOnly />
+        <SizePill size={item.size} readOnly />
+        {item.important && (
+          <span className="flex items-center gap-0.5 text-lime-600">
+            <Flag size={12} fill="currentColor" />
+            Important
+          </span>
+        )}
+        {item.urgent && (
+          <span className="flex items-center gap-0.5 text-amber-600">
+            <Zap size={12} fill="currentColor" />
+            Urgent
+          </span>
+        )}
+        {item.status === "waiting" && (
+          <span className="text-amber-600">Waiting {waitingDays}d</span>
+        )}
+      </div>
+      {item.tags.length > 0 && <TagChips tags={item.tags} />}
+      {subItems.length > 0 && <SubItemList items={subItems} />}
+      {hasDetail && <DetailPreview text={item.description} />}
+      <div className="text-slate-400">Created {formatDate(item.createdAt)}</div>
     </div>
   );
 }
