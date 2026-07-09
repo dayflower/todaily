@@ -301,22 +301,26 @@ function WikiRow({
         type="button"
         onClick={() => onOpen(page.name)}
         title={page.name}
-        className="min-w-0 flex-1 cursor-pointer truncate text-left text-sm text-slate-700 hover:text-slate-900 hover:underline"
+        className="min-w-0 cursor-pointer truncate text-left text-sm text-slate-700 hover:text-slate-900 hover:underline"
       >
         {page.name}
       </button>
-      <time
-        className="shrink-0 text-xs text-slate-400 tabular-nums"
-        title={`Last modified ${formatDate(page.updatedAt)}`}
-      >
-        {formatDate(page.updatedAt)}
-      </time>
+      {/* Copy button sits right beside the title, so its position tracks the
+          title length rather than pinning to the right edge. */}
       <CopyTextButton
         getText={() => page.name}
         label="Copy title"
         size={13}
         className="grid size-6 place-items-center p-0 opacity-0 transition-opacity group-hover:opacity-100"
       />
+      {/* Spacer pushes the timestamp + delete to the right edge. */}
+      <div className="flex-1" />
+      <time
+        className="shrink-0 text-xs text-slate-400 tabular-nums"
+        title={`Last modified ${formatDate(page.updatedAt)}`}
+      >
+        {formatDate(page.updatedAt)}
+      </time>
       <Tooltip label="Delete page">
         <button
           type="button"
