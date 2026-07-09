@@ -1338,6 +1338,7 @@ export function App() {
                             dailyTask={dailyTask}
                             onBack={backToBoard}
                             onChangeNotes={changeDailyTaskNotes}
+                            onToggleDone={toggleDailyTaskDone}
                             onToggleStar={toggleDailyTaskStar}
                             onPromote={handlePromoteDailyTask}
                             onAddTag={addDailyTaskTag}

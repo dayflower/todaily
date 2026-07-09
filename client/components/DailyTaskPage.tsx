@@ -7,6 +7,7 @@ import { formatDate } from "../lib/visuals";
 import { type CommentPaneProps, CommentsRegion } from "./CommentsRegion";
 import { CopyButton } from "./CopyButton";
 import { DailyTasksToggle } from "./DailyTasksToggle";
+import { DoneCheckbox } from "./DoneCheckbox";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { StarButton } from "./StarButton";
 import { TagInput } from "./TagInput";
@@ -18,6 +19,8 @@ interface Props {
   onBack: () => void;
   /** Persist the edited notes body (App debounces the write through the store). */
   onChangeNotes: (id: string, md: string) => void;
+  /** Toggle the daily task's completion (done). */
+  onToggleDone: (id: string) => void;
   /** Toggle the daily task's importance (star). */
   onToggleStar: (id: string) => void;
   /** Promote this daily task into a Todo item (App confirms + opens the new item). */
@@ -74,6 +77,7 @@ export function DailyTaskPage({
   dailyTask,
   onBack,
   onChangeNotes,
+  onToggleDone,
   onToggleStar,
   onPromote,
   onAddTag,
@@ -116,6 +120,11 @@ export function DailyTaskPage({
         <StarButton
           on={dailyTask.starred}
           onToggle={() => onToggleStar(dailyTask.id)}
+        />
+        {/* checkbox: quick done toggle, mirroring DetailTitleBand */}
+        <DoneCheckbox
+          done={dailyTask.done}
+          onToggle={() => onToggleDone(dailyTask.id)}
         />
         <h1
           title={dailyTask.title}
