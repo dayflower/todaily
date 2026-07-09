@@ -33,6 +33,10 @@ export interface WikiPageOps {
   onChangeBody: (body: string) => void;
   onAddTag: (tag: string) => void;
   onRemoveTag: (tag: string) => void;
+  /** Toggle the current page's `starred` flag (the page header's star). */
+  onToggleStar: () => void;
+  /** Toggle a page's star from the Wiki index row (loads it, flips, re-saves). */
+  toggleWikiStarInList: (name: string, current: boolean) => void;
   /** The Comments-pane callback bundle, pre-bound to the current page. */
   commentOps: CommentOps;
   /** Rename the current page to `newName` (moves the file + navigates). */
@@ -64,7 +68,14 @@ export function useWikiPage({
   // The page to edit from: the loaded one, or a fresh empty page the first edit
   // will create (Obsidian-style). Each callback builds the next full page off it.
   const base = useMemo<WikiPageModel>(
-    () => page ?? { name: name ?? "", body: "", tags: [], logs: [] },
+    () =>
+      page ?? {
+        name: name ?? "",
+        body: "",
+        tags: [],
+        logs: [],
+        starred: false,
+      },
     [page, name],
   );
 
@@ -102,6 +113,12 @@ export function useWikiPage({
   const onRemoveTag = useCallback(
     (tag: string) =>
       persistWiki({ ...base, tags: base.tags.filter((t) => t !== tag) }),
+    [persistWiki, base],
+  );
+  // Toggle the current page's star (the page header). Routes through `persistWiki`
+  // like tags, so `saveWiki` dual-writes a `wiki.starred` milestone (SPEC#wiki).
+  const onToggleStar = useCallback(
+    () => persistWiki({ ...base, starred: !base.starred }),
     [persistWiki, base],
   );
 
@@ -204,10 +221,39 @@ export function useWikiPage({
     [confirm, notify, refreshWikiList, refreshTimeline, setWikiList],
   );
 
+  // Toggle a page's star from the Wiki index row. The index carries only the
+  // lightweight `WikiRef` (no body), so load the full page, flip `starred`, and
+  // re-save it (which dual-writes the `wiki.starred` milestone). Optimistically
+  // flip the row first; on failure re-list to restore the truth.
+  const toggleWikiStarInList = useCallback(
+    (target: string, current: boolean) => {
+      setWikiList((prev) =>
+        prev.map((r) => (r.name === target ? { ...r, starred: !current } : r)),
+      );
+      store
+        .getWiki(target)
+        .then((p) => {
+          // A listed page always has a file; if it raced with a delete, bail.
+          if (!p) return;
+          return store
+            .saveWiki({ ...p, starred: !current })
+            .then(() => refreshTimeline());
+        })
+        .catch((err) => {
+          console.error("Todaily: wiki star failed", err);
+          notify("Could not update the wiki page.", "error");
+          void refreshWikiList();
+        });
+    },
+    [notify, refreshTimeline, refreshWikiList, setWikiList],
+  );
+
   return {
     onChangeBody,
     onAddTag,
     onRemoveTag,
+    onToggleStar,
+    toggleWikiStarInList,
     commentOps,
     onRename,
     onDelete,

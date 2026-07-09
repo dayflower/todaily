@@ -12,6 +12,7 @@ import { CopyButton } from "./CopyButton";
 import { CopyTextButton } from "./CopyTextButton";
 import { DailyTasksToggle } from "./DailyTasksToggle";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { StarButton } from "./StarButton";
 import { TagInput } from "./TagInput";
 import { Tooltip } from "./Tooltip";
 
@@ -30,6 +31,8 @@ interface Props {
   onChangeBody: (body: string) => void;
   onAddTag: (tag: string) => void;
   onRemoveTag: (tag: string) => void;
+  /** Toggle the page's `starred` flag (App persists it through the store). */
+  onToggleStar: () => void;
   /** The Comments-pane callback bundle (add / edit / remove, comment + reply). */
   commentOps: CommentOps;
   /** The comment-pane state + callbacks App shares across note surfaces. */
@@ -87,6 +90,7 @@ export function WikiPage({
   onChangeBody,
   onAddTag,
   onRemoveTag,
+  onToggleStar,
   commentOps,
   commentPane,
 }: Props) {
@@ -120,6 +124,7 @@ export function WikiPage({
           The title is click-to-edit (rename); a trash button deletes an
           existing page (mirrors the item DetailPage). */}
       <div className="flex shrink-0 items-center gap-3 px-6 pt-6 pb-1">
+        <StarButton on={page?.starred === true} onToggle={onToggleStar} />
         {editingName ? (
           <input
             // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title

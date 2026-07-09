@@ -26,6 +26,7 @@ const page = (over: Partial<WikiPage> = {}): WikiPage => ({
   body: "Some notes\n\n- one\n- two",
   tags: [],
   logs: [],
+  starred: false,
   ...over,
 });
 
@@ -188,5 +189,16 @@ describe("wikiFiles", () => {
       expect(await exists(blobs, vault.wikiPath(r.name))).toBe(true);
       expect(() => new Date(r.updatedAt).toISOString()).not.toThrow();
     }
+  });
+
+  test("listWikiFiles surfaces each page's starred flag (read from frontmatter)", async () => {
+    const { blobs, vault } = await tmpVault();
+    await writeWikiFile(blobs, vault, page({ name: "Pinned", starred: true }));
+    await writeWikiFile(blobs, vault, page({ name: "Plain", starred: false }));
+    const byName = new Map(
+      (await listWikiFiles(blobs, vault)).map((r) => [r.name, r.starred]),
+    );
+    expect(byName.get("Pinned")).toBe(true);
+    expect(byName.get("Plain")).toBe(false);
   });
 });

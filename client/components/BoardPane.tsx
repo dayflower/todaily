@@ -24,6 +24,7 @@ import {
 import { isMac } from "../lib/platform";
 import { ShortcutId, shortcutLabel } from "../lib/shortcuts";
 import { DailyTasksToggle } from "./DailyTasksToggle";
+import { SlidingPillSelector } from "./SlidingPillSelector";
 import { StatusFilterMenu } from "./StatusFilterMenu";
 import { Tooltip } from "./Tooltip";
 
@@ -284,50 +285,19 @@ export function BoardPane({
 
             <span className="h-5 w-px bg-slate-200" />
 
-            {/* list / kanban toggle — disabled on the all-horizons board (no
-                single horizon to lay out) and on the restore-only Cold / Archived
-                views. */}
-            <div
-              className={[
-                "relative grid grid-cols-2 rounded-lg bg-slate-100 p-0.5 text-sm",
-                view === "horizon" || archived || cold ? "opacity-50" : "",
-              ].join(" ")}
-            >
-              {/* The selected segment is a single white pill that slides between
-                  the two cells (each an equal grid column) instead of the bg
-                  jumping per-button. Hidden when no list/kanban lens is active
-                  (the all-horizons board / Cold / Archived), where neither is
-                  selected. */}
-              {!archived && !cold && view !== "horizon" && (
-                <span
-                  aria-hidden
-                  className="absolute inset-y-0.5 left-0.5 w-[calc(50%-0.125rem)] rounded-md bg-white shadow transition-transform duration-200 ease-out"
-                  style={{
-                    transform:
-                      view === "kanban" ? "translateX(100%)" : "translateX(0)",
-                  }}
-                />
-              )}
-              {(["list", "kanban"] as View[]).map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  disabled={view === "horizon" || archived || cold}
-                  onClick={() => onView(v)}
-                  className={[
-                    "relative z-10 rounded-md px-3 py-1 transition-colors duration-150",
-                    !archived && !cold && view === v
-                      ? "text-slate-800"
-                      : "text-slate-500",
-                    view === "horizon" || archived || cold
-                      ? "cursor-not-allowed"
-                      : "",
-                  ].join(" ")}
-                >
-                  {VIEW_LABEL[v]}
-                </button>
-              ))}
-            </div>
+            {/* list / kanban toggle (shared SlidingPillSelector) — disabled on the
+                all-horizons board (no single horizon to lay out) and on the
+                restore-only Cold / Archived views, where the pill also hides. */}
+            <SlidingPillSelector
+              size="sm"
+              disabled={view === "horizon" || archived || cold}
+              options={(["list", "kanban"] as const).map((v) => ({
+                value: v,
+                label: VIEW_LABEL[v],
+              }))}
+              value={view === "list" || view === "kanban" ? view : null}
+              onChange={onView}
+            />
 
             {/* bulk expand/collapse — list view only (the only lens with
                 per-row chevrons), and only when something is expandable. One

@@ -1328,6 +1328,7 @@ export function App() {
                             onChangeBody={wiki.onChangeBody}
                             onAddTag={wiki.onAddTag}
                             onRemoveTag={wiki.onRemoveTag}
+                            onToggleStar={wiki.onToggleStar}
                             commentOps={wiki.commentOps}
                             commentPane={commentPane}
                           />
@@ -1374,6 +1375,7 @@ export function App() {
                             onOpen={openWiki}
                             onNew={wiki.newWikiPage}
                             onDelete={wiki.deleteWikiFromList}
+                            onToggleStar={wiki.toggleWikiStarInList}
                             dailyTasksVisible={dailyTasksVisible}
                             onToggleDailyTasks={toggleDailyTasks}
                           />

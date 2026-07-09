@@ -4,19 +4,29 @@ import {
   FileText,
   Plus,
   Search,
+  Star,
   Trash2,
 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
+import { useFlipAnimation } from "../hooks/useFlipAnimation";
 import { isMac } from "../lib/platform";
 import { formatDate } from "../lib/visuals";
 import type { WikiRef } from "../store/types";
 import { CopyTextButton } from "./CopyTextButton";
 import { DailyTasksToggle } from "./DailyTasksToggle";
+import { SlidingPillSelector } from "./SlidingPillSelector";
+import { StarButton } from "./StarButton";
 import { Tooltip } from "./Tooltip";
 
 type SortMode = "recent" | "name";
+
+// The two sort segments, in display (and pill-index) order.
+const SORT_MODES: { mode: SortMode; label: string; icon: ReactNode }[] = [
+  { mode: "recent", label: "Recent", icon: <Clock size={14} /> },
+  { mode: "name", label: "Name", icon: <ArrowDownAZ size={14} /> },
+];
 
 interface Props {
   /** Every wiki page in the vault (names + mtime), unsorted. */
@@ -28,6 +38,8 @@ interface Props {
   onNew: () => void;
   /** Delete a page's file. */
   onDelete: (name: string) => void;
+  /** Toggle a page's star (App loads the page, flips `starred`, re-saves). */
+  onToggleStar: (name: string, current: boolean) => void;
   /** DailyTasks-pane visibility + toggle (hosted at the header's right edge off-mac). */
   dailyTasksVisible: boolean;
   onToggleDailyTasks: () => void;
@@ -71,27 +83,41 @@ export function WikiListPage({
   onOpen,
   onNew,
   onDelete,
+  onToggleStar,
   dailyTasksVisible,
   onToggleDailyTasks,
 }: Props) {
   const spellCheck = useSpellCheck();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortMode>("recent");
+  // "Star on top" is an orthogonal modifier, not a sort mode: when on, starred
+  // pages float to the top and the chosen sort (recent / name) still orders each
+  // band (SPEC#wiki).
+  const [starOnTop, setStarOnTop] = useState(false);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = q
       ? pages.filter((p) => p.name.toLowerCase().includes(q))
       : pages;
-    const sorted = [...filtered];
-    sorted.sort((a, b) =>
+    const byMode = (a: WikiRef, b: WikiRef) =>
       sort === "name"
         ? a.name.localeCompare(b.name)
-        : // Recent first: newest mtime on top (ISO strings sort chronologically).
-          b.updatedAt.localeCompare(a.updatedAt),
-    );
+        : // Recent: newest mtime on top (ISO strings sort chronologically).
+          b.updatedAt.localeCompare(a.updatedAt);
+    const sorted = [...filtered];
+    sorted.sort((a, b) => {
+      // Starred band first (when the modifier is on), then the chosen sort within
+      // each band.
+      if (starOnTop && a.starred !== b.starred) return a.starred ? -1 : 1;
+      return byMode(a, b);
+    });
     return sorted;
-  }, [pages, query, sort]);
+  }, [pages, query, sort, starOnTop]);
+
+  // Slide rows to their new positions when the order changes (sort / star-on-top
+  // / filter), instead of snapping. Keyed by the visible order.
+  const flipRef = useFlipAnimation(visible.map((p) => p.name).join("\n"));
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -125,23 +151,43 @@ export function WikiListPage({
             className="min-w-0 flex-1 text-sm focus:outline-none"
           />
         </div>
-        {/* Recent / name sort toggle (both selectable, per design). */}
-        <div className="flex shrink-0 items-center rounded-lg border border-slate-200 p-0.5">
-          <SortButton
-            active={sort === "recent"}
-            onClick={() => setSort("recent")}
-            label="Recent"
-          >
-            <Clock size={14} />
-          </SortButton>
-          <SortButton
-            active={sort === "name"}
-            onClick={() => setSort("name")}
-            label="Name"
-          >
-            <ArrowDownAZ size={14} />
-          </SortButton>
-        </div>
+        {/* Recent / name sort selector — a sliding white pill (SlidingPillSelector,
+            shared with the board + detail HorizonPicker). */}
+        <SlidingPillSelector
+          className="shrink-0"
+          options={SORT_MODES.map(({ mode, label, icon }) => ({
+            value: mode,
+            label: (
+              <>
+                {icon}
+                {label}
+              </>
+            ),
+            title: `Sort by ${label.toLowerCase()}`,
+          }))}
+          value={sort}
+          onChange={setSort}
+        />
+        {/* Star-on-top modifier — orthogonal to the sort mode (so it sits apart,
+            right of the group): pins starred pages to the top, the chosen sort
+            still orders within each band. */}
+        <SortButton
+          active={starOnTop}
+          onClick={() => setStarOnTop((v) => !v)}
+          label="Starred"
+          title={
+            starOnTop
+              ? "Starred pinned to top — click to unpin"
+              : "Pin starred pages to the top"
+          }
+          className="shrink-0 rounded-lg border border-slate-200 p-0.5"
+        >
+          <Star
+            size={14}
+            fill={starOnTop ? "currentColor" : "none"}
+            className={starOnTop ? "text-amber-500" : undefined}
+          />
+        </SortButton>
       </div>
 
       {/* The only scrolling pane. */}
@@ -166,9 +212,11 @@ export function WikiListPage({
             {visible.map((p) => (
               <WikiRow
                 key={p.name}
+                elemRef={flipRef(p.name)}
                 page={p}
                 onOpen={onOpen}
                 onDelete={onDelete}
+                onToggleStar={onToggleStar}
               />
             ))}
           </ul>
@@ -182,11 +230,19 @@ function SortButton({
   active,
   onClick,
   label,
+  title,
+  className,
   children,
 }: {
   active: boolean;
   onClick: () => void;
   label: string;
+  // Defaults to "Sort by <label>"; overridden by the star-on-top toggle, which is
+  // a modifier rather than a sort mode.
+  title?: string;
+  // Extra classes for a standalone button (e.g. its own border) vs. one sitting
+  // inside a shared toggle group.
+  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -194,12 +250,15 @@ function SortButton({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      title={`Sort by ${label.toLowerCase()}`}
+      title={title ?? `Sort by ${label.toLowerCase()}`}
       className={[
-        "flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs",
+        // `transition-colors` so the selection highlight fades in/out, matching
+        // the board's horizon selector.
+        "flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors duration-150",
         active
           ? "bg-primary-100 text-primary-700"
           : "text-slate-500 hover:bg-slate-100",
+        className ?? "",
       ].join(" ")}
     >
       {children}
@@ -210,16 +269,33 @@ function SortButton({
 
 interface WikiRowProps {
   page: WikiRef;
+  /** FLIP registrar for the row's `<li>` (slides it on reorder). */
+  elemRef: (el: HTMLElement | null) => void;
   onOpen: (name: string) => void;
   onDelete: (name: string) => void;
+  onToggleStar: (name: string, current: boolean) => void;
 }
 
-// One page row: a leading page icon, the name (click → page), the last-modified
-// time, and a hover-revealed delete (mirrors the DailyTaskPane row affordances).
-function WikiRow({ page, onOpen, onDelete }: WikiRowProps) {
+// One page row: a leading star toggle + page icon, the name (click → page), the
+// last-modified time, and a hover-revealed delete (mirrors the DailyTaskPane row
+// affordances). The star floats the page to the top under the star-on-top toggle.
+function WikiRow({
+  page,
+  elemRef,
+  onOpen,
+  onDelete,
+  onToggleStar,
+}: WikiRowProps) {
   const confirm = useConfirm();
   return (
-    <li className="group flex items-center gap-2 rounded px-2 py-1.5 hover:bg-slate-100">
+    <li
+      ref={elemRef}
+      className="group flex items-center gap-2 rounded px-2 py-1.5 hover:bg-slate-100"
+    >
+      <StarButton
+        on={page.starred}
+        onToggle={() => onToggleStar(page.name, page.starred)}
+      />
       <FileText size={15} className="shrink-0 text-slate-400" />
       <button
         type="button"

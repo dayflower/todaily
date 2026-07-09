@@ -423,6 +423,27 @@ export function wikiTagsEntry(
   };
 }
 
+// The system entry for a wiki page's starred toggle (on or off). The store diffs
+// the saved page's `starred` against the page on disk and emits one on every
+// change (not append-once), mirroring `item.starred` / `daily-task.starred`. A
+// wiki page is addressed by name (see `wikiCreatedEntry`), so the link carries
+// the `name` in `id`.
+export function wikiStarEntry(
+  name: string,
+  starred: boolean,
+  at: string,
+): SystemLogEntry {
+  return {
+    kind: "system",
+    id: newString(),
+    createdAt: at,
+    type: "wiki.starred",
+    message: `${starred ? "Starred" : "Unstarred"} wiki page '${name}'`,
+    link: { kind: "wiki", id: name },
+    subjectTitle: name,
+  };
+}
+
 // A standalone system entry recording a slash-command run (SPEC#commands). Not
 // tied to any entity (like `wikiCreatedEntry`, it is pushed only to the day-scoped
 // Timeline `logs[]`, not an entity's own `logs[]`): the caller hands the

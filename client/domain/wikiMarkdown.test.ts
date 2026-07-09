@@ -8,6 +8,7 @@ function makePage(over: Partial<WikiPage> = {}): WikiPage {
     body: "Some notes\n\n- one\n- two",
     tags: [],
     logs: [],
+    starred: false,
     ...over,
   };
 }
@@ -102,6 +103,20 @@ describe("serializeWiki / parseWiki round-trip", () => {
     roundTrips(makePage({ body: "abc\n\n\n" }));
   });
 
+  test("starred only (no tags/comments)", () => {
+    roundTrips(makePage({ starred: true }));
+  });
+
+  test("starred alongside tags and a foreign-frontmatter body", () => {
+    roundTrips(
+      makePage({
+        body: "---\naliases: [Foo]\n---\n\n# Heading",
+        tags: ["x"],
+        starred: true,
+      }),
+    );
+  });
+
   test("comment ids are not preserved (minted fresh)", () => {
     const page = makePage({
       logs: [{ id: "original", body: "x", createdAt: "2026-06-05T10:00:00Z" }],
@@ -115,6 +130,18 @@ describe("serializeWiki / parseWiki round-trip", () => {
 describe("serializeWiki output shape", () => {
   test("a plain page is the body verbatim (no frontmatter / section)", () => {
     expect(serializeWiki(makePage({ body: "bar\nbaz" }))).toBe("bar\nbaz");
+  });
+
+  test("starring a plain page adds only a `starred: true` frontmatter line", () => {
+    const md = serializeWiki(makePage({ body: "hello", starred: true }));
+    expect(md).toBe("---\nstarred: true\n---\n\nhello");
+  });
+
+  test("starred + tags share one frontmatter block (tags before starred)", () => {
+    const md = serializeWiki(
+      makePage({ body: "hello", tags: ["x"], starred: true }),
+    );
+    expect(md).toBe("---\ntags: [x]\nstarred: true\n---\n\nhello");
   });
 
   test("tags add a frontmatter line; comments add a trailing section", () => {
@@ -147,6 +174,7 @@ describe("parseWiki", () => {
       body: "just a body",
       tags: [],
       logs: [],
+      starred: false,
     });
   });
 
@@ -157,6 +185,7 @@ describe("parseWiki", () => {
       body: raw,
       tags: [],
       logs: [],
+      starred: false,
     });
   });
 });

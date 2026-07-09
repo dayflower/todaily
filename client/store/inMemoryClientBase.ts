@@ -13,6 +13,7 @@
 import {
   tagsChanged,
   toItemSystemEntry,
+  wikiStarEntry,
   wikiTagsEntry,
 } from "../domain/events";
 import { StoreCore, type StoreState } from "../domain/storeCore";
@@ -171,9 +172,10 @@ export abstract class InMemoryClientBase implements TodoClient {
     const want = tag.toLowerCase();
     const wiki: WikiRef[] = [...this.wikis.entries()]
       .filter(([, page]) => page.tags.some((t) => t.toLowerCase() === want))
-      .map(([name]) => ({
+      .map(([name, page]) => ({
         name,
         updatedAt: this.wikiUpdatedAt.get(name) ?? now(),
+        starred: page.starred === true,
       }));
     return this.core.searchTag(tag, wiki);
   }
@@ -242,10 +244,18 @@ export abstract class InMemoryClientBase implements TodoClient {
     const prev = this.wikis.get(page.name);
     const existed = prev !== undefined;
     let toStore = page;
-    if (existed && tagsChanged(prev.tags, page.tags)) {
-      const tagEntry = wikiTagsEntry(page.name, page.tags, now());
-      this.core.pushSystemLog(tagEntry);
-      toStore = { ...page, logs: [...page.logs, toItemSystemEntry(tagEntry)] };
+    if (existed) {
+      const twins = [];
+      if (tagsChanged(prev.tags, page.tags))
+        twins.push(wikiTagsEntry(page.name, page.tags, now()));
+      if (Boolean(prev.starred) !== Boolean(page.starred))
+        twins.push(wikiStarEntry(page.name, page.starred === true, now()));
+      for (const e of twins) this.core.pushSystemLog(e);
+      if (twins.length)
+        toStore = {
+          ...page,
+          logs: [...page.logs, ...twins.map(toItemSystemEntry)],
+        };
     }
     this.wikis.set(page.name, clone(toStore));
     this.wikiUpdatedAt.set(page.name, now());
@@ -254,9 +264,10 @@ export abstract class InMemoryClientBase implements TodoClient {
     return clone(toStore);
   }
   async listWiki(): Promise<WikiRef[]> {
-    return [...this.wikis.keys()].map((name) => ({
+    return [...this.wikis.entries()].map(([name, page]) => ({
       name,
       updatedAt: this.wikiUpdatedAt.get(name) ?? now(),
+      starred: page.starred === true,
     }));
   }
 

@@ -142,6 +142,12 @@ export interface WikiPage {
   body: string; // the file's Markdown content (Lexical-edited)
   tags: string[]; // free-form labels, same shape as an item/daily task's `tags` (SPEC#model)
   logs: EntryLog[]; // per-page log: comments + system milestones (SPEC#timeline)
+  // "Pinned" mark mirroring a TodoItem's `starred` — toggled from the Wiki index
+  // row or the page header. Optional (like `createdAt`/`updatedAt`): a page authored
+  // in Obsidian, or one saved before this field, has no `starred:` frontmatter and
+  // reads back as unset — treated as `false`. When true, it is the one extra managed
+  // frontmatter line (`starred: true`) alongside `tags:` (see wikiMarkdown.ts).
+  starred?: boolean;
   // Filesystem-derived timestamps from the page's `wiki/<slug>.md` file, attached
   // by the store on read (birthtime / mtime). A wiki page has no Todaily
   // frontmatter, so the file's stat is the source of truth — there is nothing to
@@ -254,6 +260,7 @@ export type LogType =
   | "daily-task.deleted"
   | "wiki.created"
   | "wiki.tags"
+  | "wiki.starred"
   | "wiki.deleted"
   | "command.run";
 
@@ -360,6 +367,10 @@ export const HORIZON_LABEL: Record<Horizon, string> = {
 export interface WikiRef {
   name: string;
   updatedAt: string; // ISO (file mtime)
+  // Whether the page is starred (its `starred: true` frontmatter). Computed by the
+  // list scan so the Wiki index can float starred pages to the top without opening
+  // each page (SPEC#wiki).
+  starred: boolean;
 }
 
 // One row of the Tags index (SPEC#tags): a tag and how many things carry it.

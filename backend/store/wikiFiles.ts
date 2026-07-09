@@ -48,23 +48,22 @@ function nameFromKey(key: string): string {
 }
 
 // List every wiki page in the vault (SPEC#wiki Wiki index): a scan of
-// `wiki/**/*.md` returning each page's name (from its key) and `updatedAt` (the
-// list entry's mtime). The body is NOT read — only the listing — so the scan
-// stays cheap for a large vault. Empty when `wiki/` is absent. Left unsorted (the
-// renderer orders by recent / name).
+// `wiki/**/*.md` returning each page's name (from its key), `updatedAt` (the list
+// entry's mtime), and `starred` (its `starred:` frontmatter). The star flag lives
+// inside the file, so — unlike a name/mtime-only listing — this reads and parses
+// each page (via `scanWikiFiles`) so the index can float starred pages to the top.
+// One read per file, acceptable for a personal vault (same cost the tag scans
+// already pay). Empty when `wiki/` is absent. Left unsorted (the renderer orders
+// by recent / name / starred).
 export async function listWikiFiles(
   blobs: Blobs,
   vault: Vault,
 ): Promise<WikiRef[]> {
-  const refs: WikiRef[] = [];
-  for (const entry of await blobs.list(`${vault.wikiDir()}/`)) {
-    if (!entry.key.endsWith(".md")) continue;
-    refs.push({
-      name: nameFromKey(entry.key),
-      updatedAt: entry.mtime.toISOString(),
-    });
-  }
-  return refs;
+  return (await scanWikiFiles(blobs, vault)).map(({ name, mtime, page }) => ({
+    name,
+    updatedAt: mtime.toISOString(),
+    starred: page.starred === true,
+  }));
 }
 
 // Read every wiki page under `wiki/**/*.md`, parsing each file's body. Shared by
@@ -100,7 +99,11 @@ export async function searchWikiFilesByTag(
   const want = tag.toLowerCase();
   return (await scanWikiFiles(blobs, vault))
     .filter(({ page }) => page.tags.some((t) => t.toLowerCase() === want))
-    .map(({ name, mtime }) => ({ name, updatedAt: mtime.toISOString() }));
+    .map(({ name, mtime, page }) => ({
+      name,
+      updatedAt: mtime.toISOString(),
+      starred: page.starred === true,
+    }));
 }
 
 // Collect every wiki page's tags for the Tags index (SPEC#tags): one `string[]`

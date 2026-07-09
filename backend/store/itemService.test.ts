@@ -108,7 +108,9 @@ describe("ItemService (vault-independent core)", () => {
     await svc.create(newItem({ title: "Tagged", tags: ["Focus"] }));
     await svc.addDailyTasks(["Standup"]);
     await svc.appendLog("inline #focus tag");
-    const wiki = [{ name: "Notes", updatedAt: "2026-06-14T00:00:00.000Z" }];
+    const wiki = [
+      { name: "Notes", updatedAt: "2026-06-14T00:00:00.000Z", starred: false },
+    ];
 
     // Case-insensitive across items + log notes; the wiki refs pass through.
     const res = svc.searchTag("focus", wiki);

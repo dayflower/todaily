@@ -19,6 +19,7 @@
 import {
   tagsChanged,
   toItemSystemEntry,
+  wikiStarEntry,
   wikiTagsEntry,
 } from "../../client/domain/events";
 import type {
@@ -259,20 +260,25 @@ export class TodoService implements TodoStore {
 
   async saveWiki(page: WikiPage): Promise<WikiPage> {
     if (!this.fileTree) throw new Error("TodoService.saveWiki: no vault");
-    // Diff tags against the page on disk so a tag change dual-writes a milestone:
-    // the lighter twin is embedded in the page's own `logs[]` before the file is
-    // written (durable), and the full entry is pushed to the Timeline after
-    // (SPEC#timeline). A brand-new page logs only `wiki.created`, below.
+    // Diff tags / starred against the page on disk so each change dual-writes a
+    // milestone: the lighter twins are embedded in the page's own `logs[]` before
+    // the file is written (durable), and the full entries are pushed to the
+    // Timeline after (SPEC#timeline). A brand-new page logs only `wiki.created`,
+    // below (prev is null, so no diff entries).
     const prev = await this.fileTree.getWiki(page.name);
-    let toWrite = page;
-    let tagEntry: SystemLogEntry | null = null;
-    if (prev && tagsChanged(prev.tags, page.tags)) {
-      tagEntry = wikiTagsEntry(page.name, page.tags, now());
-      toWrite = { ...page, logs: [...page.logs, toItemSystemEntry(tagEntry)] };
+    const entries: SystemLogEntry[] = [];
+    if (prev) {
+      if (tagsChanged(prev.tags, page.tags))
+        entries.push(wikiTagsEntry(page.name, page.tags, now()));
+      if (Boolean(prev.starred) !== Boolean(page.starred))
+        entries.push(wikiStarEntry(page.name, page.starred === true, now()));
     }
+    const toWrite = entries.length
+      ? { ...page, logs: [...page.logs, ...entries.map(toItemSystemEntry)] }
+      : page;
     const { existed, saved } = await this.fileTree.writeWiki(toWrite);
     if (!existed) this.items.logWikiCreated(page.name);
-    else if (tagEntry) this.items.pushSystemLog(tagEntry);
+    else for (const e of entries) this.items.pushSystemLog(e);
     return saved;
   }
 

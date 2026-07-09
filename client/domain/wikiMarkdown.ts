@@ -11,15 +11,17 @@
 // authored or edited in Obsidian. So the format is deliberately minimal and
 // preserves whatever the file already holds:
 //
-//   - When `tags` AND `logs` are both empty, the file is `body` **verbatim**
-//     (no Todaily frontmatter). Plain pages stay pristine and Obsidian-clean, and
-//     any frontmatter the user wrote lives untouched inside `body`.
-//   - Otherwise Todaily manages exactly two things: a single `tags:` line in the
-//     leading frontmatter, and a trailing `## Comments` section (which holds the
-//     page's `logs[]` — comments plus read-only system milestones). Everything
-//     else in the file (including foreign frontmatter keys with arbitrary YAML
-//     values) is carried through line-for-line — Todaily only ever rewrites the
-//     `tags:` line, never other frontmatter.
+//   - When `tags` and `logs` are both empty AND the page is not starred, the file
+//     is `body` **verbatim** (no Todaily frontmatter). Plain pages stay pristine
+//     and Obsidian-clean, and any frontmatter the user wrote lives untouched
+//     inside `body`.
+//   - Otherwise Todaily manages a small, fixed set of things: a single `tags:`
+//     line and a single `starred: true` line in the leading frontmatter (the star
+//     line is present only while the page is starred), plus a trailing `## Comments`
+//     section (which holds the page's `logs[]` — comments plus read-only system
+//     milestones). Everything else in the file (including foreign frontmatter keys
+//     with arbitrary YAML values) is carried through line-for-line — Todaily only
+//     ever rewrites its own `tags:` / `starred:` lines, never other frontmatter.
 //
 // Round-trip contract: `parseWiki(name, serializeWiki(page))` is `page`, **modulo
 // log ids and lossy system entries** (entry ids are not serialized — `parseWiki`
@@ -38,23 +40,31 @@ import {
 } from "./markdownCodec";
 import type { EntryLog, WikiPage } from "./types";
 
-// --- Frontmatter `tags:` management ----------------------------------------
+// --- Frontmatter field management ------------------------------------------
 //
-// Todaily owns only the `tags:` line. These helpers insert/replace/extract it
-// inside whatever leading `---\n...\n---` block the body carries (or synthesize
-// one), leaving every other frontmatter line — and the body proper — untouched.
+// Todaily owns only its own frontmatter lines (`tags:` and `starred:`). These
+// helpers insert/replace/extract a single `key: value` line inside whatever
+// leading `---\n...\n---` block the body carries (or synthesize one), leaving
+// every other frontmatter line — and the body proper — untouched.
 
 const FRONTMATTER_RE = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/;
 
-// Inject (or replace) the `tags:` line in `text`'s leading frontmatter. With no
-// existing frontmatter, prepend a fresh `---\ntags: ...\n---` block.
-function withTags(text: string, tags: string[]): string {
-  const line = `tags: ${emitTags(tags)}`;
+// Find the index of the `key:` line in a frontmatter block's split lines, or -1.
+// Matched on the trimmed line so `key:` at column 0 with optional leading space
+// is caught, but a longer key (e.g. `tags_extra:`) is not.
+function fieldIndex(lines: string[], key: string): number {
+  return lines.findIndex((l) => l.trim().startsWith(`${key}:`));
+}
+
+// Inject (or replace) a `key: value` line in `text`'s leading frontmatter. With
+// no existing frontmatter, prepend a fresh `---\nkey: value\n---` block.
+function setField(text: string, key: string, value: string): string {
+  const line = `${key}: ${value}`;
   const m = FRONTMATTER_RE.exec(text);
   if (!m) return `---\n${line}\n---\n\n${text}`;
   const [, fmBlock, rest] = m;
   const lines = fmBlock.split("\n");
-  const idx = lines.findIndex((l) => /^tags:/.test(l.trim()));
+  const idx = fieldIndex(lines, key);
   if (idx >= 0) lines[idx] = line;
   else lines.push(line);
   // `rest` already carries the body's own leading separator (the regex's `\n?`
@@ -62,24 +72,36 @@ function withTags(text: string, tags: string[]): string {
   return `---\n${lines.join("\n")}\n---\n${rest}`;
 }
 
-// Pull the `tags:` value out of `text`'s leading frontmatter, returning the tags
-// and the text with that single line removed (the frontmatter block is dropped
-// entirely if it held nothing else).
-function extractTags(text: string): { tags: string[]; body: string } {
+// Pull a `key:` line's raw value out of `text`'s leading frontmatter, returning
+// the value (trimmed, or null when absent) and the text with that single line
+// removed (the frontmatter block is dropped entirely if it held nothing else).
+function takeField(
+  text: string,
+  key: string,
+): { value: string | null; body: string } {
   const m = FRONTMATTER_RE.exec(text);
-  if (!m) return { tags: [], body: text };
+  if (!m) return { value: null, body: text };
   const [, fmBlock, rest] = m;
   const lines = fmBlock.split("\n");
-  const idx = lines.findIndex((l) => /^tags:/.test(l.trim()));
-  if (idx < 0) return { tags: [], body: text };
-  const tags = parseTags(lines[idx].replace(/^\s*tags:/, ""));
+  const idx = fieldIndex(lines, key);
+  if (idx < 0) return { value: null, body: text };
+  const value = lines[idx].slice(lines[idx].indexOf(":") + 1).trim();
   lines.splice(idx, 1);
   if (lines.length === 0) {
-    // The frontmatter held only our `tags:` line — drop the block and the blank
-    // line that followed it, restoring the pristine body.
-    return { tags, body: rest.replace(/^\n/, "") };
+    // The frontmatter held only this line — drop the block and the blank line
+    // that followed it, restoring the pristine body.
+    return { value, body: rest.replace(/^\n/, "") };
   }
-  return { tags, body: `---\n${lines.join("\n")}\n---\n${rest}` };
+  return { value, body: `---\n${lines.join("\n")}\n---\n${rest}` };
+}
+
+// `tags:` convenience wrappers over the generic field helpers.
+function withTags(text: string, tags: string[]): string {
+  return setField(text, "tags", emitTags(tags));
+}
+function extractTags(text: string): { tags: string[]; body: string } {
+  const { value, body } = takeField(text, "tags");
+  return { tags: value === null ? [] : parseTags(value), body };
 }
 
 // --- Public API -------------------------------------------------------------
@@ -87,10 +109,15 @@ function extractTags(text: string): { tags: string[]; body: string } {
 export function serializeWiki(page: WikiPage): string {
   const hasTags = page.tags.length > 0;
   const hasLogs = page.logs.length > 0;
-  // Clean passthrough: no Todaily frontmatter / section for a plain page.
-  if (!hasTags && !hasLogs) return page.body;
+  const starred = page.starred === true;
+  // Clean passthrough: no Todaily frontmatter / section for a plain page. An
+  // unstarred page with no tags/comments stays its body verbatim.
+  if (!hasTags && !hasLogs && !starred) return page.body;
 
-  const head = hasTags ? withTags(page.body, page.tags) : page.body;
+  // Managed frontmatter lines, in a stable order (tags before starred).
+  let head = page.body;
+  if (hasTags) head = withTags(head, page.tags);
+  if (starred) head = setField(head, "starred", "true");
   if (!hasLogs) return head;
 
   const logs = page.logs.map(entryToMarkdown).join("\n");
@@ -118,6 +145,18 @@ export function parseWiki(name: string, raw: string): WikiPage {
     );
   }
 
-  const { tags, body: cleanBody } = extractTags(body);
-  return { name, body: cleanBody, tags, logs };
+  // Extract the managed frontmatter lines in turn; whichever removal empties the
+  // block drops it, restoring the pristine body (order-independent by key).
+  const afterTags = extractTags(body);
+  const { value: starVal, body: cleanBody } = takeField(
+    afterTags.body,
+    "starred",
+  );
+  return {
+    name,
+    body: cleanBody,
+    tags: afterTags.tags,
+    logs,
+    starred: starVal === "true",
+  };
 }
