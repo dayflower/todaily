@@ -19,6 +19,11 @@ function withKey(label: string, id: string, isMac: boolean): string {
   return key ? `${label} · ${key}` : label;
 }
 
+// Top-to-bottom order of the view toggles. Drives the sliding selection
+// background: its vertical offset is the active mode's index times one step
+// (a size-9 button + gap-1, i.e. 2.25rem + 0.25rem = 2.5rem).
+const MODE_ORDER: MainMode[] = ["todo", "notes", "wiki", "tags"];
+
 interface Props {
   /**
    * End-of-day (SPEC#timeline / SPEC#layout): export the day's activity log, clear it, and
@@ -71,6 +76,9 @@ export function Rail({
   onToggleFocus,
 }: Props) {
   const isMac = isMacPlatform();
+  // Index of the highlighted toggle, or -1 when no mode is active (detail /
+  // settings routes) — the sliding background is hidden in that case.
+  const activeIndex = mode ? MODE_ORDER.indexOf(mode) : -1;
   return (
     <nav className="relative z-30 flex w-14 shrink-0 flex-col items-center justify-between border-r border-slate-200 bg-slate-100 py-3">
       {/* Top cluster: the brand mark with the mode toggle pinned directly below
@@ -105,16 +113,31 @@ export function Rail({
             standalone Wiki index (SPEC#wiki). The selected one gets a soft primary
             tint (distinct from the saturated brand badge above). Todo/Notes keep
             the log + composer; Wiki is a standalone index. */}
-        <div className="flex flex-col items-center gap-1">
+        <div className="relative flex flex-col items-center gap-1">
+          {/* Shared selection background: a single primary-tinted pill that
+              *slides* between the toggles (a `transform`, mirroring
+              SlidingPillSelector) rather than each button swapping its own
+              backing. Sits behind the icons (z-0) so their glyphs stay on top;
+              hidden when no mode is active. Wiki keeps its own hover-expand panel
+              backing on top of this. */}
+          {activeIndex >= 0 && (
+            <span
+              aria-hidden
+              className="rail-selection-pill pointer-events-none absolute top-0 left-1/2 z-0 size-9 rounded-lg bg-primary-100 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{
+                transform: `translate(-50%, calc(${activeIndex} * 2.5rem))`,
+              }}
+            />
+          )}
           <Tooltip label={withKey("Todo board", ShortcutId.ModeTodo, isMac)}>
             <button
               type="button"
               onClick={() => onMode("todo")}
               aria-pressed={mode === "todo"}
               className={[
-                "grid size-9 cursor-pointer place-items-center rounded-lg transition-colors duration-150 active:scale-95",
+                "relative z-10 grid size-9 cursor-pointer place-items-center rounded-lg transition-colors duration-150 active:scale-95",
                 mode === "todo"
-                  ? "bg-primary-100 text-primary-700"
+                  ? "text-primary-700"
                   : "text-slate-500 hover:bg-slate-200",
               ].join(" ")}
             >
@@ -127,9 +150,9 @@ export function Rail({
               onClick={() => onMode("notes")}
               aria-pressed={mode === "notes"}
               className={[
-                "relative grid size-9 cursor-pointer place-items-center rounded-lg transition-colors duration-150 active:scale-95",
+                "relative z-10 grid size-9 cursor-pointer place-items-center rounded-lg transition-colors duration-150 active:scale-95",
                 mode === "notes"
-                  ? "bg-primary-100 text-primary-700"
+                  ? "text-primary-700"
                   : "text-slate-500 hover:bg-slate-200",
               ].join(" ")}
             >
@@ -153,9 +176,13 @@ export function Rail({
           <div className="group/wiki relative size-9">
             <div
               className={[
-                "absolute top-0 left-0 z-50 flex h-9 w-9 items-center overflow-hidden rounded-lg transition-all duration-300 ease-out group-hover/wiki:w-18",
+                // z-10 keeps the panel above the sliding selection pill (z-0).
+                // When selected, the pill provides the resting backing, so the
+                // panel only paints its own background once hover-expanded (to
+                // cover the revealed "+"); otherwise the two would double up.
+                "absolute top-0 left-0 z-10 flex h-9 w-9 items-center overflow-hidden rounded-lg transition-all duration-300 ease-out group-hover/wiki:w-18",
                 mode === "wiki"
-                  ? "bg-primary-100 text-primary-700 group-hover/wiki:shadow-lg"
+                  ? "text-primary-700 group-hover/wiki:bg-primary-100 group-hover/wiki:shadow-lg"
                   : "text-slate-500 group-hover/wiki:bg-slate-200 group-hover/wiki:shadow-lg",
               ].join(" ")}
             >
@@ -195,9 +222,9 @@ export function Rail({
               onClick={() => onMode("tags")}
               aria-pressed={mode === "tags"}
               className={[
-                "grid size-9 cursor-pointer place-items-center rounded-lg transition-colors duration-150 active:scale-95",
+                "relative z-10 grid size-9 cursor-pointer place-items-center rounded-lg transition-colors duration-150 active:scale-95",
                 mode === "tags"
-                  ? "bg-primary-100 text-primary-700"
+                  ? "text-primary-700"
                   : "text-slate-500 hover:bg-slate-200",
               ].join(" ")}
             >

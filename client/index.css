@@ -105,6 +105,19 @@ html[data-theme="rose"] {
 }
 
 /*
+ * Amber's pale primary-100 (#fef3c7) sits very close in luminance to the rail's
+ * slate-100 backing, so the sliding selection pill's moving edge is hard to track
+ * (reads as low fps / choppy) while it glides between toggles. Nudge just that
+ * pill darker under the amber theme so its edge stays legible in motion — a
+ * "primary-150" halfway between the 100 (#fef3c7) and 200 (#fde68a) ramp steps,
+ * enough contrast without going as saturated as a full 200. Other themes already
+ * have enough contrast against slate-100.
+ */
+html[data-theme="amber"] .rail-selection-pill {
+  background-color: #feeda9;
+}
+
+/*
  * Shared motion primitives. The app is otherwise animation-free; these are the
  * one-shot enter keyframes (used by menus/popovers/tooltips on mount, and the
  * checkbox tick on toggle). Bidirectional state changes (toggle colors, the
