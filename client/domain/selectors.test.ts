@@ -6,7 +6,9 @@ import {
   moveSubitem,
   parentCandidates,
   sortDoneToBottom,
+  sortStarredToTop,
   sortSubitemsDoneToBottom,
+  sortSubitemsStarredToTop,
   terminalItemIds,
 } from "./selectors";
 import type { Horizon, TodoItem } from "./types";
@@ -181,6 +183,42 @@ describe("sortSubitemsDoneToBottom", () => {
   });
 });
 
+describe("sortSubitemsStarredToTop", () => {
+  // One parent with mixed starred/plain children, plus a second project to prove
+  // unrelated rows keep their slots.
+  const tree = () => [
+    item({ id: "p" }),
+    item({ id: "p1", parentId: "p" }),
+    item({ id: "p2", parentId: "p", starred: true }),
+    item({ id: "p3", parentId: "p" }),
+    item({ id: "p4", parentId: "p", starred: true }),
+    item({ id: "q" }),
+    item({ id: "q1", parentId: "q", starred: true }),
+  ];
+
+  test("raises starred siblings above the rest, stable within each band", () => {
+    const out = sortSubitemsStarredToTop(tree(), "p").map((i) => i.id);
+    // Starred rows keep their relative order (p2 before p4), then the rest;
+    // the parent, its slot, and the other project are untouched.
+    expect(out).toEqual(["p", "p2", "p4", "p1", "p3", "q", "q1"]);
+  });
+
+  test("is a no-op (same array) when siblings are already in band order", () => {
+    const items = [
+      item({ id: "p" }),
+      item({ id: "p1", parentId: "p", starred: true }),
+      item({ id: "p2", parentId: "p" }),
+    ];
+    expect(sortSubitemsStarredToTop(items, "p")).toBe(items);
+  });
+
+  test("leaves other parents' siblings in place", () => {
+    // Sorting `q` must not disturb `p`'s already-out-of-band children.
+    const out = sortSubitemsStarredToTop(tree(), "q").map((i) => i.id);
+    expect(out).toEqual(["p", "p1", "p2", "p3", "p4", "q", "q1"]);
+  });
+});
+
 describe("parentCandidates", () => {
   test("offers top-level items only, excluding the item itself", () => {
     const items = [
@@ -286,6 +324,60 @@ describe("sortDoneToBottom", () => {
         ]),
       ),
     ).toEqual(["open1", "open2", "done1", "done2", "drop1", "drop2"]);
+  });
+});
+
+describe("sortStarredToTop", () => {
+  const order = (items: TodoItem[]) => items.map((it) => it.id);
+
+  test("raises starred rows above the rest, stable within each group", () => {
+    const items = [
+      item({ id: "a" }),
+      item({ id: "b", starred: true }),
+      item({ id: "c" }),
+      item({ id: "d", starred: true }),
+    ];
+    expect(order(sortStarredToTop(items, ["a", "b", "c", "d"]))).toEqual([
+      "b",
+      "d",
+      "a",
+      "c",
+    ]);
+  });
+
+  test("keeps each parent's children adjacent", () => {
+    const items = [
+      item({ id: "a" }),
+      item({ id: "a1", parentId: "a" }),
+      item({ id: "b", starred: true }),
+    ];
+    expect(order(sortStarredToTop(items, ["a", "b"]))).toEqual([
+      "b",
+      "a",
+      "a1",
+    ]);
+  });
+
+  test("leaves top-level items outside the visible set in their slots", () => {
+    // `x` is on another horizon (not in visibleTopIds): only the visible rows
+    // a/b/c are reordered, and they drop back into the slots they occupied.
+    const items = [
+      item({ id: "a" }),
+      item({ id: "x", horizon: "week" }),
+      item({ id: "b", starred: true }),
+      item({ id: "c" }),
+    ];
+    expect(order(sortStarredToTop(items, ["a", "b", "c"]))).toEqual([
+      "b",
+      "x",
+      "a",
+      "c",
+    ]);
+  });
+
+  test("no starred rows in view is a no-op", () => {
+    const items = [item({ id: "a" }), item({ id: "b" })];
+    expect(order(sortStarredToTop(items, ["a", "b"]))).toEqual(["a", "b"]);
   });
 });
 

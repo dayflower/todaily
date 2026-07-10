@@ -306,7 +306,9 @@ export function App() {
     reorder,
     reorderSubitems,
     sortDoneToBottom,
+    sortStarredToTop,
     sortSubitemsDoneToBottom,
+    sortSubitemsStarredToTop,
     addSubitem,
     quickAdd,
     quickAddSubitem,
@@ -732,25 +734,34 @@ export function App() {
     () => boardNodes.filter((n) => n.parent === null).map((n) => n.item.id),
     [boardNodes],
   );
-  // Offer the action only when the sink would actually reorder something. The
-  // three bands are open → done → dropped, so it's useful when an open row
-  // coexists with any terminal row, OR when both terminal kinds are present (so
-  // done can be ordered above dropped). Visible top-level rows only.
-  const canSortDone = useMemo(() => {
-    let open = false;
-    let done = false;
-    let dropped = false;
-    for (const n of boardNodes) {
-      if (n.parent !== null) continue;
-      if (n.item.status === "done") done = true;
-      else if (n.item.status === "dropped") dropped = true;
-      else open = true;
-    }
-    return (open && (done || dropped)) || (done && dropped);
-  }, [boardNodes]);
+  // Offer the sink action whenever any finished (done/dropped) row is visible,
+  // mirroring `canSortStarred` — the button stays put instead of flickering as
+  // rows change status, and clicking when already in band order is a harmless
+  // no-op. Visible top-level rows only.
+  const canSortDone = useMemo(
+    () =>
+      boardNodes.some(
+        (n) =>
+          n.parent === null &&
+          (n.item.status === "done" || n.item.status === "dropped"),
+      ),
+    [boardNodes],
+  );
   const onSortDoneToBottom = useCallback(
     () => sortDoneToBottom(visibleTopIds),
     [sortDoneToBottom, visibleTopIds],
+  );
+  // Offer the "raise starred to top" action whenever any starred row is visible
+  // — unlike `canSortDone` it doesn't require an out-of-band row, so the button
+  // stays put instead of flickering as rows are re-pinned (clicking when already
+  // sorted is a harmless no-op). Visible top-level rows only.
+  const canSortStarred = useMemo(
+    () => boardNodes.some((n) => n.parent === null && n.item.starred),
+    [boardNodes],
+  );
+  const onSortStarredToTop = useCallback(
+    () => sortStarredToTop(visibleTopIds),
+    [sortStarredToTop, visibleTopIds],
   );
 
   const openDetail = useCallback((id: string) => navigate(`#/item/${id}`), []);
@@ -1304,6 +1315,9 @@ export function App() {
                             onSortSubitemsDoneToBottom={
                               sortSubitemsDoneToBottom
                             }
+                            onSortSubitemsStarredToTop={
+                              sortSubitemsStarredToTop
+                            }
                             onPromote={promoteItem}
                             onBack={backToBoard}
                             onOpen={openDetail}
@@ -1523,11 +1537,15 @@ export function App() {
                                   ? toggleExpandAll
                                   : undefined
                               }
-                              // List view only, and only when there's a done row
-                              // to sink below a still-open one (BoardPane hides
-                              // it otherwise).
+                              // List view only, and only when a finished row is
+                              // visible (BoardPane hides it otherwise).
                               onSortDoneToBottom={
                                 canSortDone ? onSortDoneToBottom : undefined
+                              }
+                              // List view only, and only when a starred row is
+                              // visible (BoardPane hides it otherwise).
+                              onSortStarredToTop={
+                                canSortStarred ? onSortStarredToTop : undefined
                               }
                               collapsed={boardCollapsed}
                               onToggleCollapsed={() =>

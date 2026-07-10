@@ -249,6 +249,44 @@ export function sortDoneToBottom(
   return out;
 }
 
+// One-shot "raise starred to the top" reorder, scoped to the rows currently
+// visible in a List horizon tab — the mirror of `sortDoneToBottom`. `starred` is
+// a standalone pin (SPEC), independent of status, so this is a stable two-way
+// partition: starred rows first, then everyone else, each band keeping its
+// relative order. `visibleTopIds` is those visible top-level rows in display
+// order; every other top-level item (other horizons, filtered out) keeps its
+// array slot, and children stay adjacent to their parent. Returns a new array.
+export function sortStarredToTop(
+  items: TodoItem[],
+  visibleTopIds: string[],
+): TodoItem[] {
+  const byId = new Map(items.map((it) => [it.id, it]));
+  const visible = new Set(visibleTopIds);
+  const isStarred = (id: string) => byId.get(id)?.starred ?? false;
+  // Stable two-way partition: starred rows first, then the rest.
+  const queue = [
+    ...visibleTopIds.filter((id) => isStarred(id)),
+    ...visibleTopIds.filter((id) => !isStarred(id)),
+  ];
+
+  // Walk the full top-level order, dropping the reordered ids back into the
+  // same slots the visible rows occupied so off-horizon items don't shift.
+  let qi = 0;
+  const order = items
+    .filter((it) => !it.parentId)
+    .map((it) => (visible.has(it.id) ? queue[qi++] : it.id));
+
+  const children = childMap(items);
+  const out: TodoItem[] = [];
+  for (const id of order) {
+    const parent = byId.get(id);
+    if (parent) out.push(parent);
+    for (const c of children.get(id) ?? []) out.push(c);
+  }
+  for (const it of items) if (!out.includes(it)) out.push(it);
+  return out;
+}
+
 // One-shot "sink finished to the bottom" reorder scoped to a single parent's
 // subitems (the detail page's Subitems section). Siblings settle into three
 // stable bands — still-open first, then `done`, then `dropped` — mirroring the
@@ -264,6 +302,29 @@ export function sortSubitemsDoneToBottom(
     ...siblings.filter((it) => !isTerminal(it.status)),
     ...siblings.filter((it) => it.status === "done"),
     ...siblings.filter((it) => it.status === "dropped"),
+  ];
+  if (order.every((it, i) => it === siblings[i])) return items;
+
+  let si = 0;
+  return items.map((it) =>
+    it.parentId === parentId ? (order[si++] ?? it) : it,
+  );
+}
+
+// One-shot "raise starred to the top" reorder scoped to a single parent's
+// subitems (the detail page's Subitems section) — the mirror of
+// `sortSubitemsDoneToBottom`. Siblings settle into two stable bands, starred
+// first then the rest, ranked among siblings only. Each sibling slot is refilled
+// in place, so the parent and unrelated rows keep their array slot. Returns
+// `items` unchanged when nothing moves.
+export function sortSubitemsStarredToTop(
+  items: TodoItem[],
+  parentId: string,
+): TodoItem[] {
+  const siblings = items.filter((it) => it.parentId === parentId);
+  const order = [
+    ...siblings.filter((it) => it.starred),
+    ...siblings.filter((it) => !it.starred),
   ];
   if (order.every((it, i) => it === siblings[i])) return items;
 

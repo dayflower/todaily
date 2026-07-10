@@ -11,7 +11,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDownToLine, ChevronRight } from "lucide-react";
+import { ArrowDownToLine, ChevronRight, SquareStar } from "lucide-react";
 import { useState } from "react";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import type { ItemOps, TodoItem } from "../domain/types";
@@ -27,6 +27,9 @@ interface Props {
   // One-shot: sink finished subitems to the bottom (open → done → dropped
   // bands), mirroring the List pane's sort-done action (SPEC#sub-todos).
   onSortDoneToBottom: (parentId: string) => void;
+  // One-shot: raise starred subitems to the top, mirroring the List pane's
+  // sort-starred action (SPEC#sub-todos).
+  onSortStarredToTop: (parentId: string) => void;
   onPromote: (id: string) => void;
   onOpen: (id: string) => void;
   itemOps: ItemOps;
@@ -99,6 +102,7 @@ export function DetailSubitems({
   onAddSubitem,
   onReorderSubitems,
   onSortDoneToBottom,
+  onSortStarredToTop,
   onPromote,
   onOpen,
   itemOps,
@@ -119,20 +123,15 @@ export function DetailSubitems({
       onReorderSubitems(String(active.id), String(over.id));
     }
   };
-  // Offer the sink action only when it would actually reorder something: an open
-  // subitem coexisting with any finished one, or both terminal kinds present (so
-  // done can be ranked above dropped). Mirrors App's `canSortDone`.
-  const canSort = (() => {
-    let open = false;
-    let done = false;
-    let dropped = false;
-    for (const c of subItems) {
-      if (c.status === "done") done = true;
-      else if (c.status === "dropped") dropped = true;
-      else open = true;
-    }
-    return (open && (done || dropped)) || (done && dropped);
-  })();
+  // Offer the sink action whenever any finished (done/dropped) subitem exists
+  // (clicking when already in band order is a harmless no-op). Mirrors App's
+  // `canSortDone`.
+  const canSort = subItems.some(
+    (c) => c.status === "done" || c.status === "dropped",
+  );
+  // Offer the raise action whenever any starred subitem exists (clicking when
+  // already sorted is a harmless no-op). Mirrors App's `canSortStarred`.
+  const canSortStarred = subItems.some((c) => c.starred);
 
   return (
     <section>
@@ -166,6 +165,20 @@ export function DetailSubitems({
               className="grid size-6 place-items-center rounded text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-600 active:scale-95"
             >
               <ArrowDownToLine size={14} />
+            </button>
+          </Tooltip>
+        )}
+        {/* One-shot "raise starred to top" — mirror of the sink action, shown
+            only when expanded, editable, and it would move something. */}
+        {!subitemsCollapsed && !readOnly && canSortStarred && (
+          <Tooltip label="Sort starred to top">
+            <button
+              type="button"
+              onClick={() => onSortStarredToTop(item.id)}
+              aria-label="Sort starred to top"
+              className="grid size-6 place-items-center rounded text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-600 active:scale-95"
+            >
+              <SquareStar size={14} />
             </button>
           </Tooltip>
         )}

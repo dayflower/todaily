@@ -17,7 +17,9 @@ import {
   moveSubitem,
   moveTopLevel,
   sortDoneToBottom,
+  sortStarredToTop,
   sortSubitemsDoneToBottom,
+  sortSubitemsStarredToTop,
 } from "../domain/selectors";
 import { subitemDrafts } from "../domain/subitems";
 import type {
@@ -178,7 +180,9 @@ export interface TodaylyData {
   reorder: (dragId: string, targetId: string) => void;
   reorderSubitems: (dragId: string, targetId: string) => void;
   sortDoneToBottom: (visibleTopIds: string[]) => void;
+  sortStarredToTop: (visibleTopIds: string[]) => void;
   sortSubitemsDoneToBottom: (parentId: string) => void;
+  sortSubitemsStarredToTop: (parentId: string) => void;
   addSubitem: (parentId: string, text: string) => Promise<void>;
   quickAdd: () => Promise<void>;
   quickAddSubitem: (parentId: string) => Promise<void>;
@@ -710,6 +714,27 @@ export function useTodaylyData({
     [notify],
   );
 
+  // One-shot reorder of the currently visible List rows so starred items rise to
+  // the top of the tab (a bulk manual reorder, persisted like a drag — the mirror
+  // of `sortDoneToBottom_`). `visibleTopIds` are the tab's top-level rows in
+  // display order; off-horizon and filtered-out items keep their slot.
+  const sortStarredToTop_ = useCallback(
+    (visibleTopIds: string[]) => {
+      const snapshot = itemsRef.current;
+      const next = sortStarredToTop(snapshot, visibleTopIds);
+      // Animate the row shuffle (rows carry a `view-transition-name`); the store
+      // write below stays outside the transition.
+      animateViewTransition(() => setItems(next));
+      const orderedIds = next.filter((it) => !it.parentId).map((it) => it.id);
+      store.reorder(orderedIds).catch((err) => {
+        console.error("Todaily: sort-starred failed — rolling back", err);
+        setItems(snapshot);
+        notify("Sort failed — reverted.", "error");
+      });
+    },
+    [notify],
+  );
+
   // One-shot reorder of a parent's subitems so finished ones sink to the bottom
   // of the detail page's Subitems section (open → done → dropped bands). A bulk
   // manual reorder, persisted like a drag — mirrors `sortDoneToBottom_` but
@@ -723,6 +748,29 @@ export function useTodaylyData({
       const orderedIds = next.map((it) => it.id);
       store.reorder(orderedIds).catch((err) => {
         console.error("Todaily: sort subitems failed — rolling back", err);
+        setItems(snapshot);
+        notify("Sort failed — reverted.", "error");
+      });
+    },
+    [notify],
+  );
+
+  // One-shot reorder of a parent's subitems so starred ones rise to the top of
+  // the detail page's Subitems section (starred → the rest bands). A bulk manual
+  // reorder, persisted like a drag — mirrors `sortSubitemsDoneToBottom_`
+  // (SPEC#sub-todos).
+  const sortSubitemsStarredToTop_ = useCallback(
+    (parentId: string) => {
+      const snapshot = itemsRef.current;
+      const next = sortSubitemsStarredToTop(snapshot, parentId);
+      if (next === snapshot) return;
+      animateViewTransition(() => setItems(next));
+      const orderedIds = next.map((it) => it.id);
+      store.reorder(orderedIds).catch((err) => {
+        console.error(
+          "Todaily: sort subitems (starred) failed — rolling back",
+          err,
+        );
         setItems(snapshot);
         notify("Sort failed — reverted.", "error");
       });
@@ -1229,7 +1277,9 @@ export function useTodaylyData({
     reorder,
     reorderSubitems,
     sortDoneToBottom: sortDoneToBottom_,
+    sortStarredToTop: sortStarredToTop_,
     sortSubitemsDoneToBottom: sortSubitemsDoneToBottom_,
+    sortSubitemsStarredToTop: sortSubitemsStarredToTop_,
     addSubitem,
     quickAdd,
     quickAddSubitem,
