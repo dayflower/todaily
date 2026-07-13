@@ -1,10 +1,9 @@
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import type { ReactNode } from "react";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
-import type { CommentOps } from "../domain/comments";
 import type { DailyTask } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate } from "../lib/visuals";
-import { type CommentPaneProps, CommentsRegion } from "./CommentsRegion";
 import { CopyButton } from "./CopyButton";
 import { DailyTasksToggle } from "./DailyTasksToggle";
 import { DoneCheckbox } from "./DoneCheckbox";
@@ -27,10 +26,9 @@ interface Props {
   onPromote: (id: string) => void;
   onAddTag: (id: string, tag: string) => void;
   onRemoveTag: (id: string, tag: string) => void;
-  /** The Comments-pane callback bundle, pre-bound to this dailyTask by App. */
-  commentOps: CommentOps;
-  /** The comment-pane state + callbacks App shares across note surfaces. */
-  commentPane: CommentPaneProps;
+  /** The center Sub pane (the day's Activity timeline), rendered below the body
+   *  by App — the same TimelinePane the Todo / Notes views mount (SPEC#layout). */
+  subPane?: ReactNode;
 }
 
 // A fixed (non-scrolling) top bar: the back button, a splitter, and a small
@@ -69,10 +67,11 @@ function Header({
   );
 }
 
-// Full-page dailyTask notes view (Notion-style): a fixed "Daily task notes" header, a
-// borderless long-form Markdown body (the `notes` field), and a Slack-style
-// Comments pane pinned at the bottom — three vertical panes, only the body
-// scrolls. Opened from a daily-tasks list link (`#/daily-task/:id`).
+// Full-page dailyTask notes view (Notion-style): a fixed "Daily task notes"
+// header over a borderless long-form Markdown body (the `notes` field) — only the
+// body scrolls. Its Comments pane lives in the right column (rendered by App below
+// the Daily tasks list), not here. Opened from a daily-tasks list link
+// (`#/daily-task/:id`).
 export function DailyTaskPage({
   dailyTask,
   onBack,
@@ -82,8 +81,7 @@ export function DailyTaskPage({
   onPromote,
   onAddTag,
   onRemoveTag,
-  commentOps,
-  commentPane,
+  subPane,
 }: Props) {
   const { dailyTasksVisible, toggleDailyTasks } = usePaneLayout();
   if (!dailyTask) {
@@ -100,6 +98,8 @@ export function DailyTaskPage({
             to the vault at end of day.
           </p>
         </div>
+        {/* Center Sub pane: the day's Activity timeline + composer (App builds it). */}
+        {subPane}
       </div>
     );
   }
@@ -176,15 +176,8 @@ export function DailyTaskPage({
         />
       </div>
 
-      {/* Bottom Comments pane — shared across the item / dailyTask / wiki note
-          surfaces (see CommentsRegion). */}
-      <CommentsRegion
-        {...commentPane}
-        logs={dailyTask.logs}
-        commentOps={commentOps}
-        resetKey={dailyTask.id}
-        composerKey={`dailyTask-comment-composer-${dailyTask.id}`}
-      />
+      {/* Center Sub pane: the day's Activity timeline + composer (App builds it). */}
+      {subPane}
     </div>
   );
 }

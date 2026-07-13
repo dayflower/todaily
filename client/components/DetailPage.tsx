@@ -1,9 +1,8 @@
 import { ArrowLeft, RotateCcw } from "lucide-react";
+import type { ReactNode } from "react";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
-import type { CommentOps } from "../domain/comments";
 import type { Horizon, ItemOps, NoteOps, TodoItem } from "../domain/types";
 import { isMac } from "../lib/platform";
-import { type CommentPaneProps, CommentsRegion } from "./CommentsRegion";
 import { CopyButton } from "./CopyButton";
 import { DailyTasksToggle } from "./DailyTasksToggle";
 import { DetailSubitems } from "./DetailSubitems";
@@ -44,21 +43,21 @@ interface Props {
   itemOps: ItemOps;
   /** The description + notes editors' change callbacks, bundled by App. */
   noteOps: NoteOps;
-  /** The Comments-pane callback bundle, pre-bound to this item by App. */
-  commentOps: CommentOps;
   // Restore brings an archived item back to the active board.
   // There is no per-item archive — archiving is end-of-day only.
   onRestore: (id: string) => void;
   /** Archived items render read-only — view notes without un-archiving. */
   readOnly?: boolean;
-  /** The comment-pane state + callbacks App shares across note surfaces. */
-  commentPane: CommentPaneProps;
+  /** The center Sub pane (the day's Activity timeline), rendered below the body
+   *  by App — the same TimelinePane the Todo / Notes views mount (SPEC#layout). */
+  subPane?: ReactNode;
 }
 
-// Full-page detail view (mirrors DailyTaskPage's fixed-header / scrolling-body /
-// pinned-comments layout). The title band, Subitems list, and Comments are split
-// into their own components; this shell wires the layout. The description, Notes,
-// and Comments are real Lexical editors (Markdown round-trip) via MarkdownEditor.
+// Full-page detail view (mirrors DailyTaskPage's fixed-header / scrolling-body
+// layout). The title band and Subitems list are split into their own components;
+// this shell wires the layout. The description and Notes are real Lexical editors
+// (Markdown round-trip) via MarkdownEditor. The Comments pane no longer lives here
+// — App renders it once in the right column, below the Daily tasks list.
 export function DetailPage({
   item,
   parent,
@@ -74,10 +73,9 @@ export function DetailPage({
   onOpenHorizon,
   itemOps,
   noteOps,
-  commentOps,
   onRestore,
   readOnly = false,
-  commentPane,
+  subPane,
 }: Props) {
   const { dailyTasksVisible, toggleDailyTasks } = usePaneLayout();
 
@@ -200,16 +198,8 @@ export function DetailPage({
         </div>
       </div>
 
-      {/* Bottom Comments pane — shared across the item / dailyTask / wiki note
-          surfaces (see CommentsRegion). */}
-      <CommentsRegion
-        {...commentPane}
-        logs={item.logs}
-        commentOps={commentOps}
-        resetKey={item.id}
-        composerKey={`comment-composer-${item.id}`}
-        readOnly={readOnly}
-      />
+      {/* Center Sub pane: the day's Activity timeline + composer (App builds it). */}
+      {subPane}
     </div>
   );
 }

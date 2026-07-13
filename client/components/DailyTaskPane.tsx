@@ -48,8 +48,6 @@ interface Props {
   onDelete: (id: string) => void;
   /** Reorder dailyTasks: move `dragId` into `targetId`'s slot. */
   onReorder: (dragId: string, targetId: string) => void;
-  /** Pane width (px), driven by the draggable boundary on its left edge. */
-  width: number;
   /**
    * A monotonically increasing counter; each bump opens the registration
    * popover. Driven by the "New daily task" shortcut (⌘T) so App can pop it
@@ -77,7 +75,6 @@ export function DailyTaskPane({
   onRename,
   onDelete,
   onReorder,
-  width,
   openRegisterSignal,
   cursorId,
   active = false,
@@ -107,8 +104,9 @@ export function DailyTaskPane({
   return (
     <aside
       data-pane="daily-task"
-      style={{ width }}
-      className="relative z-20 flex shrink-0 flex-col border-l border-slate-200 bg-slate-50"
+      // Fills the right column's height; its width + left border live on the
+      // wrapping column (App), which also stacks the Comments pane below it.
+      className="relative z-20 flex min-h-0 flex-1 flex-col bg-slate-50"
     >
       <header
         className={`flex h-11 shrink-0 items-center justify-between border-b-2 bg-slate-100 px-3 transition-colors ${

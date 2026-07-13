@@ -1,13 +1,11 @@
 import { ArrowLeft, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
-import type { CommentOps } from "../domain/comments";
 import type { WikiPage as WikiPageModel } from "../domain/types";
 import { isMac } from "../lib/platform";
 import { formatDate } from "../lib/visuals";
-import { type CommentPaneProps, CommentsRegion } from "./CommentsRegion";
 import { CopyButton } from "./CopyButton";
 import { CopyTextButton } from "./CopyTextButton";
 import { DailyTasksToggle } from "./DailyTasksToggle";
@@ -33,10 +31,9 @@ interface Props {
   onRemoveTag: (tag: string) => void;
   /** Toggle the page's `starred` flag (App persists it through the store). */
   onToggleStar: () => void;
-  /** The Comments-pane callback bundle (add / edit / remove, comment + reply). */
-  commentOps: CommentOps;
-  /** The comment-pane state + callbacks App shares across note surfaces. */
-  commentPane: CommentPaneProps;
+  /** The center Sub pane (the day's Activity timeline), rendered below the body
+   *  by App — the same TimelinePane the Todo / Notes views mount (SPEC#layout). */
+  subPane?: ReactNode;
 }
 
 // A fixed (non-scrolling) top bar: the back button, a splitter, and a small
@@ -76,10 +73,11 @@ function Header({
 }
 
 // Full-page standalone Wiki view (SPEC#wiki), structured like the Daily task notes
-// view: a fixed "Wiki" header, a fixed page title + tags row, a borderless
-// long-form Markdown body (the only scrolling pane), and a Slack-style comment
-// pane pinned at the bottom. Opened from any `[[Name]]` wikilink. A page that
-// doesn't exist yet opens empty and is created on the first edit (Obsidian-style).
+// view: a fixed "Wiki" header, a fixed page title + tags row, and a borderless
+// long-form Markdown body (the only scrolling pane). The page's Comments pane
+// lives in the right column (rendered by App below the Daily tasks list), not
+// here. Opened from any `[[Name]]` wikilink. A page that doesn't exist yet opens
+// empty and is created on the first edit (Obsidian-style).
 export function WikiPage({
   name,
   page,
@@ -91,16 +89,13 @@ export function WikiPage({
   onAddTag,
   onRemoveTag,
   onToggleStar,
-  commentOps,
-  commentPane,
+  subPane,
 }: Props) {
   const { dailyTasksVisible, toggleDailyTasks } = usePaneLayout();
   const spellCheck = useSpellCheck();
   const confirm = useConfirm();
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(name);
-
-  const logs = page?.logs ?? [];
 
   const startEditName = () => {
     setNameDraft(name);
@@ -221,15 +216,8 @@ export function WikiPage({
         )}
       </div>
 
-      {/* Bottom Comments pane — shared across the item / dailyTask / wiki note
-          surfaces (see CommentsRegion). */}
-      <CommentsRegion
-        {...commentPane}
-        logs={logs}
-        commentOps={commentOps}
-        resetKey={name}
-        composerKey={`wiki-comment-composer-${name}`}
-      />
+      {/* Center Sub pane: the day's Activity timeline + composer (App builds it). */}
+      {subPane}
     </div>
   );
 }

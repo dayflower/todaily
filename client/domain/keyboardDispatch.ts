@@ -38,7 +38,10 @@ export type Region =
   | "timeline"
   | "daily-task"
   | "composer"
-  | "comments";
+  | "comments"
+  // The right-column comment composer — its own Tab stop, mirroring how the
+  // center timeline's list (`timeline`) and its input (`composer`) are separate.
+  | "comment-composer";
 
 // The logical outcome of a single key press, decoupled from how it's carried
 // out. `none` means "not consumed" (the dispatcher returns false and the key
@@ -178,10 +181,12 @@ export function decideItemKeyAction(
   // Attach the (possibly set) reveal flag to every action below.
   const out = (action: KeyAction): KeyDecision => ({ reveal, action });
 
-  // --- Composer region (focus is in the activity-log composer) --------------
-  // Focus is in an editable element here, so the dispatcher's gate keeps single
-  // keys out — nothing to do (Tab / ↑-exit are handled in the hook).
-  if (snap.region === "composer") return out({ type: "none" });
+  // --- Composer regions (focus is in an editable composer) ------------------
+  // Focus is in an editable element here (the center capture composer OR the
+  // right-column comment composer), so the dispatcher's gate keeps single keys
+  // out — nothing to do (Tab / ↑-exit are handled in the hook).
+  if (snap.region === "composer" || snap.region === "comment-composer")
+    return out({ type: "none" });
 
   // --- Main pane on an overlay route (Task detail / Wiki / DailyTask page) -----
   // No synthetic cursor — native focus / clicks drive it. The only command is
@@ -270,7 +275,13 @@ export function decideItemKeyAction(
     const ids = snap.dailyTaskIds;
     const cur = snap.dailyTaskCursorId;
     if (key === "ArrowDown" || key === "ArrowUp") {
-      const next = nextCursor(ids, cur, key === "ArrowDown" ? 1 : -1);
+      const dir = key === "ArrowDown" ? 1 : -1;
+      // Daily tasks is the top of the right column: ↓ at the last row crosses down
+      // into Comments (off a detail page; on the board it just clamps, nothing
+      // below), and ↑ at the top clamps. Otherwise move within the list.
+      if (cur && dir === 1 && ids[ids.length - 1] === cur)
+        return out({ type: "crossPane", dir: 1 });
+      const next = nextCursor(ids, cur, dir);
       return out(
         next ? { type: "setDailyTaskCursor", id: next } : { type: "consume" },
       );
@@ -301,8 +312,9 @@ export function decideItemKeyAction(
     const cur = snap.commentCursorId;
     if (key === "ArrowDown" || key === "ArrowUp") {
       const dir = key === "ArrowDown" ? 1 : -1;
-      // At the bottom stop, ↓ crosses down into the comment Composer; at the top
-      // stop, ↑ crosses up into the Main pane. A no-op cross just clamps.
+      // Comments sits in the right column between Daily tasks and its own composer:
+      // ↓ at the bottom stop crosses down into the comment composer, ↑ at the top
+      // stop crosses up into Daily tasks. A no-op cross just clamps.
       if (cur && dir === 1 && ids[ids.length - 1] === cur)
         return out({ type: "crossPane", dir: 1 });
       if (cur && dir === -1 && ids[0] === cur)
@@ -515,6 +527,15 @@ export interface VisibilityFlags {
   dailyTasksVisible: boolean;
   settingsOpen: boolean;
   commentSurface: boolean;
+  // The center Activity pane (timeline + composer) is mounted — Todo / Notes get
+  // it from `railMode`; the Detail / Wiki / DailyTask overlay pages set this flag.
+  timelineSurface: boolean;
+  // The right-column Comments pane collapsed to its header bar (its own flag,
+  // independent of the center Sub pane's `subPaneCollapsed`).
+  commentsCollapsed: boolean;
+  // The active surface is read-only (an archived item), so the comment composer
+  // is omitted — its Tab stop drops out with it.
+  commentsReadOnly: boolean;
 }
 
 // Is a region currently on screen + cursor-navigable, given the live flags? One
@@ -537,9 +558,10 @@ export function regionVisible(flags: VisibilityFlags, r: Region): boolean {
       // and Settings isn't covering it.
       return flags.overlayRoute && !flags.settingsOpen;
     case "timeline": {
-      // A full-page overlay route replaces the board + activity log in `<main>`.
-      if (flags.overlayRoute) return false;
       if (flags.subPaneCollapsed) return false;
+      // The center Activity pane now shows on the Detail / Wiki / DailyTask overlay
+      // pages too (SPEC#layout), so it's visible on any timeline surface.
+      if (flags.overlayRoute) return flags.timelineSurface;
       if (flags.railMode === "notes") return true;
       if (flags.railMode === "todo") {
         const maximized =
@@ -550,29 +572,54 @@ export function regionVisible(flags: VisibilityFlags, r: Region): boolean {
       return false;
     }
     case "composer":
-      // The composer joins as a focus target whenever the Sub pane is expanded:
-      // the activity-log composer in Todo / Notes, OR the page's comment composer
-      // on a comment-bearing overlay route.
+      // The capture composer sits at the foot of the center Activity pane, so it's
+      // a focus target wherever that pane shows: Todo / Notes, AND the Detail /
+      // Wiki / DailyTask pages. (The right-column comment composer is part of the
+      // Comments region, not this one.)
       return (
         !flags.subPaneCollapsed &&
         (flags.overlayRoute
-          ? flags.commentSurface
+          ? flags.timelineSurface
           : flags.railMode === "todo" || flags.railMode === "notes")
       );
     case "comments":
-      // Visible on a comment-bearing overlay route whenever Comments is expanded.
-      return flags.commentSurface && !flags.subPaneCollapsed;
+      // Comments lives in the right column beside the Daily tasks list, so it's on
+      // screen only while that column is up (toggling Daily tasks off hides both)
+      // and the pane isn't collapsed to its own header bar.
+      return (
+        flags.commentSurface &&
+        !flags.commentsCollapsed &&
+        flags.dailyTasksVisible
+      );
+    case "comment-composer":
+      // The comment composer sits at the foot of the Comments pane — same on-screen
+      // gate, minus the read-only surfaces (archived items omit the composer).
+      return (
+        flags.commentSurface &&
+        !flags.commentsCollapsed &&
+        flags.dailyTasksVisible &&
+        !flags.commentsReadOnly
+      );
     case "daily-task":
       return flags.dailyTasksVisible && !flags.settingsOpen;
   }
 }
 
-// The four logical panes Tab / Shift+Tab cycle, in fixed order. Main is `board`
-// on the Todo route, `main` on an overlay route; Sub is `timeline` vs `comments`
-// the same way. The hook filters this by `regionVisible` before cycling.
+// The logical panes Tab / Shift+Tab cycle, in fixed order. Main is `board` on the
+// Todo route, `main` on an overlay route; the center Sub pane is always the
+// `timeline` now, with its `composer` below. On an overlay route the right column
+// adds `comments` after `daily-task`. The hook filters this by `regionVisible`
+// before cycling, so absent panes (e.g. no Comments off a detail page) drop out.
 export function cycleOrder(overlayRoute: boolean): Region[] {
   return overlayRoute
-    ? ["main", "comments", "composer", "daily-task"]
+    ? [
+        "main",
+        "timeline",
+        "composer",
+        "daily-task",
+        "comments",
+        "comment-composer",
+      ]
     : ["board", "timeline", "composer", "daily-task"];
 }
 
@@ -592,11 +639,18 @@ export function pickCyclePane(
   return visible[(base + dir + visible.length) % visible.length];
 }
 
-// The vertical center-column stack ↑/↓ crosses through (Main ↔ Sub ↔ Composer).
-// The Daily tasks pane is to the side and the Kanban grid is 2-D, so neither joins.
-export function crossColumn(overlayRoute: boolean): Region[] {
+// The vertical stack ↑/↓ crosses through, given the region the cursor is in.
+// There are two stacks: the CENTER column — Main ↔ Timeline ↔ Composer (uniform
+// across routes now that the center Sub pane is always the timeline) — and, in the
+// right pane, Daily tasks ↔ Comments ↔ comment-composer. `region` picks which one
+// the crossing walks; the hook filters the result by `regionVisible`, so absent
+// panes (e.g. Comments off a detail page) drop out and the ends just clamp. The
+// Kanban grid is 2-D, so the board handler drives its own crossing.
+const RIGHT_COLUMN: Region[] = ["daily-task", "comments", "comment-composer"];
+export function crossColumn(overlayRoute: boolean, region: Region): Region[] {
+  if (RIGHT_COLUMN.includes(region)) return RIGHT_COLUMN;
   return overlayRoute
-    ? ["main", "comments", "composer"]
+    ? ["main", "timeline", "composer"]
     : ["board", "timeline", "composer"];
 }
 

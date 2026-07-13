@@ -12,9 +12,10 @@ import { ConfirmProvider } from "../contexts/ConfirmContext";
 // They assert two DOM-derived signals only:
 //   - the active keyboard region — `activeRegion()` below — read from the focused
 //     pane (composer) or the `border-primary-400` edge App paints on the active
-//     pane. Note the DOM pane names are route-dependent: on the Todo route
-//     `data-pane="main"` is the board and `data-pane="sub"` is the timeline; on an
-//     overlay route (item detail) `main` is the page body and `sub` is comments.
+//     pane. `data-pane="main"` is the board on the Todo route and the page body on
+//     an overlay route; `data-pane="sub"` is the center Activity timeline on every
+//     route (Todo / Notes AND the detail pages); the right-column Comments pane
+//     carries its own `data-pane="comments"`.
 //   - the cursor ring — `ringedId()` — the single `.ring-primary-300` in the tree,
 //     mapped back to whichever cursor id (board / kanban card / comment) carries it.
 
@@ -33,13 +34,15 @@ function ringedId(attr: string): string | null {
   );
 }
 
-// The active keyboard region as a `data-pane` name: the composer when it holds
-// real focus, otherwise the pane wearing the `border-primary-400` active edge.
+// The active keyboard region as a `data-pane` name: a composer (center capture or
+// the right-column comment composer) when it holds real focus, otherwise the pane
+// wearing the `border-primary-400` active edge.
 function activeRegion(): string | null {
   const focused = (document.activeElement as HTMLElement | null)?.closest?.(
     "[data-pane]",
   );
-  if (focused?.getAttribute("data-pane") === "composer") return "composer";
+  const dp = focused?.getAttribute("data-pane");
+  if (dp === "composer" || dp === "comment-composer") return dp;
   const bordered = document.querySelector(".border-primary-400");
   return bordered?.closest("[data-pane]")?.getAttribute("data-pane") ?? null;
 }
@@ -145,31 +148,123 @@ describe("board cursor — kanban view", () => {
   });
 });
 
-describe("comments region — item detail", () => {
-  // Item 1 carries one comment (c1). Landing on the detail route settles the
-  // keyboard region onto comments; from a single comment ArrowUp crosses up into
-  // the page body and ArrowDown crosses down into the composer.
-  test("detail settles on comments; arrows cross up to main and down to composer", async () => {
+describe("center Activity pane + comments — item detail", () => {
+  // Item 1 carries one comment (c1). The detail route now mounts the day's
+  // Activity timeline as the center Sub pane (data-pane="sub") below the body, with
+  // the item's Comments in the right column (its own data-pane="comments"). Landing
+  // settles on the page body ("main"); the center column crosses main ↔ timeline ↔
+  // composer, and Comments is a side region reached by click.
+  test("detail lands on the body; the center Activity composer crosses up to the timeline", async () => {
+    await renderApp();
+    location.hash = "#/item/1";
+    // Both panes are on screen: the center timeline (sub) and the right comments.
+    await expect
+      .poll(() => document.querySelector('[data-pane="sub"]') !== null)
+      .toBe(true);
+    await expect
+      .poll(() => document.querySelectorAll("[data-comment-cursor-id]").length)
+      .toBeGreaterThan(0);
+    await expect.poll(activeRegion).toBe("main"); // page body
+
+    // The center capture composer sits below the Activity timeline; focusing it
+    // and pressing ↑ at its top crosses up into the timeline (data-pane="sub"),
+    // exactly like the board route — proving the center column is main↔sub↔composer.
+    document
+      .querySelector<HTMLElement>(
+        '[data-pane="composer"] [contenteditable="true"]',
+      )
+      ?.focus();
+    await expect.poll(activeRegion).toBe("composer");
+    await press("{ArrowUp}");
+    expect(activeRegion()).toBe("sub"); // the center Activity timeline
+  });
+
+  // The Comments pane is a right-column side region now (data-pane="comments"):
+  // clicking it makes Comments the active region.
+  test("clicking a comment activates the Comments region", async () => {
     await renderApp();
     location.hash = "#/item/1";
     await expect
       .poll(() => document.querySelectorAll("[data-comment-cursor-id]").length)
       .toBeGreaterThan(0);
-    await expect.poll(activeRegion).toBe("sub"); // comments pane
+    const comment = document.querySelector<HTMLElement>(
+      "[data-comment-cursor-id]",
+    );
+    if (comment) await userEvent.click(comment);
+    await expect.poll(activeRegion).toBe("comments");
+  });
 
-    await press("{ArrowUp}"); // reveal the comment cursor in place
-    expect(ringedId("data-comment-cursor-id")).toBe("c1");
+  // The comment composer is its own Tab stop after the Comments list, mirroring
+  // how the center timeline's composer follows the timeline.
+  test("Tab from Comments moves focus into the comment composer", async () => {
+    await renderApp();
+    location.hash = "#/item/1";
+    await expect
+      .poll(() => document.querySelectorAll("[data-comment-cursor-id]").length)
+      .toBeGreaterThan(0);
+    const comment = document.querySelector<HTMLElement>(
+      "[data-comment-cursor-id]",
+    );
+    if (comment) await userEvent.click(comment);
+    await expect.poll(activeRegion).toBe("comments");
 
-    await press("{ArrowUp}"); // top of comments → cross up into the page body
-    expect(activeRegion()).toBe("main");
-    expect(ringedId("data-comment-cursor-id")).toBeNull();
+    await press("{Tab}"); // Comments list → its composer
+    await expect.poll(activeRegion).toBe("comment-composer");
+    // Real focus landed inside the comment composer's editor.
+    expect(
+      document.activeElement?.closest('[data-pane="comment-composer"]'),
+    ).not.toBeNull();
+  });
 
-    await press("{ArrowDown}"); // back down into comments
-    expect(activeRegion()).toBe("sub");
-    expect(ringedId("data-comment-cursor-id")).toBe("c1");
+  // Arrow keys cross out of the Comments list like the timeline does (item 1 has a
+  // single comment c1, so it's both the top and bottom stop).
+  test("ArrowDown at the bottom of Comments crosses into its composer", async () => {
+    await renderApp();
+    location.hash = "#/item/1";
+    await expect
+      .poll(() => document.querySelectorAll("[data-comment-cursor-id]").length)
+      .toBeGreaterThan(0);
+    const comment = document.querySelector<HTMLElement>(
+      "[data-comment-cursor-id]",
+    );
+    if (comment) await userEvent.click(comment);
+    await expect.poll(activeRegion).toBe("comments");
 
-    await press("{ArrowDown}"); // bottom of comments → cross down into composer
-    expect(activeRegion()).toBe("composer");
+    await press("{ArrowDown}"); // bottom of Comments → down into its composer
+    await expect.poll(activeRegion).toBe("comment-composer");
+  });
+
+  test("ArrowUp at the top of Comments crosses up into Daily tasks", async () => {
+    await renderApp();
+    location.hash = "#/item/1";
+    await expect
+      .poll(() => document.querySelectorAll("[data-comment-cursor-id]").length)
+      .toBeGreaterThan(0);
+    const comment = document.querySelector<HTMLElement>(
+      "[data-comment-cursor-id]",
+    );
+    if (comment) await userEvent.click(comment);
+    await expect.poll(activeRegion).toBe("comments");
+
+    await press("{ArrowUp}"); // top of Comments → up into Daily tasks
+    await expect.poll(activeRegion).toBe("daily-task");
+  });
+
+  test("the comment composer ↑ at its top returns to the Comments list", async () => {
+    await renderApp();
+    location.hash = "#/item/1";
+    await expect
+      .poll(() => document.querySelectorAll("[data-comment-cursor-id]").length)
+      .toBeGreaterThan(0);
+    // Click into the composer editor (a real caret) so ↑ exits at the first line.
+    const editor = document.querySelector<HTMLElement>(
+      '[data-pane="comment-composer"] [contenteditable="true"]',
+    );
+    if (editor) await userEvent.click(editor);
+    await expect.poll(activeRegion).toBe("comment-composer");
+
+    await press("{ArrowUp}"); // composer ↑ at top → up into the Comments list
+    await expect.poll(activeRegion).toBe("comments");
   });
 });
 
@@ -195,7 +290,7 @@ describe("escape hierarchy", () => {
     await expect
       .poll(() => document.querySelectorAll("[data-comment-cursor-id]").length)
       .toBeGreaterThan(0);
-    await expect.poll(activeRegion).toBe("sub"); // comments pane
+    await expect.poll(activeRegion).toBe("main"); // the page body
 
     await press("{Escape}"); // close the detail overlay → back to the board
     await expect

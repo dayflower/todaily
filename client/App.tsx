@@ -4,7 +4,10 @@ import { ArchivedView } from "./components/ArchivedView";
 import { BoardPane } from "./components/BoardPane";
 import { ColdView } from "./components/ColdView";
 import { CommandPalette } from "./components/CommandPalette";
-import type { CommentPaneProps } from "./components/CommentsRegion";
+import {
+  type CommentPaneProps,
+  CommentsRegion,
+} from "./components/CommentsRegion";
 import type { ComposerHandle } from "./components/Composer";
 import { DailyNotesPage } from "./components/DailyNotesPage";
 import { DailyTaskPage } from "./components/DailyTaskPage";
@@ -71,13 +74,19 @@ import type { ExportSummary } from "./store/types";
 export function App() {
   // Collapse the TODO board so the activity log gets full height (SPEC#timeline).
   const [boardCollapsed, setBoardCollapsed] = useState(false);
-  // Collapse the Sub pane to just its header bar — ONE shared flag for both
-  // the activity log (timeline + composer, Todo/Notes) and the document-page
-  // Comments panes (Detail/Wiki/DailyTask), so "hide the Sub pane" is a single
-  // preference. Hands the freed space to whatever's above (board / notes / body);
-  // the mirror of `boardCollapsed`. Persisted like the other pane prefs.
+  // Collapse the center Sub pane (the Activity timeline + composer) to just its
+  // header bar. ONE shared flag across every route that mounts it — Todo, Notes,
+  // and now the Detail / Wiki / DailyTask pages (SPEC#layout), so "hide the
+  // Activity pane" is a single preference. Hands the freed space to whatever's
+  // above (board / notes / page body); the mirror of `boardCollapsed`. Persisted.
   const [subPaneCollapsed, toggleBottom, setSubPaneCollapsed] =
     usePersistentToggle("todaily.subPaneCollapsed");
+  // Collapse the right-column Comments pane to its header bar — its own flag now
+  // that Comments sits beside the Daily tasks list, independent of the center
+  // Activity pane's `subPaneCollapsed`. Toggled from the Comments header chevron.
+  const [commentsCollapsed, toggleComments] = usePersistentToggle(
+    "todaily.commentsCollapsed",
+  );
   // Whether the timeline shows system "milestone" lines (item / dailyTask / wiki
   // events) alongside the user's notes. A view preference (default on),
   // persisted like the other pane prefs; the toggle lives in the Activity
@@ -116,6 +125,21 @@ export function App() {
   // Composer inside keeps its fixed height.
   const subPaneResize = useDragResize({
     storageKey: "todaily.subPaneHeight",
+    fallback: 280,
+    axis: "y",
+    min: 120,
+    max: () => Math.round(window.innerHeight * 0.7),
+    sign: -1,
+  });
+  // The Comments pane now lives in the right column, stacked below the Daily
+  // tasks list (SPEC#layout). Its height is a separate boundary from the center
+  // Sub pane's — the two never share the screen, but they sit in differently
+  // sized columns, so keeping the heights independent avoids a jarring resize
+  // when switching between a detail page and the Todo / Notes views. Dragging the
+  // boundary up grows the comments pane (sign -1); the pinned Composer keeps its
+  // fixed height.
+  const commentsResize = useDragResize({
+    storageKey: "todaily.commentsHeight",
     fallback: 280,
     axis: "y",
     min: 120,
@@ -892,6 +916,8 @@ export function App() {
     cursorToComment,
     composerArrowUp,
     composerFocused,
+    commentComposerArrowUp,
+    commentComposerFocused,
     runShortcut,
   } = useKeyboardNavigation({
     boardOrder,
@@ -927,6 +953,11 @@ export function App() {
       (dailyTaskId && dailyTask) ||
       wikiName
     ),
+    // The center Activity pane shows on the same detail pages — but the day log
+    // is entity-independent, so it stays up even when a daily task has left the
+    // list (its page still renders the "no longer in list" body + the timeline).
+    timelineSurface: !!((detailId && detailItem) || dailyTaskId || wikiName),
+    commentsCollapsed,
     commentsReadOnly: !!(
       detailId &&
       detailItem &&
@@ -983,13 +1014,19 @@ export function App() {
       onCommentEditingDone: () => setCommentEditingId(null),
       commentReplyingId,
       onCommentReplyingDone: () => setCommentReplyingId(null),
-      commentsActive: activeRegion === "comments",
+      commentsActive:
+        activeRegion === "comments" || activeRegion === "comment-composer",
       showSystemMessages: showSystemMessagesInComments,
       onToggleSystemMessages: toggleSystemMessagesInComments,
-      onComposerArrowUp: composerArrowUp,
-      onComposerFocus: composerFocused,
-      subPaneHeight: subPaneResize.size,
-      onResizeSubPane: subPaneResize.onPointerDown,
+      // The comment composer is its own thing now (right column): ↑ jumps to the
+      // newest comment and focus settles on the Comments region — NOT the center
+      // capture composer's cross-up / composer-region handlers.
+      onComposerArrowUp: commentComposerArrowUp,
+      onComposerFocus: commentComposerFocused,
+      subPaneHeight: commentsResize.size,
+      onResizeSubPane: commentsResize.onPointerDown,
+      collapsed: commentsCollapsed,
+      onToggleCollapsed: toggleComments,
     }),
     [
       cursorRegion,
@@ -1002,12 +1039,58 @@ export function App() {
       showSystemMessagesInComments,
       toggleSystemMessagesInComments,
       cursorToComment,
-      composerArrowUp,
-      composerFocused,
-      subPaneResize.size,
-      subPaneResize.onPointerDown,
+      commentComposerArrowUp,
+      commentComposerFocused,
+      commentsResize.size,
+      commentsResize.onPointerDown,
+      commentsCollapsed,
+      toggleComments,
     ],
   );
+
+  // The active comment surface (item / dailyTask / wiki), resolved from the
+  // route — the one entity whose Comments pane the right column renders below the
+  // Daily tasks list. Mirrors the keyboard hook's `commentSurface` flag exactly
+  // (SPEC#layout): a detail item, an in-list daily task, or any wiki page (its
+  // logs load a tick later, so we key off the name and default to []). Null on
+  // every non-comment route (Todo / Notes / indexes / settings).
+  const activeComment = useMemo(() => {
+    if (detailId && detailItem)
+      return {
+        logs: detailItem.logs,
+        commentOps: commentOpsForItem(detailItem.id),
+        resetKey: detailItem.id,
+        composerKey: `comment-composer-${detailItem.id}`,
+        readOnly: detailItem.horizon === "archived",
+      };
+    if (wikiName)
+      return {
+        logs: wikiPage?.logs ?? [],
+        commentOps: wiki.commentOps,
+        resetKey: wikiName,
+        composerKey: `wiki-comment-composer-${wikiName}`,
+        readOnly: false,
+      };
+    if (dailyTaskId && dailyTask)
+      return {
+        logs: dailyTask.logs,
+        commentOps: commentOpsForDailyTask(dailyTaskId),
+        resetKey: dailyTaskId,
+        composerKey: `dailyTask-comment-composer-${dailyTaskId}`,
+        readOnly: false,
+      };
+    return null;
+  }, [
+    detailId,
+    detailItem,
+    wikiName,
+    wikiPage,
+    dailyTaskId,
+    dailyTask,
+    commentOpsForItem,
+    commentOpsForDailyTask,
+    wiki.commentOps,
+  ]);
 
   // The built-in commands shown alongside the user's scripts in the ⌘K palette
   // (SPEC#commands) — the Layer-1 shortcut actions plus the palette-only horizon
@@ -1041,6 +1124,47 @@ export function App() {
         onUndo={undoEndOfDay}
       />
     ) : undefined;
+
+  // The center Sub pane the Detail / Wiki / DailyTask pages mount below their body
+  // (SPEC#layout): the day's Activity timeline + composer — the SAME TimelinePane
+  // the Notes view embeds (no board, no TODO-capture toggle, no autofocus so the
+  // page body keeps the cursor on open). Built once here and handed to each page
+  // as `subPane`; only the mounted route renders it, so the single `composerRef`
+  // (the ⌘↩ / quick-capture target) still binds to one composer at a time.
+  const activitySubPane = (
+    <TimelinePane
+      ref={composerRef}
+      timeline={visibleTimeline}
+      showSystemMessages={showSystemMessages}
+      onToggleSystemMessages={toggleSystemMessages}
+      onOpenItem={openDetail}
+      onOpenDailyTask={openDailyTask}
+      onOpenWiki={openWiki}
+      onSend={onSend}
+      onEditLog={editNote}
+      onRemoveLog={removeNote}
+      onSetLogImportant={setNoteImportant}
+      onSetReplyImportant={setNoteReplyImportant}
+      onAddReply={addNoteReply}
+      onEditReply={editNoteReply}
+      onRemoveReply={removeNoteReply}
+      emptyState={dayGreeting}
+      composerKeys={composerKeys}
+      collapsed={subPaneCollapsed}
+      onToggleCollapsed={toggleBottom}
+      subPaneHeight={subPaneResize.size}
+      onResizeSubPane={subPaneResize.onPointerDown}
+      cursorId={cursorRegion === "timeline" ? timelineCursorId : null}
+      onCursorTo={cursorToTimeline}
+      active={activeRegion === "timeline"}
+      editingLogId={editingLogId}
+      onEditingLogDone={() => setEditingLogId(null)}
+      replyingLogId={replyingLogId}
+      onReplyingLogDone={() => setReplyingLogId(null)}
+      onComposerArrowUp={composerArrowUp}
+      onComposerFocus={composerFocused}
+    />
+  );
 
   // A fixed transient notification shown in the Main pane regardless of which
   // state it's in, so a rollback or end-of-day message surfaces wherever the
@@ -1324,10 +1448,9 @@ export function App() {
                             onOpenHorizon={openHorizon}
                             itemOps={itemOps}
                             noteOps={noteOps}
-                            commentOps={commentOpsForItem(detailItem.id)}
-                            commentPane={commentPane}
                             onRestore={restoreItem}
                             readOnly={detailItem.horizon === "archived"}
+                            subPane={activitySubPane}
                           />
                         </div>
                       ) : wikiName ? (
@@ -1343,8 +1466,7 @@ export function App() {
                             onAddTag={wiki.onAddTag}
                             onRemoveTag={wiki.onRemoveTag}
                             onToggleStar={wiki.onToggleStar}
-                            commentOps={wiki.commentOps}
-                            commentPane={commentPane}
+                            subPane={activitySubPane}
                           />
                         </div>
                       ) : dailyTaskId ? (
@@ -1358,8 +1480,7 @@ export function App() {
                             onPromote={handlePromoteDailyTask}
                             onAddTag={addDailyTaskTag}
                             onRemoveTag={removeDailyTaskTag}
-                            commentOps={commentOpsForDailyTask(dailyTaskId)}
-                            commentPane={commentPane}
+                            subPane={activitySubPane}
                           />
                         </div>
                       ) : tagName ? (
@@ -1563,14 +1684,23 @@ export function App() {
                         />
                       )}
                     </main>
-                    {/* Right pane: the day-scoped Daily tasks list, toggled from the Rail.
-                The ResizeHandle is absolutely positioned, centered on the
-                DailyTaskPane's left border so it doesn't add extra whitespace.
-                Double-clicking the handle collapses the pane; when collapsed a
+                    {/* Right column: the day-scoped Daily tasks list, with the active
+                surface's Comments pane stacked below it (SPEC#layout — Comments
+                moved out of the center Sub pane so the two never fight for the
+                same band and the center stays free for the body / timeline).
+                Toggling Daily tasks off hides the whole column, Comments included
+                (the keyboard hook drops the comments/composer regions in lock-step
+                — see `regionVisible`). The x-ResizeHandle is absolutely positioned
+                on the column's left border; the Comments pane carries its own
+                y-ResizeHandle at its top for the Daily-tasks ↔ Comments boundary.
+                Double-clicking the x-handle collapses the column; when collapsed a
                 thin strip stays pinned to the window's right edge so a second
                 double-click reopens it. */}
                     {dailyTasksVisible ? (
-                      <div className="relative flex shrink-0">
+                      <div
+                        className="relative flex shrink-0 flex-col border-l border-slate-200"
+                        style={{ width: dailyTasksResize.size }}
+                      >
                         <ResizeHandle
                           axis="x"
                           onPointerDown={dailyTasksResize.onPointerDown}
@@ -1586,7 +1716,6 @@ export function App() {
                           onRename={renameDailyTask}
                           onDelete={deleteDailyTask}
                           onReorder={reorderDailyTasks}
-                          width={dailyTasksResize.size}
                           openRegisterSignal={dailyTaskRegisterSignal}
                           cursorId={
                             cursorRegion === "daily-task"
@@ -1595,6 +1724,16 @@ export function App() {
                           }
                           active={activeRegion === "daily-task"}
                         />
+                        {activeComment && (
+                          <CommentsRegion
+                            {...commentPane}
+                            logs={activeComment.logs}
+                            commentOps={activeComment.commentOps}
+                            resetKey={activeComment.resetKey}
+                            composerKey={activeComment.composerKey}
+                            readOnly={activeComment.readOnly}
+                          />
+                        )}
                       </div>
                     ) : (
                       <ResizeHandle axis="x" onDoubleClick={toggleDailyTasks} />

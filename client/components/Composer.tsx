@@ -61,6 +61,19 @@ interface Props {
    * cursor pane's highlight clears once focus lands here.
    */
   onFocus?: () => void;
+  /**
+   * The `data-pane` name this composer reports to the keyboard hook (SPEC#layout).
+   * Defaults to `composer` — the center-column capture surface. The right-column
+   * comment composer passes `comments` so focusing it settles on the Comments
+   * region, not the center composer.
+   */
+  dataPane?: string;
+  /**
+   * Whether this composer is the ⌘↩ "focus the composer" target (App queries
+   * `data-shortcut-composer`). Defaults to true; the comment composer opts out so
+   * the shortcut always lands on the center capture composer.
+   */
+  shortcutTarget?: boolean;
 }
 
 // Is the collapsed caret on the editor's first visual line? Used to decide
@@ -123,6 +136,8 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     autoFocus = false,
     onArrowUpAtTop,
     onFocus,
+    dataPane = "composer",
+    shortcutTarget = true,
   },
   ref,
 ) {
@@ -252,8 +267,8 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     // "focus the composer" shortcut (⌘↩); App queries it to land the cursor in
     // whichever composer (activity / comment) the current view mounts.
     <div
-      data-shortcut-composer
-      data-pane="composer"
+      data-shortcut-composer={shortcutTarget ? "" : undefined}
+      data-pane={dataPane}
       // Report focus entering the composer subtree (editor or its controls), by
       // mouse or keyboard, so App can leave the active cursor pane (the ring clears).
       onFocusCapture={onFocus}

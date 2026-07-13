@@ -86,6 +86,10 @@ export interface UseKeyboardNavigationArgs {
   showHelp: boolean;
   overlayRoute: boolean;
   commentSurface: boolean;
+  // The center Activity pane is mounted (Detail / Wiki / DailyTask pages set this).
+  timelineSurface: boolean;
+  // The right-column Comments pane is collapsed to its header bar (its own flag).
+  commentsCollapsed: boolean;
   commentsReadOnly: boolean;
   detailId: string | null;
   dailyTaskId: string | null;
@@ -159,6 +163,10 @@ export interface KeyboardNavigation {
   cursorToComment: (id: string) => void;
   composerArrowUp: () => void;
   composerFocused: () => void;
+  /** ↑ at the comment composer's top: jump to the newest comment (Comments region). */
+  commentComposerArrowUp: () => void;
+  /** Focus entering the comment composer: settle on the Comments region. */
+  commentComposerFocused: () => void;
   /** Dispatch a Layer-1 action by id — also the ⌘K palette's internal-command runner. */
   runShortcut: (id: string) => void;
 }
@@ -203,6 +211,8 @@ export function useKeyboardNavigation(
     showHelp,
     overlayRoute,
     commentSurface,
+    timelineSurface,
+    commentsCollapsed,
     commentsReadOnly,
     detailId,
     dailyTaskId,
@@ -333,6 +343,12 @@ export function useKeyboardNavigation(
   const commentsReadOnlyRef = useRef(commentsReadOnly);
   // Whether the active route is a comment-bearing surface (item / dailyTask / wiki).
   const commentSurfaceRef = useRef(commentSurface);
+  // Whether the center Activity pane is mounted (Todo / Notes, or a detail page).
+  const timelineSurfaceRef = useRef(timelineSurface);
+  timelineSurfaceRef.current = timelineSurface;
+  // Whether the right-column Comments pane is collapsed to its header bar.
+  const commentsCollapsedRef = useRef(commentsCollapsed);
+  commentsCollapsedRef.current = commentsCollapsed;
   const overlayRouteRef = useRef(overlayRoute);
   const prevCommentOrderRef = useRef<string[]>([]);
   // `visibleTimeline` drives the panes AND the keyboard-cursor refs/order, so
@@ -436,6 +452,9 @@ export function useKeyboardNavigation(
       dailyTasksVisible: dailyTasksVisibleRef.current,
       settingsOpen: settingsOpenRef.current,
       commentSurface: commentSurfaceRef.current,
+      timelineSurface: timelineSurfaceRef.current,
+      commentsCollapsed: commentsCollapsedRef.current,
+      commentsReadOnly: commentsReadOnlyRef.current,
     }),
     [],
   );
@@ -586,6 +605,15 @@ export function useKeyboardNavigation(
       setCursorVisible(false);
       if (next === "composer") {
         focusComposer();
+      } else if (next === "comment-composer") {
+        // Tab into the right-column comment composer focuses its editor directly
+        // (it carries its own `data-pane`, so `focusComposer`'s center-composer
+        // path doesn't apply). The focusin handler settles the region.
+        document
+          .querySelector<HTMLElement>(
+            '[data-pane="comment-composer"] [contenteditable="true"]',
+          )
+          ?.focus();
       } else if (next === "board" && !cursorIdRef.current) {
         const first = boardCursorOrderRef.current[0];
         if (first) setCursorId(first);
@@ -626,11 +654,13 @@ export function useKeyboardNavigation(
   // pane is to the SIDE and the Kanban grid is 2-D, so neither joins this crossing.
   const crossPane = useCallback(
     (dir: 1 | -1): boolean => {
-      // The pure core picks the adjacent visible pane (no wrap); null = clamp at
-      // the top / bottom, or the current pane isn't in this column.
-      const visible = crossColumn(overlayRouteRef.current).filter(
-        regionVisible,
-      );
+      // The pure core picks the adjacent visible pane in the column the cursor is
+      // in (center OR right); null = clamp at the top / bottom, or the current pane
+      // isn't in a crossing column.
+      const visible = crossColumn(
+        overlayRouteRef.current,
+        regionRef.current,
+      ).filter(regionVisible);
       const next = pickCrossPane(visible, regionRef.current, dir);
       if (!next) return false;
       // Release any focused editor so single keys reach the entered pane's cursor.
@@ -646,6 +676,14 @@ export function useKeyboardNavigation(
       enterPane(next);
       setCursorVisible(true); // arrow-crossing seeds + shows the entered ring
       if (next === "composer") focusComposer();
+      else if (next === "comment-composer")
+        // Crossing down into the right-column comment composer focuses its editor
+        // (it carries its own `data-pane`, so `focusComposer`'s center path skips it).
+        document
+          .querySelector<HTMLElement>(
+            '[data-pane="comment-composer"] [contenteditable="true"]',
+          )
+          ?.focus();
       else seedRegionCursor(next, dir === 1 ? "first" : "last");
       return true;
     },
@@ -664,6 +702,20 @@ export function useKeyboardNavigation(
   const composerFocused = useCallback(() => {
     enterPane("composer");
   }, [enterPane]);
+
+  // The right-column comment composer is its own Tab stop / region (not the center
+  // "composer"): focusing it settles there so the Comments pane stays highlighted
+  // (and the center composer's ring, if any, clears).
+  const commentComposerFocused = useCallback(() => {
+    enterPane("comment-composer");
+  }, [enterPane]);
+
+  // ↑ at the comment composer's first line crosses up out of it — into the Comments
+  // list (landing on its newest/bottom stop), or Daily tasks when the thread is
+  // empty. The comment-side mirror of `composerArrowUp`; both reuse `crossPane`.
+  const commentComposerArrowUp = useCallback(() => {
+    crossPane(-1);
+  }, [crossPane]);
 
   // Layer-1 dispatcher (modifier-based). The registry maps keys to action ids;
   // this maps ids to handlers. Board actions first land on the Todo board so the
@@ -1039,16 +1091,21 @@ export function useKeyboardNavigation(
   });
 
   // Map a `data-pane` logical name to the keyboard region it owns, route-aware:
-  // the Main pane is `board` on the Todo route but `main` on an overlay route, and
-  // the Sub pane is `timeline` vs `comments` the same way. The board's own rows
-  // route through `cursorToBoard`, so `data-pane="main"` is only consulted on
-  // overlay routes.
+  // the Main pane is `board` on the Todo route but `main` on an overlay route. The
+  // center Sub pane (`data-pane="sub"`) is always the `timeline` now; the
+  // right-column Comments pane carries its own `data-pane="comments"`. The board's
+  // own rows route through `cursorToBoard`, so `data-pane="main"` is only consulted
+  // on overlay routes.
   const paneToRegion = useCallback((pane: string | null): Region | null => {
     switch (pane) {
       case "main":
         return overlayRouteRef.current ? "main" : "board";
       case "sub":
-        return overlayRouteRef.current ? "comments" : "timeline";
+        return "timeline";
+      case "comments":
+        return "comments";
+      case "comment-composer":
+        return "comment-composer";
       case "composer":
         return "composer";
       case "daily-task":
@@ -1118,13 +1175,13 @@ export function useKeyboardNavigation(
       ?.scrollIntoView({ block: "nearest" });
   }, [dailyTaskCursorId]);
 
-  // Settle the active region on a route change: a comment-bearing overlay route
-  // lands on the Comments pane (its action surface); the comment-less Tag page
-  // lands on its Main pane; leaving every overlay restores the board. The cursor
-  // starts unset so the ring appears only once an arrow lands. Un-blur too.
+  // Settle the active region on a route change: every overlay page lands on its
+  // Main pane — the page body, which auto-focuses its editor (the Comments pane is
+  // now a side region reached by Tab / click, no longer the landing surface).
+  // Leaving every overlay restores the board. The cursor starts unset so the ring
+  // appears only once an arrow lands. Un-blur too.
   useEffect(() => {
-    if (detailId || dailyTaskId || wikiName) setRegion("comments");
-    else if (tagName) setRegion("main");
+    if (detailId || dailyTaskId || wikiName || tagName) setRegion("main");
     else setRegion((r) => (r === "comments" || r === "main" ? "board" : r));
     setCommentCursorId(null);
     setCommentEditingId(null);
@@ -1164,6 +1221,8 @@ export function useKeyboardNavigation(
     cursorToComment,
     composerArrowUp,
     composerFocused,
+    commentComposerArrowUp,
+    commentComposerFocused,
     runShortcut,
   };
 }

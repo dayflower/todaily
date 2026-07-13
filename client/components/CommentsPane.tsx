@@ -74,7 +74,10 @@ export function CommentsPane({
 
   return (
     <section
-      data-pane="sub"
+      // Its own region name now that Comments sits in the right column: the center
+      // Sub pane keeps `data-pane="sub"` (the Activity timeline), so Comments
+      // reports `comments` for the keyboard hook's pane → region mapping.
+      data-pane="comments"
       // Slate-tinted (slate-50 body, slate-100 header) — the cue that tells this
       // pane apart from the near-identical Timeline pane, which wears a warm amber
       // tint instead. SPEC-agnostic visual nicety.

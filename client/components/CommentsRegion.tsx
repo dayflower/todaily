@@ -1,5 +1,4 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import { type CommentOps, isCommentEntry } from "../domain/comments";
 import type { EntryLog } from "../domain/types";
 import { CommentList } from "./CommentList";
@@ -27,6 +26,12 @@ export interface CommentPaneProps {
   onCommentReplyingDone?: () => void;
   /** Whether the comments region is active — underlines the Comments header. */
   commentsActive?: boolean;
+  /**
+   * Collapsed state of the Comments pane — its own flag now that Comments lives
+   * in the right column (independent of the center Sub pane's `subPaneCollapsed`).
+   */
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
   /** Whether read-only system milestones show in the thread (view preference). */
   showSystemMessages: boolean;
   /** Flip the system-message visibility from the Comments header. */
@@ -79,8 +84,9 @@ export function CommentsRegion({
   onComposerFocus,
   subPaneHeight,
   onResizeSubPane,
+  collapsed,
+  onToggleCollapsed,
 }: Props) {
-  const { subPaneCollapsed, toggleBottom } = usePaneLayout();
   // Hide read-only system milestones when the view preference is off (the count
   // badge stays comment-only regardless — system entries never counted).
   const visibleLogs = showSystemMessages ? logs : logs.filter(isCommentEntry);
@@ -90,8 +96,8 @@ export function CommentsRegion({
       resetKey={resetKey}
       subPaneHeight={subPaneHeight}
       onResizeSubPane={onResizeSubPane}
-      collapsed={subPaneCollapsed}
-      onToggleCollapsed={toggleBottom}
+      collapsed={collapsed}
+      onToggleCollapsed={onToggleCollapsed}
       active={commentsActive}
       showSystemMessages={showSystemMessages}
       onToggleSystemMessages={onToggleSystemMessages}
@@ -107,6 +113,10 @@ export function CommentsRegion({
             onArrowUpAtTop={onComposerArrowUp}
             onFocus={onComposerFocus}
             placeholder="Add a comment…  (Enter to send)"
+            // Right-column comment composer: its own Tab stop / region (not the
+            // center capture composer) and out of the ⌘↩ shortcut target.
+            dataPane="comment-composer"
+            shortcutTarget={false}
           />
         )
       }

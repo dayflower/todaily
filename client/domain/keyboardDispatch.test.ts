@@ -580,6 +580,9 @@ function flags(over: Partial<VisibilityFlags> = {}): VisibilityFlags {
     dailyTasksVisible: true,
     settingsOpen: false,
     commentSurface: false,
+    timelineSurface: false,
+    commentsCollapsed: false,
+    commentsReadOnly: false,
     ...over,
   };
 }
@@ -599,13 +602,32 @@ describe("regionVisible — board", () => {
 });
 
 describe("regionVisible — timeline", () => {
-  it("hides under an overlay route or a collapsed sub pane", () => {
+  it("hides on an overlay route without a timeline surface, or when collapsed", () => {
+    // A comment-less overlay (Tag / Settings) → no center Activity pane.
     expect(regionVisible(flags({ overlayRoute: true }), "timeline")).toBe(
       false,
     );
     expect(regionVisible(flags({ subPaneCollapsed: true }), "timeline")).toBe(
       false,
     );
+  });
+  it("shows on a detail overlay route (its center Activity pane) unless collapsed", () => {
+    expect(
+      regionVisible(
+        flags({ overlayRoute: true, timelineSurface: true }),
+        "timeline",
+      ),
+    ).toBe(true);
+    expect(
+      regionVisible(
+        flags({
+          overlayRoute: true,
+          timelineSurface: true,
+          subPaneCollapsed: true,
+        }),
+        "timeline",
+      ),
+    ).toBe(false);
   });
   it("is always visible in Notes mode (sub pane expanded)", () => {
     expect(regionVisible(flags({ railMode: "notes" }), "timeline")).toBe(true);
@@ -644,34 +666,86 @@ describe("regionVisible — composer", () => {
     expect(regionVisible(flags({ railMode: "notes" }), "composer")).toBe(true);
     expect(regionVisible(flags({ railMode: "wiki" }), "composer")).toBe(false);
   });
-  it("on an overlay route follows commentSurface", () => {
+  it("on an overlay route follows the timeline surface (the center capture composer)", () => {
     expect(
       regionVisible(
-        flags({ overlayRoute: true, commentSurface: true }),
+        flags({ overlayRoute: true, timelineSurface: true }),
         "composer",
       ),
     ).toBe(true);
     expect(
       regionVisible(
-        flags({ overlayRoute: true, commentSurface: false }),
+        flags({ overlayRoute: true, timelineSurface: false }),
         "composer",
       ),
     ).toBe(false);
+    // It's the center composer now, so it does NOT depend on the Daily tasks
+    // column (that only gates the right-column Comments region).
+    expect(
+      regionVisible(
+        flags({
+          overlayRoute: true,
+          timelineSurface: true,
+          dailyTasksVisible: false,
+        }),
+        "composer",
+      ),
+    ).toBe(true);
   });
 });
 
 describe("regionVisible — comments / main / dailyTask", () => {
-  it("comments needs a comment surface with the sub pane expanded", () => {
+  it("comments needs a comment surface with the pane expanded", () => {
     expect(regionVisible(flags({ commentSurface: true }), "comments")).toBe(
       true,
     );
     expect(regionVisible(flags({ commentSurface: false }), "comments")).toBe(
       false,
     );
+    // Its own collapse flag now (independent of the center Sub pane).
+    expect(
+      regionVisible(
+        flags({ commentSurface: true, commentsCollapsed: true }),
+        "comments",
+      ),
+    ).toBe(false);
+    // The center Sub pane collapsing does NOT hide the right-column Comments.
     expect(
       regionVisible(
         flags({ commentSurface: true, subPaneCollapsed: true }),
         "comments",
+      ),
+    ).toBe(true);
+    // Comments lives in the right column, so hiding Daily tasks hides it too.
+    expect(
+      regionVisible(
+        flags({ commentSurface: true, dailyTasksVisible: false }),
+        "comments",
+      ),
+    ).toBe(false);
+  });
+  it("comment-composer tracks comments but drops out on read-only surfaces", () => {
+    expect(
+      regionVisible(flags({ commentSurface: true }), "comment-composer"),
+    ).toBe(true);
+    // Archived (read-only) item omits the composer → no Tab stop.
+    expect(
+      regionVisible(
+        flags({ commentSurface: true, commentsReadOnly: true }),
+        "comment-composer",
+      ),
+    ).toBe(false);
+    // Same column/collapse gates as the Comments list.
+    expect(
+      regionVisible(
+        flags({ commentSurface: true, dailyTasksVisible: false }),
+        "comment-composer",
+      ),
+    ).toBe(false);
+    expect(
+      regionVisible(
+        flags({ commentSurface: true, commentsCollapsed: true }),
+        "comment-composer",
       ),
     ).toBe(false);
   });
@@ -707,12 +781,14 @@ describe("cycleOrder", () => {
       "daily-task",
     ]);
   });
-  it("uses the main/comments order on an overlay route", () => {
+  it("uses the main/timeline order on an overlay route, with comments + its composer in the right column", () => {
     expect(cycleOrder(true)).toEqual([
       "main",
-      "comments",
+      "timeline",
       "composer",
       "daily-task",
+      "comments",
+      "comment-composer",
     ]);
   });
 });
@@ -742,11 +818,27 @@ describe("pickCyclePane", () => {
 });
 
 describe("crossColumn", () => {
-  it("is the board column off an overlay route", () => {
-    expect(crossColumn(false)).toEqual(["board", "timeline", "composer"]);
+  it("is the board center column for a center region off an overlay route", () => {
+    expect(crossColumn(false, "timeline")).toEqual([
+      "board",
+      "timeline",
+      "composer",
+    ]);
   });
-  it("is the overlay-page column on an overlay route", () => {
-    expect(crossColumn(true)).toEqual(["main", "comments", "composer"]);
+  it("is the main center column for a center region on an overlay route", () => {
+    expect(crossColumn(true, "timeline")).toEqual([
+      "main",
+      "timeline",
+      "composer",
+    ]);
+  });
+  it("is the right column for a right-pane region (Daily tasks ↔ Comments ↔ its composer)", () => {
+    const right = ["daily-task", "comments", "comment-composer"];
+    expect(crossColumn(true, "comments")).toEqual(right);
+    expect(crossColumn(true, "comment-composer")).toEqual(right);
+    // The column is keyed off the region, so it holds off an overlay route too
+    // (the daily-task handler only crosses when Comments is actually present).
+    expect(crossColumn(false, "daily-task")).toEqual(right);
   });
 });
 
