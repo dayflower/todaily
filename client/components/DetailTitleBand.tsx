@@ -266,7 +266,7 @@ export function DetailTitleBand({
       {/* controls */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2 text-xs text-slate-400">
-          Status
+          <span className="font-semibold">Status</span>
           <StatusPill
             status={item.status}
             readOnly={readOnly}
@@ -275,7 +275,7 @@ export function DetailTitleBand({
         </div>
 
         <div className="flex items-center gap-2 text-xs text-slate-400">
-          Horizon
+          <span className="font-semibold">Horizon</span>
           <HorizonPicker
             horizon={item.horizon}
             readOnly={readOnly}
@@ -284,7 +284,7 @@ export function DetailTitleBand({
         </div>
 
         <div className="flex items-center gap-2 text-xs text-slate-400">
-          Size
+          <span className="font-semibold">Size</span>
           <SizePill
             size={item.size}
             readOnly={readOnly}
@@ -296,7 +296,7 @@ export function DetailTitleBand({
             alongside Status/Horizon/Size. Editable surfaces show a faint-grey
             toggle at all times; archived items show a static icon. */}
         <div className="flex items-center gap-2 text-xs text-slate-400">
-          Important
+          <span className="font-semibold">Important</span>
           {readOnly ? (
             <Flag
               size={16}
@@ -317,7 +317,7 @@ export function DetailTitleBand({
         </div>
 
         <div className="flex items-center gap-2 text-xs text-slate-400">
-          Urgent
+          <span className="font-semibold">Urgent</span>
           {readOnly ? (
             <Zap
               size={16}
@@ -338,7 +338,7 @@ export function DetailTitleBand({
         {/* Due: a free-text label (SPEC#due), not a structured date. Click to
             edit; an empty value clears it. Read-only items just show the text. */}
         <div className="flex items-center gap-2 text-xs text-slate-400">
-          Due
+          <span className="font-semibold">Due</span>
           {readOnly ? (
             <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
               {item.due || "—"}

@@ -71,7 +71,7 @@ export function SlidingPillSelector<T extends string>({
           title={o.title}
           aria-label={o.ariaLabel}
           className={[
-            "relative z-10 flex items-center justify-center gap-1 rounded-md transition-colors duration-150",
+            "relative z-10 flex items-center justify-center gap-1 rounded-md font-medium transition-colors duration-150",
             pad,
             !disabled && o.value === value
               ? "text-slate-700"
