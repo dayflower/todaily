@@ -42,8 +42,9 @@ const server = createHttpServer(async (req, res) => {
     if (await handleApi(req, res)) return;
   } catch (err) {
     vite.ssrFixStacktrace(err);
+    console.error("[todaily] dev server /api error:", err);
     res.writeHead(500, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ ok: false, error: String(err) }));
+    res.end(JSON.stringify({ ok: false, error: "Internal error" }));
     return;
   }
   vite.middlewares(req, res);

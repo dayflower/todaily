@@ -13,9 +13,32 @@ import { createContext } from "./context";
 
 const HOST = process.env.TODAILY_HOST ?? "127.0.0.1";
 const PORT = Number(process.env.TODAILY_PORT ?? "4747");
+// Extra hostnames the API accepts in Host/Origin (comma-separated), merged with
+// the loopback defaults. Only needed for a deliberate non-loopback deployment —
+// it widens the DNS-rebinding surface, so it is opt-in.
+const ALLOWED_HOSTS = (process.env.TODAILY_ALLOWED_HOSTS ?? "")
+  .split(",")
+  .map((h) => h.trim())
+  .filter(Boolean);
 // The built renderer. `npm run start:server` runs from the project root, so the
 // default resolves correctly; override with TODAILY_WEB_DIR if running elsewhere.
 const WEB_DIR = resolve(process.env.TODAILY_WEB_DIR ?? "dist-http");
+
+// Content-Security-Policy for the served renderer: it only ever loads its own
+// bundled assets and talks to the same-origin `/api`, so lock every fetch/exec
+// down to 'self'. `style-src 'unsafe-inline'` is required for React inline styles
+// and Tailwind's runtime; scripts stay 'self' only (no inline/eval).
+const CSP = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
 
 const CONTENT_TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -60,7 +83,7 @@ async function readStatic(
 
 async function main(): Promise<void> {
   const ctx = await createContext();
-  const handleApi = createApiHandler(ctx);
+  const handleApi = createApiHandler(ctx, { allowedHosts: ALLOWED_HOSTS });
 
   const server = createServer(async (req, res) => {
     if (await handleApi(req, res)) return;
@@ -68,7 +91,10 @@ async function main(): Promise<void> {
     const urlPath = (req.url ?? "/").split("?")[0];
     const asset = urlPath === "/" ? null : await readStatic(urlPath);
     if (asset) {
-      res.writeHead(200, { "Content-Type": asset.type });
+      res.writeHead(200, {
+        "Content-Type": asset.type,
+        "Content-Security-Policy": CSP,
+      });
       res.end(asset.body);
       return;
     }
@@ -76,7 +102,10 @@ async function main(): Promise<void> {
     // SPA fallback: serve index.html for `/` and any unmatched route.
     const shell = await readStatic("/index.html");
     if (shell) {
-      res.writeHead(200, { "Content-Type": shell.type });
+      res.writeHead(200, {
+        "Content-Type": shell.type,
+        "Content-Security-Policy": CSP,
+      });
       res.end(shell.body);
       return;
     }

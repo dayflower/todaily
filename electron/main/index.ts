@@ -118,6 +118,28 @@ function persistWindowState(win: BrowserWindow): void {
   }, 300);
 }
 
+// Content-Security-Policy for the renderer (defense-in-depth). The renderer only
+// ever loads its own bundled assets and talks to main over the preload bridge
+// (no network), so production locks every fetch/exec down to 'self': a
+// renderer-side injection then can't pull or exfiltrate to a remote origin, nor
+// run injected inline script. `style-src 'unsafe-inline'` is required for React
+// inline styles + Tailwind's runtime. In dev the Vite HMR client needs inline +
+// eval script and a websocket, so the policy is relaxed (ELECTRON_RENDERER_URL is
+// set only in dev).
+function contentSecurityPolicy(dev: boolean): string {
+  return [
+    "default-src 'none'",
+    `script-src 'self'${dev ? " 'unsafe-inline' 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    `connect-src 'self'${dev ? " ws: http: https:" : ""}`,
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}
+
 function createWindow(): BrowserWindow {
   const isMac = process.platform === "darwin";
   const initial = savedBounds ? reconcileBounds(savedBounds) : defaultBounds();
@@ -151,6 +173,19 @@ function createWindow(): BrowserWindow {
   if (isMac) {
     win.on("page-title-updated", (event) => event.preventDefault());
   }
+
+  // Inject the CSP on every response for this window's session (recommended over
+  // a <meta> tag, and covers file:// in production). One listener per session —
+  // re-registering on a window re-create just replaces it.
+  const isDev = !!process.env.ELECTRON_RENDERER_URL;
+  win.webContents.session.webRequest.onHeadersReceived((details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        "Content-Security-Policy": [contentSecurityPolicy(isDev)],
+      },
+    });
+  });
 
   // Open external http(s) links in the user's default browser instead of inside
   // the app window. `setWindowOpenHandler` covers `target="_blank"` /
