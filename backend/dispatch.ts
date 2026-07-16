@@ -39,6 +39,42 @@ export interface DispatchContext {
 
 type Handler = (ctx: DispatchContext, args: unknown[]) => unknown;
 
+// Settings the renderer may patch via `todaily:update-settings` — renderer-owned
+// UI preferences only. The filesystem paths (`vaultRoot` / `commandsDir`) are
+// deliberately excluded: they are set solely through the transport-specific
+// folder-picker channels (`set-vault-root` / `set-commands-dir`), so a
+// compromised renderer can't repoint storage or redirect slash-command lookup at
+// an attacker-controlled directory — which would turn `command-run` into an
+// arbitrary-executable pivot.
+const RENDERER_SETTINGS_KEYS: ReadonlySet<keyof AppSettings> = new Set([
+  "enterToSend",
+  "sendKeys",
+  "newlineKeys",
+  "replySendKeys",
+  "replyNewlineKeys",
+  "hintBar",
+  "spellCheck",
+  "windowBounds",
+  "windowMaximized",
+  "theme",
+  "todoSplit",
+  "dailySplit",
+]);
+
+// Keep only renderer-owned keys from an incoming settings patch (drops
+// `vaultRoot` / `commandsDir` and any unknown key).
+function pickRendererSettings(
+  patch: Partial<AppSettings>,
+): Partial<AppSettings> {
+  const out: Partial<AppSettings> = {};
+  for (const key of Object.keys(patch) as (keyof AppSettings)[]) {
+    if (RENDERER_SETTINGS_KEYS.has(key)) {
+      (out as Record<string, unknown>)[key] = patch[key];
+    }
+  }
+  return out;
+}
+
 // Every environment-neutral channel. `end-of-day` / `undo-end-of-day` /
 // `restore` are bare service calls here; the IPC transport wraps them with a
 // store-changed broadcast (and EOD with a notification), the HTTP transport
@@ -125,7 +161,7 @@ export const dispatch: Record<string, Handler> = {
   // transport-specific, see above).
   "todaily:get-settings": ({ settings }) => settings.load(),
   "todaily:update-settings": ({ settings }, [patch]) =>
-    settings.update(patch as Partial<AppSettings>),
+    settings.update(pickRendererSettings(patch as Partial<AppSettings>)),
 
   // Slash commands (SPEC#commands). The directory + vault root are resolved from
   // settings per call, so changing the directory needs no restart.

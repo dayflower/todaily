@@ -18,7 +18,7 @@
 // `fsHelpers` modules still serve the local-only concerns outside the vault —
 // `settings.json` and the slash-command directory scan).
 
-import type { Stats } from "node:fs";
+import { constants as FS, type Stats } from "node:fs";
 import {
   mkdir,
   open,
@@ -28,7 +28,7 @@ import {
   stat,
   unlink,
 } from "node:fs/promises";
-import { dirname, join, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 
 // A backend's metadata for a key. `mtime` is the only field every backend has
 // (fs mtime / S3 LastModified). `birthtime` is fs-only — null when unknown.
@@ -82,8 +82,18 @@ export class FsBlobs implements Blobs {
     return this.root;
   }
 
+  // Every key is a vault-relative, forward-slash path. Resolve it against `root`
+  // and assert it stays inside the vault: a key whose resolved path escapes the
+  // root (e.g. a `..` segment that survived a wiki page name, or a hostile
+  // `path` in `archived.md`) is a traversal attempt and must never reach the
+  // filesystem. This is the single sink guard for every read/write/remove/stat,
+  // so callers can't reintroduce an escape by forgetting to sanitize a name.
   private abs(key: string): string {
-    return join(this.root, key);
+    const abs = resolve(this.root, key);
+    if (abs !== this.root && !abs.startsWith(this.root + sep)) {
+      throw new Error(`FsBlobs: key escapes vault root: ${key}`);
+    }
+    return abs;
   }
 
   async read(key: string): Promise<string | null> {
@@ -104,7 +114,12 @@ export class FsBlobs implements Blobs {
     const path = this.abs(key);
     await mkdir(dirname(path), { recursive: true });
     const tmp = `${path}.tmp`;
-    const handle = await open(tmp, "w");
+    // Open the temp file O_NOFOLLOW so a symlink pre-planted at the predictable
+    // `<key>.tmp` path (e.g. via a synced vault) can't redirect the write onto a
+    // file outside the vault. O_NOFOLLOW is POSIX-only — absent (0) on Windows,
+    // where it's a no-op; the final `rename` never follows symlinks anyway.
+    const flags = FS.O_WRONLY | FS.O_CREAT | FS.O_TRUNC | (FS.O_NOFOLLOW ?? 0);
+    const handle = await open(tmp, flags, 0o666);
     try {
       await handle.writeFile(data, "utf8");
       await handle.sync(); // fsync — durability before the rename

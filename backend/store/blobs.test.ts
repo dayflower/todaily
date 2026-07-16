@@ -89,6 +89,41 @@ runBlobsContract("FsBlobs", async () => {
 
 runBlobsContract("MemoryBlobs", async () => new MemoryBlobs());
 
+// `FsBlobs` is the single traversal sink: a key whose resolved path escapes the
+// vault root must be refused on every operation, so a `..` that slips through a
+// caller (e.g. a wiki page name or a hostile `archived.md` path) can't reach the
+// filesystem.
+describe("FsBlobs traversal containment", () => {
+  const make = async () => {
+    const dir = await mkdtemp(join(tmpdir(), "todaily-blobs-esc-"));
+    return new FsBlobs(dir);
+  };
+
+  test("read/write/remove/stat reject a key that escapes the root", async () => {
+    const blobs = await make();
+    const escaping = "../escaped.md";
+    await expect(blobs.read(escaping)).rejects.toThrow(/escapes vault root/);
+    await expect(blobs.write(escaping, "x")).rejects.toThrow(
+      /escapes vault root/,
+    );
+    await expect(blobs.remove(escaping)).rejects.toThrow(/escapes vault root/);
+    await expect(blobs.stat(escaping)).rejects.toThrow(/escapes vault root/);
+  });
+
+  test("an embedded `..` that still resolves outside is rejected", async () => {
+    const blobs = await make();
+    await expect(blobs.read("wiki/../../secret.md")).rejects.toThrow(
+      /escapes vault root/,
+    );
+  });
+
+  test("a `..` that stays inside the root is allowed", async () => {
+    const blobs = await make();
+    await blobs.write("wiki/sub/../ok.md", "fine");
+    expect(await blobs.read("wiki/ok.md")).toBe("fine");
+  });
+});
+
 // The object-store adapter: vault keys → object keys over a (here in-memory) store.
 // A non-empty prefix is used so the key mapping is genuinely exercised.
 runBlobsContract(

@@ -41,3 +41,25 @@ describe("Vault date-folder granularity", () => {
     expect(vault.dailyPath(day)).toBe("daily/202607/20260703.md");
   });
 });
+
+describe("Vault.wikiPath traversal safety", () => {
+  const vault = new Vault();
+
+  test("nested pages keep `/` as a directory separator", () => {
+    expect(vault.wikiPath("subdir/foo")).toBe("wiki/subdir/foo.md");
+  });
+
+  test("`..` segments are dropped, so the path can't escape wiki/", () => {
+    expect(vault.wikiPath("../../../../etc/passwd")).toBe("wiki/etc/passwd.md");
+    expect(vault.wikiPath("a/../b")).toBe("wiki/a/b.md");
+  });
+
+  test("`.` segments are dropped too", () => {
+    expect(vault.wikiPath("./foo")).toBe("wiki/foo.md");
+  });
+
+  test("a name that reduces to nothing falls back to untitled", () => {
+    expect(vault.wikiPath("..")).toBe("wiki/untitled.md");
+    expect(vault.wikiPath("./..")).toBe("wiki/untitled.md");
+  });
+});

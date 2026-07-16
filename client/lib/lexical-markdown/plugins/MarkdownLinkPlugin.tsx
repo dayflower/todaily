@@ -39,6 +39,7 @@ import {
   type PointerDownAnchor,
   shouldOpenOnClick,
 } from "./linkClickBehavior";
+import { openExternalUrl } from "./safeExternalUrl";
 
 const FULL_MATCH_REGEX = /^\[((?:\\.|[^\]\\])*)\]\(((?:\\.|[^)\\])*)\)$/;
 const MATCH_REGEX = /\[((?:\\.|[^\]\\])*)\]\(((?:\\.|[^)\\])+)\)/;
@@ -101,7 +102,7 @@ function openLinkUrl(linkEl: HTMLElement, e: MouseEvent): void {
   const url = linkEl.getAttribute("data-url");
   if (url) {
     e.preventDefault();
-    window.open(url, "_blank", "noopener,noreferrer");
+    openExternalUrl(url);
   }
 }
 

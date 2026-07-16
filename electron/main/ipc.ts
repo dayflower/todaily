@@ -15,6 +15,7 @@
 import {
   BrowserWindow,
   dialog,
+  type IpcMainInvokeEvent,
   ipcMain,
   type OpenDialogOptions,
 } from "electron";
@@ -22,6 +23,17 @@ import { type DispatchContext, dispatch } from "../../backend/dispatch";
 import type { SettingsApi } from "../../backend/settings";
 import type { TodoService } from "../../backend/store/service";
 import { notify } from "./integrations/notifications";
+
+// Only the app window's top frame may invoke privileged channels. Reject any
+// subframe (e.g. an injected <iframe>): the channels expose file read/write and
+// slash-command execution, so a renderer-side injection that spawned a frame
+// must not reach them. There is no <webview> / remote content, so a top-level
+// sender is always our bundled renderer. `senderFrame` is null once a frame is
+// disposed — treat that as untrusted too.
+function isTrustedSender(event: IpcMainInvokeEvent): boolean {
+  const frame = event.senderFrame;
+  return frame != null && frame.parent == null;
+}
 
 // Channels the table skips: handled by the bespoke registrations below.
 const TRANSPORT_SPECIFIC = new Set([
@@ -65,14 +77,20 @@ export function registerIpc(service: TodoService, settings: SettingsApi): void {
   // Bulk-register every environment-neutral channel from the shared table.
   for (const [channel, handler] of Object.entries(dispatch)) {
     if (TRANSPORT_SPECIFIC.has(channel)) continue;
-    ipcMain.handle(channel, (_e, ...args: unknown[]) => handler(ctx, args));
+    ipcMain.handle(channel, (e, ...args: unknown[]) => {
+      if (!isTrustedSender(e))
+        throw new Error(`Untrusted IPC sender: ${channel}`);
+      return handler(ctx, args);
+    });
   }
 
   // End-of-day (SPEC#timeline) — the single pipeline: mirror today's items to
   // files, write the daily log under the vault, archive done items, then clear
   // the day's logs + events. A main-initiated mutation, so broadcast a
   // store-changed for every renderer to re-sync. `null` means no vault.
-  ipcMain.handle("todaily:end-of-day", async () => {
+  ipcMain.handle("todaily:end-of-day", async (e) => {
+    if (!isTrustedSender(e))
+      throw new Error("Untrusted IPC sender: end-of-day");
     const summary = await service.endOfDay();
     broadcastStoreChanged();
     if (summary) {
@@ -88,7 +106,9 @@ export function registerIpc(service: TodoService, settings: SettingsApi): void {
   // session-only snapshot EOD took. A main-initiated mutation, so broadcast
   // store-changed when something was restored. Returns false when there is
   // nothing to undo.
-  ipcMain.handle("todaily:undo-end-of-day", async () => {
+  ipcMain.handle("todaily:undo-end-of-day", async (e) => {
+    if (!isTrustedSender(e))
+      throw new Error("Untrusted IPC sender: undo-end-of-day");
     const restored = await service.undoEndOfDay();
     if (restored) broadcastStoreChanged();
     return restored;
@@ -96,7 +116,8 @@ export function registerIpc(service: TodoService, settings: SettingsApi): void {
 
   // Restore is a main-initiated mutation (it pushes back into `items` and drops
   // the index row), so broadcast a store-changed alongside the returned item.
-  ipcMain.handle("todaily:restore", async (_e, id: string) => {
+  ipcMain.handle("todaily:restore", async (e, id: string) => {
+    if (!isTrustedSender(e)) throw new Error("Untrusted IPC sender: restore");
     const restored = await service.restore(id);
     broadcastStoreChanged();
     return restored;
@@ -104,7 +125,9 @@ export function registerIpc(service: TodoService, settings: SettingsApi): void {
 
   // Changing the vault root does not move existing files and takes effect on the
   // next launch (documented first cut); `null` if the picker is cancelled.
-  ipcMain.handle("todaily:set-vault-root", async () => {
+  ipcMain.handle("todaily:set-vault-root", async (e) => {
+    if (!isTrustedSender(e))
+      throw new Error("Untrusted IPC sender: set-vault-root");
     const root = await pickFolder();
     if (!root) return settings.load();
     return settings.update({ vaultRoot: root });
@@ -113,7 +136,9 @@ export function registerIpc(service: TodoService, settings: SettingsApi): void {
   // Pick the slash-commands directory (mirrors set-vault-root). Unlike the vault
   // root this takes effect immediately — the command handlers re-read the
   // directory from settings on every call. `null` if the picker is cancelled.
-  ipcMain.handle("todaily:set-commands-dir", async () => {
+  ipcMain.handle("todaily:set-commands-dir", async (e) => {
+    if (!isTrustedSender(e))
+      throw new Error("Untrusted IPC sender: set-commands-dir");
     const dir = await pickFolder();
     if (!dir) return settings.load();
     return settings.update({ commandsDir: dir });

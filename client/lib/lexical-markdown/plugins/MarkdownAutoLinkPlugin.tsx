@@ -34,6 +34,7 @@ import {
   type PointerDownAnchor,
   shouldOpenOnClick,
 } from "./linkClickBehavior";
+import { openExternalUrl } from "./safeExternalUrl";
 
 // Detect a single bare URL in a text run. The `(?<!\S)` boundary keeps
 // `foohttps://x` from matching mid-word; trailing punctuation stays in the URL
@@ -275,7 +276,7 @@ function openAutoLinkUrl(linkEl: HTMLElement, e: MouseEvent): void {
   const url = linkEl.textContent;
   if (url) {
     e.preventDefault();
-    window.open(url, "_blank", "noopener,noreferrer");
+    openExternalUrl(url);
   }
 }
 

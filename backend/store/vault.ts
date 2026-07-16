@@ -119,15 +119,17 @@ export class Vault {
   // <root>/wiki/<...dirs>/<file>.md. A `/` in the page name is a directory
   // separator (Obsidian-style nested pages): `subdir/foo` → `wiki/subdir/foo.md`.
   // Each path segment is slugged independently (so `/` survives as a separator
-  // while other illegal chars within a segment are sanitized); empty segments
-  // (leading/trailing/doubled slashes) are dropped. The slug is a lossy
-  // human-readable filename — the canonical page name lives in the file's
+  // while other illegal chars within a segment are sanitized); empty and
+  // traversal (`.` / `..`) segments are dropped, so a hostile page name like
+  // `../../etc/x` can't escape the wiki directory (slug() does not strip `.`).
+  // The blob layer re-asserts containment as defense-in-depth. The slug is a
+  // lossy human-readable filename — the canonical page name lives in the file's
   // frontmatter (resolve by name on read), so a slug collision is tolerated.
   wikiPath(name: string): string {
     const segments = name
       .split("/")
       .map((s) => s.trim())
-      .filter((s) => s !== "")
+      .filter((s) => s !== "" && s !== "." && s !== "..")
       .map((s) => slug(s));
     if (segments.length === 0) segments.push("untitled");
     return `${this.wikiDir()}/${segments.join("/")}.md`;
