@@ -47,13 +47,14 @@ interface Props {
   /** Begins a Sub pane drag (from `useDragResize`). */
   onResizeSubPane: (e: ReactPointerEvent) => void;
   // Keyboard timeline cursor — forwarded to the embedded
-  // TimelinePane so the Notes-mode log is cursor-navigable too.
-  logCursorId?: string | null;
+  // TimelinePane so the Notes-mode log is cursor-navigable too. Named like
+  // TimelinePane's own props so App can spread one shared props object here.
+  cursorId?: string | null;
   // Click-to-focus for the embedded log — moves the timeline cursor onto the
   // clicked line (forwarded to TimelinePane's `onCursorTo`).
-  onLogCursorTo?: (id: string) => void;
+  onCursorTo?: (id: string) => void;
   // Whether the timeline region is active — underlines the embedded log's header.
-  logActive?: boolean;
+  active?: boolean;
   editingLogId?: string | null;
   onEditingLogDone?: () => void;
   replyingLogId?: string | null;
@@ -102,9 +103,9 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
       composerKeys,
       subPaneHeight,
       onResizeSubPane,
-      logCursorId,
-      onLogCursorTo,
-      logActive = false,
+      cursorId,
+      onCursorTo,
+      active = false,
       editingLogId,
       onEditingLogDone,
       replyingLogId,
@@ -186,9 +187,9 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
           onToggleCollapsed={onToggleActivity}
           subPaneHeight={subPaneHeight}
           onResizeSubPane={onResizeSubPane}
-          cursorId={logCursorId}
-          onCursorTo={onLogCursorTo}
-          active={logActive}
+          cursorId={cursorId}
+          onCursorTo={onCursorTo}
+          active={active}
           editingLogId={editingLogId}
           onEditingLogDone={onEditingLogDone}
           replyingLogId={replyingLogId}

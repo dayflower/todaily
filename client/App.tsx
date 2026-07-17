@@ -1125,44 +1125,53 @@ export function App() {
       />
     ) : undefined;
 
+  // The day-log props shared verbatim by every surface that embeds the Activity
+  // timeline + composer — the pages' Sub pane, the Notes view's bottom pane, and
+  // the board-mode TimelinePane. One object spread into all three keeps them in
+  // lock-step (a new note-related prop is added here once); only the mounted
+  // route renders one of them, so the single `composerRef` (the ⌘↩ /
+  // quick-capture target) still binds to one composer at a time.
+  const timelinePaneProps = {
+    ref: composerRef,
+    timeline: visibleTimeline,
+    showSystemMessages,
+    onToggleSystemMessages: toggleSystemMessages,
+    onOpenItem: openDetail,
+    onOpenDailyTask: openDailyTask,
+    onOpenWiki: openWiki,
+    onSend,
+    onEditLog: editNote,
+    onRemoveLog: removeNote,
+    onSetLogImportant: setNoteImportant,
+    onSetReplyImportant: setNoteReplyImportant,
+    onAddReply: addNoteReply,
+    onEditReply: editNoteReply,
+    onRemoveReply: removeNoteReply,
+    emptyState: dayGreeting,
+    composerKeys,
+    subPaneHeight: subPaneResize.size,
+    onResizeSubPane: subPaneResize.onPointerDown,
+    cursorId: cursorRegion === "timeline" ? timelineCursorId : null,
+    onCursorTo: cursorToTimeline,
+    active: activeRegion === "timeline",
+    editingLogId,
+    onEditingLogDone: () => setEditingLogId(null),
+    replyingLogId,
+    onReplyingLogDone: () => setReplyingLogId(null),
+    onComposerArrowUp: composerArrowUp,
+    onComposerFocus: composerFocused,
+  };
+
   // The center Sub pane the Detail / Wiki / DailyTask pages mount below their body
   // (SPEC#layout): the day's Activity timeline + composer — the SAME TimelinePane
   // the Notes view embeds (no board, no TODO-capture toggle, no autofocus so the
   // page body keeps the cursor on open). Built once here and handed to each page
-  // as `subPane`; only the mounted route renders it, so the single `composerRef`
-  // (the ⌘↩ / quick-capture target) still binds to one composer at a time.
+  // as `subPane`.
   const activitySubPane = (
     <TimelinePane
-      ref={composerRef}
-      timeline={visibleTimeline}
-      showSystemMessages={showSystemMessages}
-      onToggleSystemMessages={toggleSystemMessages}
-      onOpenItem={openDetail}
-      onOpenDailyTask={openDailyTask}
-      onOpenWiki={openWiki}
-      onSend={onSend}
-      onEditLog={editNote}
-      onRemoveLog={removeNote}
-      onSetLogImportant={setNoteImportant}
-      onSetReplyImportant={setNoteReplyImportant}
-      onAddReply={addNoteReply}
-      onEditReply={editNoteReply}
-      onRemoveReply={removeNoteReply}
-      emptyState={dayGreeting}
-      composerKeys={composerKeys}
+      {...timelinePaneProps}
       collapsed={subPaneCollapsed}
       onToggleCollapsed={toggleBottom}
-      subPaneHeight={subPaneResize.size}
-      onResizeSubPane={subPaneResize.onPointerDown}
-      cursorId={cursorRegion === "timeline" ? timelineCursorId : null}
-      onCursorTo={cursorToTimeline}
-      active={activeRegion === "timeline"}
-      editingLogId={editingLogId}
-      onEditingLogDone={() => setEditingLogId(null)}
-      replyingLogId={replyingLogId}
-      onReplyingLogDone={() => setReplyingLogId(null)}
-      onComposerArrowUp={composerArrowUp}
-      onComposerFocus={composerFocused}
     />
   );
 
@@ -1537,65 +1546,18 @@ export function App() {
                         // via the Rail's Todo toggle.
                         <div className="flex min-h-0 flex-1 flex-col">
                           <DailyNotesPage
-                            ref={composerRef}
+                            {...timelinePaneProps}
                             value={dailyNotes}
                             onChange={saveDailyNotes}
-                            timeline={visibleTimeline}
-                            showSystemMessages={showSystemMessages}
-                            onToggleSystemMessages={toggleSystemMessages}
-                            onOpenItem={openDetail}
-                            onOpenDailyTask={openDailyTask}
-                            onOpenWiki={openWiki}
-                            onSend={onSend}
-                            onEditLog={editNote}
-                            onRemoveLog={removeNote}
-                            onSetLogImportant={setNoteImportant}
-                            onSetReplyImportant={setNoteReplyImportant}
-                            onAddReply={addNoteReply}
-                            onEditReply={editNoteReply}
-                            onRemoveReply={removeNoteReply}
-                            emptyState={dayGreeting}
-                            composerKeys={composerKeys}
-                            subPaneHeight={subPaneResize.size}
-                            onResizeSubPane={subPaneResize.onPointerDown}
-                            logCursorId={
-                              cursorRegion === "timeline"
-                                ? timelineCursorId
-                                : null
-                            }
-                            onLogCursorTo={cursorToTimeline}
-                            logActive={activeRegion === "timeline"}
-                            editingLogId={editingLogId}
-                            onEditingLogDone={() => setEditingLogId(null)}
-                            replyingLogId={replyingLogId}
-                            onReplyingLogDone={() => setReplyingLogId(null)}
-                            onComposerArrowUp={composerArrowUp}
-                            onComposerFocus={composerFocused}
                           />
                         </div>
                       ) : (
                         <TimelinePane
-                          ref={composerRef}
+                          {...timelinePaneProps}
                           // Switching to the Todo view lands the cursor in the composer
                           // (the capture surface) ready to type.
                           autoFocusComposer
-                          timeline={visibleTimeline}
-                          showSystemMessages={showSystemMessages}
-                          onToggleSystemMessages={toggleSystemMessages}
-                          onOpenItem={openDetail}
-                          onOpenDailyTask={openDailyTask}
-                          onOpenWiki={openWiki}
-                          onSend={onSend}
                           onAddTodo={onAddTodo}
-                          onEditLog={editNote}
-                          onRemoveLog={removeNote}
-                          onSetLogImportant={setNoteImportant}
-                          onSetReplyImportant={setNoteReplyImportant}
-                          onAddReply={addNoteReply}
-                          onEditReply={editNoteReply}
-                          onRemoveReply={removeNoteReply}
-                          emptyState={dayGreeting}
-                          composerKeys={composerKeys}
                           collapsed={subPaneCollapsed}
                           onToggleCollapsed={toggleBottom}
                           boardMaximized={
@@ -1607,22 +1569,7 @@ export function App() {
                           // (unified with the doc/notes Comments panes). When the board is
                           // collapsed to its handle there's no filler above, so the log
                           // fills the column instead (`fill`).
-                          subPaneHeight={subPaneResize.size}
-                          onResizeSubPane={subPaneResize.onPointerDown}
                           fill={boardCollapsed}
-                          cursorId={
-                            cursorRegion === "timeline"
-                              ? timelineCursorId
-                              : null
-                          }
-                          onCursorTo={cursorToTimeline}
-                          active={activeRegion === "timeline"}
-                          editingLogId={editingLogId}
-                          onEditingLogDone={() => setEditingLogId(null)}
-                          replyingLogId={replyingLogId}
-                          onReplyingLogDone={() => setReplyingLogId(null)}
-                          onComposerArrowUp={composerArrowUp}
-                          onComposerFocus={composerFocused}
                           board={
                             <BoardPane
                               horizon={horizon}
