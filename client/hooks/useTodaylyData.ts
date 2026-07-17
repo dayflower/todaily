@@ -70,7 +70,7 @@ export interface TodaylyData {
   changeHorizon: (id: string, h: Horizon) => void;
   promoteItem: (id: string) => void;
   changeParent: (id: string, parentId: string | null) => void;
-  changeSize: (id: string, size: Size) => void;
+  changeSize: (id: string, size: Size | null) => void;
   changeDue: (id: string, due: string | null) => void;
   addTag: (id: string, tag: string) => void;
   removeTag: (id: string, tag: string) => void;

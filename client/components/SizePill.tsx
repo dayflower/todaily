@@ -3,9 +3,9 @@ import { SIZE_LABEL } from "../lib/visuals";
 import { MenuPill } from "./MenuPill";
 
 interface Props {
-  size: Size;
+  size: Size | null;
   /** Required unless `readOnly` — the menu has nothing to commit when read-only. */
-  onChange?: (s: Size) => void;
+  onChange?: (s: Size | null) => void;
   /** Render a non-interactive chip (archived/read-only detail). */
   readOnly?: boolean;
 }

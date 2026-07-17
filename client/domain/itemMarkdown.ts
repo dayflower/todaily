@@ -54,7 +54,7 @@ function decodeHorizon(raw: string): Horizon {
   return HORIZON_SET.has(v) ? (v as Horizon) : "today";
 }
 
-function decodeSize(raw: string): Size {
+function decodeSize(raw: string): Size | null {
   const v = decodeString(raw);
   return SIZE_SET.has(v) ? (v as Size) : null;
 }

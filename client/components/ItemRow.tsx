@@ -60,7 +60,7 @@ interface Props {
   onToggleDone: (id: string) => void;
   onChangeStatus: (id: string, s: Status) => void;
   onChangeHorizon: (id: string, h: Horizon) => void;
-  onChangeSize: (id: string, s: Size) => void;
+  onChangeSize: (id: string, s: Size | null) => void;
   onToggleStar: (id: string) => void;
   onToggleUrgent: (id: string) => void;
   onToggleImportant: (id: string) => void;

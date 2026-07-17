@@ -13,7 +13,7 @@ import { ItemCard } from "./ItemCard";
 interface Handlers {
   onOpen: (id: string) => void;
   onChangeStatus: (id: string, s: Status) => void;
-  onChangeSize: (id: string, s: Size) => void;
+  onChangeSize: (id: string, s: Size | null) => void;
   onToggleStar: (id: string) => void;
   onToggleUrgent: (id: string) => void;
   onToggleImportant: (id: string) => void;

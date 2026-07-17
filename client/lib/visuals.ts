@@ -57,7 +57,7 @@ export const HORIZON_STYLE: Record<ActiveHorizon, { column: string }> = {
   cold: { column: "border-sky-300" },
 };
 
-export const SIZE_LABEL: Record<NonNullable<Size>, string> = {
+export const SIZE_LABEL: Record<Size, string> = {
   XS: "XS",
   S: "S",
   M: "M",

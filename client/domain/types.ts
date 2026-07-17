@@ -24,7 +24,10 @@ export type Horizon = "today" | "week" | "someday" | "cold" | "archived";
 // be moved between. Includes `cold`. Distinct from HORIZON_ORDER, which is only
 // the *tabbed* subset (cold is selectable but not a tab).
 export type ActiveHorizon = Exclude<Horizon, "archived">;
-export type Size = "XS" | "S" | "M" | "L" | "XL" | "XXL" | null;
+// A T-shirt size value. Always a concrete size — "no size assigned" is
+// expressed as `Size | null` at the usage site (e.g. `TodoItem.size`), not
+// baked into the type.
+export type Size = "XS" | "S" | "M" | "L" | "XL" | "XXL";
 export type View = "list" | "kanban" | "horizon";
 
 // The Main pane view, picked by the Rail's toggle group: `todo` shows the
@@ -112,7 +115,7 @@ export interface TodoItem {
   // row — they never drive sorting, filtering, or any logic.
   urgent: boolean;
   important: boolean;
-  size: Size;
+  size: Size | null; // null = no size assigned
   // Free-text due date shown as a glanceable pill on the row (SPEC#due). Not a
   // structured date — it never drives sorting, overdue colouring, or any time
   // logic; it is a display-only label distinct from `horizon` (intent vs.
@@ -171,7 +174,7 @@ export interface ItemOps {
   onChangeStatus: (id: string, s: Status) => void;
   onChangeHorizon: (id: string, h: Horizon) => void;
   onChangeParent: (id: string, parentId: string | null) => void;
-  onChangeSize: (id: string, s: Size) => void;
+  onChangeSize: (id: string, s: Size | null) => void;
   onChangeDue: (id: string, due: string | null) => void;
   onToggleStar: (id: string) => void;
   onToggleUrgent: (id: string) => void;
@@ -310,16 +313,9 @@ export const STATUS_ORDER: Status[] = [
   "dropped",
 ];
 
-// The T-shirt sizes in ascending order — every non-null `Size` value. Used to
+// The T-shirt sizes in ascending order — every `Size` value. Used to
 // validate a hand-edited vault file's `size:` field (itemMarkdown.ts).
-export const SIZE_ORDER: Exclude<Size, null>[] = [
-  "XS",
-  "S",
-  "M",
-  "L",
-  "XL",
-  "XXL",
-];
+export const SIZE_ORDER: Size[] = ["XS", "S", "M", "L", "XL", "XXL"];
 
 // The terminal statuses — work that has left the active flow and is archived at
 // end of day (SPEC#status-and-horizon). `done` is the accomplishment; `dropped`
