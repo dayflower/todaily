@@ -1,13 +1,13 @@
-import { ArrowLeft, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import type { DailyTask } from "../domain/types";
-import { isMac } from "../lib/platform";
 import { formatDate } from "../lib/visuals";
 import { CopyButton } from "./CopyButton";
 import { DailyTasksToggle } from "./DailyTasksToggle";
 import { DoneCheckbox } from "./DoneCheckbox";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { PageHeader } from "./PageHeader";
 import { StarButton } from "./StarButton";
 import { TagInput } from "./TagInput";
 
@@ -31,42 +31,6 @@ interface Props {
   subPane?: ReactNode;
 }
 
-// A fixed (non-scrolling) top bar: the back button, a splitter, and a small
-// "Daily task notes" label that names the page (the body below it scrolls). Shared
-// by both the loaded and the "no longer in today's list" states.
-function Header({
-  onBack,
-  dailyTasksVisible,
-  onToggleDailyTasks,
-}: {
-  onBack: () => void;
-  dailyTasksVisible: boolean;
-  onToggleDailyTasks: () => void;
-}) {
-  // On macOS this header lives in the unified titlebar (see TitleBar / App).
-  if (isMac) return null;
-  return (
-    <div className="flex h-11 shrink-0 items-center gap-3 border-b border-slate-200 px-6">
-      <button
-        type="button"
-        onClick={onBack}
-        className="flex cursor-pointer items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
-      >
-        <ArrowLeft size={16} /> Back
-      </button>
-      <span className="h-4 w-px bg-slate-300" />
-      <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-        Daily task notes
-      </span>
-      <DailyTasksToggle
-        visible={dailyTasksVisible}
-        onToggle={onToggleDailyTasks}
-        className="ml-auto"
-      />
-    </div>
-  );
-}
-
 // Full-page dailyTask notes view (Notion-style): a fixed "Daily task notes"
 // header over a borderless long-form Markdown body (the `notes` field) — only the
 // body scrolls. Its Comments pane lives in the right column (rendered by App below
@@ -87,10 +51,15 @@ export function DailyTaskPage({
   if (!dailyTask) {
     return (
       <div className="flex h-full min-h-0 flex-col">
-        <Header
+        <PageHeader
+          label="Daily task notes"
           onBack={onBack}
-          dailyTasksVisible={dailyTasksVisible}
-          onToggleDailyTasks={toggleDailyTasks}
+          right={
+            <DailyTasksToggle
+              visible={dailyTasksVisible}
+              onToggle={toggleDailyTasks}
+            />
+          }
         />
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
           <p className="text-sm text-slate-400">
@@ -106,10 +75,15 @@ export function DailyTaskPage({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Header
+      <PageHeader
+        label="Daily task notes"
         onBack={onBack}
-        dailyTasksVisible={dailyTasksVisible}
-        onToggleDailyTasks={toggleDailyTasks}
+        right={
+          <DailyTasksToggle
+            visible={dailyTasksVisible}
+            onToggle={toggleDailyTasks}
+          />
+        }
       />
 
       {/* Fixed title + tags + meta — stay put with the header while the notes

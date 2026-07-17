@@ -1,15 +1,15 @@
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import type { WikiPage as WikiPageModel } from "../domain/types";
-import { isMac } from "../lib/platform";
 import { formatDate } from "../lib/visuals";
 import { CopyButton } from "./CopyButton";
 import { CopyTextButton } from "./CopyTextButton";
 import { DailyTasksToggle } from "./DailyTasksToggle";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { PageHeader } from "./PageHeader";
 import { StarButton } from "./StarButton";
 import { TagInput } from "./TagInput";
 import { Tooltip } from "./Tooltip";
@@ -34,42 +34,6 @@ interface Props {
   /** The center Sub pane (the day's Activity timeline), rendered below the body
    *  by App — the same TimelinePane the Todo / Notes views mount (SPEC#layout). */
   subPane?: ReactNode;
-}
-
-// A fixed (non-scrolling) top bar: the back button, a splitter, and a small
-// "Wiki" label that names the page (the body below it scrolls). Shared by the
-// loading and loaded states (mirrors DailyTaskPage's Header).
-function Header({
-  onBack,
-  dailyTasksVisible,
-  onToggleDailyTasks,
-}: {
-  onBack: () => void;
-  dailyTasksVisible: boolean;
-  onToggleDailyTasks: () => void;
-}) {
-  // On macOS this header lives in the unified titlebar (see TitleBar / App).
-  if (isMac) return null;
-  return (
-    <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-6 py-3">
-      <button
-        type="button"
-        onClick={onBack}
-        className="flex cursor-pointer items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
-      >
-        <ArrowLeft size={16} /> Back
-      </button>
-      <span className="h-4 w-px bg-slate-300" />
-      <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-        Wiki
-      </span>
-      <DailyTasksToggle
-        visible={dailyTasksVisible}
-        onToggle={onToggleDailyTasks}
-        className="ml-auto"
-      />
-    </div>
-  );
 }
 
 // Full-page standalone Wiki view (SPEC#wiki), structured like the Daily task notes
@@ -109,10 +73,15 @@ export function WikiPage({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Header
+      <PageHeader
+        label="Wiki"
         onBack={onBack}
-        dailyTasksVisible={dailyTasksVisible}
-        onToggleDailyTasks={toggleDailyTasks}
+        right={
+          <DailyTasksToggle
+            visible={dailyTasksVisible}
+            onToggle={toggleDailyTasks}
+          />
+        }
       />
 
       {/* Fixed title + tags — stay put with the header while the body scrolls.

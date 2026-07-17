@@ -5,11 +5,11 @@ import {
 } from "react";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import type { LogEntry } from "../domain/types";
-import { isMac } from "../lib/platform";
 import type { ComposerKeyPair } from "../store/types";
 import type { ComposerHandle } from "./Composer";
 import { DailyTasksToggle } from "./DailyTasksToggle";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { PageHeader } from "./PageHeader";
 import { TimelinePane } from "./TimelinePane";
 
 interface Props {
@@ -122,21 +122,16 @@ export const DailyNotesPage = forwardRef<ComposerHandle, Props>(
     } = usePaneLayout();
     return (
       <div className="flex h-full min-h-0 flex-col">
-        {/* Fixed (non-scrolling) header naming the page — mirrors DailyTaskPage.
-            On macOS the label lives in the unified titlebar (see TitleBar), so
-            this in-pane header is dropped there. */}
-        {!isMac && (
-          <div className="flex h-11 shrink-0 items-center gap-3 border-b border-slate-200 px-6">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-              Daily notes
-            </span>
+        {/* Fixed (non-scrolling) header naming the page — mirrors DailyTaskPage. */}
+        <PageHeader
+          label="Daily notes"
+          right={
             <DailyTasksToggle
               visible={dailyTasksVisible}
               onToggle={onToggleDailyTasks}
-              className="ml-auto"
             />
-          </div>
-        )}
+          }
+        />
 
         {/* Fixed title — today's date, like DailyTaskPage's dailyTask title. */}
         <h1 className="shrink-0 px-6 pt-6 pb-2 text-2xl font-semibold text-slate-800">

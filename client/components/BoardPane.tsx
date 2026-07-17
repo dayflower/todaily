@@ -25,6 +25,7 @@ import {
 import { isMac } from "../lib/platform";
 import { ShortcutId, shortcutLabel } from "../lib/shortcuts";
 import { DailyTasksToggle } from "./DailyTasksToggle";
+import { PageHeader } from "./PageHeader";
 import { SlidingPillSelector } from "./SlidingPillSelector";
 import { StatusFilterMenu } from "./StatusFilterMenu";
 import { Tooltip } from "./Tooltip";
@@ -154,25 +155,21 @@ export function BoardPane({
       ].join(" ")}
     >
       {/* Column header mirroring the right-pane "DailyTasks" label, so the left
-          and right columns share a same-height, same-styled top heading. On
-          macOS the label lives in the unified titlebar instead (see TitleBar),
-          so this in-pane header is dropped there. */}
-      {!isMac && (
-        // px-8 (not the px-6 of other in-pane gutters) so the "Todo" label lines
-        // up with the "Activity" header stacked below it in the same column: that
-        // header is px-3 but its label is pushed right by a leading collapse
-        // chevron (size-14) + gap-1.5 — 12 + 14 + 6 = 32px = px-8.
-        <div className="flex h-11 shrink-0 items-center border-slate-200 border-b px-8">
-          <h2 className="font-semibold text-slate-400 text-xs uppercase tracking-wide">
-            Todo
-          </h2>
+          and right columns share a same-height, same-styled top heading.
+          px-8 (not the px-6 of other in-pane gutters) so the "Todo" label lines
+          up with the "Activity" header stacked below it in the same column: that
+          header is px-3 but its label is pushed right by a leading collapse
+          chevron (size-14) + gap-1.5 — 12 + 14 + 6 = 32px = px-8. */}
+      <PageHeader
+        label="Todo"
+        pad="px-8"
+        right={
           <DailyTasksToggle
             visible={dailyTasksVisible}
             onToggle={onToggleDailyTasks}
-            className="ml-auto"
           />
-        </div>
-      )}
+        }
+      />
 
       {/* Fixed min-height so the collapse handle's chevron sits at the same
           vertical position whether the controls row is shown (expanded) or not

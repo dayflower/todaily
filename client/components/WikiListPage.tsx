@@ -11,11 +11,11 @@ import { type ReactNode, useMemo, useState } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { useFlipAnimation } from "../hooks/useFlipAnimation";
-import { isMac } from "../lib/platform";
 import { formatDate } from "../lib/visuals";
 import type { WikiRef } from "../store/types";
 import { CopyTextButton } from "./CopyTextButton";
 import { DailyTasksToggle } from "./DailyTasksToggle";
+import { PageHeader } from "./PageHeader";
 import { SlidingPillSelector } from "./SlidingPillSelector";
 import { StarButton } from "./StarButton";
 import { Tooltip } from "./Tooltip";
@@ -43,32 +43,6 @@ interface Props {
   /** DailyTasks-pane visibility + toggle (hosted at the header's right edge off-mac). */
   dailyTasksVisible: boolean;
   onToggleDailyTasks: () => void;
-}
-
-// A fixed (non-scrolling) label header naming the view (mirrors DailyNotesPage):
-// the Wiki index is a main-column mode, not a back-navigable sub-page, so there
-// is no Back affordance. On macOS the label lives in the unified titlebar (see
-// TitleBar / App), so this in-pane header is dropped there.
-function Header({
-  dailyTasksVisible,
-  onToggleDailyTasks,
-}: {
-  dailyTasksVisible: boolean;
-  onToggleDailyTasks: () => void;
-}) {
-  if (isMac) return null;
-  return (
-    <div className="flex h-11 shrink-0 items-center gap-3 border-b border-slate-200 px-6">
-      <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-        Wiki
-      </span>
-      <DailyTasksToggle
-        visible={dailyTasksVisible}
-        onToggle={onToggleDailyTasks}
-        className="ml-auto"
-      />
-    </div>
-  );
 }
 
 // The standalone Wiki index (SPEC#wiki): a full-page list of every wiki page in
@@ -121,9 +95,14 @@ export function WikiListPage({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Header
-        dailyTasksVisible={dailyTasksVisible}
-        onToggleDailyTasks={onToggleDailyTasks}
+      <PageHeader
+        label="Wiki"
+        right={
+          <DailyTasksToggle
+            visible={dailyTasksVisible}
+            onToggle={onToggleDailyTasks}
+          />
+        }
       />
 
       {/* Fixed title + controls — stay put while the list scrolls below. */}

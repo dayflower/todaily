@@ -1,5 +1,4 @@
 import {
-  ArrowLeft,
   Calendar,
   FileText,
   Hash,
@@ -8,10 +7,10 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { HORIZON_LABEL } from "../domain/types";
-import { isMac } from "../lib/platform";
 import { formatDate, formatTime } from "../lib/visuals";
 import type { TagSearchResult } from "../store/types";
 import { DailyTasksToggle } from "./DailyTasksToggle";
+import { PageHeader } from "./PageHeader";
 
 interface Props {
   /** The tag being searched (without `#`). */
@@ -26,40 +25,6 @@ interface Props {
   /** DailyTasks-pane visibility + toggle (hosted at the header's right edge off-mac). */
   dailyTasksVisible: boolean;
   onToggleDailyTasks: () => void;
-}
-
-// A fixed (non-scrolling) top bar mirroring DailyTaskPage/WikiListPage: a back
-// button + a label. On macOS this lives in the unified titlebar (see TitleBar).
-function Header({
-  onBack,
-  dailyTasksVisible,
-  onToggleDailyTasks,
-}: {
-  onBack: () => void;
-  dailyTasksVisible: boolean;
-  onToggleDailyTasks: () => void;
-}) {
-  if (isMac) return null;
-  return (
-    <div className="flex h-11 shrink-0 items-center gap-3 border-b border-slate-200 px-6">
-      <button
-        type="button"
-        onClick={onBack}
-        className="flex cursor-pointer items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
-      >
-        <ArrowLeft size={16} /> Back
-      </button>
-      <span className="h-4 w-px bg-slate-300" />
-      <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-        Tag
-      </span>
-      <DailyTasksToggle
-        visible={dailyTasksVisible}
-        onToggle={onToggleDailyTasks}
-        className="ml-auto"
-      />
-    </div>
-  );
 }
 
 // Cross-cutting tag search results (SPEC#tags), reached by clicking a `#foo`
@@ -88,10 +53,15 @@ export function TagSearchPage({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Header
+      <PageHeader
+        label="Tag"
         onBack={onBack}
-        dailyTasksVisible={dailyTasksVisible}
-        onToggleDailyTasks={onToggleDailyTasks}
+        right={
+          <DailyTasksToggle
+            visible={dailyTasksVisible}
+            onToggle={onToggleDailyTasks}
+          />
+        }
       />
 
       {/* Fixed title — the tag and the total hit count. */}

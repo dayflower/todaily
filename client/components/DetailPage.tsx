@@ -1,4 +1,4 @@
-import { ArrowLeft, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import type { Horizon, ItemOps, NoteOps, TodoItem } from "../domain/types";
@@ -8,6 +8,7 @@ import { DailyTasksToggle } from "./DailyTasksToggle";
 import { DetailSubitems } from "./DetailSubitems";
 import { DetailTitleBand } from "./DetailTitleBand";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { PageHeader } from "./PageHeader";
 
 interface Props {
   item: TodoItem;
@@ -82,29 +83,15 @@ export function DetailPage({
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* Fixed header bar (mirrors DailyTaskPage): back + splitter + label, with
-          the Restore action right-aligned for archived items. Doesn't scroll. On
-          macOS the back + label live in the unified titlebar (see TitleBar /
-          App), so this bar is dropped there — kept only to host Restore. */}
-      {(!isMac || readOnly) && (
-        <div className="flex shrink-0 items-center gap-3 border-b border-slate-200 px-6 py-3">
-          {!isMac && (
-            <>
-              <button
-                type="button"
-                onClick={onBack}
-                className="flex cursor-pointer items-center gap-1 text-sm text-slate-500 hover:text-slate-700"
-              >
-                <ArrowLeft size={16} /> Back
-              </button>
-              <span className="h-4 w-px bg-slate-300" />
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                Todo
-              </span>
-            </>
-          )}
-          {/* Right cluster: Restore (archived items) + the DailyTasks toggle
-              (off-mac only — on mac it lives in the titlebar). */}
-          <div className="ml-auto flex items-center gap-2">
+          the Restore action right-aligned for archived items. On macOS the back +
+          label live in the unified titlebar, so the bar is normally dropped there
+          — `keepOnMac={readOnly}` keeps it to host Restore for archived items. */}
+      <PageHeader
+        label="Todo"
+        onBack={onBack}
+        keepOnMac={readOnly}
+        right={
+          <>
             {readOnly && (
               <button
                 type="button"
@@ -120,9 +107,9 @@ export function DetailPage({
                 onToggle={toggleDailyTasks}
               />
             )}
-          </div>
-        </div>
-      )}
+          </>
+        }
+      />
 
       <DetailTitleBand
         item={item}

@@ -1,9 +1,9 @@
 import { ArrowDownAZ, Hash, Search, TrendingUp } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
-import { isMac } from "../lib/platform";
 import type { TagCount } from "../store/types";
 import { DailyTasksToggle } from "./DailyTasksToggle";
+import { PageHeader } from "./PageHeader";
 
 type SortMode = "count" | "name";
 
@@ -16,31 +16,6 @@ interface Props {
   /** DailyTasks-pane visibility + toggle (hosted at the header's right edge off-mac). */
   dailyTasksVisible: boolean;
   onToggleDailyTasks: () => void;
-}
-
-// A fixed (non-scrolling) label header naming the view (mirrors WikiListPage):
-// the Tags index is a main-column mode, not a back-navigable sub-page, so there
-// is no Back affordance. On macOS the label lives in the unified titlebar.
-function Header({
-  dailyTasksVisible,
-  onToggleDailyTasks,
-}: {
-  dailyTasksVisible: boolean;
-  onToggleDailyTasks: () => void;
-}) {
-  if (isMac) return null;
-  return (
-    <div className="flex h-11 shrink-0 items-center gap-3 border-b border-slate-200 px-6">
-      <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-        Tags
-      </span>
-      <DailyTasksToggle
-        visible={dailyTasksVisible}
-        onToggle={onToggleDailyTasks}
-        className="ml-auto"
-      />
-    </div>
-  );
 }
 
 // The cross-cutting Tags index (SPEC#tags): a full-page list of every tag across
@@ -76,9 +51,14 @@ export function TagsIndexPage({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <Header
-        dailyTasksVisible={dailyTasksVisible}
-        onToggleDailyTasks={onToggleDailyTasks}
+      <PageHeader
+        label="Tags"
+        right={
+          <DailyTasksToggle
+            visible={dailyTasksVisible}
+            onToggle={onToggleDailyTasks}
+          />
+        }
       />
 
       {/* Fixed title + controls — stay put while the list scrolls below. */}
