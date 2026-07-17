@@ -1,5 +1,5 @@
 import { AlertTriangle, FolderOpen, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import {
   COMPOSER_KEYS,
@@ -117,6 +117,101 @@ function toggledSet(
   return orderComposerKeys(next);
 }
 
+// A settings group: a heading + description over its controls (used ×8 below).
+function SettingsSection({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-sm font-semibold text-slate-700">{title}</h2>
+        <p className="mt-1 text-sm text-slate-500">{description}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// Inline monospace key / token chip used throughout the settings copy (×5).
+function Kbd({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
+      {children}
+    </kbd>
+  );
+}
+
+// A bordered, has-checked-highlighted toggle row (a checkbox or radio + label).
+function ChoiceRow({
+  type,
+  name,
+  checked,
+  onChange,
+  children,
+}: {
+  type: "checkbox" | "radio";
+  name?: string;
+  checked: boolean;
+  onChange: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-checked:border-primary-400 has-checked:bg-primary-50">
+      <input
+        type={type}
+        name={name}
+        checked={checked}
+        onChange={onChange}
+        className="size-4 cursor-pointer accent-primary-600"
+      />
+      <span className="text-slate-700">{children}</span>
+    </label>
+  );
+}
+
+// The path display box + optional "Change…" button shared by the Vault and
+// Commands folder settings (their surrounding copy differs; this row doesn't).
+function FolderPathSetting({
+  path,
+  emptyLabel,
+  editable,
+  onChange,
+}: {
+  path: string | null;
+  emptyLabel: string;
+  editable: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <div className="min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+        {path ? (
+          <span className="block truncate font-mono text-slate-700">
+            {path}
+          </span>
+        ) : (
+          <span className="text-slate-400">{emptyLabel}</span>
+        )}
+      </div>
+      {editable && (
+        <button
+          type="button"
+          onClick={onChange}
+          className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+        >
+          <FolderOpen size={16} /> Change…
+        </button>
+      )}
+    </div>
+  );
+}
+
 // Full-screen settings. Replaces the old
 // gear-opens-the-folder-picker shortcut with a real screen. It reads as an
 // overlay that opened rather than a navigated page: dismissed by the top-right
@@ -213,125 +308,63 @@ export function SettingsScreen({
                   hide them in the web / test builds where they're no-ops. */}
               {hasFileSystem && (
                 <>
-                  <section className="space-y-3">
-                    <div>
-                      <h2 className="text-sm font-semibold text-slate-700">
-                        Vault folder
-                      </h2>
-                      <p className="mt-1 text-sm text-slate-500">
-                        The root directory for the Markdown file tree (tasks,
-                        daily logs, and wiki pages).
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <div className="min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-                        {vaultRoot ? (
-                          <span className="block truncate font-mono text-slate-700">
-                            {vaultRoot}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">
-                            Not set (using default)
-                          </span>
-                        )}
-                      </div>
-                      {pathsEditable && (
-                        <button
-                          type="button"
-                          onClick={onChangeVault}
-                          className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          <FolderOpen size={16} /> Change…
-                        </button>
-                      )}
-                    </div>
-
+                  <SettingsSection
+                    title="Vault folder"
+                    description="The root directory for the Markdown file tree (tasks, daily logs, and wiki pages)."
+                  >
+                    <FolderPathSetting
+                      path={vaultRoot}
+                      emptyLabel="Not set (using default)"
+                      editable={pathsEditable}
+                      onChange={onChangeVault}
+                    />
                     <p className="text-xs text-slate-400">
                       {pathsEditable ? (
                         "Changing the folder does not move existing files and takes effect after a restart."
                       ) : (
                         <>
-                          Configured via the{" "}
-                          <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
-                            TODAILY_VAULT_ROOT
-                          </kbd>{" "}
+                          Configured via the <Kbd>TODAILY_VAULT_ROOT</Kbd>{" "}
                           environment variable (read-only).
                         </>
                       )}
                     </p>
-                  </section>
+                  </SettingsSection>
 
-                  <section className="space-y-3">
-                    <div>
-                      <h2 className="text-sm font-semibold text-slate-700">
-                        Commands folder
-                      </h2>
-                      <p className="mt-1 text-sm text-slate-500">
+                  <SettingsSection
+                    title="Commands folder"
+                    description={
+                      <>
                         A directory of executable scripts you can run from the
-                        command palette (
-                        <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
-                          {isMac ? "⌘K" : "Ctrl+K"}
-                        </kbd>
-                        ). Each script prints JSON describing what to do (append
-                        a log entry, register a daily task). Leave unset to turn
+                        command palette (<Kbd>{isMac ? "⌘K" : "Ctrl+K"}</Kbd>).
+                        Each script prints JSON describing what to do (append a
+                        log entry, register a daily task). Leave unset to turn
                         the feature off.
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <div className="min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-                        {commandsDir ? (
-                          <span className="block truncate font-mono text-slate-700">
-                            {commandsDir}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400">
-                            Not set (disabled)
-                          </span>
-                        )}
-                      </div>
-                      {pathsEditable && (
-                        <button
-                          type="button"
-                          onClick={onChangeCommandsDir}
-                          className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          <FolderOpen size={16} /> Change…
-                        </button>
-                      )}
-                    </div>
-
+                      </>
+                    }
+                  >
+                    <FolderPathSetting
+                      path={commandsDir}
+                      emptyLabel="Not set (disabled)"
+                      editable={pathsEditable}
+                      onChange={onChangeCommandsDir}
+                    />
                     <p className="text-xs text-slate-400">
                       {!pathsEditable && (
                         <>
-                          Configured via the{" "}
-                          <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
-                            TODAILY_COMMANDS_DIR
-                          </kbd>{" "}
+                          Configured via the <Kbd>TODAILY_COMMANDS_DIR</Kbd>{" "}
                           environment variable (read-only).{" "}
                         </>
                       )}
                       Scripts must be executable and have a shebang. Declare a
                       name, description, and arguments with{" "}
-                      <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
-                        @todaily.*
-                      </kbd>{" "}
-                      comments.
+                      <Kbd>@todaily.*</Kbd> comments.
                     </p>
-                  </section>
+                  </SettingsSection>
 
-                  <section className="space-y-3">
-                    <div>
-                      <h2 className="text-sm font-semibold text-slate-700">
-                        Directory layout
-                      </h2>
-                      <p className="mt-1 text-sm text-slate-500">
-                        How Markdown files are grouped into date folders under
-                        the vault. Chosen separately for tasks and daily logs.
-                      </p>
-                    </div>
-
+                  <SettingsSection
+                    title="Directory layout"
+                    description="How Markdown files are grouped into date folders under the vault. Chosen separately for tasks and daily logs."
+                  >
                     {(
                       [
                         { kind: "todo", label: "Task files", value: todoSplit },
@@ -371,22 +404,14 @@ export function SettingsScreen({
                       Changing the layout does not move existing files and takes
                       effect after a restart.
                     </p>
-                  </section>
+                  </SettingsSection>
                 </>
               )}
 
-              <section className="space-y-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-700">
-                    Composer keys
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Pick which Enter combos send a message and which insert a
-                    newline in the activity-log composer. Each accepts more than
-                    one.
-                  </p>
-                </div>
-
+              <SettingsSection
+                title="Composer keys"
+                description="Pick which Enter combos send a message and which insert a newline in the activity-log composer. Each accepts more than one."
+              >
                 <div className="space-y-2">
                   <KeyChips
                     label="Send"
@@ -421,52 +446,42 @@ export function SettingsScreen({
                   When Send includes Enter, the composer shows a per-message
                   toggle to temporarily insert newlines with Enter.
                 </p>
-              </section>
+              </SettingsSection>
 
-              <section className="space-y-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-700">
-                    Reply keys
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    The same keys for replying inside a comment or note thread.
-                  </p>
-                </div>
-
+              <SettingsSection
+                title="Reply keys"
+                description="The same keys for replying inside a comment or note thread."
+              >
                 <div className="space-y-2">
                   {/* Tier 1: follow the composer, or pick a reply-only pair. */}
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-checked:border-primary-400 has-checked:bg-primary-50">
-                    <input
-                      type="radio"
-                      name="replyMode"
-                      checked={replyMatchesComposer}
-                      onChange={() =>
-                        onUpdateSettings({
-                          replySendKeys: null,
-                          replyNewlineKeys: null,
-                        })
-                      }
-                      className="size-4 cursor-pointer accent-primary-600"
-                    />
-                    <span className="text-slate-700">Match the composer</span>
-                  </label>
-                  <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-checked:border-primary-400 has-checked:bg-primary-50">
-                    <input
-                      type="radio"
-                      name="replyMode"
-                      checked={!replyMatchesComposer}
-                      // Seed the explicit pair from the composer so flipping to
-                      // "custom" doesn't change behavior until a key is changed.
-                      onChange={() =>
-                        onUpdateSettings({
-                          replySendKeys: composerKeys.send,
-                          replyNewlineKeys: composerKeys.newline,
-                        })
-                      }
-                      className="size-4 cursor-pointer accent-primary-600"
-                    />
-                    <span className="text-slate-700">Use custom keys</span>
-                  </label>
+                  <ChoiceRow
+                    type="radio"
+                    name="replyMode"
+                    checked={replyMatchesComposer}
+                    onChange={() =>
+                      onUpdateSettings({
+                        replySendKeys: null,
+                        replyNewlineKeys: null,
+                      })
+                    }
+                  >
+                    Match the composer
+                  </ChoiceRow>
+                  {/* Seed the explicit pair from the composer so flipping to
+                      "custom" doesn't change behavior until a key is changed. */}
+                  <ChoiceRow
+                    type="radio"
+                    name="replyMode"
+                    checked={!replyMatchesComposer}
+                    onChange={() =>
+                      onUpdateSettings({
+                        replySendKeys: composerKeys.send,
+                        replyNewlineKeys: composerKeys.newline,
+                      })
+                    }
+                  >
+                    Use custom keys
+                  </ChoiceRow>
 
                   {/* Tier 2: the explicit pair, shown only when chosen. */}
                   {!replyMatchesComposer && (
@@ -505,75 +520,43 @@ export function SettingsScreen({
                     </div>
                   )}
                 </div>
-              </section>
+              </SettingsSection>
 
-              <section className="space-y-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-700">
-                    Keyboard hint bar
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-500">
+              <SettingsSection
+                title="Keyboard hint bar"
+                description={
+                  <>
                     A one-line footer showing the keys you can press in the
-                    focused pane. Full list is always under{" "}
-                    <kbd className="rounded border border-slate-200 bg-slate-50 px-1 py-0.5 font-mono text-xs text-slate-500">
-                      ?
-                    </kbd>
-                    .
-                  </p>
-                </div>
+                    focused pane. Full list is always under <Kbd>?</Kbd>.
+                  </>
+                }
+              >
+                <ChoiceRow
+                  type="checkbox"
+                  checked={hintBar}
+                  onChange={() => onUpdateSettings({ hintBar: !hintBar })}
+                >
+                  Show the keyboard hint bar at the bottom
+                </ChoiceRow>
+              </SettingsSection>
 
-                <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-checked:border-primary-400 has-checked:bg-primary-50">
-                  <input
-                    type="checkbox"
-                    checked={hintBar}
-                    onChange={(e) =>
-                      onUpdateSettings({ hintBar: e.target.checked })
-                    }
-                    className="size-4 cursor-pointer accent-primary-600"
-                  />
-                  <span className="text-slate-700">
-                    Show the keyboard hint bar at the bottom
-                  </span>
-                </label>
-              </section>
+              <SettingsSection
+                title="Spellcheck"
+                description="Underline misspelled words in the editor and every text field, using the system spellchecker."
+              >
+                <ChoiceRow
+                  type="checkbox"
+                  checked={spellCheck}
+                  onChange={() => onUpdateSettings({ spellCheck: !spellCheck })}
+                >
+                  Check spelling as I type
+                </ChoiceRow>
+              </SettingsSection>
 
-              <section className="space-y-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-700">
-                    Spellcheck
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    Underline misspelled words in the editor and every text
-                    field, using the system spellchecker.
-                  </p>
-                </div>
-
-                <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 px-3 py-2 text-sm has-checked:border-primary-400 has-checked:bg-primary-50">
-                  <input
-                    type="checkbox"
-                    checked={spellCheck}
-                    onChange={(e) =>
-                      onUpdateSettings({ spellCheck: e.target.checked })
-                    }
-                    className="size-4 cursor-pointer accent-primary-600"
-                  />
-                  <span className="text-slate-700">
-                    Check spelling as I type
-                  </span>
-                </label>
-              </section>
-
-              <section className="space-y-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-slate-700">
-                    Accent color
-                  </h2>
-                  <p className="mt-1 text-sm text-slate-500">
-                    The brand accent used for selections, toggles, and editor
-                    links. Applies immediately.
-                  </p>
-                </div>
-
+              <SettingsSection
+                title="Accent color"
+                description="The brand accent used for selections, toggles, and editor links. Applies immediately."
+              >
                 <div className="flex flex-wrap gap-2">
                   {THEMES.map((t) => {
                     const selected = t.id === theme;
@@ -598,7 +581,7 @@ export function SettingsScreen({
                     );
                   })}
                 </div>
-              </section>
+              </SettingsSection>
             </div>
           )}
         </div>
