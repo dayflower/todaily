@@ -13,22 +13,16 @@
 //   - `birthtime` is optional — S3 (and the in-memory double) have no creation
 //     time, only a last-modified, so callers must tolerate `null`.
 //
-// `FsBlobs` inlines the same crash-safe write and "absent → soft result" reads
-// the vault used before this abstraction (the standalone `atomicWrite` /
-// `fsHelpers` modules still serve the local-only concerns outside the vault —
-// `settings.json` and the slash-command directory scan).
+// `FsBlobs` shares the crash-safe write (`atomicWrite`) and keeps the
+// "absent → soft result" reads the vault used before this abstraction (the
+// standalone `atomicWrite` / `fsHelpers` modules still serve the local-only
+// concerns outside the vault — `settings.json` and the slash-command directory
+// scan).
 
-import { constants as FS, type Stats } from "node:fs";
-import {
-  mkdir,
-  open,
-  readdir,
-  readFile,
-  rename,
-  stat,
-  unlink,
-} from "node:fs/promises";
-import { dirname, join, resolve, sep } from "node:path";
+import type { Stats } from "node:fs";
+import { readdir, readFile, stat, unlink } from "node:fs/promises";
+import { join, resolve, sep } from "node:path";
+import { atomicWrite } from "./atomicWrite";
 
 // A backend's metadata for a key. `mtime` is the only field every backend has
 // (fs mtime / S3 LastModified). `birthtime` is fs-only — null when unknown.
@@ -106,27 +100,11 @@ export class FsBlobs implements Blobs {
     }
   }
 
-  // Crash-safe write: serialize to `<path>.tmp`, fsync, then `rename` over the
-  // target. The rename is the only operation that touches the final path, and
-  // rename is atomic on the same filesystem, so a reader sees the old file or the
-  // new one — never a partial write.
+  // Crash-safe write, delegated to the shared `atomicWrite` (temp → fsync →
+  // rename, with O_NOFOLLOW on the temp file) so every fs writer — vault keys
+  // here and `settings.json` outside the vault — hardens the same way.
   async write(key: string, data: string): Promise<void> {
-    const path = this.abs(key);
-    await mkdir(dirname(path), { recursive: true });
-    const tmp = `${path}.tmp`;
-    // Open the temp file O_NOFOLLOW so a symlink pre-planted at the predictable
-    // `<key>.tmp` path (e.g. via a synced vault) can't redirect the write onto a
-    // file outside the vault. O_NOFOLLOW is POSIX-only — absent (0) on Windows,
-    // where it's a no-op; the final `rename` never follows symlinks anyway.
-    const flags = FS.O_WRONLY | FS.O_CREAT | FS.O_TRUNC | (FS.O_NOFOLLOW ?? 0);
-    const handle = await open(tmp, flags, 0o666);
-    try {
-      await handle.writeFile(data, "utf8");
-      await handle.sync(); // fsync — durability before the rename
-    } finally {
-      await handle.close();
-    }
-    await rename(tmp, path);
+    await atomicWrite(this.abs(key), data);
   }
 
   async remove(key: string): Promise<void> {
