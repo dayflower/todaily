@@ -1,11 +1,9 @@
 import { join } from "node:path";
 import { app, BrowserWindow, screen, shell, type Tray } from "electron";
+import { DEFAULT_SETTINGS, openTodoService } from "../../backend/bootstrap";
 import { SettingsStore } from "../../backend/settings";
 import { FsBlobs } from "../../backend/store/blobs";
-import { FileStore } from "../../backend/store/fileStore";
-import { TodoService } from "../../backend/store/service";
-import { Vault } from "../../backend/store/vault";
-import { resolveSplit } from "../../client/lib/splitGranularity";
+import type { TodoService } from "../../backend/store/service";
 import type { AppSettings } from "../../client/store/types";
 // Generated from icons/app.png by `npm run gen:icons`. `?asset&asarUnpack`
 // resolves to an on-disk path in both dev and the packaged app (kept outside the
@@ -314,19 +312,11 @@ if (!gotLock) {
     // root defaults to <userData>/vault and is user-configurable via settings;
     // the service is bound to it once at boot (a root change needs a relaunch).
     const settings = new SettingsStore(join(userData, "settings.json"), {
+      ...DEFAULT_SETTINGS,
       vaultRoot: join(userData, "vault"),
-      enterToSend: true,
-      hintBar: true,
-      theme: "amber",
-      todoSplit: "month",
-      dailySplit: "month",
     });
     const loaded = await settings.load();
     const vaultRoot = loaded.vaultRoot ?? join(userData, "vault");
-    const vault = new Vault({
-      todo: resolveSplit(loaded.todoSplit),
-      daily: resolveSplit(loaded.dailySplit),
-    });
     // The file-tree backend (vault keys → files under vaultRoot) and the JSON
     // blob backend (data.json under userData) are separate `Blobs` roots.
     const vaultBlobs = new FsBlobs(vaultRoot);
@@ -338,8 +328,11 @@ if (!gotLock) {
     savedBounds = loaded.windowBounds ?? null;
     savedMaximized = loaded.windowMaximized ?? false;
 
-    const fileStore = new FileStore(dataBlobs, "data.json");
-    service = await TodoService.open(fileStore, vault, vaultBlobs);
+    service = await openTodoService({
+      dataBlobs,
+      vaultBlobs,
+      settings: loaded,
+    });
     console.log(
       `[todaily] store ready at ${dataPath} (${(await service.list()).length} items); vault ${vaultBlobs.label}`,
     );

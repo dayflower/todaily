@@ -25,13 +25,10 @@
 //                            explicit credentials (omit to use the AWS chain)
 
 import { join, resolve } from "node:path";
+import { DEFAULT_SETTINGS, openTodoService } from "../backend/bootstrap";
 import type { DispatchContext, StorageMode } from "../backend/dispatch";
 import type { Blobs } from "../backend/store/blobs";
 import { FsBlobs } from "../backend/store/blobs";
-import { FileStore } from "../backend/store/fileStore";
-import { TodoService } from "../backend/store/service";
-import { Vault } from "../backend/store/vault";
-import { resolveSplit } from "../client/lib/splitGranularity";
 import { EnvSettings } from "./envSettings";
 
 // What each backend resolves to: the two `Blobs` roots (data.json + the vault),
@@ -120,25 +117,19 @@ export async function createContext(): Promise<DispatchContext> {
     join(dataDir, "settings.json"),
     backend.vaultLabel,
     commandsDir,
-    {
-      vaultRoot: null,
-      enterToSend: true,
-      hintBar: true,
-      todoSplit: "month",
-      dailySplit: "month",
-    },
+    { ...DEFAULT_SETTINGS, vaultRoot: null },
   );
 
   // settings.json always lives on the local filesystem (renderer preferences);
   // only the data blob + vault follow the selected backend. The date-folder
   // layout is bound once here (a change takes effect on the next launch).
   const loaded = await settings.load();
-  const fileStore = new FileStore(backend.dataBlobs, "data.json", debounceMs);
-  const vault = new Vault({
-    todo: resolveSplit(loaded.todoSplit),
-    daily: resolveSplit(loaded.dailySplit),
+  const service = await openTodoService({
+    dataBlobs: backend.dataBlobs,
+    vaultBlobs: backend.vaultBlobs,
+    settings: loaded,
+    debounceMs,
   });
-  const service = await TodoService.open(fileStore, vault, backend.vaultBlobs);
 
   console.log(
     `[todaily] http server store ready (${(await service.list()).length} items); ` +
