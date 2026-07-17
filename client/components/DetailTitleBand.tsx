@@ -8,12 +8,13 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import type { Horizon, ItemOps, NoteOps, TodoItem } from "../domain/types";
 import { HORIZON_LABEL } from "../domain/types";
+import { useInlineEdit } from "../hooks/useInlineEdit";
 import { comboOf } from "../lib/composerKeys";
 import { ageLabel, formatDate } from "../lib/visuals";
 import { DoneCheckbox } from "./DoneCheckbox";
@@ -66,36 +67,30 @@ export function DetailTitleBand({
   const dayAnchor = useDayAnchor();
   const spellCheck = useSpellCheck();
   const confirm = useConfirm();
-  const [editingTitle, setEditingTitle] = useState(false);
-  const [titleDraft, setTitleDraft] = useState(item.title);
+  // Inline title rename (shared click-to-edit / commit-on-blur pattern).
+  const {
+    editing: editingTitle,
+    start: startEditTitle,
+    inputProps: titleInputProps,
+  } = useInlineEdit({
+    value: item.title,
+    onCommit: (t) => itemOps.onRename(item.id, t),
+  });
+
   // Free-text due date editing (SPEC#due) — same click-to-edit / commit-on-blur
-  // pattern as the title; the store normalises a blank draft back to `null`.
-  const [editingDue, setEditingDue] = useState(false);
-  const [dueDraft, setDueDraft] = useState(item.due ?? "");
-
-  const startEditTitle = () => {
-    setTitleDraft(item.title);
-    setEditingTitle(true);
-  };
-  const commitTitle = () => {
-    const t = titleDraft.trim();
-    if (t && t !== item.title) itemOps.onRename(item.id, t);
-    setEditingTitle(false);
-  };
-
-  const startEditDue = () => {
-    setDueDraft(item.due ?? "");
-    setEditingDue(true);
-  };
-  const commitDue = () => {
-    const next = dueDraft.trim();
-    if (next !== (item.due ?? "")) itemOps.onChangeDue(item.id, next || null);
-    setEditingDue(false);
-  };
+  // pattern as the title; a blank draft clears the due (the store stores null,
+  // never "").
+  const dueEdit = useInlineEdit({
+    value: item.due ?? "",
+    onCommit: (next) => itemOps.onChangeDue(item.id, next),
+    onEmpty: () => {
+      if (item.due) itemOps.onChangeDue(item.id, null);
+    },
+  });
   const clearDue = () => {
     if (item.due) itemOps.onChangeDue(item.id, null);
-    setDueDraft("");
-    setEditingDue(false);
+    dueEdit.setDraft("");
+    dueEdit.setEditing(false);
   };
 
   // Cmd/Ctrl+Enter finishes the description: blur it and move the caret down to
@@ -205,15 +200,7 @@ export function DetailTitleBand({
             // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
             autoFocus
             spellCheck={spellCheck}
-            value={titleDraft}
-            onChange={(e) => setTitleDraft(e.target.value)}
-            onBlur={commitTitle}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing)
-                commitTitle();
-              if (e.key === "Escape" && !e.nativeEvent.isComposing)
-                setEditingTitle(false);
-            }}
+            {...titleInputProps}
             className="flex-1 rounded border border-primary-300 px-1 text-2xl font-semibold text-slate-800 focus:outline-none"
           />
         ) : (
@@ -330,25 +317,17 @@ export function DetailTitleBand({
             <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
               {item.due || "—"}
             </span>
-          ) : editingDue ? (
+          ) : dueEdit.editing ? (
             <span className="relative inline-flex items-center">
               <input
                 // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the due chip
                 autoFocus
                 spellCheck={spellCheck}
-                value={dueDraft}
                 placeholder="e.g. next Fri"
-                onChange={(e) => setDueDraft(e.target.value)}
-                onBlur={commitDue}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing)
-                    commitDue();
-                  if (e.key === "Escape" && !e.nativeEvent.isComposing)
-                    setEditingDue(false);
-                }}
+                {...dueEdit.inputProps}
                 className="w-32 rounded border border-primary-300 py-0.5 pr-6 pl-1.5 text-xs text-slate-700 focus:outline-none"
               />
-              {dueDraft && (
+              {dueEdit.draft && (
                 <button
                   type="button"
                   aria-label="Clear due"
@@ -365,7 +344,7 @@ export function DetailTitleBand({
           ) : (
             <button
               type="button"
-              onClick={startEditDue}
+              onClick={dueEdit.start}
               className={[
                 "cursor-text rounded px-2 py-0.5 text-xs font-medium transition-colors hover:bg-slate-100",
                 item.due ? "text-slate-600" : "text-slate-400",

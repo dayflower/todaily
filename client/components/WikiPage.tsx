@@ -1,9 +1,10 @@
 import { Trash2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import type { WikiPage as WikiPageModel } from "../domain/types";
+import { useInlineEdit } from "../hooks/useInlineEdit";
 import { CopyButton } from "./CopyButton";
 import { CopyTextButton } from "./CopyTextButton";
 import { DailyTasksToggle } from "./DailyTasksToggle";
@@ -58,18 +59,12 @@ export function WikiPage({
   const { dailyTasksVisible, toggleDailyTasks } = usePaneLayout();
   const spellCheck = useSpellCheck();
   const confirm = useConfirm();
-  const [editingName, setEditingName] = useState(false);
-  const [nameDraft, setNameDraft] = useState(name);
-
-  const startEditName = () => {
-    setNameDraft(name);
-    setEditingName(true);
-  };
-  const commitName = () => {
-    const next = nameDraft.trim();
-    if (next && next !== name) onRename(next);
-    setEditingName(false);
-  };
+  // Inline rename of the page title (shared click-to-edit pattern).
+  const {
+    editing: editingName,
+    start: startEditName,
+    inputProps: nameInputProps,
+  } = useInlineEdit({ value: name, onCommit: onRename });
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -94,14 +89,7 @@ export function WikiPage({
             // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
             autoFocus
             spellCheck={spellCheck}
-            value={nameDraft}
-            onChange={(e) => setNameDraft(e.target.value)}
-            onBlur={commitName}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing) commitName();
-              if (e.key === "Escape" && !e.nativeEvent.isComposing)
-                setEditingName(false);
-            }}
+            {...nameInputProps}
             className="flex-1 rounded border border-primary-300 px-1 text-2xl font-semibold text-slate-800 focus:outline-none"
           />
         ) : (

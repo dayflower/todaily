@@ -14,7 +14,7 @@ import {
   ListTree,
   Trash2,
 } from "lucide-react";
-import { type CSSProperties, useState } from "react";
+import type { CSSProperties } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
@@ -27,7 +27,7 @@ import {
   type Status,
   type TodoItem,
 } from "../domain/types";
-import { useEditMode } from "../hooks/useEditMode";
+import { useInlineEdit } from "../hooks/useInlineEdit";
 import { ageLabel, daysSince, formatDate } from "../lib/visuals";
 import { DoneCheckbox } from "./DoneCheckbox";
 import { useHoverPopover } from "./HoverCard";
@@ -153,37 +153,28 @@ export function ItemRow({
       ? daysSince(item.waitingSince ?? item.updatedAt, dayAnchor ?? undefined)
       : 0;
 
-  const [draft, setDraft] = useState(item.title);
-  // Enter edit mode when `initialEditing` flips false→true on an already-mounted
-  // row, or starts the freshly created row in edit mode (`editOnMount`) — the
-  // `Enter`/`e` keyboard rename path.
-  const { editing, setEditing } = useEditMode(
-    initialEditing,
-    () => setDraft(item.title),
-    { editOnMount: true },
-  );
+  // Inline rename. `active`/`editOnMount` enter edit mode when `initialEditing`
+  // flips false→true on an already-mounted row, or start the freshly created row
+  // in edit mode — the `Enter`/`e` keyboard rename path. A freshly created item
+  // whose title was never typed is cleaned up on commit AND on Escape.
+  const dropEmpty = () => {
+    if (item.title === "") onDelete(item.id);
+  };
+  const {
+    editing,
+    start: startEdit,
+    inputProps: titleInputProps,
+  } = useInlineEdit({
+    value: item.title,
+    onCommit: (t) => onRename(item.id, t),
+    onEmpty: dropEmpty,
+    onCancel: dropEmpty,
+    onClose: onInitialEditDone,
+    active: initialEditing,
+    editOnMount: true,
+  });
 
   const titleHover = useHoverPopover(item.title, { whenTruncated: true });
-
-  const startEdit = () => {
-    setDraft(item.title);
-    setEditing(true);
-  };
-  const finishEdit = () => {
-    setEditing(false);
-    onInitialEditDone?.();
-  };
-  const commit = () => {
-    const t = draft.trim();
-    if (!t) {
-      // Freshly created item with no title typed — clean it up.
-      if (item.title === "") onDelete(item.id);
-      finishEdit();
-      return;
-    }
-    if (t !== item.title) onRename(item.id, t);
-    finishEdit();
-  };
 
   return (
     <div
@@ -275,18 +266,7 @@ export function ItemRow({
           // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the title
           autoFocus
           spellCheck={spellCheck}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) commit();
-            // Guard against IME: Escape during composition only cancels the
-            // conversion, so it must not tear down a freshly created row.
-            if (e.key === "Escape" && !e.nativeEvent.isComposing) {
-              if (item.title === "") onDelete(item.id);
-              finishEdit();
-            }
-          }}
+          {...titleInputProps}
           className="flex-1 rounded border border-primary-300 px-1 py-0.5 text-slate-800 focus:outline-none"
         />
       ) : (

@@ -26,6 +26,7 @@ import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { dailyTaskHasContent } from "../domain/dailyTaskMarkdown";
 import { parseDailyTaskLines } from "../domain/parseDailyTasks";
 import type { DailyTask } from "../domain/types";
+import { useInlineEdit } from "../hooks/useInlineEdit";
 import { DoneCheckbox } from "./DoneCheckbox";
 import { useHoverPopover } from "./HoverCard";
 import type { DragProps } from "./ItemRow";
@@ -231,22 +232,19 @@ function DailyTaskRow({
 }: DailyTaskRowProps) {
   const spellCheck = useSpellCheck();
   const confirm = useConfirm();
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(dailyTask.title);
+  // Inline rename (shared click-to-edit / commit-on-blur pattern).
+  const {
+    editing,
+    start: startEdit,
+    inputProps: titleInputProps,
+  } = useInlineEdit({
+    value: dailyTask.title,
+    onCommit: (t) => onRename(dailyTask.id, t),
+  });
 
   // Full-title popover, shown only when the row's title is actually clipped
   // (mirrors the ItemRow / HorizonRow titles).
   const titleHover = useHoverPopover(dailyTask.title, { whenTruncated: true });
-
-  const startEdit = () => {
-    setDraft(dailyTask.title);
-    setEditing(true);
-  };
-  const commit = () => {
-    const t = draft.trim();
-    if (t && t !== dailyTask.title) onRename(dailyTask.id, t);
-    setEditing(false);
-  };
 
   return (
     <li
@@ -292,14 +290,7 @@ function DailyTaskRow({
           // biome-ignore lint/a11y/noAutofocus: editing is user-initiated by clicking the rename action
           autoFocus
           spellCheck={spellCheck}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) commit();
-            if (e.key === "Escape" && !e.nativeEvent.isComposing)
-              setEditing(false);
-          }}
+          {...titleInputProps}
           className="min-w-0 flex-1 rounded border border-primary-300 px-1 py-0.5 text-sm text-slate-800 focus:outline-none"
         />
       ) : (
