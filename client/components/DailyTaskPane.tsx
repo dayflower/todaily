@@ -1,16 +1,8 @@
-import {
-  DndContext,
-  type DragEndEvent,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
+import { DndContext } from "@dnd-kit/core";
 import {
   SortableContext,
-  useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import {
   Check,
   FileText,
@@ -28,6 +20,7 @@ import { parseDailyTaskLines } from "../domain/parseDailyTasks";
 import type { DailyTask } from "../domain/types";
 import { useInlineEdit } from "../hooks/useInlineEdit";
 import { DoneCheckbox } from "./DoneCheckbox";
+import { SortableDragWrapper, useVerticalDndList } from "./dnd";
 import { useHoverPopover } from "./HoverCard";
 import type { DragProps } from "./ItemRow";
 import { StarButton } from "./StarButton";
@@ -82,15 +75,7 @@ export function DailyTaskPane({
 }: Props) {
   const [adding, setAdding] = useState(false);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-  );
-  const onDragEnd = (e: DragEndEvent) => {
-    const { active: dragged, over } = e;
-    if (over && dragged.id !== over.id) {
-      onReorder(String(dragged.id), String(over.id));
-    }
-  };
+  const { sensors, onDragEnd } = useVerticalDndList(onReorder);
 
   // Open the registration popover when the shortcut bumps the signal (skip the
   // initial mount value so it only reacts to actual presses).
@@ -193,28 +178,10 @@ interface DailyTaskRowProps {
 // A single dailyTask row wired into dnd-kit sortable (mirrors ListView's
 // SortableRow). DailyTasks are flat, so every row is draggable.
 function SortableDailyTaskRow(props: DailyTaskRowProps) {
-  const {
-    setNodeRef,
-    setActivatorNodeRef,
-    attributes,
-    listeners,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: props.dailyTask.id });
-
   return (
-    <DailyTaskRow
-      {...props}
-      drag={{
-        setNodeRef,
-        setActivatorNodeRef,
-        attributes,
-        listeners,
-        style: { transform: CSS.Transform.toString(transform), transition },
-        isDragging,
-      }}
-    />
+    <SortableDragWrapper id={props.dailyTask.id}>
+      {(drag) => <DailyTaskRow {...props} drag={drag} />}
+    </SortableDragWrapper>
   );
 }
 

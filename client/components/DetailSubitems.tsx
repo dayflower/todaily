@@ -1,20 +1,13 @@
-import {
-  DndContext,
-  type DragEndEvent,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
+import { DndContext } from "@dnd-kit/core";
 import {
   SortableContext,
-  useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { ArrowDownToLine, ChevronRight, SquareStar } from "lucide-react";
 import { useState } from "react";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import type { ItemOps, TodoItem } from "../domain/types";
+import { SortableDragWrapper, useVerticalDndList } from "./dnd";
 import { IconToggleButton } from "./IconToggleButton";
 import { ItemRow } from "./ItemRow";
 import { StatusPill } from "./StatusPill";
@@ -51,46 +44,33 @@ function SortableSubitem({
   onPromote: (id: string) => void;
   itemOps: ItemOps;
 }) {
-  const {
-    setNodeRef,
-    setActivatorNodeRef,
-    attributes,
-    listeners,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: child.id });
-
   return (
-    <ItemRow
-      item={child}
-      isChild={false}
-      expandable={false}
-      expanded={false}
-      onToggleExpand={() => {}}
-      drag={{
-        setNodeRef,
-        setActivatorNodeRef,
-        attributes,
-        listeners,
-        style: { transform: CSS.Transform.toString(transform), transition },
-        isDragging,
-      }}
-      // Flag a subitem scheduled on a different horizon than its parent
-      // (SPEC#sub-todos), matching the board's nested-child pill.
-      showHorizonPill={child.horizon !== parent.horizon}
-      onOpen={onOpen}
-      onRename={itemOps.onRename}
-      onToggleDone={itemOps.onToggleDone}
-      onChangeStatus={itemOps.onChangeStatus}
-      onChangeHorizon={itemOps.onChangeHorizon}
-      onChangeSize={itemOps.onChangeSize}
-      onToggleStar={itemOps.onToggleStar}
-      onToggleUrgent={itemOps.onToggleUrgent}
-      onToggleImportant={itemOps.onToggleImportant}
-      onDelete={itemOps.onDelete}
-      onPromote={onPromote}
-    />
+    <SortableDragWrapper id={child.id}>
+      {(drag) => (
+        <ItemRow
+          item={child}
+          isChild={false}
+          expandable={false}
+          expanded={false}
+          onToggleExpand={() => {}}
+          drag={drag}
+          // Flag a subitem scheduled on a different horizon than its parent
+          // (SPEC#sub-todos), matching the board's nested-child pill.
+          showHorizonPill={child.horizon !== parent.horizon}
+          onOpen={onOpen}
+          onRename={itemOps.onRename}
+          onToggleDone={itemOps.onToggleDone}
+          onChangeStatus={itemOps.onChangeStatus}
+          onChangeHorizon={itemOps.onChangeHorizon}
+          onChangeSize={itemOps.onChangeSize}
+          onToggleStar={itemOps.onToggleStar}
+          onToggleUrgent={itemOps.onToggleUrgent}
+          onToggleImportant={itemOps.onToggleImportant}
+          onDelete={itemOps.onDelete}
+          onPromote={onPromote}
+        />
+      )}
+    </SortableDragWrapper>
   );
 }
 
@@ -112,17 +92,9 @@ export function DetailSubitems({
   const [subitemsCollapsed, setSubitemsCollapsed] = useState(
     subItems.length === 0,
   );
-  // Drag-to-reorder among siblings only (a 4px threshold so a click still
-  // opens the row), mirroring the board's top-level sortable list.
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-  );
-  const onDragEnd = (e: DragEndEvent) => {
-    const { active, over } = e;
-    if (over && active.id !== over.id) {
-      onReorderSubitems(String(active.id), String(over.id));
-    }
-  };
+  // Drag-to-reorder among siblings only, mirroring the board's top-level
+  // sortable list.
+  const { sensors, onDragEnd } = useVerticalDndList(onReorderSubitems);
   // Offer the sink action whenever any finished (done/dropped) subitem exists
   // (clicking when already in band order is a harmless no-op). Mirrors App's
   // `canSortDone`.

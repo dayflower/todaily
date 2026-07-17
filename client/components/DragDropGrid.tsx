@@ -9,10 +9,7 @@ import {
   type DragOverEvent,
   DragOverlay,
   type DragStartEvent,
-  PointerSensor,
   useDroppable,
-  useSensor,
-  useSensors,
 } from "@dnd-kit/core";
 import {
   arrayMove,
@@ -24,6 +21,7 @@ import { CSS } from "@dnd-kit/utilities";
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useState } from "react";
 import type { TodoItem } from "../domain/types";
+import { useDragSensors } from "./dnd";
 
 // The shared drag-and-drop board behind KanbanView (columns = Status) and
 // HorizonView (columns = Horizon). It owns the DnD skeleton — column derivation,
@@ -195,9 +193,7 @@ export function DragDropGrid<T extends string>({
     if (!activeId) setCols(buildCols(items));
   }, [items, activeId]);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-  );
+  const sensors = useDragSensors();
 
   const isColumnId = (id: string): id is T =>
     (columnKeys as readonly string[]).includes(id);

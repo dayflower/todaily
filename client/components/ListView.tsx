@@ -1,19 +1,12 @@
-import {
-  DndContext,
-  type DragEndEvent,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from "@dnd-kit/core";
+import { DndContext } from "@dnd-kit/core";
 import {
   SortableContext,
-  useSortable,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import type { BoardNode, SubStat } from "../domain/selectors";
 import type { Horizon, Size, Status, TodoItem } from "../domain/types";
 import { detailFirstLine } from "../lib/visuals";
+import { SortableDragWrapper, useVerticalDndList } from "./dnd";
 import { ItemRow } from "./ItemRow";
 import { MarkdownEditor } from "./MarkdownEditor";
 
@@ -80,40 +73,27 @@ function SortableRow({
   onCursorTo?: (id: string) => void;
   menuSignal?: { id: string; kind: "status" | "horizon"; n: number } | null;
 }) {
-  const {
-    setNodeRef,
-    setActivatorNodeRef,
-    attributes,
-    listeners,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: item.id });
-
   return (
-    <ItemRow
-      item={item}
-      isChild={false}
-      expandable={expandable}
-      expanded={expanded}
-      onToggleExpand={onToggleExpand}
-      subStats={subStats}
-      subItems={subItems}
-      drag={{
-        setNodeRef,
-        setActivatorNodeRef,
-        attributes,
-        listeners,
-        style: { transform: CSS.Transform.toString(transform), transition },
-        isDragging,
-      }}
-      initialEditing={initialEditing}
-      onInitialEditDone={onInitialEditDone}
-      isCursor={isCursor}
-      onCursorTo={onCursorTo}
-      menuSignal={menuSignal}
-      {...handlers}
-    />
+    <SortableDragWrapper id={item.id}>
+      {(drag) => (
+        <ItemRow
+          item={item}
+          isChild={false}
+          expandable={expandable}
+          expanded={expanded}
+          onToggleExpand={onToggleExpand}
+          subStats={subStats}
+          subItems={subItems}
+          drag={drag}
+          initialEditing={initialEditing}
+          onInitialEditDone={onInitialEditDone}
+          isCursor={isCursor}
+          onCursorTo={onCursorTo}
+          menuSignal={menuSignal}
+          {...handlers}
+        />
+      )}
+    </SortableDragWrapper>
   );
 }
 
@@ -135,16 +115,7 @@ export function ListView({
   const sortableIds = nodes
     .filter((n) => n.parent === null)
     .map((n) => n.item.id);
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-  );
-
-  const onDragEnd = (e: DragEndEvent) => {
-    const { active, over } = e;
-    if (over && active.id !== over.id) {
-      onReorder(String(active.id), String(over.id));
-    }
-  };
+  const { sensors, onDragEnd } = useVerticalDndList(onReorder);
 
   if (nodes.length === 0) {
     return (
