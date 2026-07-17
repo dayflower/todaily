@@ -93,6 +93,24 @@ export interface StoreState {
 // debounced atomic file write; the in-memory store injects a no-op.
 export type Persist = () => void;
 
+// The transition-stamped timestamp fields of a TodoItem (SPEC#status-and-horizon):
+// each is stamped when its axis moves INTO the trigger value and cleared when it
+// leaves, unless the caller patched the field explicitly — so editing other
+// fields never resets the waiting clock, moves a completion time, etc. Reopening
+// clears and re-completing re-stamps, so each always tracks the *latest*
+// transition (unlike a DailyTask's append-once `completedAt`). `update` walks
+// this table; `create` handles the born-into cases itself (there is no `prev`).
+const TRANSITION_STAMPS: readonly {
+  field: "archivedAt" | "waitingSince" | "completedAt" | "droppedAt";
+  axis: "horizon" | "status";
+  into: TodoItem["horizon"] | TodoItem["status"];
+}[] = [
+  { field: "archivedAt", axis: "horizon", into: "archived" },
+  { field: "waitingSince", axis: "status", into: "waiting" },
+  { field: "completedAt", axis: "status", into: "done" },
+  { field: "droppedAt", axis: "status", into: "dropped" },
+];
+
 export class StoreCore {
   constructor(
     protected readonly state: StoreState,
@@ -188,40 +206,13 @@ export class StoreCore {
       updatedAt: at,
     };
     if ("parentId" in patch) this.guardParent(next.id, next.parentId);
-    // Stamp/clear `archivedAt` on horizon transitions into/out of `archived`,
-    // unless the caller set it explicitly (SPEC#status-and-horizon).
-    if (!("archivedAt" in patch)) {
-      if (next.horizon === "archived" && prev.horizon !== "archived")
-        next.archivedAt = at;
-      else if (next.horizon !== "archived" && prev.horizon === "archived")
-        next.archivedAt = null;
-    }
-    // Stamp/clear `waitingSince` on status transitions into/out of `waiting`,
-    // unless the caller set it explicitly — so editing other fields while waiting
-    // does not reset the waiting clock (mirrors `archivedAt` above).
-    if (!("waitingSince" in patch)) {
-      if (next.status === "waiting" && prev.status !== "waiting")
-        next.waitingSince = at;
-      else if (next.status !== "waiting" && prev.status === "waiting")
-        next.waitingSince = null;
-    }
-    // Stamp/clear `completedAt` on status transitions into/out of `done`, unless
-    // the caller set it explicitly — so editing a done item's other fields does
-    // not move its completion time (mirrors `waitingSince`). Reopening clears it,
-    // and re-completing re-stamps, so it always tracks the latest completion.
-    if (!("completedAt" in patch)) {
-      if (next.status === "done" && prev.status !== "done")
-        next.completedAt = at;
-      else if (next.status !== "done" && prev.status === "done")
-        next.completedAt = null;
-    }
-    // Stamp/clear `droppedAt` on status transitions into/out of `dropped`, unless
-    // the caller set it explicitly (mirrors `completedAt`).
-    if (!("droppedAt" in patch)) {
-      if (next.status === "dropped" && prev.status !== "dropped")
-        next.droppedAt = at;
-      else if (next.status !== "dropped" && prev.status === "dropped")
-        next.droppedAt = null;
+    // Stamp/clear each transition timestamp on its axis moving into/out of the
+    // trigger value, unless the caller set the field explicitly (see
+    // TRANSITION_STAMPS for the invariants).
+    for (const { field, axis, into } of TRANSITION_STAMPS) {
+      if (field in patch) continue;
+      if (next[axis] === into && prev[axis] !== into) next[field] = at;
+      else if (next[axis] !== into && prev[axis] === into) next[field] = null;
     }
     this.state.items[idx] = next;
     // `next.logs` already carries `prev`'s entries (or the patch's, when the
