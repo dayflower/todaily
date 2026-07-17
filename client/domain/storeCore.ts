@@ -37,6 +37,7 @@ import {
   wikiDeletedEntry,
 } from "./events";
 import { bodyHasTag, bodyTags } from "./parseMessage";
+import { childMap, rebuildWithChildrenAdjacent } from "./selectors";
 import { buildTimeline } from "./timeline";
 import type {
   ActivityLogEntry,
@@ -257,22 +258,17 @@ export class StoreCore {
     const byRank = (a: TodoItem, b: TodoItem) =>
       (rank.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
       (rank.get(b.id) ?? Number.MAX_SAFE_INTEGER);
-    const children = new Map<string, TodoItem[]>();
-    for (const it of this.state.items) {
-      if (!it.parentId) continue;
-      const arr = children.get(it.parentId) ?? [];
-      arr.push(it);
-      children.set(it.parentId, arr);
-    }
+    const children = childMap(this.state.items);
     for (const arr of children.values()) arr.sort(byRank);
-    const top = this.state.items.filter((it) => !it.parentId).sort(byRank);
-    const out: TodoItem[] = [];
-    for (const parent of top) {
-      out.push(parent);
-      for (const c of children.get(parent.id) ?? []) out.push(c);
-    }
-    for (const it of this.state.items) if (!out.includes(it)) out.push(it);
-    this.state.items = out;
+    const topOrder = this.state.items
+      .filter((it) => !it.parentId)
+      .sort(byRank)
+      .map((it) => it.id);
+    this.state.items = rebuildWithChildrenAdjacent(
+      this.state.items,
+      topOrder,
+      children,
+    );
     this.persist();
   }
 

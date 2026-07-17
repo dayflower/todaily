@@ -145,6 +145,79 @@ export function boardTree(items: TodoItem[], horizon: Horizon): BoardNode[] {
   return [...topNodes, ...detachedNodes];
 }
 
+// Rebuild the item array to match `topOrder` (top-level ids in their new
+// display order), keeping each parent's children adjacent right after it.
+// `childrenOf` defaults to the items' own child order; a caller that re-ranks
+// siblings too (storeCore's `reorder`) passes its pre-sorted map. Ids absent
+// from `topOrder` (and children of a missing parent) keep their relative order
+// at the end. Returns a new array.
+export function rebuildWithChildrenAdjacent(
+  items: TodoItem[],
+  topOrder: string[],
+  childrenOf: Map<string, TodoItem[]> = childMap(items),
+): TodoItem[] {
+  const byId = new Map(items.map((it) => [it.id, it]));
+  const out: TodoItem[] = [];
+  for (const id of topOrder) {
+    const parent = byId.get(id);
+    if (parent) out.push(parent);
+    for (const c of childrenOf.get(id) ?? []) out.push(c);
+  }
+  for (const it of items) if (!out.includes(it)) out.push(it);
+  return out;
+}
+
+// One-shot banded reorder of the rows currently visible in a List horizon tab.
+// `visibleTopIds` is those top-level rows in display order (detached
+// cross-horizon child rows are excluded — they're not reorderable); `band`
+// ranks each row (undefined when the id isn't in `items`), and rows settle
+// into ascending bands, each band keeping its relative order (stable sort).
+// The reordered ids drop back into the same slots the visible rows occupied so
+// off-horizon items don't shift, and children stay adjacent to their parent.
+function reorderVisibleTop(
+  items: TodoItem[],
+  visibleTopIds: string[],
+  band: (it: TodoItem | undefined) => number,
+): TodoItem[] {
+  const byId = new Map(items.map((it) => [it.id, it]));
+  const visible = new Set(visibleTopIds);
+  const queue = visibleTopIds
+    .map((id) => [id, band(byId.get(id))] as const)
+    .sort((a, b) => a[1] - b[1])
+    .map(([id]) => id);
+
+  // Walk the full top-level order, dropping the reordered ids back into the
+  // same slots the visible rows occupied so off-horizon items don't shift.
+  let qi = 0;
+  const order = items
+    .filter((it) => !it.parentId)
+    .map((it) => (visible.has(it.id) ? queue[qi++] : it.id));
+  return rebuildWithChildrenAdjacent(items, order);
+}
+
+// One-shot banded reorder scoped to a single parent's subitems (the detail
+// page's Subitems section) — the sibling-level mirror of `reorderVisibleTop`.
+// Siblings settle into ascending bands (stable sort), and each sibling slot is
+// refilled in place like `moveSubitem`, so the parent and unrelated rows keep
+// their array slot. Returns `items` unchanged when nothing moves.
+function reorderSiblings(
+  items: TodoItem[],
+  parentId: string,
+  band: (it: TodoItem) => number,
+): TodoItem[] {
+  const siblings = items.filter((it) => it.parentId === parentId);
+  const order = siblings
+    .map((it) => [it, band(it)] as const)
+    .sort((a, b) => a[1] - b[1])
+    .map(([it]) => it);
+  if (order.every((it, i) => it === siblings[i])) return items;
+
+  let si = 0;
+  return items.map((it) =>
+    it.parentId === parentId ? (order[si++] ?? it) : it,
+  );
+}
+
 // Reorder top-level items by moving `dragId` to just before `targetId`,
 // keeping each parent's children adjacent. Returns a new array.
 export function moveTopLevel(
@@ -160,17 +233,7 @@ export function moveTopLevel(
   const order = [...topIds];
   order.splice(from, 1);
   order.splice(to, 0, dragId);
-
-  const children = childMap(items);
-  const byId = new Map(items.map((it) => [it.id, it]));
-  const out: TodoItem[] = [];
-  for (const id of order) {
-    const parent = byId.get(id);
-    if (parent) out.push(parent);
-    for (const c of children.get(id) ?? []) out.push(c);
-  }
-  for (const it of items) if (!out.includes(it)) out.push(it);
-  return out;
+  return rebuildWithChildrenAdjacent(items, order);
 }
 
 // Reorder one parent's subitems by moving `dragId` to just before `targetId`,
@@ -221,32 +284,10 @@ export function sortDoneToBottom(
   items: TodoItem[],
   visibleTopIds: string[],
 ): TodoItem[] {
-  const byId = new Map(items.map((it) => [it.id, it]));
-  const visible = new Set(visibleTopIds);
-  const statusOf = (id: string) => byId.get(id)?.status;
   // Stable three-way partition: open rows, then done, then dropped.
-  const queue = [
-    ...visibleTopIds.filter((id) => !isTerminal(statusOf(id) ?? "inbox")),
-    ...visibleTopIds.filter((id) => statusOf(id) === "done"),
-    ...visibleTopIds.filter((id) => statusOf(id) === "dropped"),
-  ];
-
-  // Walk the full top-level order, dropping the reordered ids back into the
-  // same slots the visible rows occupied so off-horizon items don't shift.
-  let qi = 0;
-  const order = items
-    .filter((it) => !it.parentId)
-    .map((it) => (visible.has(it.id) ? queue[qi++] : it.id));
-
-  const children = childMap(items);
-  const out: TodoItem[] = [];
-  for (const id of order) {
-    const parent = byId.get(id);
-    if (parent) out.push(parent);
-    for (const c of children.get(id) ?? []) out.push(c);
-  }
-  for (const it of items) if (!out.includes(it)) out.push(it);
-  return out;
+  return reorderVisibleTop(items, visibleTopIds, (it) =>
+    !isTerminal(it?.status ?? "inbox") ? 0 : it?.status === "done" ? 1 : 2,
+  );
 }
 
 // One-shot "raise starred to the top" reorder, scoped to the rows currently
@@ -260,31 +301,10 @@ export function sortStarredToTop(
   items: TodoItem[],
   visibleTopIds: string[],
 ): TodoItem[] {
-  const byId = new Map(items.map((it) => [it.id, it]));
-  const visible = new Set(visibleTopIds);
-  const isStarred = (id: string) => byId.get(id)?.starred ?? false;
   // Stable two-way partition: starred rows first, then the rest.
-  const queue = [
-    ...visibleTopIds.filter((id) => isStarred(id)),
-    ...visibleTopIds.filter((id) => !isStarred(id)),
-  ];
-
-  // Walk the full top-level order, dropping the reordered ids back into the
-  // same slots the visible rows occupied so off-horizon items don't shift.
-  let qi = 0;
-  const order = items
-    .filter((it) => !it.parentId)
-    .map((it) => (visible.has(it.id) ? queue[qi++] : it.id));
-
-  const children = childMap(items);
-  const out: TodoItem[] = [];
-  for (const id of order) {
-    const parent = byId.get(id);
-    if (parent) out.push(parent);
-    for (const c of children.get(id) ?? []) out.push(c);
-  }
-  for (const it of items) if (!out.includes(it)) out.push(it);
-  return out;
+  return reorderVisibleTop(items, visibleTopIds, (it) =>
+    (it?.starred ?? false) ? 0 : 1,
+  );
 }
 
 // One-shot "sink finished to the bottom" reorder scoped to a single parent's
@@ -297,17 +317,9 @@ export function sortSubitemsDoneToBottom(
   items: TodoItem[],
   parentId: string,
 ): TodoItem[] {
-  const siblings = items.filter((it) => it.parentId === parentId);
-  const order = [
-    ...siblings.filter((it) => !isTerminal(it.status)),
-    ...siblings.filter((it) => it.status === "done"),
-    ...siblings.filter((it) => it.status === "dropped"),
-  ];
-  if (order.every((it, i) => it === siblings[i])) return items;
-
-  let si = 0;
-  return items.map((it) =>
-    it.parentId === parentId ? (order[si++] ?? it) : it,
+  // Stable three-way partition: open rows, then done, then dropped.
+  return reorderSiblings(items, parentId, (it) =>
+    !isTerminal(it.status) ? 0 : it.status === "done" ? 1 : 2,
   );
 }
 
@@ -321,17 +333,8 @@ export function sortSubitemsStarredToTop(
   items: TodoItem[],
   parentId: string,
 ): TodoItem[] {
-  const siblings = items.filter((it) => it.parentId === parentId);
-  const order = [
-    ...siblings.filter((it) => it.starred),
-    ...siblings.filter((it) => !it.starred),
-  ];
-  if (order.every((it, i) => it === siblings[i])) return items;
-
-  let si = 0;
-  return items.map((it) =>
-    it.parentId === parentId ? (order[si++] ?? it) : it,
-  );
+  // Stable two-way partition: starred rows first, then the rest.
+  return reorderSiblings(items, parentId, (it) => (it.starred ? 0 : 1));
 }
 
 export interface SubStat {
