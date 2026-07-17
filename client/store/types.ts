@@ -243,19 +243,17 @@ export interface SlashCommand {
   args: SlashCommandArg[];
 }
 
-// The structured result of running a slash command (SPEC#commands). On success
-// `output` is the JSON value parsed from the script's stdout (the renderer
-// validates it into actions via `domain/commandActions`); `null` when the script
-// printed nothing. On failure (non-zero exit, timeout, unreadable directory, or
-// invalid JSON) `ok` is false and `error` carries a human-readable reason.
-// `stderr` is whatever the script wrote to stderr (trimmed/capped), regardless
-// of exit code, so the renderer can fold it into the run's system-log entry.
-export interface CommandRunResult {
-  ok: boolean;
-  output: unknown;
-  error: string | null;
-  stderr: string | null;
-}
+// The structured result of running a slash command (SPEC#commands), a
+// discriminated union on `ok`. On success `output` is the JSON value parsed
+// from the script's stdout (the renderer validates it into actions via
+// `domain/commandActions`); `null` when the script printed nothing. On failure
+// (non-zero exit, timeout, unreadable directory, or invalid JSON) `error`
+// carries a human-readable reason. `stderr` is whatever the script wrote to
+// stderr (trimmed/capped), regardless of exit code, so the renderer can fold it
+// into the run's system-log entry.
+export type CommandRunResult =
+  | { ok: true; output: unknown; stderr: string | null }
+  | { ok: false; error: string; stderr: string | null };
 
 // Summary returned by the end-of-day daily-log export (SPEC#timeline / SPEC#timeline).
 // `null` from `TodoClient.endOfDay` means "no filesystem in this mode" (the

@@ -175,7 +175,6 @@ function exec(
       child.kill("SIGKILL");
       done({
         ok: false,
-        output: null,
         error: `Command timed out after ${RUN_TIMEOUT_MS / 1000}s.`,
         stderr: stderrTail(),
       });
@@ -194,7 +193,6 @@ function exec(
     child.on("error", (err) => {
       done({
         ok: false,
-        output: null,
         error: `Could not run command: ${err.message}`,
         stderr: stderrTail(),
       });
@@ -203,7 +201,6 @@ function exec(
       if (code !== 0) {
         done({
           ok: false,
-          output: null,
           error: `Command exited with code ${code}.`,
           stderr: stderrTail(),
         });
@@ -212,20 +209,18 @@ function exec(
       const trimmed = stdout.trim();
       if (trimmed === "") {
         // A command that did its work without asking the app to do anything.
-        done({ ok: true, output: null, error: null, stderr: stderrTail() });
+        done({ ok: true, output: null, stderr: stderrTail() });
         return;
       }
       try {
         done({
           ok: true,
           output: JSON.parse(trimmed),
-          error: null,
           stderr: stderrTail(),
         });
       } catch (err) {
         done({
           ok: false,
-          output: null,
           error: `Command output was not valid JSON: ${(err as Error).message}`,
           stderr: stderrTail(),
         });
@@ -246,7 +241,6 @@ export async function runCommand(
   if (!dir) {
     return {
       ok: false,
-      output: null,
       error: "No commands directory is configured.",
       stderr: null,
     };
@@ -255,7 +249,6 @@ export async function runCommand(
   if (!entry) {
     return {
       ok: false,
-      output: null,
       error: `Unknown command "${name}".`,
       stderr: null,
     };

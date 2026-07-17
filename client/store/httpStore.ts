@@ -17,13 +17,11 @@ import type { TodoItem } from "../domain/types";
 import { CHANNELS, type InvokeMethod } from "./channels";
 import type { ExportSummary, TodoClient } from "./types";
 
-// The server's response envelope. `ok: false` carries a human-readable reason,
-// re-thrown here so callers see a normal rejected promise.
-interface ApiResponse {
-  ok: boolean;
-  value?: unknown;
-  error?: string;
-}
+// The server's response envelope, a discriminated union on `ok`. `ok: false`
+// carries a human-readable reason, re-thrown here so callers see a normal
+// rejected promise. `error` stays optional defensively — a proxy or a foreign
+// server could omit it.
+type ApiResponse = { ok: true; value: unknown } | { ok: false; error?: string };
 
 // POST one channel call to the server and unwrap the result. Rejects on a
 // transport error or an `ok: false` envelope.

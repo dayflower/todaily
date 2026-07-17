@@ -222,7 +222,6 @@ export abstract class InMemoryClientBase implements TodoClient {
   async runCommand(_name: string, _args: string[]): Promise<CommandRunResult> {
     return {
       ok: false,
-      output: null,
       error: "Commands are not available in this mode.",
       stderr: null,
     };

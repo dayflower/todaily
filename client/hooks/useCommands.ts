@@ -86,9 +86,8 @@ export function useCommands({
       }
       // A failed run (non-zero exit, timeout, bad JSON): log the reason + stderr.
       if (!result.ok) {
-        const reason = result.error ?? "unknown error";
-        notify(reason, "error");
-        const lines = [`Command “${name}” failed: ${reason}`];
+        notify(result.error, "error");
+        const lines = [`Command “${name}” failed: ${result.error}`];
         if (result.stderr) lines.push(result.stderr);
         recordCommandRun(lines.join("\n"));
         return false;
