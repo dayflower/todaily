@@ -12,7 +12,11 @@ import {
 import type { ComposerHandle } from "../components/Composer";
 import type { DailyTaskDraft } from "../domain/commandActions";
 import { type CommentOps, makeCommentOps } from "../domain/comments";
-import { parseMessage, renameWithTags } from "../domain/parseMessage";
+import {
+  type ParsedItem,
+  parseMessage,
+  renameWithTags,
+} from "../domain/parseMessage";
 import {
   moveSubitem,
   moveTopLevel,
@@ -310,30 +314,9 @@ export function useTodaylyData({
   // quick-capture hotkey. With the in-memory store these subscriptions are
   // no-ops; with IpcStore they listen on store-changed / focus-capture.
   useEffect(() => {
-    let alive = true;
-    Promise.all([
-      store.list(),
-      store.timeline(),
-      store.listDailyTasks(),
-      store.getDailyNotes(),
-      store.getSessionState(),
-    ]).then(
-      ([loaded, tl, ms, notes, sess]) => {
-        if (!alive) return;
-        setItems(loaded);
-        setTimeline(tl);
-        setDailyTasks(ms);
-        setDailyNotes(notes);
-        setSession(sess);
-        setLoading(false);
-      },
-      (err) => {
-        if (!alive) return;
-        console.error("Todaily: initial load failed", err);
-        setLoading(false);
-        notify("Failed to load tasks.", "error");
-      },
-    );
+    // `refresh` never rejects (it toasts + logs internally), so `finally` just
+    // clears the initial spinner.
+    void refresh().finally(() => setLoading(false));
     const unsubscribe = store.subscribe(() => {
       void refresh();
     });
@@ -341,13 +324,12 @@ export function useTodaylyData({
     const unsubscribeSettings = store.onOpenSettings(openSettings);
     const unsubscribeHistory = store.onHistoryState(setHistoryNav);
     return () => {
-      alive = false;
       unsubscribe();
       unsubscribeCapture();
       unsubscribeSettings();
       unsubscribeHistory();
     };
-  }, [refresh, notify, focusCapture, openSettings]);
+  }, [refresh, focusCapture, openSettings]);
 
   // Persist a daily-notes edit. Optimistic like
   // `saveWiki`: the editor already holds the latest body (this onChange is
@@ -659,38 +641,61 @@ export function useTodaylyData({
     [repositionItem],
   );
 
-  const reorder = useCallback(
-    (dragId: string, targetId: string) => {
+  // The shared trunk of every bulk order write — the drag reorders and the
+  // one-shot sorts below: apply `transform` to the live items (a transform that
+  // returns the snapshot unchanged is a no-op), set the result optimistically
+  // (`animate` wraps it in a view transition — rows carry a
+  // `view-transition-name`; the store write stays outside the transition),
+  // persist the id order via `store.reorder`, and roll back on failure.
+  // `topLevelOnly` persists only the top-level id order (children keep their
+  // existing order); the sibling-scoped writes send the full order so
+  // `store.reorder` ranks the siblings too.
+  const persistOrder = useCallback(
+    (
+      transform: (items: TodoItem[]) => TodoItem[],
+      opts: {
+        label: string;
+        toast: string;
+        animate?: boolean;
+        topLevelOnly?: boolean;
+      },
+    ) => {
       const snapshot = itemsRef.current;
-      const next = moveTopLevel(snapshot, dragId, targetId);
-      setItems(next);
-      const orderedIds = next.filter((it) => !it.parentId).map((it) => it.id);
-      store.reorder(orderedIds).catch((err) => {
-        console.error("Todaily: reorder failed — rolling back", err);
+      const next = transform(snapshot);
+      if (next === snapshot) return;
+      if (opts.animate) animateViewTransition(() => setItems(next));
+      else setItems(next);
+      const ranked = opts.topLevelOnly
+        ? next.filter((it) => !it.parentId)
+        : next;
+      store.reorder(ranked.map((it) => it.id)).catch((err) => {
+        console.error(`Todaily: ${opts.label} failed — rolling back`, err);
         setItems(snapshot);
-        notify("Reorder failed — reverted.", "error");
+        notify(opts.toast, "error");
       });
     },
     [notify],
   );
 
+  const reorder = useCallback(
+    (dragId: string, targetId: string) =>
+      persistOrder((its) => moveTopLevel(its, dragId, targetId), {
+        label: "reorder",
+        toast: "Reorder failed — reverted.",
+        topLevelOnly: true,
+      }),
+    [persistOrder],
+  );
+
   // Reorder one parent's subitems (the detail page's subitem drag), moving
-  // `dragId` to `targetId`'s slot among its siblings. Optimistic like `reorder`;
-  // the full id order is persisted so `store.reorder` ranks the siblings too.
+  // `dragId` to `targetId`'s slot among its siblings.
   const reorderSubitems = useCallback(
-    (dragId: string, targetId: string) => {
-      const snapshot = itemsRef.current;
-      const next = moveSubitem(snapshot, dragId, targetId);
-      if (next === snapshot) return;
-      setItems(next);
-      const orderedIds = next.map((it) => it.id);
-      store.reorder(orderedIds).catch((err) => {
-        console.error("Todaily: reorder subitems failed — rolling back", err);
-        setItems(snapshot);
-        notify("Reorder failed — reverted.", "error");
-      });
-    },
-    [notify],
+    (dragId: string, targetId: string) =>
+      persistOrder((its) => moveSubitem(its, dragId, targetId), {
+        label: "reorder subitems",
+        toast: "Reorder failed — reverted.",
+      }),
+    [persistOrder],
   );
 
   // One-shot reorder of the currently visible List rows so done items sink to
@@ -698,84 +703,54 @@ export function useTodaylyData({
   // SPEC#status-and-horizon). `visibleTopIds` are the tab's top-level rows in
   // display order; off-horizon and filtered-out items keep their slot.
   const sortDoneToBottom_ = useCallback(
-    (visibleTopIds: string[]) => {
-      const snapshot = itemsRef.current;
-      const next = sortDoneToBottom(snapshot, visibleTopIds);
-      // Animate the row shuffle (rows carry a `view-transition-name`); the store
-      // write below stays outside the transition.
-      animateViewTransition(() => setItems(next));
-      const orderedIds = next.filter((it) => !it.parentId).map((it) => it.id);
-      store.reorder(orderedIds).catch((err) => {
-        console.error("Todaily: sort-done failed — rolling back", err);
-        setItems(snapshot);
-        notify("Sort failed — reverted.", "error");
-      });
-    },
-    [notify],
+    (visibleTopIds: string[]) =>
+      persistOrder((its) => sortDoneToBottom(its, visibleTopIds), {
+        label: "sort-done",
+        toast: "Sort failed — reverted.",
+        animate: true,
+        topLevelOnly: true,
+      }),
+    [persistOrder],
   );
 
   // One-shot reorder of the currently visible List rows so starred items rise to
-  // the top of the tab (a bulk manual reorder, persisted like a drag — the mirror
-  // of `sortDoneToBottom_`). `visibleTopIds` are the tab's top-level rows in
-  // display order; off-horizon and filtered-out items keep their slot.
+  // the top of the tab — the mirror of `sortDoneToBottom_`.
   const sortStarredToTop_ = useCallback(
-    (visibleTopIds: string[]) => {
-      const snapshot = itemsRef.current;
-      const next = sortStarredToTop(snapshot, visibleTopIds);
-      // Animate the row shuffle (rows carry a `view-transition-name`); the store
-      // write below stays outside the transition.
-      animateViewTransition(() => setItems(next));
-      const orderedIds = next.filter((it) => !it.parentId).map((it) => it.id);
-      store.reorder(orderedIds).catch((err) => {
-        console.error("Todaily: sort-starred failed — rolling back", err);
-        setItems(snapshot);
-        notify("Sort failed — reverted.", "error");
-      });
-    },
-    [notify],
+    (visibleTopIds: string[]) =>
+      persistOrder((its) => sortStarredToTop(its, visibleTopIds), {
+        label: "sort-starred",
+        toast: "Sort failed — reverted.",
+        animate: true,
+        topLevelOnly: true,
+      }),
+    [persistOrder],
   );
 
   // One-shot reorder of a parent's subitems so finished ones sink to the bottom
-  // of the detail page's Subitems section (open → done → dropped bands). A bulk
-  // manual reorder, persisted like a drag — mirrors `sortDoneToBottom_` but
-  // scoped to one parent's siblings (SPEC#sub-todos).
+  // of the detail page's Subitems section (open → done → dropped bands) —
+  // mirrors `sortDoneToBottom_` but scoped to one parent's siblings
+  // (SPEC#sub-todos).
   const sortSubitemsDoneToBottom_ = useCallback(
-    (parentId: string) => {
-      const snapshot = itemsRef.current;
-      const next = sortSubitemsDoneToBottom(snapshot, parentId);
-      if (next === snapshot) return;
-      animateViewTransition(() => setItems(next));
-      const orderedIds = next.map((it) => it.id);
-      store.reorder(orderedIds).catch((err) => {
-        console.error("Todaily: sort subitems failed — rolling back", err);
-        setItems(snapshot);
-        notify("Sort failed — reverted.", "error");
-      });
-    },
-    [notify],
+    (parentId: string) =>
+      persistOrder((its) => sortSubitemsDoneToBottom(its, parentId), {
+        label: "sort subitems",
+        toast: "Sort failed — reverted.",
+        animate: true,
+      }),
+    [persistOrder],
   );
 
   // One-shot reorder of a parent's subitems so starred ones rise to the top of
-  // the detail page's Subitems section (starred → the rest bands). A bulk manual
-  // reorder, persisted like a drag — mirrors `sortSubitemsDoneToBottom_`
-  // (SPEC#sub-todos).
+  // the detail page's Subitems section (starred → the rest bands) — mirrors
+  // `sortSubitemsDoneToBottom_` (SPEC#sub-todos).
   const sortSubitemsStarredToTop_ = useCallback(
-    (parentId: string) => {
-      const snapshot = itemsRef.current;
-      const next = sortSubitemsStarredToTop(snapshot, parentId);
-      if (next === snapshot) return;
-      animateViewTransition(() => setItems(next));
-      const orderedIds = next.map((it) => it.id);
-      store.reorder(orderedIds).catch((err) => {
-        console.error(
-          "Todaily: sort subitems (starred) failed — rolling back",
-          err,
-        );
-        setItems(snapshot);
-        notify("Sort failed — reverted.", "error");
-      });
-    },
-    [notify],
+    (parentId: string) =>
+      persistOrder((its) => sortSubitemsStarredToTop(its, parentId), {
+        label: "sort subitems (starred)",
+        toast: "Sort failed — reverted.",
+        animate: true,
+      }),
+    [persistOrder],
   );
 
   // Composer send pipeline (SPEC#timeline): parse the Markdown draft into TODO
@@ -784,31 +759,43 @@ export function useTodaylyData({
   // top-level note. The store mints ids / timestamps (SPEC#storage). A full refresh
   // afterward picks up the new items and the `created` system messages; the
   // consumed checkbox lines are *not* shown as note bubbles (SPEC#timeline).
+  // Create the parsed Composer item(s) — and their sub-items — through the
+  // store, the shared trunk of `onSend` / `onAddTodo`. `extra` merges into
+  // every draft (capture mode pins the target horizon).
+  const createParsedItems = useCallback(
+    async (parsedItems: ParsedItem[], extra: Partial<NewTodoItem> = {}) => {
+      for (const item of parsedItems) {
+        const created = await store.create(
+          draftOf({
+            title: item.title,
+            status: item.status,
+            tags: item.tags,
+            notes: item.notes,
+            ...extra,
+          }),
+        );
+        for (const child of item.children) {
+          await store.create(
+            draftOf({
+              title: child.title,
+              status: child.status,
+              tags: child.tags,
+              description: child.description,
+              parentId: created.id,
+              ...extra,
+            }),
+          );
+        }
+      }
+    },
+    [],
+  );
+
   const onSend = useCallback(
     async (markdown: string) => {
       const parsed = parseMessage(markdown);
       try {
-        for (const item of parsed.items) {
-          const created = await store.create(
-            draftOf({
-              title: item.title,
-              status: item.status,
-              tags: item.tags,
-              notes: item.notes,
-            }),
-          );
-          for (const child of item.children) {
-            await store.create(
-              draftOf({
-                title: child.title,
-                status: child.status,
-                tags: child.tags,
-                description: child.description,
-                parentId: created.id,
-              }),
-            );
-          }
-        }
+        await createParsedItems(parsed.items);
         if (parsed.note) await store.appendLog(parsed.note);
         await refresh();
       } catch (err) {
@@ -817,7 +804,7 @@ export function useTodaylyData({
         await refresh();
       }
     },
-    [refresh, notify],
+    [createParsedItems, refresh, notify],
   );
 
   // Composer TODO-capture mode: each send creates TODO item(s) instead of
@@ -832,29 +819,7 @@ export function useTodaylyData({
       // Capture mode treats a bare "[doing] foo" as a task (no `- [ ]` needed).
       const parsed = parseMessage(markdown, { bareBracketTasks: true });
       try {
-        for (const item of parsed.items) {
-          const created = await store.create(
-            draftOf({
-              title: item.title,
-              status: item.status,
-              tags: item.tags,
-              notes: item.notes,
-              horizon: targetHorizon,
-            }),
-          );
-          for (const child of item.children) {
-            await store.create(
-              draftOf({
-                title: child.title,
-                status: child.status,
-                tags: child.tags,
-                description: child.description,
-                parentId: created.id,
-                horizon: targetHorizon,
-              }),
-            );
-          }
-        }
+        await createParsedItems(parsed.items, { horizon: targetHorizon });
         if (parsed.note) {
           await store.create(
             draftOf({
@@ -871,7 +836,7 @@ export function useTodaylyData({
         await refresh();
       }
     },
-    [view, horizon, refresh, notify],
+    [view, horizon, createParsedItems, refresh, notify],
   );
 
   const quickAdd = useCallback(async () => {
@@ -944,107 +909,86 @@ export function useTodaylyData({
     [items, refresh, notify, setExpanded, setEditingItemId, setCursorId],
   );
 
-  // Activity-log note edits (SPEC#timeline). `editLog`/`removeLog` only touch user
-  // entries in the unified log, so only the timeline needs re-syncing.
-  const editNote = useCallback(
-    (id: string, body: string) => {
-      store
-        .editLog(id, body)
-        .then(() => {
-          void refreshTimeline();
-          // Return focus to the composer (the single capture surface) so the
-          // user keeps typing where new entries land.
-          composerRef.current?.focus();
-        })
-        .catch((err) => {
-          console.error("Todaily: edit note failed", err);
-          notify("Could not edit note.", "error");
-        });
-    },
-    [refreshTimeline, notify, composerRef],
-  );
-
-  const removeNote = useCallback(
-    (id: string) => {
-      store
-        .removeLog(id)
-        .then(() => refreshTimeline())
-        .catch((err) => {
-          console.error("Todaily: delete note failed", err);
-          notify("Could not delete note.", "error");
-        });
-    },
-    [refreshTimeline, notify],
-  );
-
-  // Toggle the "favorite" mark on a note (SPEC#timeline). Display-only; touches
-  // only the user entry, so only the timeline needs re-syncing.
-  const setNoteImportant = useCallback(
-    (id: string, important: boolean) => {
-      store
-        .setLogImportant(id, important)
-        .then(() => refreshTimeline())
-        .catch((err) => {
-          console.error("Todaily: mark note failed", err);
-          notify("Could not update note.", "error");
-        });
-    },
-    [refreshTimeline, notify],
-  );
-
-  // One-level thread replies on an activity-log note (SPEC#timeline). Each touches
-  // only the parent user entry's `replies`, so only the timeline needs re-syncing.
-  const addNoteReply = useCallback(
-    (parentId: string, body: string) => {
-      store
-        .appendLogReply(parentId, body)
-        .then(() => refreshTimeline())
-        .catch((err) => {
-          console.error("Todaily: add reply failed", err);
-          notify("Could not add reply.", "error");
-        });
-    },
-    [refreshTimeline, notify],
-  );
-
-  const editNoteReply = useCallback(
-    (parentId: string, replyId: string, body: string) => {
-      store
-        .editLogReply(parentId, replyId, body)
-        .then(() => refreshTimeline())
-        .catch((err) => {
-          console.error("Todaily: edit reply failed", err);
-          notify("Could not edit reply.", "error");
-        });
-    },
-    [refreshTimeline, notify],
-  );
-
-  const removeNoteReply = useCallback(
-    (parentId: string, replyId: string) => {
-      store
-        .removeLogReply(parentId, replyId)
-        .then(() => refreshTimeline())
-        .catch((err) => {
-          console.error("Todaily: delete reply failed", err);
-          notify("Could not delete reply.", "error");
-        });
-    },
-    [refreshTimeline, notify],
-  );
-
-  const setNoteReplyImportant = useCallback(
-    (parentId: string, replyId: string, important: boolean) => {
-      store
-        .setLogReplyImportant(parentId, replyId, important)
-        .then(() => refreshTimeline())
-        .catch((err) => {
-          console.error("Todaily: mark reply failed", err);
-          notify("Could not update reply.", "error");
-        });
-    },
-    [refreshTimeline, notify],
-  );
+  // Activity-log note + reply mutators (SPEC#timeline). Every one of them only
+  // touches user entries (or their one-level `replies`) in the unified log, so
+  // they share one `timelineOp` factory: run the store write, re-sync just the
+  // timeline on success (running `after` first — e.g. returning focus to the
+  // composer), and toast on failure. One `useMemo` builds the whole bundle so
+  // each callback keeps a stable identity while `refreshTimeline` / `notify` do.
+  const {
+    editNote,
+    removeNote,
+    setNoteImportant,
+    addNoteReply,
+    editNoteReply,
+    removeNoteReply,
+    setNoteReplyImportant,
+  } = useMemo(() => {
+    const timelineOp =
+      <A extends unknown[]>(
+        op: (...args: A) => Promise<unknown>,
+        label: string,
+        toast: string,
+        after?: () => void,
+      ) =>
+      (...args: A) => {
+        op(...args)
+          .then(() => {
+            void refreshTimeline();
+            after?.();
+          })
+          .catch((err) => {
+            console.error(`Todaily: ${label} failed`, err);
+            notify(toast, "error");
+          });
+      };
+    return {
+      editNote: timelineOp(
+        (id: string, body: string) => store.editLog(id, body),
+        "edit note",
+        "Could not edit note.",
+        // Return focus to the composer (the single capture surface) so the
+        // user keeps typing where new entries land.
+        () => composerRef.current?.focus(),
+      ),
+      removeNote: timelineOp(
+        (id: string) => store.removeLog(id),
+        "delete note",
+        "Could not delete note.",
+      ),
+      // The "favorite" mark on a note is display-only.
+      setNoteImportant: timelineOp(
+        (id: string, important: boolean) =>
+          store.setLogImportant(id, important),
+        "mark note",
+        "Could not update note.",
+      ),
+      addNoteReply: timelineOp(
+        (parentId: string, body: string) =>
+          store.appendLogReply(parentId, body),
+        "add reply",
+        "Could not add reply.",
+      ),
+      editNoteReply: timelineOp(
+        (parentId: string, replyId: string, body: string) =>
+          store.editLogReply(parentId, replyId, body),
+        "edit reply",
+        "Could not edit reply.",
+      ),
+      removeNoteReply: timelineOp(
+        (parentId: string, replyId: string) =>
+          store.removeLogReply(parentId, replyId),
+        "delete reply",
+        "Could not delete reply.",
+      ),
+      setNoteReplyImportant: timelineOp(
+        (parentId: string, replyId: string, important: boolean) =>
+          store.setLogReplyImportant(parentId, replyId, important),
+        "mark reply",
+        "Could not update reply.",
+      ),
+    };
+  }, [refreshTimeline, notify, composerRef]);
 
   // DailyTasks (right-pane Daily tasks list) -------------------------------------
   // Append new daily tasks. Accepts plain titles (the registration popover) or
