@@ -2,10 +2,11 @@
 //
 // A pure-TS serializer/parser for the per-page Markdown files that back the
 // standalone Wiki (`wiki/<slug>.md`). No Node / DOM imports, so it is unit-tested
-// in isolation and shared across bundles, mirroring itemMarkdown.ts. The small
-// frontmatter / tag-array / comment helpers are duplicated here rather than
-// imported (the same per-serializer-duplication convention itemMarkdown.ts and
-// dailyTaskMarkdown.ts follow).
+// in isolation and shared across bundles, mirroring itemMarkdown.ts. The tag-array
+// / comment helpers are shared from markdownCodec.ts (like itemMarkdown.ts and
+// dailyTaskMarkdown.ts); only the frontmatter field management below is local —
+// unlike the Todaily-owned formats it edits single lines inside whatever
+// frontmatter block the user's file already carries.
 //
 // Unlike item/dailyTask files — which Todaily owns end to end — a Wiki file may be
 // authored or edited in Obsidian. So the format is deliberately minimal and

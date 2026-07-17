@@ -21,10 +21,3 @@ export function parseDailyTaskLines(text: string): string[] {
     .map((line) => line.replace(MARKER_RE, "").trim())
     .filter((title) => title !== "");
 }
-
-// Render a list of dailyTask titles back into the popover textarea body — one per
-// line. The inverse of `parseDailyTaskLines` for already-clean titles (no markers
-// are re-added), so opening the popover shows the current day's list verbatim.
-export function dailyTaskLinesToText(titles: string[]): string {
-  return titles.join("\n");
-}

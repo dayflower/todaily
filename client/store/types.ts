@@ -6,7 +6,6 @@ import type {
   ActivityLogEntry,
   DailyTask,
   LogEntry,
-  NewDailyTask,
   NewTodoItem,
   SessionState,
   SystemLogEntry,
@@ -23,7 +22,6 @@ export type {
   ActivityLogEntry,
   DailyTask,
   LogEntry,
-  NewDailyTask,
   NewTodoItem,
   // Store-shared value types now live in client/domain/types.ts (so the shared
   // mutation core can use them without depending on client/store). Re-exported

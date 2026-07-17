@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { dailyTaskLinesToText, parseDailyTaskLines } from "./parseDailyTasks";
+import { parseDailyTaskLines } from "./parseDailyTasks";
 
 describe("parseDailyTaskLines", () => {
   test("one dailyTask per non-empty line", () => {
@@ -50,13 +50,5 @@ describe("parseDailyTaskLines", () => {
   test("empty input yields no dailyTasks", () => {
     expect(parseDailyTaskLines("")).toEqual([]);
     expect(parseDailyTaskLines("\n  \n")).toEqual([]);
-  });
-});
-
-describe("dailyTaskLinesToText", () => {
-  test("joins titles one per line (round-trips clean titles)", () => {
-    const titles = ["Standup", "Design review"];
-    expect(dailyTaskLinesToText(titles)).toBe("Standup\nDesign review");
-    expect(parseDailyTaskLines(dailyTaskLinesToText(titles))).toEqual(titles);
   });
 });

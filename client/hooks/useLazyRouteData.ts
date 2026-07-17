@@ -51,10 +51,9 @@ export interface LazyRouteData {
   setWikiList: Dispatch<SetStateAction<WikiRef[]>>;
   wikiListLoading: boolean;
   refreshWikiList: () => Promise<void>;
-  // Settings — `setSettings` is exposed for the Composer key derivation in App;
-  // the settings mutators (which reconcile via `setSettings`) live here too.
+  // Settings — the settings mutators (which reconcile via the hook-local
+  // `setSettings`) live here alongside the state they own.
   settings: AppSettings | null;
-  setSettings: Dispatch<SetStateAction<AppSettings | null>>;
   settingsLoading: boolean;
   /** Pick the vault folder (takes effect next launch); reconciles + toasts. */
   changeVault: () => void;
@@ -354,7 +353,6 @@ export function useLazyRouteData({
     wikiListLoading,
     refreshWikiList,
     settings,
-    setSettings,
     settingsLoading,
     changeVault,
     updateSettings,

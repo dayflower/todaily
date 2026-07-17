@@ -1,8 +1,7 @@
-// Serialize an activity-log timeline (the unified `logs[]`) to plain Markdown —
-// one time-prefixed bullet per entry. Shared by the end-of-day daily-log export
-// (the `## Activity` section, backend/export/dailyLog.ts) and the renderer's
-// "copy to clipboard" action on the activity-log header (TimelinePane.tsx). Pure TS,
-// so both the backend and the React renderer import it.
+// Serialize an activity-log timeline entry (the unified `logs[]`) to plain
+// Markdown — one time-prefixed bullet per entry. Used by the end-of-day
+// daily-log export (the `## Activity` section, backend/export/dailyLog.ts).
+// Pure TS, so both the backend and the React renderer can import it.
 
 import type { LogEntry } from "./types";
 
@@ -39,11 +38,4 @@ export function entryToMarkdown(entry: LogEntry): string {
     for (const l of rRest) out.push(`    ${l}`);
   }
   return out.join("\n");
-}
-
-// Serialize a whole timeline to Markdown (newline-joined bullets). Empty input
-// yields an empty string. The caller supplies the entries already ordered (both
-// the daily-log export and the renderer pass a `buildTimeline`-sorted list).
-export function serializeTimeline(entries: LogEntry[]): string {
-  return entries.map(entryToMarkdown).join("\n");
 }

@@ -9,9 +9,11 @@
 // silently swallowed.
 
 import type { Stats } from "node:fs";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 
-function isAbsent(err: unknown, codes: readonly string[]): boolean {
+// Whether an fs error means "the path is absent" (per the caller's code list).
+// Exported so other fs-facing modules (e.g. FsBlobs) share one definition.
+export function isAbsent(err: unknown, codes: readonly string[]): boolean {
   return codes.includes((err as NodeJS.ErrnoException).code ?? "");
 }
 
@@ -24,17 +26,6 @@ export async function statIfExists(path: string): Promise<Stats | null> {
   } catch (err) {
     if (isAbsent(err, ["ENOENT", "ENOTDIR"])) return null;
     console.warn(`statIfExists(${path}) failed:`, err);
-    throw err;
-  }
-}
-
-// `readFile(path, "utf8")`, or `null` when the file does not exist.
-export async function readIfExists(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, "utf8");
-  } catch (err) {
-    if (isAbsent(err, ["ENOENT"])) return null;
-    console.warn(`readIfExists(${path}) failed:`, err);
     throw err;
   }
 }

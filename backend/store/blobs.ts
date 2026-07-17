@@ -13,16 +13,16 @@
 //   - `birthtime` is optional — S3 (and the in-memory double) have no creation
 //     time, only a last-modified, so callers must tolerate `null`.
 //
-// `FsBlobs` shares the crash-safe write (`atomicWrite`) and keeps the
-// "absent → soft result" reads the vault used before this abstraction (the
-// standalone `atomicWrite` / `fsHelpers` modules still serve the local-only
+// `FsBlobs` shares the crash-safe write (`atomicWrite`) and the
+// "absent → soft result" read helpers (`fsHelpers`) with the local-only
 // concerns outside the vault — `settings.json` and the slash-command directory
-// scan).
+// scan — so every fs path hardens and softens the same way.
 
 import type { Stats } from "node:fs";
-import { readdir, readFile, stat, unlink } from "node:fs/promises";
+import { readdir, readFile, unlink } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import { atomicWrite } from "./atomicWrite";
+import { isAbsent, statIfExists } from "./fsHelpers";
 
 // A backend's metadata for a key. `mtime` is the only field every backend has
 // (fs mtime / S3 LastModified). `birthtime` is fs-only — null when unknown.
@@ -58,10 +58,6 @@ export interface Blobs {
   // List FILES (no directory pseudo-entries) under a vault-relative prefix
   // (e.g. "wiki/", "todo/202606/"), with metadata. Empty when nothing matches.
   list(prefix: string): Promise<BlobEntry[]>;
-}
-
-function isAbsent(err: unknown, codes: readonly string[]): boolean {
-  return codes.includes((err as NodeJS.ErrnoException).code ?? "");
 }
 
 // Local-filesystem backend, rooted at an absolute directory. Keys are joined
@@ -117,17 +113,7 @@ export class FsBlobs implements Blobs {
   }
 
   async stat(key: string): Promise<BlobStat | null> {
-    return toBlobStat(await this.statRaw(this.abs(key)));
-  }
-
-  private async statRaw(path: string): Promise<Stats | null> {
-    try {
-      return await stat(path);
-    } catch (err) {
-      if (isAbsent(err, ["ENOENT", "ENOTDIR"])) return null;
-      console.warn(`FsBlobs.stat(${path}) failed:`, err);
-      throw err;
-    }
+    return toBlobStat(await statIfExists(this.abs(key)));
   }
 
   // Recursive readdir under the prefix's directory, keeping files only (the
@@ -146,7 +132,7 @@ export class FsBlobs implements Blobs {
     const norm = prefix.endsWith("/") ? prefix : `${prefix}/`;
     const out: BlobEntry[] = [];
     for (const rel of names) {
-      const s = await this.statRaw(join(dir, rel));
+      const s = await statIfExists(join(dir, rel));
       if (s === null || !s.isFile()) continue; // skip directories / races
       out.push({
         key: `${norm}${rel.split(sep).join("/")}`,

@@ -24,7 +24,7 @@ import type {
   WikiRef,
 } from "./types";
 
-export interface TodaiilyBridge {
+export interface TodailyBridge {
   // invoke channels (renderer → main, request/response) — mirror TodoStore plus
   // the main-initiated actions.
   list(): Promise<TodoItem[]>;

@@ -13,7 +13,7 @@ import type {
   TodoItem,
   WikiPage,
 } from "../domain/types";
-import type { TodaiilyBridge } from "./ipcBridge";
+import type { TodailyBridge } from "./ipcBridge";
 import type {
   AppSettings,
   ArchivedRef,
@@ -33,7 +33,7 @@ import type {
 // (a stray browser build) fails loudly rather than at type-check time.
 declare global {
   interface Window {
-    todaily?: TodaiilyBridge;
+    todaily?: TodailyBridge;
     /** The OS platform string (`process.platform`), exposed by the preload. */
     todailyPlatform?: string;
   }
@@ -41,7 +41,7 @@ declare global {
 
 // Resolve the bridge or throw a clear error — reached only if `ipc` mode runs
 // outside Electron (no preload), which is a build/config mistake.
-function bridge(): TodaiilyBridge {
+function bridge(): TodailyBridge {
   const api = window.todaily;
   if (!api) {
     throw new Error(

@@ -39,10 +39,6 @@ import { ShortcutId } from "../lib/shortcuts";
 import { useKeybindings } from "../lib/useKeybindings";
 import { useCursorResolve } from "./useCursorResolve";
 
-// `Region` is owned by the pure dispatcher (keyboardDispatch.ts); re-export it so
-// App imports the keyboard vocabulary from this hook.
-export type { Region };
-
 // The full keyboard-navigation state machine, lifted out of App
 // so the renderer stays a thin orchestrator. It owns the region / cursor state,
 // every mirror ref the window-level dispatcher reads, the Layer-1 (modifier) +

@@ -4,7 +4,7 @@
 // place a renderer-reachable surface can be exposed. It exposes exactly the typed
 // `window.todaily` API and nothing else — every channel name is hard-coded here
 // (a whitelist), and raw `ipcRenderer` is never handed to the renderer (security
-// baseline, SPEC#persistence). The shape is checked against the shared `TodaiilyBridge`
+// baseline, SPEC#persistence). The shape is checked against the shared `TodailyBridge`
 // contract so the preload and the renderer's IpcStore can't drift.
 
 import { contextBridge, type IpcRendererEvent, ipcRenderer } from "electron";
@@ -14,7 +14,7 @@ import type {
   TodoItem,
   WikiPage,
 } from "../../client/domain/types";
-import type { TodaiilyBridge } from "../../client/store/ipcBridge";
+import type { TodailyBridge } from "../../client/store/ipcBridge";
 import type { AppSettings } from "../../client/store/types";
 
 // Subscribe to a main→renderer `send` channel, returning an unsubscribe fn so
@@ -34,7 +34,7 @@ function subscribeWith<T>(channel: string, cb: (value: T) => void): () => void {
   return () => ipcRenderer.removeListener(channel, listener);
 }
 
-const bridge: TodaiilyBridge = {
+const bridge: TodailyBridge = {
   list: () => ipcRenderer.invoke("todaily:list"),
   get: (id: string) => ipcRenderer.invoke("todaily:get", id),
   create: (input: NewTodoItem) => ipcRenderer.invoke("todaily:create", input),

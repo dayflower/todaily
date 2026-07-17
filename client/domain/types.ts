@@ -220,9 +220,6 @@ export interface DailyTask {
   updatedAt: string; // ISO
 }
 
-// A new dailyTask before the store assigns the owned fields (mirrors `NewTodoItem`).
-export type NewDailyTask = Omit<DailyTask, "id" | "createdAt" | "updatedAt">;
-
 // The unified Timeline pane log. One append-only array
 // `logs[]` holds both **Activity log** entries (typed, editable) and **System
 // log** entries (generated, immutable). They live and sort the same way; only
@@ -238,8 +235,8 @@ export interface LogLink {
 }
 
 // Namespaced machine category, so consumers (e.g. the daily-log Created/
-// Completed sections) can filter without parsing `message`. String-typed at the
-// boundary so a new feature adds values without a central edit.
+// Completed sections) can filter without parsing `message`. A closed literal
+// union — a new feature adds its `<feature>.<event>` values here.
 export type LogType =
   | "item.created"
   | "item.done"

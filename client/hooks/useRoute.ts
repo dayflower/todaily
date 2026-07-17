@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import type { MainMode } from "../domain/types";
 
 export interface Route {
-  hash: string;
   /** `#/item/<id>` — the Task detail route id, or null. */
   detailId: string | null;
   /** `#/wiki/<name>` — the standalone Wiki page name (URL-decoded), or null. */
@@ -138,7 +137,6 @@ export function useRoute(): Route {
       : mode;
 
   return {
-    hash,
     detailId,
     wikiName,
     dailyTaskId,
