@@ -37,6 +37,7 @@ import type {
 } from "../domain/types";
 import { ShortcutId } from "../lib/shortcuts";
 import { useKeybindings } from "../lib/useKeybindings";
+import { useLiveRef } from "../lib/useLiveRef";
 import { useCursorResolve } from "./useCursorResolve";
 
 // The full keyboard-navigation state machine, lifted out of App
@@ -180,6 +181,32 @@ function armInlineDelete(cursorAttr: string, id: string): void {
     ?.click();
 }
 
+// Release the focused editable control (editor / input / select) so subsequent
+// single-key commands reach the entered pane's cursor instead of typing into
+// it. Shared by the Tab cycle and the arrow crossing.
+function blurActiveEditable(): void {
+  const active = document.activeElement as HTMLElement | null;
+  if (
+    active &&
+    (active.tagName === "INPUT" ||
+      active.tagName === "TEXTAREA" ||
+      active.tagName === "SELECT" ||
+      active.isContentEditable)
+  )
+    active.blur();
+}
+
+// Focus the right-column comment composer's editor directly — it carries its
+// own `data-pane`, so `focusComposer`'s center-composer path doesn't apply.
+// The focusin handler settles the region.
+function focusCommentComposer(): void {
+  document
+    .querySelector<HTMLElement>(
+      '[data-pane="comment-composer"] [contenteditable="true"]',
+    )
+    ?.focus();
+}
+
 export function useKeyboardNavigation(
   args: UseKeyboardNavigationArgs,
 ): KeyboardNavigation {
@@ -291,33 +318,26 @@ export function useKeyboardNavigation(
     n: number;
   } | null>(null);
 
-  // Live mirrors of the board state so the keyboard dispatcher reads the current
-  // mode / view without a stale closure (it binds once via a ref).
-  const railModeRef = useRef(railMode);
-  railModeRef.current = railMode;
-  const viewRef = useRef(view);
-  viewRef.current = view;
+  // Live mirrors (useLiveRef: assigned in render, never in an effect — a
+  // keystroke between render and effects must see fresh data, plan pitfall #1)
+  // of the board / route state so the keyboard dispatcher reads current values
+  // without a stale closure (it binds once via a ref).
+  const railModeRef = useLiveRef(railMode);
+  const viewRef = useLiveRef(view);
   // Mirrors for the keyboard cursor dispatcher (Layer 2): it binds once via a ref
   // and reads the live cursor / board-visibility / row order without a stale
-  // closure. The order refs are assigned from props just below.
-  const cursorIdRef = useRef(cursorId);
-  cursorIdRef.current = cursorId;
-  const archivedRef = useRef(archived);
-  archivedRef.current = archived;
-  const coldRef = useRef(cold);
-  coldRef.current = cold;
-  const boardCollapsedRef = useRef(boardCollapsed);
-  boardCollapsedRef.current = boardCollapsed;
-  const boardOrderRef = useRef<string[]>([]);
+  // closure.
+  const cursorIdRef = useLiveRef(cursorId);
+  const archivedRef = useLiveRef(archived);
+  const coldRef = useLiveRef(cold);
+  const boardCollapsedRef = useLiveRef(boardCollapsed);
+  const boardOrderRef = useLiveRef(boardOrder);
   const prevBoardOrderRef = useRef<string[]>([]);
   // Phase C: the active region + each pane's cursor, plus the order/visibility
   // mirrors the dispatcher reads.
-  const regionRef = useRef(region);
-  regionRef.current = region;
-  const paneFocusHiddenRef = useRef(paneFocusHidden);
-  paneFocusHiddenRef.current = paneFocusHidden;
-  const cursorVisibleRef = useRef(cursorVisible);
-  cursorVisibleRef.current = cursorVisible;
+  const regionRef = useLiveRef(region);
+  const paneFocusHiddenRef = useLiveRef(paneFocusHidden);
+  const cursorVisibleRef = useLiveRef(cursorVisible);
   // The region to *render* the pane underline for: `null` while blurred (Esc), so
   // every underline check reads `activeRegion === X` and dims in one move without
   // losing the retained `region`.
@@ -326,63 +346,41 @@ export function useKeyboardNavigation(
   // ring is armed (a click focuses the pane but leaves the ring off until ↑/↓).
   const cursorRegion: Region | null =
     paneFocusHidden || !cursorVisible ? null : region;
-  const timelineCursorIdRef = useRef(timelineCursorId);
-  timelineCursorIdRef.current = timelineCursorId;
-  const dailyTaskCursorIdRef = useRef(dailyTaskCursorId);
-  dailyTaskCursorIdRef.current = dailyTaskCursorId;
-  const commentCursorIdRef = useRef(commentCursorId);
-  commentCursorIdRef.current = commentCursorId;
+  const timelineCursorIdRef = useLiveRef(timelineCursorId);
+  const dailyTaskCursorIdRef = useLiveRef(dailyTaskCursorId);
+  const commentCursorIdRef = useLiveRef(commentCursorId);
   // The active overlay route's comment list, plus whether ANY full-page overlay
   // route is up — mirrored from props so the dispatcher / visibility helpers read
   // them via a stable ref.
-  const commentsRef = useRef<EntryLog[]>(activeComments);
-  const commentsReadOnlyRef = useRef(commentsReadOnly);
+  const commentsRef = useLiveRef<EntryLog[]>(activeComments);
+  const commentsReadOnlyRef = useLiveRef(commentsReadOnly);
   // Whether the active route is a comment-bearing surface (item / dailyTask / wiki).
-  const commentSurfaceRef = useRef(commentSurface);
+  const commentSurfaceRef = useLiveRef(commentSurface);
   // Whether the center Activity pane is mounted (Todo / Notes, or a detail page).
-  const timelineSurfaceRef = useRef(timelineSurface);
-  timelineSurfaceRef.current = timelineSurface;
+  const timelineSurfaceRef = useLiveRef(timelineSurface);
   // Whether the right-column Comments pane is collapsed to its header bar.
-  const commentsCollapsedRef = useRef(commentsCollapsed);
-  commentsCollapsedRef.current = commentsCollapsed;
-  const overlayRouteRef = useRef(overlayRoute);
+  const commentsCollapsedRef = useLiveRef(commentsCollapsed);
+  const overlayRouteRef = useLiveRef(overlayRoute);
   const prevCommentOrderRef = useRef<string[]>([]);
   // `visibleTimeline` drives the panes AND the keyboard-cursor refs/order, so
   // hidden lines are unreachable.
-  const timelineRef = useRef<LogEntry[]>(visibleTimeline);
-  timelineRef.current = visibleTimeline;
-  const subPaneCollapsedRef = useRef(subPaneCollapsed);
-  subPaneCollapsedRef.current = subPaneCollapsed;
-  const dailyTasksVisibleRef = useRef(dailyTasksVisible);
-  dailyTasksVisibleRef.current = dailyTasksVisible;
-  const settingsOpenRef = useRef(settingsOpen);
-  settingsOpenRef.current = settingsOpen;
+  const timelineRef = useLiveRef<LogEntry[]>(visibleTimeline);
+  const subPaneCollapsedRef = useLiveRef(subPaneCollapsed);
+  const dailyTasksVisibleRef = useLiveRef(dailyTasksVisible);
+  const settingsOpenRef = useLiveRef(settingsOpen);
   // The help overlay traps Tab itself, so pane cycling must stand down while it's
   // open — read live by `cyclePane` in the capture phase.
-  const showHelpRef = useRef(showHelp);
-  showHelpRef.current = showHelp;
+  const showHelpRef = useLiveRef(showHelp);
   // The confirm dialog (replacing window.confirm) also traps Tab, so cyclePane
   // stands down while it's up — same rationale as showHelp / settingsOpen.
   const confirm = useConfirm();
   const confirmOpen = useConfirmOpen();
-  const confirmOpenRef = useRef(confirmOpen);
-  confirmOpenRef.current = confirmOpen;
-  const boardCursorOrderRef = useRef<string[]>([]);
+  const confirmOpenRef = useLiveRef(confirmOpen);
+  const boardCursorOrderRef = useLiveRef(boardCursorOrder);
   const prevTimelineOrderRef = useRef<string[]>([]);
   const prevDailyTaskOrderRef = useRef<string[]>([]);
-  const kanbanGridIdsRef = useRef<string[][]>([]);
+  const kanbanGridIdsRef = useLiveRef(kanbanGridIds);
   const kanbanRowMemoRef = useRef(0);
-
-  // Mirror the derived board orders / comment state into the refs the keydown
-  // dispatcher reads (assigned in render so a keystroke between render and effect
-  // sees fresh data — never move these into a useEffect, plan pitfall #1).
-  boardOrderRef.current = boardOrder;
-  kanbanGridIdsRef.current = kanbanGridIds;
-  boardCursorOrderRef.current = boardCursorOrder;
-  commentsRef.current = activeComments;
-  commentSurfaceRef.current = commentSurface;
-  commentsReadOnlyRef.current = commentsReadOnly;
-  overlayRouteRef.current = overlayRoute;
 
   // The single entry point for "this pane is now focused": set the active region
   // and clear the blurred state so the underline re-appears. It does NOT arm the
@@ -583,15 +581,7 @@ export function useKeyboardNavigation(
       const next = pickCyclePane(visible, regionRef.current, dir);
       if (!next) return false;
       // Release the editor so subsequent single-key commands reach the cursor.
-      const active = document.activeElement as HTMLElement | null;
-      if (
-        active &&
-        (active.tagName === "INPUT" ||
-          active.tagName === "TEXTAREA" ||
-          active.tagName === "SELECT" ||
-          active.isContentEditable)
-      )
-        active.blur();
+      blurActiveEditable();
       // A bare Tab when blurred (post-Esc) un-hides AND advances one pane.
       enterPane(next);
       // Tab focuses the pane (underline) but leaves the cursor ring OFF, matching
@@ -602,14 +592,7 @@ export function useKeyboardNavigation(
       if (next === "composer") {
         focusComposer();
       } else if (next === "comment-composer") {
-        // Tab into the right-column comment composer focuses its editor directly
-        // (it carries its own `data-pane`, so `focusComposer`'s center-composer
-        // path doesn't apply). The focusin handler settles the region.
-        document
-          .querySelector<HTMLElement>(
-            '[data-pane="comment-composer"] [contenteditable="true"]',
-          )
-          ?.focus();
+        focusCommentComposer();
       } else if (next === "board" && !cursorIdRef.current) {
         const first = boardCursorOrderRef.current[0];
         if (first) setCursorId(first);
@@ -660,26 +643,11 @@ export function useKeyboardNavigation(
       const next = pickCrossPane(visible, regionRef.current, dir);
       if (!next) return false;
       // Release any focused editor so single keys reach the entered pane's cursor.
-      const active = document.activeElement as HTMLElement | null;
-      if (
-        active &&
-        (active.tagName === "INPUT" ||
-          active.tagName === "TEXTAREA" ||
-          active.tagName === "SELECT" ||
-          active.isContentEditable)
-      )
-        active.blur();
+      blurActiveEditable();
       enterPane(next);
       setCursorVisible(true); // arrow-crossing seeds + shows the entered ring
       if (next === "composer") focusComposer();
-      else if (next === "comment-composer")
-        // Crossing down into the right-column comment composer focuses its editor
-        // (it carries its own `data-pane`, so `focusComposer`'s center path skips it).
-        document
-          .querySelector<HTMLElement>(
-            '[data-pane="comment-composer"] [contenteditable="true"]',
-          )
-          ?.focus();
+      else if (next === "comment-composer") focusCommentComposer();
       else seedRegionCursor(next, dir === 1 ? "first" : "last");
       return true;
     },
