@@ -16,6 +16,9 @@ interface Props {
   // never shifts the surrounding meta. Detail surfaces leave this off, showing a
   // faint grey toggle at all times.
   revealOnHover?: boolean;
+  // Archived / read-only surfaces render a static icon (no button, no toggle) —
+  // lit in `onClass` when set, a faint slate otherwise.
+  readOnly?: boolean;
 }
 
 // A two-state matrix indicator (urgency / importance), mirroring StarButton: a
@@ -28,7 +31,17 @@ export function MatrixToggle({
   label,
   size = 16,
   revealOnHover = false,
+  readOnly = false,
 }: Props) {
+  if (readOnly) {
+    return (
+      <Icon
+        size={size}
+        className={on ? onClass : "text-slate-200"}
+        fill={on ? "currentColor" : "none"}
+      />
+    );
+  }
   return (
     <Tooltip label={label}>
       <button

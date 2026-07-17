@@ -298,42 +298,28 @@ export function DetailTitleBand({
             toggle at all times; archived items show a static icon. */}
         <div className="flex items-center gap-2 text-xs text-slate-400">
           <span className="font-semibold">Important</span>
-          {readOnly ? (
-            <Flag
-              size={16}
-              className={item.important ? "text-lime-500" : "text-slate-200"}
-              fill={item.important ? "currentColor" : "none"}
-            />
-          ) : (
-            <MatrixToggle
-              on={item.important}
-              onToggle={() => itemOps.onToggleImportant(item.id)}
-              icon={Flag}
-              onClass="text-lime-500"
-              label={
-                item.important ? "Important — click to clear" : "Mark important"
-              }
-            />
-          )}
+          <MatrixToggle
+            on={item.important}
+            onToggle={() => itemOps.onToggleImportant(item.id)}
+            icon={Flag}
+            onClass="text-lime-500"
+            label={
+              item.important ? "Important — click to clear" : "Mark important"
+            }
+            readOnly={readOnly}
+          />
         </div>
 
         <div className="flex items-center gap-2 text-xs text-slate-400">
           <span className="font-semibold">Urgent</span>
-          {readOnly ? (
-            <Zap
-              size={16}
-              className={item.urgent ? "text-amber-500" : "text-slate-200"}
-              fill={item.urgent ? "currentColor" : "none"}
-            />
-          ) : (
-            <MatrixToggle
-              on={item.urgent}
-              onToggle={() => itemOps.onToggleUrgent(item.id)}
-              icon={Zap}
-              onClass="text-amber-500"
-              label={item.urgent ? "Urgent — click to clear" : "Mark urgent"}
-            />
-          )}
+          <MatrixToggle
+            on={item.urgent}
+            onToggle={() => itemOps.onToggleUrgent(item.id)}
+            icon={Zap}
+            onClass="text-amber-500"
+            label={item.urgent ? "Urgent — click to clear" : "Mark urgent"}
+            readOnly={readOnly}
+          />
         </div>
 
         {/* Due: a free-text label (SPEC#due), not a structured date. Click to
