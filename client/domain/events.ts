@@ -33,6 +33,26 @@ export function toItemSystemEntry(e: SystemLogEntry): ItemSystemEntry {
   };
 }
 
+// Mint one system entry — the single spot that stamps `kind`/`id`/`createdAt`.
+// Every factory below is a one-line projection onto this shape.
+function systemEntry(
+  type: SystemLogEntry["type"],
+  message: string,
+  link: SystemLogEntry["link"],
+  subjectTitle: string | null,
+  at: string,
+): SystemLogEntry {
+  return {
+    kind: "system",
+    id: newString(),
+    createdAt: at,
+    type,
+    message,
+    link,
+    subjectTitle,
+  };
+}
+
 // Order-insensitive tag-set equality — a reorder is not a milestone.
 function sameTags(a: string[], b: string[]): boolean {
   if (a.length !== b.length) return false;
@@ -52,15 +72,13 @@ function tagsPhrase(tags: string[]): string {
 // it is minted either at creation (titled up front, e.g. from the Composer) or
 // deferred to the empty→titled rename of an inline-edited quick-add.
 function createdEntry(item: TodoItem, at: string): SystemLogEntry {
-  return {
-    kind: "system",
-    id: newString(),
-    createdAt: at,
-    type: "item.created",
-    message: `Created task '${item.title}' in ${HORIZON_LABEL[item.horizon]}`,
-    link: { kind: "item", id: item.id },
-    subjectTitle: item.title,
-  };
+  return systemEntry(
+    "item.created",
+    `Created task '${item.title}' in ${HORIZON_LABEL[item.horizon]}`,
+    { kind: "item", id: item.id },
+    item.title,
+    at,
+  );
 }
 
 // Emit the curated milestone system entries a `prev` → `next` item change
@@ -114,21 +132,24 @@ export function curatedSystemEntries(
     // creation, so it should not log a deletion either.
     if (prev.title.trim() === "") return [];
     return [
-      {
-        kind: "system",
-        id: newString(),
-        createdAt: at,
-        type: "item.deleted",
-        message: `Deleted task '${prev.title}'`,
-        link: { kind: "item", id: prev.id },
-        subjectTitle: prev.title,
-      },
+      systemEntry(
+        "item.deleted",
+        `Deleted task '${prev.title}'`,
+        { kind: "item", id: prev.id },
+        prev.title,
+        at,
+      ),
     ];
   }
 
   if (!prev || !next) return [];
 
   const entries: SystemLogEntry[] = [];
+  const emit = (type: SystemLogEntry["type"], message: string) => {
+    entries.push(
+      systemEntry(type, message, { kind: "item", id: next.id }, next.title, at),
+    );
+  };
 
   // A quick-added item's creation is logged the moment its title is first set
   // (empty → non-empty), the real "created" moment for an inline-edited item.
@@ -137,67 +158,34 @@ export function curatedSystemEntries(
   }
 
   if (next.status === "done" && prev.status !== "done") {
-    entries.push({
-      kind: "system",
-      id: newString(),
-      createdAt: at,
-      type: "item.done",
-      message: `Marked task '${next.title}' as Done (was ${STATUS_LABEL[prev.status]})`,
-      link: { kind: "item", id: next.id },
-      subjectTitle: next.title,
-    });
+    emit(
+      "item.done",
+      `Marked task '${next.title}' as Done (was ${STATUS_LABEL[prev.status]})`,
+    );
   } else if (next.status === "dropped" && prev.status !== "dropped") {
-    entries.push({
-      kind: "system",
-      id: newString(),
-      createdAt: at,
-      type: "item.dropped",
-      message: `Dropped task '${next.title}' (was ${STATUS_LABEL[prev.status]})`,
-      link: { kind: "item", id: next.id },
-      subjectTitle: next.title,
-    });
+    emit(
+      "item.dropped",
+      `Dropped task '${next.title}' (was ${STATUS_LABEL[prev.status]})`,
+    );
   } else if (next.status !== prev.status) {
-    entries.push({
-      kind: "system",
-      id: newString(),
-      createdAt: at,
-      type: "item.status",
-      message: `Changed task '${next.title}' status to ${STATUS_LABEL[next.status]} (was ${STATUS_LABEL[prev.status]})`,
-      link: { kind: "item", id: next.id },
-      subjectTitle: next.title,
-    });
+    emit(
+      "item.status",
+      `Changed task '${next.title}' status to ${STATUS_LABEL[next.status]} (was ${STATUS_LABEL[prev.status]})`,
+    );
   }
 
   if (next.horizon === "archived" && prev.horizon !== "archived") {
-    entries.push({
-      kind: "system",
-      id: newString(),
-      createdAt: at,
-      type: "item.archived",
-      message: `Archived task '${next.title}'`,
-      link: { kind: "item", id: next.id },
-      subjectTitle: next.title,
-    });
+    emit("item.archived", `Archived task '${next.title}'`);
   } else if (prev.horizon === "archived" && next.horizon !== "archived") {
-    entries.push({
-      kind: "system",
-      id: newString(),
-      createdAt: at,
-      type: "item.restored",
-      message: `Restored task '${next.title}' to ${HORIZON_LABEL[next.horizon]}`,
-      link: { kind: "item", id: next.id },
-      subjectTitle: next.title,
-    });
+    emit(
+      "item.restored",
+      `Restored task '${next.title}' to ${HORIZON_LABEL[next.horizon]}`,
+    );
   } else if (next.horizon !== prev.horizon && next.horizon !== "archived") {
-    entries.push({
-      kind: "system",
-      id: newString(),
-      createdAt: at,
-      type: "item.horizon",
-      message: `Moved task '${next.title}' to ${HORIZON_LABEL[next.horizon]}`,
-      link: { kind: "item", id: next.id },
-      subjectTitle: next.title,
-    });
+    emit(
+      "item.horizon",
+      `Moved task '${next.title}' to ${HORIZON_LABEL[next.horizon]}`,
+    );
   }
 
   // Re-parenting milestones. Detach (child → top level) is the "promote"
@@ -205,53 +193,27 @@ export function curatedSystemEntries(
   // title isn't available here (only prev/next), so the nested message stays
   // generic.
   if (prev.parentId !== null && next.parentId === null) {
-    entries.push({
-      kind: "system",
-      id: newString(),
-      createdAt: at,
-      type: "item.promoted",
-      message: `Promoted task '${next.title}' to top level`,
-      link: { kind: "item", id: next.id },
-      subjectTitle: next.title,
-    });
+    emit("item.promoted", `Promoted task '${next.title}' to top level`);
   } else if (next.parentId !== null && next.parentId !== prev.parentId) {
-    entries.push({
-      kind: "system",
-      id: newString(),
-      createdAt: at,
-      type: "item.nested",
-      message: `Made task '${next.title}' a subtask`,
-      link: { kind: "item", id: next.id },
-      subjectTitle: next.title,
-    });
+    emit("item.nested", `Made task '${next.title}' a subtask`);
   }
 
   // A change to the tag set (add / remove / clear; a pure reorder is not a
   // milestone). Skipped while untitled, like create/delete above.
   if (next.title.trim() !== "" && !sameTags(prev.tags, next.tags)) {
-    entries.push({
-      kind: "system",
-      id: newString(),
-      createdAt: at,
-      type: "item.tags",
-      message: `Changed tags of task '${next.title}' ${tagsPhrase(next.tags)}`,
-      link: { kind: "item", id: next.id },
-      subjectTitle: next.title,
-    });
+    emit(
+      "item.tags",
+      `Changed tags of task '${next.title}' ${tagsPhrase(next.tags)}`,
+    );
   }
 
   // A starred toggle (on or off). Like tags, fires on every change (not
   // append-once) and is skipped while untitled.
   if (next.title.trim() !== "" && prev.starred !== next.starred) {
-    entries.push({
-      kind: "system",
-      id: newString(),
-      createdAt: at,
-      type: "item.starred",
-      message: `${next.starred ? "Starred" : "Unstarred"} task '${next.title}'`,
-      link: { kind: "item", id: next.id },
-      subjectTitle: next.title,
-    });
+    emit(
+      "item.starred",
+      `${next.starred ? "Starred" : "Unstarred"} task '${next.title}'`,
+    );
   }
 
   return entries;
@@ -262,15 +224,13 @@ export function curatedSystemEntries(
 // existing). A wiki page is addressed by name, so the link carries the `name`
 // (the `[[Name]]` target / `#/wiki/:name` route) in `id`.
 export function wikiCreatedEntry(name: string, at: string): SystemLogEntry {
-  return {
-    kind: "system",
-    id: newString(),
-    createdAt: at,
-    type: "wiki.created",
-    message: `Created wiki page '${name}'`,
-    link: { kind: "wiki", id: name },
-    subjectTitle: name,
-  };
+  return systemEntry(
+    "wiki.created",
+    `Created wiki page '${name}'`,
+    { kind: "wiki", id: name },
+    name,
+    at,
+  );
 }
 
 // The system entry for a standalone Wiki page's deletion (SPEC#wiki). Appended
@@ -279,15 +239,13 @@ export function wikiCreatedEntry(name: string, at: string): SystemLogEntry {
 // navigating to its name would just open a blank new page (the create-on-edit
 // model) — the line stays read-only, with the name kept in `subjectTitle`.
 export function wikiDeletedEntry(name: string, at: string): SystemLogEntry {
-  return {
-    kind: "system",
-    id: newString(),
-    createdAt: at,
-    type: "wiki.deleted",
-    message: `Deleted wiki page '${name}'`,
-    link: null,
-    subjectTitle: name,
-  };
+  return systemEntry(
+    "wiki.deleted",
+    `Deleted wiki page '${name}'`,
+    null,
+    name,
+    at,
+  );
 }
 
 // The creation milestone for a daily task, stamped `at`. Dual-written like
@@ -298,15 +256,13 @@ export function dailyTaskCreatedEntry(
   dailyTask: DailyTask,
   at: string,
 ): SystemLogEntry {
-  return {
-    kind: "system",
-    id: newString(),
-    createdAt: at,
-    type: "daily-task.created",
-    message: `Created daily task '${dailyTask.title}'`,
-    link: { kind: "daily-task", id: dailyTask.id },
-    subjectTitle: dailyTask.title,
-  };
+  return systemEntry(
+    "daily-task.created",
+    `Created daily task '${dailyTask.title}'`,
+    { kind: "daily-task", id: dailyTask.id },
+    dailyTask.title,
+    at,
+  );
 }
 
 // The deletion milestone for a daily task, stamped `at`. Timeline-only (mirrors
@@ -317,15 +273,13 @@ export function dailyTaskDeletedEntry(
   dailyTask: DailyTask,
   at: string,
 ): SystemLogEntry {
-  return {
-    kind: "system",
-    id: newString(),
-    createdAt: at,
-    type: "daily-task.deleted",
-    message: `Deleted daily task '${dailyTask.title}'`,
-    link: { kind: "daily-task", id: dailyTask.id },
-    subjectTitle: dailyTask.title,
-  };
+  return systemEntry(
+    "daily-task.deleted",
+    `Deleted daily task '${dailyTask.title}'`,
+    { kind: "daily-task", id: dailyTask.id },
+    dailyTask.title,
+    at,
+  );
 }
 
 // The system entry for a daily task completion (the row's checkbox). Appended once,
@@ -335,15 +289,13 @@ export function dailyTaskDoneEntry(
   dailyTask: DailyTask,
   at: string,
 ): SystemLogEntry {
-  return {
-    kind: "system",
-    id: newString(),
-    createdAt: at,
-    type: "daily-task.done",
-    message: `Completed daily task '${dailyTask.title}'`,
-    link: { kind: "daily-task", id: dailyTask.id },
-    subjectTitle: dailyTask.title,
-  };
+  return systemEntry(
+    "daily-task.done",
+    `Completed daily task '${dailyTask.title}'`,
+    { kind: "daily-task", id: dailyTask.id },
+    dailyTask.title,
+    at,
+  );
 }
 
 // The system entry for a daily task's tag-set change (add / remove / clear). The
@@ -354,15 +306,13 @@ export function dailyTaskTagsEntry(
   tags: string[],
   at: string,
 ): SystemLogEntry {
-  return {
-    kind: "system",
-    id: newString(),
-    createdAt: at,
-    type: "daily-task.tags",
-    message: `Changed tags of daily task '${dailyTask.title}' ${tagsPhrase(tags)}`,
-    link: { kind: "daily-task", id: dailyTask.id },
-    subjectTitle: dailyTask.title,
-  };
+  return systemEntry(
+    "daily-task.tags",
+    `Changed tags of daily task '${dailyTask.title}' ${tagsPhrase(tags)}`,
+    { kind: "daily-task", id: dailyTask.id },
+    dailyTask.title,
+    at,
+  );
 }
 
 // The system entry for a daily task's starred toggle (on or off). The store
@@ -372,15 +322,13 @@ export function dailyTaskStarEntry(
   dailyTask: DailyTask,
   at: string,
 ): SystemLogEntry {
-  return {
-    kind: "system",
-    id: newString(),
-    createdAt: at,
-    type: "daily-task.starred",
-    message: `${dailyTask.starred ? "Starred" : "Unstarred"} daily task '${dailyTask.title}'`,
-    link: { kind: "daily-task", id: dailyTask.id },
-    subjectTitle: dailyTask.title,
-  };
+  return systemEntry(
+    "daily-task.starred",
+    `${dailyTask.starred ? "Starred" : "Unstarred"} daily task '${dailyTask.title}'`,
+    { kind: "daily-task", id: dailyTask.id },
+    dailyTask.title,
+    at,
+  );
 }
 
 // The creation milestone for a Todo item promoted out of a Daily task. Typed
@@ -392,15 +340,13 @@ export function dailyTaskPromotedEntry(
   item: TodoItem,
   at: string,
 ): SystemLogEntry {
-  return {
-    kind: "system",
-    id: newString(),
-    createdAt: at,
-    type: "item.created",
-    message: `Promoted daily task '${item.title}' to a Todo in ${HORIZON_LABEL[item.horizon]}`,
-    link: { kind: "item", id: item.id },
-    subjectTitle: item.title,
-  };
+  return systemEntry(
+    "item.created",
+    `Promoted daily task '${item.title}' to a Todo in ${HORIZON_LABEL[item.horizon]}`,
+    { kind: "item", id: item.id },
+    item.title,
+    at,
+  );
 }
 
 // The system entry for a wiki page's tag-set change (add / remove / clear). The
@@ -412,15 +358,13 @@ export function wikiTagsEntry(
   tags: string[],
   at: string,
 ): SystemLogEntry {
-  return {
-    kind: "system",
-    id: newString(),
-    createdAt: at,
-    type: "wiki.tags",
-    message: `Changed tags of wiki page '${name}' ${tagsPhrase(tags)}`,
-    link: { kind: "wiki", id: name },
-    subjectTitle: name,
-  };
+  return systemEntry(
+    "wiki.tags",
+    `Changed tags of wiki page '${name}' ${tagsPhrase(tags)}`,
+    { kind: "wiki", id: name },
+    name,
+    at,
+  );
 }
 
 // The system entry for a wiki page's starred toggle (on or off). The store diffs
@@ -433,15 +377,13 @@ export function wikiStarEntry(
   starred: boolean,
   at: string,
 ): SystemLogEntry {
-  return {
-    kind: "system",
-    id: newString(),
-    createdAt: at,
-    type: "wiki.starred",
-    message: `${starred ? "Starred" : "Unstarred"} wiki page '${name}'`,
-    link: { kind: "wiki", id: name },
-    subjectTitle: name,
-  };
+  return systemEntry(
+    "wiki.starred",
+    `${starred ? "Starred" : "Unstarred"} wiki page '${name}'`,
+    { kind: "wiki", id: name },
+    name,
+    at,
+  );
 }
 
 // A standalone system entry recording a slash-command run (SPEC#commands). Not
@@ -449,15 +391,7 @@ export function wikiStarEntry(
 // Timeline `logs[]`, not an entity's own `logs[]`): the caller hands the
 // pre-rendered message (success/failure + any stderr). No link / subject.
 export function commandRanEntry(message: string, at: string): SystemLogEntry {
-  return {
-    kind: "system",
-    id: newString(),
-    createdAt: at,
-    type: "command.run",
-    message,
-    link: null,
-    subjectTitle: null,
-  };
+  return systemEntry("command.run", message, null, null, at);
 }
 
 // Whether two tag sets differ (order-insensitive). Exposed so stores can guard
