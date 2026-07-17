@@ -151,13 +151,15 @@ export function createApiHandler(
         return true;
       }
 
-      const handler = dispatch[channel];
-      if (!handler) {
+      // The entry's re-sync/notice metadata is for push transports (Electron);
+      // over HTTP the renderer's HttpStore re-syncs itself after the call.
+      const entry = dispatch[channel];
+      if (!entry) {
         sendJson(res, 404, { ok: false, error: `Unknown channel: ${channel}` });
         return true;
       }
 
-      const value = await handler(ctx, args ?? []);
+      const value = await entry.handler(ctx, args ?? []);
       sendJson(res, 200, { ok: true, value });
     } catch (err) {
       if (err instanceof BodyTooLargeError) {

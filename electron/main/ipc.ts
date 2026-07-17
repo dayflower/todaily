@@ -4,13 +4,14 @@
 // channels come from the shared dispatch table (backend/dispatch.ts) that
 // the Node HTTP server consumes too, so a new verb is one row there and both
 // transports get it. Handlers stay thin — marshalling only; all logic (diffing,
-// events, guards, atomic writes) lives in the service. The preload bridge
-// (electron/preload) is the renderer's only door to these.
+// events, guards, atomic writes) lives in the service. Entries flagged as
+// main-initiated mutations (`resync` / `notice`, see `ChannelEntry`) get the
+// Electron behaviors layered on here: a store-changed broadcast so every
+// renderer re-syncs, and an OS notification when the entry yields one. The
+// preload bridge (electron/preload) is the renderer's only door to these.
 //
-// Five channels are registered here by hand instead of through the table because
-// their behavior is Electron-specific: `end-of-day` / `undo-end-of-day` /
-// `restore` broadcast a store-changed (and EOD notifies), and `set-vault-root` /
-// `set-commands-dir` pop a native folder picker.
+// Only the two folder pickers are registered by hand — they pop a native dialog,
+// so they can't live in the environment-neutral table.
 
 import {
   BrowserWindow,
@@ -35,15 +36,6 @@ function isTrustedSender(event: IpcMainInvokeEvent): boolean {
   const frame = event.senderFrame;
   return frame != null && frame.parent == null;
 }
-
-// Channels the table skips: handled by the bespoke registrations below. The
-// folder pickers are not in the table at all (transport-specific by design);
-// these three ARE, but Electron wraps them with re-sync/notification behavior.
-const TRANSPORT_SPECIFIC = new Set<string>([
-  CHANNELS.endOfDay,
-  CHANNELS.undoEndOfDay,
-  CHANNELS.restore,
-]);
 
 // Tell every renderer to re-sync after main mutated the data itself (SPEC#storage)
 // — the renderer re-runs `store.list()` on this. Broadcast to all windows
@@ -75,54 +67,25 @@ export function registerIpc(service: TodoService, settings: SettingsApi): void {
   // Electron always persists to the local filesystem — never the S3 backend.
   const ctx: DispatchContext = { service, settings, storageMode: "fs" };
 
-  // Bulk-register every environment-neutral channel from the shared table.
-  for (const [channel, handler] of Object.entries(dispatch)) {
-    if (TRANSPORT_SPECIFIC.has(channel)) continue;
-    ipcMain.handle(channel, (e, ...args: unknown[]) => {
+  // Register every environment-neutral channel from the shared table, layering
+  // the Electron re-sync/notification behaviors on the entries that declare
+  // them (end-of-day / undo-end-of-day / restore).
+  for (const [channel, entry] of Object.entries(dispatch)) {
+    ipcMain.handle(channel, async (e, ...args: unknown[]) => {
       if (!isTrustedSender(e))
         throw new Error(`Untrusted IPC sender: ${channel}`);
-      return handler(ctx, args);
+      const result = await entry.handler(ctx, args);
+      if (
+        entry.resync === "always" ||
+        (entry.resync === "if-truthy" && result)
+      ) {
+        broadcastStoreChanged();
+      }
+      const message = entry.notice?.(result);
+      if (message) notify("Todaily", message);
+      return result;
     });
   }
-
-  // End-of-day (SPEC#timeline) — the single pipeline: mirror today's items to
-  // files, write the daily log under the vault, archive done items, then clear
-  // the day's logs + events. A main-initiated mutation, so broadcast a
-  // store-changed for every renderer to re-sync. `null` means no vault.
-  ipcMain.handle(CHANNELS.endOfDay, async (e) => {
-    if (!isTrustedSender(e))
-      throw new Error("Untrusted IPC sender: end-of-day");
-    const summary = await service.endOfDay();
-    broadcastStoreChanged();
-    if (summary) {
-      notify(
-        "Todaily",
-        `Exported the day's log; archived ${summary.archivedCount} item(s).`,
-      );
-    }
-    return summary;
-  });
-
-  // Undo end-of-day (SPEC#timeline): restore the day's streams from the
-  // session-only snapshot EOD took. A main-initiated mutation, so broadcast
-  // store-changed when something was restored. Returns false when there is
-  // nothing to undo.
-  ipcMain.handle(CHANNELS.undoEndOfDay, async (e) => {
-    if (!isTrustedSender(e))
-      throw new Error("Untrusted IPC sender: undo-end-of-day");
-    const restored = await service.undoEndOfDay();
-    if (restored) broadcastStoreChanged();
-    return restored;
-  });
-
-  // Restore is a main-initiated mutation (it pushes back into `items` and drops
-  // the index row), so broadcast a store-changed alongside the returned item.
-  ipcMain.handle(CHANNELS.restore, async (e, id: string) => {
-    if (!isTrustedSender(e)) throw new Error("Untrusted IPC sender: restore");
-    const restored = await service.restore(id);
-    broadcastStoreChanged();
-    return restored;
-  });
 
   // Changing the vault root does not move existing files and takes effect on the
   // next launch (documented first cut); `null` if the picker is cancelled.
