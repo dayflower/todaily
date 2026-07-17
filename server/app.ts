@@ -16,15 +16,14 @@
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { type DispatchContext, dispatch } from "../backend/dispatch";
+import { PATH_SETTER_CHANNELS } from "../client/store/channels";
 
-// The two channels the dispatch table omits because they diverge by transport.
+// The two channels the dispatch table omits because they diverge by transport
+// (the shared channel map marks them, so this can't drift from the table).
 // Over HTTP the folders are environment-controlled and read-only, so both are
 // no-ops that just echo the current settings (matching the renderer's
 // expectation of an AppSettings result).
-const PATH_SETTERS = new Set([
-  "todaily:set-vault-root",
-  "todaily:set-commands-dir",
-]);
+const PATH_SETTERS = new Set(PATH_SETTER_CHANNELS);
 
 // Hostnames that are always trusted: the loopback interface the server binds by
 // default. `::1` is the IPv6 loopback as `URL.hostname` / a bracket-stripped

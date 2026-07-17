@@ -1,21 +1,24 @@
 // Shared transport dispatch table (SPEC#storage).
 //
-// One "channel name → service method" map that BOTH transports iterate: the
-// Electron IPC layer (electron/main/ipc.ts) and the Node HTTP server
-// (server/app.ts). A new verb is a single row here and both transports pick it
-// up — no drift between IPC and HTTP handlers.
+// One "channel name → handler" table that BOTH transports iterate: the Electron
+// IPC layer (electron/main/ipc.ts) and the Node HTTP server (server/app.ts). It
+// is generated from the single method → channel map (client/store/channels.ts):
+// every bare `TodoService` method becomes a typed pass-through row, and only the
+// handful of channels with real logic (settings, slash commands, the tag-search
+// wiki gate) carry handwritten handlers. A new verb is one map row + a service
+// method and both transports pick it up — no drift between IPC and HTTP.
 //
 // Electron-free on purpose: this is imported by the Node-server build, which must
 // not pull `electron`. The few channels whose behavior diverges by transport
-// (folder pickers, store-changed broadcasts, the EOD notification) are NOT here —
-// each transport registers those itself.
+// (the folder pickers, store-changed broadcasts, the EOD notification) are NOT
+// here — each transport registers those itself (see PATH_SETTER_CHANNELS).
 
-import type {
-  DailyTask,
-  NewTodoItem,
-  TodoItem,
-  WikiPage,
-} from "../client/domain/types";
+import {
+  CHANNELS,
+  type InvokeMethod,
+  PATH_SETTER_METHODS,
+  type PathSetterMethod,
+} from "../client/store/channels";
 import type { AppSettings } from "../client/store/types";
 import type { SettingsApi } from "./settings";
 import { listCommands, runCommand } from "./store/commandService";
@@ -75,101 +78,36 @@ function pickRendererSettings(
   return out;
 }
 
-// Every environment-neutral channel. `end-of-day` / `undo-end-of-day` /
-// `restore` are bare service calls here; the IPC transport wraps them with a
-// store-changed broadcast (and EOD with a notification), the HTTP transport
-// relies on the renderer re-fetching after the call (no push). `set-vault-root`
-// / `set-commands-dir` are intentionally absent — each transport registers them
-// (IPC pops a folder picker; HTTP is a read-only no-op, the paths come from env).
-export const dispatch: Record<string, Handler> = {
-  // Reads.
-  "todaily:list": ({ service }) => service.list(),
-  "todaily:get": ({ service }, [id]) => service.get(id as string),
+// A bare pass-through: the channel's wire args are exactly the service method's
+// parameters. `M` is constrained to methods present on BOTH the channel map and
+// TodoService, so a rename on either side is a type error here. The args arrive
+// untyped from the wire (`unknown[]`), hence the single spread cast — the same
+// trust boundary the per-channel `as` casts used to mark, in one place.
+function svc<M extends InvokeMethod & keyof TodoService>(method: M): Handler {
+  return ({ service }, args) =>
+    (service[method] as (...a: unknown[]) => unknown)(...args);
+}
 
-  // Writes.
-  "todaily:create": ({ service }, [input]) =>
-    service.create(input as NewTodoItem),
-  "todaily:update": ({ service }, [id, patch]) =>
-    service.update(id as string, patch as Partial<TodoItem>),
-  "todaily:remove": ({ service }, [id]) => service.remove(id as string),
-  "todaily:reorder": ({ service }, [orderedIds]) =>
-    service.reorder(orderedIds as string[]),
-
-  // Activity log (SPEC#timeline).
-  "todaily:timeline": ({ service }) => service.timeline(),
-  "todaily:log-append": ({ service }, [body]) =>
-    service.appendLog(body as string),
-  "todaily:log-command-run": ({ service }, [message]) =>
-    service.logCommandRun(message as string),
-  "todaily:log-edit": ({ service }, [id, body]) =>
-    service.editLog(id as string, body as string),
-  "todaily:log-remove": ({ service }, [id]) => service.removeLog(id as string),
-  "todaily:log-set-important": ({ service }, [id, important]) =>
-    service.setLogImportant(id as string, important as boolean),
-  "todaily:log-reply-set-important": (
-    { service },
-    [parentId, replyId, important],
-  ) =>
-    service.setLogReplyImportant(
-      parentId as string,
-      replyId as string,
-      important as boolean,
-    ),
-  "todaily:log-reply-append": ({ service }, [parentId, body]) =>
-    service.appendLogReply(parentId as string, body as string),
-  "todaily:log-reply-edit": ({ service }, [parentId, replyId, body]) =>
-    service.editLogReply(parentId as string, replyId as string, body as string),
-  "todaily:log-reply-remove": ({ service }, [parentId, replyId]) =>
-    service.removeLogReply(parentId as string, replyId as string),
-
-  // DailyTasks (right-pane Daily tasks list).
-  "todaily:daily-tasks-list": ({ service }) => service.listDailyTasks(),
-  "todaily:daily-task-get": ({ service }, [id]) =>
-    service.getDailyTask(id as string),
-  "todaily:daily-tasks-add": ({ service }, [titles]) =>
-    service.addDailyTasks(titles as string[]),
-  "todaily:daily-task-update": ({ service }, [id, patch]) =>
-    service.updateDailyTask(id as string, patch as Partial<DailyTask>),
-  "todaily:daily-task-remove": ({ service }, [id]) =>
-    service.removeDailyTask(id as string),
-  "todaily:daily-task-promote": ({ service }, [id]) =>
-    service.promoteDailyTask(id as string),
-  "todaily:daily-tasks-reorder": ({ service }, [orderedIds]) =>
-    service.reorderDailyTasks(orderedIds as string[]),
-
-  // Daily notes (SPEC#timeline).
-  "todaily:daily-notes-get": ({ service }) => service.getDailyNotes(),
-  "todaily:daily-notes-save": ({ service }, [body]) =>
-    service.saveDailyNotes(body as string),
-
-  // End-of-day pipeline. Bare here; transports add re-sync semantics.
-  "todaily:end-of-day": ({ service }) => service.endOfDay(),
-  "todaily:undo-end-of-day": ({ service }) => service.undoEndOfDay(),
-
-  // Working-day session.
-  "todaily:start-day": ({ service }) => service.startDay(),
-  "todaily:session-state": ({ service }) => service.getSessionState(),
-  "todaily:daily-exists": ({ service }) => service.dailyLogExists(),
-
-  // Archived items, sourced from the file tree.
-  "todaily:archived-refs": ({ service }) => service.archivedRefs(),
-  "todaily:get-archived": ({ service }, [id]) =>
-    service.getArchived(id as string),
-  "todaily:restore": ({ service }, [id]) => service.restore(id as string),
-
+// The channels whose handlers have real logic — settings access, slash-command
+// resolution, the S3-mode tag-search gate. Everything else in the map becomes a
+// `svc(method)` pass-through below. `end-of-day` / `undo-end-of-day` / `restore`
+// are bare service calls here; the IPC transport wraps them with a store-changed
+// broadcast (and EOD with a notification), the HTTP transport relies on the
+// renderer re-fetching after the call (no push).
+const custom = {
   // Settings (the read + renderer-owned preference patch; the path setters are
-  // transport-specific, see above).
-  "todaily:get-settings": ({ settings }) => settings.load(),
-  "todaily:update-settings": ({ settings }, [patch]) =>
+  // transport-specific, see the header).
+  getSettings: ({ settings }) => settings.load(),
+  updateSettings: ({ settings }, [patch]) =>
     settings.update(pickRendererSettings(patch as Partial<AppSettings>)),
 
   // Slash commands (SPEC#commands). The directory + vault root are resolved from
   // settings per call, so changing the directory needs no restart.
-  "todaily:commands-list": async ({ settings }) => {
+  listCommands: async ({ settings }) => {
     const { commandsDir } = await settings.load();
     return listCommands(commandsDir);
   },
-  "todaily:command-run": async ({ settings, storageMode }, [name, args]) => {
+  runCommand: async ({ settings, storageMode }, [name, args]) => {
     const { commandsDir, vaultRoot } = await settings.load();
     // In S3 mode the vault is an object store, so a local TODAILY_VAULT_ROOT path
     // is meaningless — withhold it; only JSON-action commands are supported then.
@@ -182,21 +120,31 @@ export const dispatch: Record<string, Handler> = {
     );
   },
 
-  // Standalone Wiki pages (SPEC#wiki).
-  "todaily:wiki-get": ({ service }, [name]) => service.getWiki(name as string),
-  "todaily:wiki-save": ({ service }, [page]) =>
-    service.saveWiki(page as WikiPage),
-  "todaily:wiki-list": ({ service }) => service.listWiki(),
-  "todaily:wiki-rename": ({ service }, [from, page]) =>
-    service.renameWiki(from as string, page as WikiPage),
-  "todaily:wiki-remove": ({ service }, [name]) =>
-    service.removeWiki(name as string),
-
   // Cross-cutting tag search + index (SPEC#tags). In S3 mode the wiki file scan
   // is dropped (it would GET every wiki object per query); the in-memory matches
   // — active items, the day's daily tasks + logs — are kept.
-  "todaily:search-tag": ({ service, storageMode }, [tag]) =>
+  searchTag: ({ service, storageMode }, [tag]) =>
     service.searchTag(tag as string, { includeWiki: storageMode !== "s3" }),
-  "todaily:list-tags": ({ service, storageMode }) =>
+  listTags: ({ service, storageMode }) =>
     service.listTags({ includeWiki: storageMode !== "s3" }),
-};
+} satisfies Partial<Record<InvokeMethod, Handler>>;
+
+// The folder pickers never enter the table (transport-specific, see the header).
+const EXCLUDED: ReadonlySet<InvokeMethod> = new Set(PATH_SETTER_METHODS);
+
+type CustomMethod = keyof typeof custom;
+type PassthroughMethod = Exclude<InvokeMethod, CustomMethod | PathSetterMethod>;
+
+// Every environment-neutral channel, keyed by channel name.
+export const dispatch: Record<string, Handler> = Object.fromEntries(
+  (Object.keys(CHANNELS) as InvokeMethod[])
+    .filter((method) => !EXCLUDED.has(method))
+    .map((method): [string, Handler] => [
+      CHANNELS[method],
+      method in custom
+        ? custom[method as CustomMethod]
+        : // The filter above leaves exactly the pass-through methods; `svc`'s
+          // constraint verifies each one exists on TodoService.
+          svc(method as PassthroughMethod),
+    ]),
+);
