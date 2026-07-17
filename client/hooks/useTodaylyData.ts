@@ -4,112 +4,28 @@ import {
   type RefObject,
   type SetStateAction,
   useCallback,
-  useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
 import type { ComposerHandle } from "../components/Composer";
 import type { DailyTaskDraft } from "../domain/commandActions";
-import { type CommentOps, makeCommentOps } from "../domain/comments";
-import {
-  type ParsedItem,
-  parseMessage,
-  renameWithTags,
-} from "../domain/parseMessage";
-import {
-  moveSubitem,
-  moveTopLevel,
-  sortDoneToBottom,
-  sortStarredToTop,
-  sortSubitemsDoneToBottom,
-  sortSubitemsStarredToTop,
-} from "../domain/selectors";
-import { subitemDrafts } from "../domain/subitems";
+import type { CommentOps } from "../domain/comments";
 import type {
   DailyTask,
   Horizon,
   LogEntry,
-  NewTodoItem,
   Size,
   Status,
   TodoItem,
   View,
 } from "../domain/types";
-import { newString } from "../lib/hqid7";
-import { animateViewTransition } from "../lib/viewTransition";
 import { store } from "../store";
-import type { HistoryState, SessionState } from "../store/types";
-
-// Defaults for the store-owned `NewTodoItem` shape; callers fill title / status
-// and override the rest. `horizon` defaults to `today` (the Composer's landing
-// horizon); the subitem path overrides it to inherit the parent's.
-function draftOf(
-  over: Partial<NewTodoItem> & { title: string; status: Status },
-): NewTodoItem {
-  return {
-    description: "",
-    notes: "",
-    logs: [],
-    horizon: "today",
-    archivedAt: null,
-    waitingSince: null,
-    completedAt: null,
-    droppedAt: null,
-    starred: false,
-    urgent: false,
-    important: false,
-    size: null,
-    due: null,
-    tags: [],
-    parentId: null,
-    ...over,
-  };
-}
-
-// Build the two factories that cover most optimistic mutators over an entity
-// list: `fieldMutator` sets one scalar field to its argument; `entityMutator`
-// derives the change from the current record (return null to no-op — target
-// missing, or nothing actually changed). Both read the live ref (no stale
-// closure) and route through the entity's optimistic `patch`. Item and dailyTask
-// share this; bind it once per entity.
-function makeMutatorFactories<T extends { id: string }>(
-  ref: MutableRefObject<T[]>,
-  patch: (id: string, change: Partial<T>) => void,
-) {
-  const fieldMutator =
-    <K extends keyof T>(field: K) =>
-    (id: string, value: T[K]) =>
-      patch(id, { [field]: value } as unknown as Partial<T>);
-  const entityMutator =
-    <A extends unknown[]>(build: (e: T, ...args: A) => Partial<T> | null) =>
-    (id: string, ...args: A) => {
-      const e = ref.current.find((x) => x.id === id);
-      if (!e) return;
-      const change = build(e, ...args);
-      if (change) patch(id, change);
-    };
-  return { fieldMutator, entityMutator };
-}
-
-// Tag add/remove are identical across entities with a `tags: string[]` field;
-// build both from one entity's `entityMutator` (above) so item & dailyTask share
-// one true implementation. After `storeState` backfills `tags`, no `?? []` is
-// needed. `addTag` no-ops on a duplicate; `removeTag` drops the tag.
-function makeTagMutators<T extends { id: string; tags: string[] }>(
-  entityMutator: <A extends unknown[]>(
-    build: (e: T, ...args: A) => Partial<T> | null,
-  ) => (id: string, ...args: A) => void,
-) {
-  const addTag = entityMutator((e: T, tag: string) =>
-    e.tags.includes(tag) ? null : ({ tags: [...e.tags, tag] } as Partial<T>),
-  );
-  const removeTag = entityMutator(
-    (e: T, tag: string) =>
-      ({ tags: e.tags.filter((t) => t !== tag) }) as Partial<T>,
-  );
-  return { addTag, removeTag };
-}
+import type { SessionState } from "../store/types";
+import { useComposerSend } from "./useComposerSend";
+import { useDailyTaskData } from "./useDailyTaskData";
+import { useItemMutators } from "./useItemMutators";
+import { useStoreEvents } from "./useStoreEvents";
+import { useTimelineNotes } from "./useTimelineNotes";
 
 interface Params {
   notify: (text: string, tone?: "info" | "error") => void;
@@ -231,6 +147,11 @@ export interface TodaylyData {
 // current view/horizon, and the inline-edit / cursor / expanded setters the
 // quick-add path needs — but the data + writes live here. The workday / restore
 // flows (which also touch the archived index + UI choreography) stay in App.
+//
+// This hook is a composing facade: it owns the state + refresh plumbing and
+// delegates the mutator families to `useItemMutators` / `useTimelineNotes` /
+// `useDailyTaskData` / `useComposerSend`, with `useStoreEvents` handling the
+// initial load + store subscriptions. The returned shape is unchanged.
 export function useTodaylyData({
   notify,
   view,
@@ -250,14 +171,6 @@ export function useTodaylyData({
     startedAt: null,
     canUndoEndOfDay: false,
     lastSessionDay: null,
-  });
-  const [loading, setLoading] = useState(true);
-  // Browser-history back / forward availability, pushed from the Electron main
-  // process on every navigation (SPEC#layout). `{ false, false }` outside Electron
-  // (no main to push) — the ‹ / › chevrons render disabled there.
-  const [historyNav, setHistoryNav] = useState<HistoryState>({
-    canGoBack: false,
-    canGoForward: false,
   });
 
   // A live mirror of `items` so mutators can read the current record without a
@@ -308,28 +221,11 @@ export function useTodaylyData({
     [],
   );
 
-  // Load everything from the store on mount (SPEC#storage), and subscribe to
-  // main-initiated changes (end-of-day, restore, future import) so the board
-  // re-syncs when main mutates the data itself (SPEC#storage / SPEC#storage), plus the global
-  // quick-capture hotkey. With the in-memory store these subscriptions are
-  // no-ops; with IpcStore they listen on store-changed / focus-capture.
-  useEffect(() => {
-    // `refresh` never rejects (it toasts + logs internally), so `finally` just
-    // clears the initial spinner.
-    void refresh().finally(() => setLoading(false));
-    const unsubscribe = store.subscribe(() => {
-      void refresh();
-    });
-    const unsubscribeCapture = store.onFocusCapture(focusCapture);
-    const unsubscribeSettings = store.onOpenSettings(openSettings);
-    const unsubscribeHistory = store.onHistoryState(setHistoryNav);
-    return () => {
-      unsubscribe();
-      unsubscribeCapture();
-      unsubscribeSettings();
-      unsubscribeHistory();
-    };
-  }, [refresh, focusCapture, openSettings]);
+  const { loading, canGoBack, canGoForward } = useStoreEvents({
+    refresh,
+    focusCapture,
+    openSettings,
+  });
 
   // Persist a daily-notes edit. Optimistic like
   // `saveWiki`: the editor already holds the latest body (this onChange is
@@ -346,845 +242,34 @@ export function useTodaylyData({
     [notify],
   );
 
-  // Mutators -----------------------------------------------------------------
-  // Optimistic write (SPEC#storage): apply to local state immediately, send the
-  // change to the store, then reconcile with the authoritative TodoItem it returns
-  // (the store owns timestamps). Roll the one record back if the write fails.
-  const patch = useCallback(
-    (id: string, change: Partial<TodoItem>) => {
-      const prevItem = itemsRef.current.find((x) => x.id === id);
-      if (!prevItem) return;
-      setItems((prev) =>
-        prev.map((it) => (it.id === id ? { ...it, ...change } : it)),
-      );
-      store
-        .update(id, change)
-        .then((authoritative) => {
-          setItems((prev) =>
-            prev.map((it) => (it.id === id ? authoritative : it)),
-          );
-          // A status→done or horizon→archived change surfaces as a curated
-          // system message, so re-sync the timeline (SPEC#timeline / SPEC#timeline).
-          void refreshTimeline();
-        })
-        .catch((err) => {
-          console.error("Todaily: update failed — rolling back", err);
-          setItems((prev) => prev.map((it) => (it.id === id ? prevItem : it)));
-          notify("Change failed — reverted.", "error");
-        });
-    },
-    [notify, refreshTimeline],
-  );
+  const itemMutators = useItemMutators({
+    items,
+    itemsRef,
+    setItems,
+    notify,
+    horizon,
+    refresh,
+    refreshTimeline,
+    setEditingItemId,
+    setCursorId,
+    setExpanded,
+  });
 
-  // Two factories cover the bulk of the item mutators, which are all variations
-  // on the optimistic `patch` above (the special cases below — cascade, delete,
-  // reposition, reorder, create — keep their own bodies):
-  //   `fieldMutator` — set one scalar field to its argument.
-  //   `itemMutator`  — derive the change from the current record; return null to
-  //                    no-op (target missing, or nothing actually changed).
-  // Both come from the shared `makeMutatorFactories` builder; stable while
-  // `patch` is (`itemsRef` is a stable ref).
-  const { fieldMutator, entityMutator: itemMutator } = useMemo(
-    () => makeMutatorFactories(itemsRef, patch),
-    [patch],
-  );
+  const timelineNotes = useTimelineNotes({
+    notify,
+    refreshTimeline,
+    composerRef,
+  });
 
-  const changeStatus = useMemo(() => fieldMutator("status"), [fieldMutator]);
+  const dailyTaskData = useDailyTaskData({
+    dailyTasksRef,
+    setDailyTasks,
+    notify,
+    refresh,
+    refreshTimeline,
+  });
 
-  const changeHorizon = useCallback(
-    (id: string, h: Horizon) => {
-      const item = itemsRef.current.find((x) => x.id === id);
-      patch(id, { horizon: h });
-      // A parent's horizon change carries along any sub-items that shared its
-      // old horizon, so a project and its same-scheduled subtasks stay together
-      // (SPEC#sub-todos). Subtasks deliberately placed on a different horizon stay put.
-      if (item) {
-        for (const child of itemsRef.current) {
-          if (child.parentId === id && child.horizon === item.horizon) {
-            patch(child.id, { horizon: h });
-          }
-        }
-      }
-    },
-    [patch],
-  );
-
-  // Re-parent an item (SPEC#sub-todos): set its `parentId` to another top-level
-  // item, or `null` to detach. The item keeps its own status/horizon — the board
-  // shows a child scheduled on a different horizon than its parent with a pill
-  // (selectors.boardTree), so we deliberately don't cascade the horizon here. The
-  // store's `guardParent` is the final defence: it rejects nesting onto a child
-  // or nesting an item that itself has children, and the optimistic `patch` rolls
-  // back on rejection. The renderer only offers valid targets (parentCandidates +
-  // the can-nest check) so a rejection only happens on a genuine concurrent edit.
-  const changeParent = useMemo(
-    () =>
-      itemMutator((it, parentId: string | null) =>
-        parentId === it.parentId ? null : { parentId },
-      ),
-    [itemMutator],
-  );
-
-  // Promote a subtask to a top-level item (SPEC#sub-todos): the detach direction
-  // of `changeParent`. The store logs an `item.promoted` milestone (events.ts).
-  const promoteItem = useCallback(
-    (id: string) => changeParent(id, null),
-    [changeParent],
-  );
-
-  const changeSize = useMemo(() => fieldMutator("size"), [fieldMutator]);
-
-  // Free-text due date (SPEC#due): normalise blank input to `null` so an empty
-  // field never renders an empty pill, then store the trimmed string verbatim.
-  const changeDue = useMemo(
-    () =>
-      itemMutator((_item, due: string | null) => {
-        const t = due?.trim() ?? "";
-        return { due: t === "" ? null : t };
-      }),
-    [itemMutator],
-  );
-
-  const { addTag, removeTag } = useMemo(
-    () => makeTagMutators(itemMutator),
-    [itemMutator],
-  );
-
-  const changeDescription = useMemo(
-    () => fieldMutator("description"),
-    [fieldMutator],
-  );
-
-  const changeNotes = useMemo(() => fieldMutator("notes"), [fieldMutator]);
-
-  // The Comments pane needs six threaded-comment mutators bound to one item.
-  // They all read the item's current `logs[]` (comments + system milestones) and
-  // hand a fresh array to `patch` (which stores it opaquely; the renderer mints
-  // ids + timestamps), so `makeCommentOps` implements them once and we bind it per
-  // id here. `patch` guards a missing id, so a stale/unloaded item is a no-op.
-  const commentOpsForItem = useCallback(
-    (id: string): CommentOps =>
-      makeCommentOps({
-        getLogs: () => itemsRef.current.find((x) => x.id === id)?.logs ?? [],
-        apply: (logs) => patch(id, { logs }),
-        newId: newString,
-        now: () => new Date().toISOString(),
-      }),
-    [patch],
-  );
-
-  const toggleStar = useMemo(
-    () => itemMutator((it) => ({ starred: !it.starred })),
-    [itemMutator],
-  );
-
-  const toggleUrgent = useMemo(
-    () => itemMutator((it) => ({ urgent: !it.urgent })),
-    [itemMutator],
-  );
-
-  const toggleImportant = useMemo(
-    () => itemMutator((it) => ({ important: !it.important })),
-    [itemMutator],
-  );
-
-  const toggleDone = useMemo(
-    () =>
-      itemMutator((it) => ({
-        status: it.status === "done" ? "inbox" : "done",
-      })),
-    [itemMutator],
-  );
-
-  // Rename lifts inline `#tag` tokens out of the new title into the item's tags,
-  // the same way the composer's send-time parse does (parseMessage `extractTags`),
-  // so a hashtag typed while renaming a task list item becomes a real tag instead
-  // of dead text. With no hashtag this is a plain title set (no whitespace
-  // rewrite); tags merge as a deduped union, and a title that was *only* hashtags
-  // keeps its raw text so the item never loses its title.
-  const renameItem = useMemo(
-    () =>
-      itemMutator((it, rawTitle: string) => {
-        const { title, tags } = renameWithTags(rawTitle, it.tags);
-        const change: Partial<TodoItem> = {};
-        if (title !== it.title) change.title = title;
-        if (tags.length !== it.tags.length) change.tags = tags;
-        return Object.keys(change).length ? change : null;
-      }),
-    [itemMutator],
-  );
-
-  // Remove an item and any of its sub-todos.
-  const deleteItem = useCallback(
-    (id: string) => {
-      const snapshot = itemsRef.current;
-      setItems((prev) => prev.filter((x) => x.id !== id && x.parentId !== id));
-      // The store cascades to sub-todos; the snapshot restores all of them.
-      store
-        .remove(id)
-        // A delete surfaces as a curated `deleted` system message (SPEC#timeline).
-        .then(() => refreshTimeline())
-        .catch((err) => {
-          console.error("Todaily: remove failed — rolling back", err);
-          setItems(snapshot);
-          notify("Delete failed — reverted.", "error");
-        });
-    },
-    [notify, refreshTimeline],
-  );
-
-  // Reposition an item next to its new neighbors, optionally changing a field
-  // (status for kanban, horizon for the horizon board). One minimal move.
-  const repositionItem = useCallback(
-    (
-      id: string,
-      change: Partial<TodoItem>,
-      beforeId: string | null,
-      afterId: string | null,
-    ) => {
-      const snapshot = itemsRef.current;
-      const dragged = snapshot.find((x) => x.id === id);
-      if (!dragged) return;
-      const moved = { ...dragged, ...change };
-      // A parent's horizon move on the board carries along any sub-items that
-      // shared its old horizon, so a project and its same-scheduled subtasks
-      // stay together (SPEC#sub-todos). Status drags (no horizon change) leave
-      // children be, as do subtasks deliberately placed on another horizon.
-      const cascadeHorizon =
-        change.horizon !== undefined && change.horizon !== dragged.horizon
-          ? change.horizon
-          : null;
-      const followers =
-        cascadeHorizon !== null
-          ? snapshot.filter(
-              (x) => x.parentId === id && x.horizon === dragged.horizon,
-            )
-          : [];
-      const followerIds = new Set(followers.map((x) => x.id));
-      const rest = snapshot
-        .filter((x) => x.id !== id)
-        .map((x) =>
-          followerIds.has(x.id)
-            ? { ...x, horizon: cascadeHorizon as Horizon }
-            : x,
-        );
-      let at: number;
-      if (beforeId) at = rest.findIndex((x) => x.id === beforeId);
-      else if (afterId) {
-        const ai = rest.findIndex((x) => x.id === afterId);
-        at = ai >= 0 ? ai + 1 : rest.length;
-      } else at = rest.length;
-      if (at < 0) at = rest.length;
-      rest.splice(at, 0, moved);
-      setItems(rest);
-
-      // Persist as the field change (store.update) plus the new top-level order
-      // (store.reorder); reconcile the moved item, roll everything back on
-      // failure. A full id-order rewrite per drop is fine for one user (SPEC#layout).
-      const orderedIds = rest.filter((it) => !it.parentId).map((it) => it.id);
-      const writes: Promise<unknown>[] = [store.reorder(orderedIds)];
-      if (Object.keys(change).length > 0) {
-        writes.push(
-          store
-            .update(id, change)
-            .then((authoritative) =>
-              setItems((prev) =>
-                prev.map((it) => (it.id === id ? authoritative : it)),
-              ),
-            ),
-        );
-      }
-      for (const child of followers) {
-        writes.push(
-          store
-            .update(child.id, { horizon: cascadeHorizon as Horizon })
-            .then((authoritative) =>
-              setItems((prev) =>
-                prev.map((it) => (it.id === child.id ? authoritative : it)),
-              ),
-            ),
-        );
-      }
-      Promise.all(writes)
-        // A drop into the `done` status or the `archived` horizon surfaces as a
-        // curated system message (SPEC#timeline).
-        .then(() => refreshTimeline())
-        .catch((err) => {
-          console.error("Todaily: move failed — rolling back", err);
-          setItems(snapshot);
-          notify("Move failed — reverted.", "error");
-        });
-    },
-    [notify, refreshTimeline],
-  );
-
-  // Move a card to a new status, positioned next to its new neighbors.
-  const moveCard = useCallback(
-    (
-      id: string,
-      toStatus: Status,
-      beforeId: string | null,
-      afterId: string | null,
-    ) => repositionItem(id, { status: toStatus }, beforeId, afterId),
-    [repositionItem],
-  );
-
-  // Move a row to a new horizon (horizon board), positioned next to its
-  // new neighbors.
-  const moveHorizon = useCallback(
-    (
-      id: string,
-      toHorizon: Horizon,
-      beforeId: string | null,
-      afterId: string | null,
-    ) => repositionItem(id, { horizon: toHorizon }, beforeId, afterId),
-    [repositionItem],
-  );
-
-  // The shared trunk of every bulk order write — the drag reorders and the
-  // one-shot sorts below: apply `transform` to the live items (a transform that
-  // returns the snapshot unchanged is a no-op), set the result optimistically
-  // (`animate` wraps it in a view transition — rows carry a
-  // `view-transition-name`; the store write stays outside the transition),
-  // persist the id order via `store.reorder`, and roll back on failure.
-  // `topLevelOnly` persists only the top-level id order (children keep their
-  // existing order); the sibling-scoped writes send the full order so
-  // `store.reorder` ranks the siblings too.
-  const persistOrder = useCallback(
-    (
-      transform: (items: TodoItem[]) => TodoItem[],
-      opts: {
-        label: string;
-        toast: string;
-        animate?: boolean;
-        topLevelOnly?: boolean;
-      },
-    ) => {
-      const snapshot = itemsRef.current;
-      const next = transform(snapshot);
-      if (next === snapshot) return;
-      if (opts.animate) animateViewTransition(() => setItems(next));
-      else setItems(next);
-      const ranked = opts.topLevelOnly
-        ? next.filter((it) => !it.parentId)
-        : next;
-      store.reorder(ranked.map((it) => it.id)).catch((err) => {
-        console.error(`Todaily: ${opts.label} failed — rolling back`, err);
-        setItems(snapshot);
-        notify(opts.toast, "error");
-      });
-    },
-    [notify],
-  );
-
-  const reorder = useCallback(
-    (dragId: string, targetId: string) =>
-      persistOrder((its) => moveTopLevel(its, dragId, targetId), {
-        label: "reorder",
-        toast: "Reorder failed — reverted.",
-        topLevelOnly: true,
-      }),
-    [persistOrder],
-  );
-
-  // Reorder one parent's subitems (the detail page's subitem drag), moving
-  // `dragId` to `targetId`'s slot among its siblings.
-  const reorderSubitems = useCallback(
-    (dragId: string, targetId: string) =>
-      persistOrder((its) => moveSubitem(its, dragId, targetId), {
-        label: "reorder subitems",
-        toast: "Reorder failed — reverted.",
-      }),
-    [persistOrder],
-  );
-
-  // One-shot reorder of the currently visible List rows so done items sink to
-  // the bottom of the tab (a bulk manual reorder, persisted like a drag —
-  // SPEC#status-and-horizon). `visibleTopIds` are the tab's top-level rows in
-  // display order; off-horizon and filtered-out items keep their slot.
-  const sortDoneToBottom_ = useCallback(
-    (visibleTopIds: string[]) =>
-      persistOrder((its) => sortDoneToBottom(its, visibleTopIds), {
-        label: "sort-done",
-        toast: "Sort failed — reverted.",
-        animate: true,
-        topLevelOnly: true,
-      }),
-    [persistOrder],
-  );
-
-  // One-shot reorder of the currently visible List rows so starred items rise to
-  // the top of the tab — the mirror of `sortDoneToBottom_`.
-  const sortStarredToTop_ = useCallback(
-    (visibleTopIds: string[]) =>
-      persistOrder((its) => sortStarredToTop(its, visibleTopIds), {
-        label: "sort-starred",
-        toast: "Sort failed — reverted.",
-        animate: true,
-        topLevelOnly: true,
-      }),
-    [persistOrder],
-  );
-
-  // One-shot reorder of a parent's subitems so finished ones sink to the bottom
-  // of the detail page's Subitems section (open → done → dropped bands) —
-  // mirrors `sortDoneToBottom_` but scoped to one parent's siblings
-  // (SPEC#sub-todos).
-  const sortSubitemsDoneToBottom_ = useCallback(
-    (parentId: string) =>
-      persistOrder((its) => sortSubitemsDoneToBottom(its, parentId), {
-        label: "sort subitems",
-        toast: "Sort failed — reverted.",
-        animate: true,
-      }),
-    [persistOrder],
-  );
-
-  // One-shot reorder of a parent's subitems so starred ones rise to the top of
-  // the detail page's Subitems section (starred → the rest bands) — mirrors
-  // `sortSubitemsDoneToBottom_` (SPEC#sub-todos).
-  const sortSubitemsStarredToTop_ = useCallback(
-    (parentId: string) =>
-      persistOrder((its) => sortSubitemsStarredToTop(its, parentId), {
-        label: "sort subitems (starred)",
-        toast: "Sort failed — reverted.",
-        animate: true,
-      }),
-    [persistOrder],
-  );
-
-  // Composer send pipeline (SPEC#timeline): parse the Markdown draft into TODO
-  // item(s) and/or a note, then dispatch — `store.create` per parsed item (and
-  // its sub-items, fixed to the Today horizon) and `store.appendLog` for the
-  // top-level note. The store mints ids / timestamps (SPEC#storage). A full refresh
-  // afterward picks up the new items and the `created` system messages; the
-  // consumed checkbox lines are *not* shown as note bubbles (SPEC#timeline).
-  // Create the parsed Composer item(s) — and their sub-items — through the
-  // store, the shared trunk of `onSend` / `onAddTodo`. `extra` merges into
-  // every draft (capture mode pins the target horizon).
-  const createParsedItems = useCallback(
-    async (parsedItems: ParsedItem[], extra: Partial<NewTodoItem> = {}) => {
-      for (const item of parsedItems) {
-        const created = await store.create(
-          draftOf({
-            title: item.title,
-            status: item.status,
-            tags: item.tags,
-            notes: item.notes,
-            ...extra,
-          }),
-        );
-        for (const child of item.children) {
-          await store.create(
-            draftOf({
-              title: child.title,
-              status: child.status,
-              tags: child.tags,
-              description: child.description,
-              parentId: created.id,
-              ...extra,
-            }),
-          );
-        }
-      }
-    },
-    [],
-  );
-
-  const onSend = useCallback(
-    async (markdown: string) => {
-      const parsed = parseMessage(markdown);
-      try {
-        await createParsedItems(parsed.items);
-        if (parsed.note) await store.appendLog(parsed.note);
-        await refresh();
-      } catch (err) {
-        console.error("Todaily: send failed", err);
-        notify("Could not send.", "error");
-        await refresh();
-      }
-    },
-    [createParsedItems, refresh, notify],
-  );
-
-  // Composer TODO-capture mode: each send creates TODO item(s) instead of
-  // logging a note (the bottom-left toggle in the Todo-board composer). Runs the
-  // same `parseMessage` as `onSend` so `[ongoing]` / `- [ ]` still work, but the
-  // top-level prose that `onSend` would log becomes a plain inbox item — nothing
-  // here is a note. New items land on the current horizon, or Today on the
-  // all-horizons board (which has no single selected horizon).
-  const onAddTodo = useCallback(
-    async (markdown: string) => {
-      const targetHorizon: Horizon = view === "horizon" ? "today" : horizon;
-      // Capture mode treats a bare "[doing] foo" as a task (no `- [ ]` needed).
-      const parsed = parseMessage(markdown, { bareBracketTasks: true });
-      try {
-        await createParsedItems(parsed.items, { horizon: targetHorizon });
-        if (parsed.note) {
-          await store.create(
-            draftOf({
-              title: parsed.note,
-              status: "inbox",
-              horizon: targetHorizon,
-            }),
-          );
-        }
-        await refresh();
-      } catch (err) {
-        console.error("Todaily: add todo failed", err);
-        notify("Could not add task.", "error");
-        await refresh();
-      }
-    },
-    [view, horizon, createParsedItems, refresh, notify],
-  );
-
-  const quickAdd = useCallback(async () => {
-    try {
-      const item = await store.create(
-        draftOf({ title: "", status: "inbox", horizon }),
-      );
-      await refresh();
-      // Create → inline edit → the cursor follows the new row, so a follow-up
-      // single-key command (x / s / …) lands on it.
-      setEditingItemId(item.id);
-      setCursorId(item.id);
-    } catch (err) {
-      console.error("Todaily: quick add failed", err);
-      notify("Could not add item.", "error");
-    }
-  }, [horizon, refresh, notify, setEditingItemId, setCursorId]);
-
-  // Add subitem(s) from the DetailPage (SPEC#sub-todos). The field reuses
-  // `subitemDrafts` — a bare line is one inbox subitem, a `- [ ]` checklist is
-  // bulk-added and flattened to one level. New subitems inherit the parent's
-  // horizon (they belong to it, unlike Composer items which land on `today`).
-  const addSubitem = useCallback(
-    async (parentId: string, text: string) => {
-      const drafts = subitemDrafts(text);
-      if (drafts.length === 0) return;
-      const childHorizon =
-        items.find((x) => x.id === parentId)?.horizon ?? "today";
-      try {
-        for (const d of drafts) {
-          await store.create(
-            draftOf({ ...d, horizon: childHorizon, parentId }),
-          );
-        }
-        await refresh();
-      } catch (err) {
-        console.error("Todaily: add subitem failed", err);
-        notify("Could not add subitem.", "error");
-        await refresh();
-      }
-    },
-    [items, refresh, notify],
-  );
-
-  // Quick-add a subitem from a top-level row's overflow menu (SPEC#sub-todos):
-  // mirror `quickAdd` — create one empty inbox subitem (inheriting the parent's
-  // horizon), expand the parent so it shows, and start it in inline edit mode.
-  const quickAddSubitem = useCallback(
-    async (parentId: string) => {
-      const childHorizon =
-        items.find((x) => x.id === parentId)?.horizon ?? "today";
-      try {
-        const item = await store.create(
-          draftOf({
-            title: "",
-            status: "inbox",
-            horizon: childHorizon,
-            parentId,
-          }),
-        );
-        await refresh();
-        setExpanded((prev) => new Set(prev).add(parentId));
-        setEditingItemId(item.id);
-        setCursorId(item.id);
-      } catch (err) {
-        console.error("Todaily: add subitem failed", err);
-        notify("Could not add subitem.", "error");
-      }
-    },
-    [items, refresh, notify, setExpanded, setEditingItemId, setCursorId],
-  );
-
-  // Activity-log note + reply mutators (SPEC#timeline). Every one of them only
-  // touches user entries (or their one-level `replies`) in the unified log, so
-  // they share one `timelineOp` factory: run the store write, re-sync just the
-  // timeline on success (running `after` first — e.g. returning focus to the
-  // composer), and toast on failure. One `useMemo` builds the whole bundle so
-  // each callback keeps a stable identity while `refreshTimeline` / `notify` do.
-  const {
-    editNote,
-    removeNote,
-    setNoteImportant,
-    addNoteReply,
-    editNoteReply,
-    removeNoteReply,
-    setNoteReplyImportant,
-  } = useMemo(() => {
-    const timelineOp =
-      <A extends unknown[]>(
-        op: (...args: A) => Promise<unknown>,
-        label: string,
-        toast: string,
-        after?: () => void,
-      ) =>
-      (...args: A) => {
-        op(...args)
-          .then(() => {
-            void refreshTimeline();
-            after?.();
-          })
-          .catch((err) => {
-            console.error(`Todaily: ${label} failed`, err);
-            notify(toast, "error");
-          });
-      };
-    return {
-      editNote: timelineOp(
-        (id: string, body: string) => store.editLog(id, body),
-        "edit note",
-        "Could not edit note.",
-        // Return focus to the composer (the single capture surface) so the
-        // user keeps typing where new entries land.
-        () => composerRef.current?.focus(),
-      ),
-      removeNote: timelineOp(
-        (id: string) => store.removeLog(id),
-        "delete note",
-        "Could not delete note.",
-      ),
-      // The "favorite" mark on a note is display-only.
-      setNoteImportant: timelineOp(
-        (id: string, important: boolean) =>
-          store.setLogImportant(id, important),
-        "mark note",
-        "Could not update note.",
-      ),
-      addNoteReply: timelineOp(
-        (parentId: string, body: string) =>
-          store.appendLogReply(parentId, body),
-        "add reply",
-        "Could not add reply.",
-      ),
-      editNoteReply: timelineOp(
-        (parentId: string, replyId: string, body: string) =>
-          store.editLogReply(parentId, replyId, body),
-        "edit reply",
-        "Could not edit reply.",
-      ),
-      removeNoteReply: timelineOp(
-        (parentId: string, replyId: string) =>
-          store.removeLogReply(parentId, replyId),
-        "delete reply",
-        "Could not delete reply.",
-      ),
-      setNoteReplyImportant: timelineOp(
-        (parentId: string, replyId: string, important: boolean) =>
-          store.setLogReplyImportant(parentId, replyId, important),
-        "mark reply",
-        "Could not update reply.",
-      ),
-    };
-  }, [refreshTimeline, notify, composerRef]);
-
-  // DailyTasks (right-pane Daily tasks list) -------------------------------------
-  // Append new daily tasks. Accepts plain titles (the registration popover) or
-  // drafts carrying optional notes / starred (slash commands). Not optimistic —
-  // the store mints ids — so reconcile with the authoritative list it returns;
-  // any drafts with extra fields get a follow-up `updateDailyTask` against the
-  // newly-created rows (the store appends them in order, so they're the tail of
-  // the returned list).
-  const addDailyTasksList = useCallback(
-    (input: ReadonlyArray<string | DailyTaskDraft>) => {
-      const drafts: DailyTaskDraft[] = input.map((x) =>
-        typeof x === "string" ? { title: x } : x,
-      );
-      const titles = drafts.map((d) => d.title);
-      if (titles.length === 0) return;
-      store
-        .addDailyTasks(titles)
-        .then((list) => {
-          setDailyTasks(list);
-          // Each new task emits a "Created daily task" system message, so
-          // re-sync the timeline (mirrors `patchDailyTask`).
-          void refreshTimeline();
-          const added = list.slice(list.length - drafts.length);
-          const patches = drafts
-            .map((d, i) => {
-              const patch: Partial<DailyTask> = {};
-              if (d.notes && d.notes.trim() !== "") patch.notes = d.notes;
-              // Only flip to starred (rows are created un-starred).
-              if (d.starred) patch.starred = true;
-              // Rows are created with no tags; attach any the draft carries.
-              if (d.tags && d.tags.length > 0) patch.tags = d.tags;
-              return { id: added[i]?.id, patch };
-            })
-            .filter(
-              (u): u is { id: string; patch: Partial<DailyTask> } =>
-                !!u.id && Object.keys(u.patch).length > 0,
-            );
-          if (patches.length === 0) return;
-          return Promise.all(
-            patches.map((u) => store.updateDailyTask(u.id, u.patch)),
-          ).then((updated) => {
-            setDailyTasks((ms) =>
-              ms.map((m) => updated.find((u) => u.id === m.id) ?? m),
-            );
-          });
-        })
-        .catch((err) => {
-          console.error("Todaily: add dailyTasks failed", err);
-          notify("Could not add dailyTasks.", "error");
-        });
-    },
-    [notify, refreshTimeline],
-  );
-
-  // Optimistic dailyTask field write (mirrors `patch` for items): apply locally,
-  // send to the store, reconcile with the authoritative DailyTask, roll back on
-  // failure.
-  const patchDailyTask = useCallback(
-    (id: string, change: Partial<DailyTask>) => {
-      const prev = dailyTasksRef.current.find((m) => m.id === id);
-      if (!prev) return;
-      setDailyTasks((ms) =>
-        ms.map((m) => (m.id === id ? { ...m, ...change } : m)),
-      );
-      store
-        .updateDailyTask(id, change)
-        .then((authoritative) => {
-          setDailyTasks((ms) =>
-            ms.map((m) => (m.id === id ? authoritative : m)),
-          );
-          // A done-toggle surfaces as a "Completed dailyTask" system message, so
-          // re-sync the timeline (cheap; mirrors item `patch`).
-          void refreshTimeline();
-        })
-        .catch((err) => {
-          console.error("Todaily: dailyTask update failed — rolling back", err);
-          setDailyTasks((ms) => ms.map((m) => (m.id === id ? prev : m)));
-          notify("Change failed — reverted.", "error");
-        });
-    },
-    [notify, refreshTimeline],
-  );
-
-  // DailyTask mutators mirror the item ones via the shared `makeMutatorFactories`
-  // builder: `dailyTaskField` sets one scalar, `dailyTaskMutator` derives the change
-  // from the current record (null = no-op).
-  const { fieldMutator: dailyTaskField, entityMutator: dailyTaskMutator } =
-    useMemo(
-      () => makeMutatorFactories(dailyTasksRef, patchDailyTask),
-      [patchDailyTask],
-    );
-
-  const changeDailyTaskNotes = useMemo(
-    () => dailyTaskField("notes"),
-    [dailyTaskField],
-  );
-
-  const { addTag: addDailyTaskTag, removeTag: removeDailyTaskTag } = useMemo(
-    () => makeTagMutators(dailyTaskMutator),
-    [dailyTaskMutator],
-  );
-
-  // The dailyTask Comments pane's six mutators, bound per id (mirrors
-  // `commentOpsForItem`; `patchDailyTask` guards a missing id).
-  const commentOpsForDailyTask = useCallback(
-    (id: string): CommentOps =>
-      makeCommentOps({
-        getLogs: () =>
-          dailyTasksRef.current.find((m) => m.id === id)?.logs ?? [],
-        apply: (logs) => patchDailyTask(id, { logs }),
-        newId: newString,
-        now: () => new Date().toISOString(),
-      }),
-    [patchDailyTask],
-  );
-
-  const toggleDailyTaskDone = useMemo(
-    () => dailyTaskMutator((m) => ({ done: !m.done })),
-    [dailyTaskMutator],
-  );
-
-  const toggleDailyTaskStar = useMemo(
-    () => dailyTaskMutator((m) => ({ starred: !m.starred })),
-    [dailyTaskMutator],
-  );
-
-  const renameDailyTask = useMemo(
-    () => dailyTaskField("title"),
-    [dailyTaskField],
-  );
-
-  // Delete a daily task (optimistic, like `deleteItem`): drop it locally, remove it
-  // through the store, roll back on failure. If we were viewing its notes page,
-  // leave it.
-  const deleteDailyTask = useCallback(
-    (id: string) => {
-      const snapshot = dailyTasksRef.current;
-      setDailyTasks((ms) => ms.filter((m) => m.id !== id));
-      store
-        .removeDailyTask(id)
-        .then(() => {
-          // The removal emits a "Deleted daily task" system message, so re-sync
-          // the timeline (mirrors `patchDailyTask`).
-          void refreshTimeline();
-        })
-        .catch((err) => {
-          console.error("Todaily: remove dailyTask failed — rolling back", err);
-          setDailyTasks(snapshot);
-          notify("Delete failed — reverted.", "error");
-        });
-    },
-    [notify, refreshTimeline],
-  );
-
-  // Promote a daily task into a Todo item (SPEC#daily-tasks). A multi-entity
-  // mutation (create item + remove daily task + a milestone), so — like `onSend` —
-  // it awaits the store then does a full `refresh()` rather than juggling
-  // optimistic state. Returns the new item (or null on failure) so the caller can
-  // open it.
-  const promoteDailyTask = useCallback(
-    async (id: string): Promise<TodoItem | null> => {
-      try {
-        const item = await store.promoteDailyTask(id);
-        await refresh();
-        return item;
-      } catch (err) {
-        console.error("Todaily: promote dailyTask failed", err);
-        notify("Could not promote to Todo.", "error");
-        await refresh();
-        return null;
-      }
-    },
-    [refresh, notify],
-  );
-
-  // Reorder dailyTasks by moving `dragId` to `targetId`'s slot (optimistic, like
-  // `reorder` for tasks). DailyTasks are flat, so this is a plain array splice.
-  const reorderDailyTasks = useCallback(
-    (dragId: string, targetId: string) => {
-      const snapshot = dailyTasksRef.current;
-      const from = snapshot.findIndex((m) => m.id === dragId);
-      const to = snapshot.findIndex((m) => m.id === targetId);
-      if (from < 0 || to < 0 || from === to) return;
-      const next = [...snapshot];
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      setDailyTasks(next);
-      const orderedIds = next.map((m) => m.id);
-      store.reorderDailyTasks(orderedIds).catch((err) => {
-        console.error("Todaily: reorder dailyTasks failed — rolling back", err);
-        setDailyTasks(snapshot);
-        notify("Reorder failed — reverted.", "error");
-      });
-    },
-    [notify],
-  );
+  const composerSend = useComposerSend({ notify, view, horizon, refresh });
 
   return {
     items,
@@ -1193,60 +278,16 @@ export function useTodaylyData({
     dailyNotes,
     session,
     loading,
-    canGoBack: historyNav.canGoBack,
-    canGoForward: historyNav.canGoForward,
+    canGoBack,
+    canGoForward,
     itemsRef,
     dailyTasksRef,
     refresh,
     refreshTimeline,
-    changeStatus,
-    changeHorizon,
-    promoteItem,
-    changeParent,
-    changeSize,
-    changeDue,
-    addTag,
-    removeTag,
-    changeDescription,
-    changeNotes,
-    commentOpsForItem,
-    toggleStar,
-    toggleUrgent,
-    toggleImportant,
-    toggleDone,
-    renameItem,
-    deleteItem,
-    moveCard,
-    moveHorizon,
-    reorder,
-    reorderSubitems,
-    sortDoneToBottom: sortDoneToBottom_,
-    sortStarredToTop: sortStarredToTop_,
-    sortSubitemsDoneToBottom: sortSubitemsDoneToBottom_,
-    sortSubitemsStarredToTop: sortSubitemsStarredToTop_,
-    addSubitem,
-    quickAdd,
-    quickAddSubitem,
-    editNote,
-    removeNote,
-    setNoteImportant,
-    setNoteReplyImportant,
-    addNoteReply,
-    editNoteReply,
-    removeNoteReply,
+    ...itemMutators,
+    ...timelineNotes,
     saveDailyNotes,
-    addDailyTasksList,
-    changeDailyTaskNotes,
-    addDailyTaskTag,
-    removeDailyTaskTag,
-    commentOpsForDailyTask,
-    toggleDailyTaskDone,
-    toggleDailyTaskStar,
-    renameDailyTask,
-    deleteDailyTask,
-    promoteDailyTask,
-    reorderDailyTasks,
-    onSend,
-    onAddTodo,
+    ...dailyTaskData,
+    ...composerSend,
   };
 }
