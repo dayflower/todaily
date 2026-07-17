@@ -1,15 +1,9 @@
-import {
-  type ReactNode,
-  type RefCallback,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, type RefCallback, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { TodoItem } from "../domain/types";
 import { detailFirstLine, STATUS_STYLE } from "../lib/visuals";
 import { MarkdownEditor } from "./MarkdownEditor";
+import { type HoverAnchor, useHoverAnchor } from "./useHoverAnchor";
 
 // Roughly Tailwind's max-w-xs (20rem) — used to keep the popover on screen.
 const POPOVER_MAX = 320;
@@ -17,14 +11,6 @@ const GAP = 4;
 const EDGE = 8;
 // Hover-intent delay before the popover appears (ms).
 const OPEN_DELAY = 400;
-
-interface Anchor {
-  // Exactly one of top / bottom is set so the popover can flip above the
-  // trigger when it would overflow the viewport bottom.
-  left: number;
-  top?: number;
-  bottom?: number;
-}
 
 interface Options {
   // Only reveal when the trigger element's text is actually clipped
@@ -52,55 +38,28 @@ export function useHoverPopover(
   const setRef = useCallback<RefCallback<HTMLElement>>((el) => {
     ref.current = el;
   }, []);
-  const [anchor, setAnchor] = useState<Anchor | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const clearTimer = useCallback(() => {
-    if (timer.current) {
-      clearTimeout(timer.current);
-      timer.current = null;
-    }
-  }, []);
-
-  const close = useCallback(() => {
-    clearTimer();
-    setAnchor(null);
-  }, [clearTimer]);
-
-  // Open after a short hover-intent delay so the popover doesn't flash on a
-  // pointer that's just passing through.
-  const open = useCallback(() => {
-    clearTimer();
-    timer.current = setTimeout(() => {
-      const el = ref.current;
-      if (!el) return;
-      if (whenTruncated && el.scrollWidth <= el.clientWidth) return;
-
-      const r = el.getBoundingClientRect();
+  // Place below the trigger, left-clamped on screen; flip above when there's
+  // little room below. `null` skips opening for an un-clipped `whenTruncated`
+  // title. The hover-intent / scroll-close core is the shared useHoverAnchor.
+  const place = useCallback(
+    (r: DOMRect, el: HTMLElement): HoverAnchor | null => {
+      if (whenTruncated && el.scrollWidth <= el.clientWidth) return null;
       const left = Math.max(
         EDGE,
         Math.min(r.left, window.innerWidth - POPOVER_MAX - EDGE),
       );
-      // Flip above when there's little room below the trigger.
       const flip = r.bottom > window.innerHeight - 200;
-      setAnchor(
-        flip
-          ? { left, bottom: window.innerHeight - r.top + GAP }
-          : { left, top: r.bottom + GAP },
-      );
-    }, OPEN_DELAY);
-  }, [whenTruncated, clearTimer]);
-
-  // Clear any pending open timer on unmount.
-  useEffect(() => clearTimer, [clearTimer]);
-
-  // A fixed popover would drift away from its trigger once a column scrolls,
-  // so close it on any scroll while open.
-  useEffect(() => {
-    if (!anchor) return;
-    window.addEventListener("scroll", close, true);
-    return () => window.removeEventListener("scroll", close, true);
-  }, [anchor, close]);
+      return flip
+        ? { left, bottom: window.innerHeight - r.top + GAP }
+        : { left, top: r.bottom + GAP };
+    },
+    [whenTruncated],
+  );
+  const { anchor, open, close } = useHoverAnchor({
+    delay: OPEN_DELAY,
+    place,
+  });
 
   const popover =
     anchor &&
@@ -115,7 +74,13 @@ export function useHoverPopover(
     );
 
   return {
-    triggerProps: { ref: setRef, onMouseEnter: open, onMouseLeave: close },
+    triggerProps: {
+      ref: setRef,
+      onMouseEnter: () => {
+        if (ref.current) open(ref.current);
+      },
+      onMouseLeave: close,
+    },
     popover,
   };
 }

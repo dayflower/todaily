@@ -3,12 +3,9 @@ import {
   type ReactElement,
   type FocusEvent as ReactFocusEvent,
   type MouseEvent as ReactMouseEvent,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { type HoverAnchor, useHoverAnchor } from "./useHoverAnchor";
 
 // Hover-intent delay before the tooltip appears (ms).
 const OPEN_DELAY = 350;
@@ -17,16 +14,20 @@ const EDGE = 8;
 // Roughly Tailwind's max-w-xs (20rem) — used to keep the tooltip on screen.
 const MAX_W = 320;
 
-interface Anchor {
-  // Exactly one of left / right is set: a right-edge anchor lets a tooltip on a
-  // right-side trigger grow leftward by its own width instead of being yanked a
-  // full MAX_W to the left by the on-screen clamp.
-  left?: number;
-  right?: number;
-  // Exactly one of top / bottom is set so the tooltip can flip above the
-  // trigger when it would overflow near the viewport bottom.
-  top?: number;
-  bottom?: number;
+// Place the tooltip from the trigger rect. Left-anchoring a right-side trigger
+// would force the tip up to MAX_W to the left to keep it on screen (the clamp
+// reserves the worst-case width) — anchor to the right edge there so it grows
+// leftward by only its real width, mirroring the top/bottom flip below.
+function placeTooltip(r: DOMRect): HoverAnchor {
+  const x =
+    r.left > window.innerWidth - MAX_W - EDGE
+      ? { right: Math.max(EDGE, window.innerWidth - r.right) }
+      : { left: Math.max(EDGE, r.left) };
+  // Flip above when there's little room below the trigger.
+  const flip = r.bottom > window.innerHeight - 120;
+  return flip
+    ? { ...x, bottom: window.innerHeight - r.top + GAP }
+    : { ...x, top: r.bottom + GAP };
 }
 
 // The subset of an interactive element's props the Tooltip needs to read and
@@ -63,62 +64,13 @@ interface Props {
 // swaps these toggles do; suppressed inside the frameless `-webkit-app-region`
 // drag strip). Rendered through a portal with fixed positioning so it escapes
 // the `overflow` clipping of the board / log scroll containers, mirroring the
-// HoverCard popover.
+// HoverCard popover. The hover-intent / placement / scroll-close core is the
+// shared useHoverAnchor.
 export function Tooltip({ label, children }: Props) {
-  const [anchor, setAnchor] = useState<Anchor | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearTimer = useCallback(() => {
-    if (timer.current) {
-      clearTimeout(timer.current);
-      timer.current = null;
-    }
-  }, []);
-
-  const close = useCallback(() => {
-    clearTimer();
-    setAnchor(null);
-  }, [clearTimer]);
-
-  // Open after a short hover-intent delay so the tip doesn't flash on a pointer
-  // just passing through. The trigger element is captured from the event, so no
-  // ref is threaded onto the (possibly ref-owning) child.
-  const open = useCallback(
-    (el: HTMLElement) => {
-      clearTimer();
-      timer.current = setTimeout(() => {
-        if (!el.isConnected) return;
-        const r = el.getBoundingClientRect();
-        // Left-anchoring a right-side trigger would force the tip up to MAX_W
-        // to the left to keep it on screen (the clamp reserves the worst-case
-        // width). Anchor to the right edge there so it grows leftward by only
-        // its real width, mirroring the top/bottom flip below.
-        const x =
-          r.left > window.innerWidth - MAX_W - EDGE
-            ? { right: Math.max(EDGE, window.innerWidth - r.right) }
-            : { left: Math.max(EDGE, r.left) };
-        // Flip above when there's little room below the trigger.
-        const flip = r.bottom > window.innerHeight - 120;
-        setAnchor(
-          flip
-            ? { ...x, bottom: window.innerHeight - r.top + GAP }
-            : { ...x, top: r.bottom + GAP },
-        );
-      }, OPEN_DELAY);
-    },
-    [clearTimer],
-  );
-
-  // Clear any pending open timer on unmount.
-  useEffect(() => clearTimer, [clearTimer]);
-
-  // A fixed tooltip would drift away from its trigger once a container scrolls,
-  // so close it on any scroll while open.
-  useEffect(() => {
-    if (!anchor) return;
-    window.addEventListener("scroll", close, true);
-    return () => window.removeEventListener("scroll", close, true);
-  }, [anchor, close]);
+  const { anchor, open, close } = useHoverAnchor({
+    delay: OPEN_DELAY,
+    place: placeTooltip,
+  });
 
   const childProps = children.props;
   const trigger = cloneElement(children, {
