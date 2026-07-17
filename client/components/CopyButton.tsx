@@ -1,7 +1,6 @@
-import { Check, Copy } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Copy } from "lucide-react";
 import { copyMarkdown } from "../lib/copyMarkdown";
-import { Tooltip } from "./Tooltip";
+import { CopyIconButton } from "./CopyIconButton";
 
 interface Props {
   /**
@@ -25,45 +24,13 @@ export function CopyButton({
   label = "Copy as rich text / Markdown",
   className = "",
 }: Props) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Clear the pending "copied" reset if the button unmounts mid-flash.
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  const onClick = async () => {
-    try {
-      await copyMarkdown(getMarkdown());
-      setCopied(true);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard denied — leave the icon unchanged.
-    }
-  };
-
   return (
-    <Tooltip label={label}>
-      <button
-        type="button"
-        onClick={onClick}
-        className={[
-          "shrink-0 cursor-pointer rounded p-1 transition-colors",
-          copied
-            ? "text-emerald-600"
-            : "text-slate-400 hover:bg-slate-100 hover:text-slate-600",
-          className,
-        ]
-          .filter(Boolean)
-          .join(" ")}
-      >
-        {copied ? <Check size={16} /> : <Copy size={16} />}
-      </button>
-    </Tooltip>
+    <CopyIconButton
+      getText={getMarkdown}
+      writer={copyMarkdown}
+      icon={Copy}
+      label={label}
+      className={className}
+    />
   );
 }

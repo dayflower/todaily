@@ -1,6 +1,5 @@
-import { Check, ClipboardType } from "lucide-react";
-import { useCopyFeedback } from "../hooks/useCopyFeedback";
-import { Tooltip } from "./Tooltip";
+import { ClipboardType } from "lucide-react";
+import { CopyIconButton } from "./CopyIconButton";
 
 interface Props {
   /** The plain text to copy. Resolved lazily on click so it stays current. */
@@ -23,31 +22,14 @@ export function CopyTextButton({
   size = 16,
   className = "",
 }: Props) {
-  const { copied, copy } = useCopyFeedback();
-
-  const onClick = async (e: React.MouseEvent) => {
-    // Stop the click from bubbling to a row's open handler.
-    e.stopPropagation();
-    await copy(getText());
-  };
-
   return (
-    <Tooltip label={label}>
-      <button
-        type="button"
-        onClick={onClick}
-        className={[
-          "shrink-0 cursor-pointer rounded p-1 transition-colors",
-          copied
-            ? "text-emerald-600"
-            : "text-slate-400 hover:bg-slate-100 hover:text-slate-600",
-          className,
-        ]
-          .filter(Boolean)
-          .join(" ")}
-      >
-        {copied ? <Check size={size} /> : <ClipboardType size={size} />}
-      </button>
-    </Tooltip>
+    <CopyIconButton
+      getText={getText}
+      icon={ClipboardType}
+      label={label}
+      size={size}
+      className={className}
+      stopPropagation
+    />
   );
 }
