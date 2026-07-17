@@ -15,7 +15,7 @@ import { ReplyComposer } from "./ReplyComposer";
 import { TimeGutter } from "./TimeGutter";
 import { Tooltip } from "./Tooltip";
 
-// The shared thread surface behind every Comments pane (CommentLine) and the
+// The shared thread surface behind every Comments pane (via CommentList) and the
 // Timeline pane's user notes (LogBubble). One top-level entry rendered as a
 // dense activity-log line — a fixed time gutter (full date on hover), borderless
 // read-only Markdown, and hover-revealed reply / copy / edit / delete — over a

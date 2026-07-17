@@ -13,7 +13,7 @@ import { MarkdownEditor } from "./MarkdownEditor";
 // also exits. Auto-focused on open; each send bumps `editorKey` to remount empty,
 // and the new editor's AutoFocus refocuses it — the transient blur during that
 // remount is filtered out by the `contains` check below. Shared by the comment
-// thread (CommentLine) and the Timeline pane's note threads (LogBubble).
+// thread (ThreadLine) and the Timeline pane's note threads (LogBubble).
 export function ReplyComposer({
   onSend,
   onExit,

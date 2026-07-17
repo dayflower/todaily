@@ -1,4 +1,3 @@
-import { Captions, CaptionsOff } from "lucide-react";
 import {
   forwardRef,
   type ReactNode,
@@ -14,6 +13,7 @@ import { CollapsiblePaneBody } from "./CollapsiblePaneBody";
 import { Composer, type ComposerHandle } from "./Composer";
 import { ResizeHandle } from "./ResizeHandle";
 import { SystemLine } from "./SystemLine";
+import { SystemMessagesToggle } from "./SystemMessagesToggle";
 import { ThreadLine } from "./ThreadLine";
 import { Tooltip } from "./Tooltip";
 
@@ -286,26 +286,10 @@ export const TimelinePane = forwardRef<ComposerHandle, Props>(
                   can read as a pure notes log. Hidden while the pane is collapsed
                   (nothing below to filter). */}
               {onToggleSystemMessages && !collapsed && (
-                <Tooltip
-                  label={
-                    showSystemMessages
-                      ? "Hide system messages"
-                      : "Show system messages"
-                  }
-                >
-                  <button
-                    type="button"
-                    onClick={onToggleSystemMessages}
-                    aria-pressed={!showSystemMessages}
-                    className="-my-1 flex cursor-pointer items-center rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-                  >
-                    {showSystemMessages ? (
-                      <Captions size={14} />
-                    ) : (
-                      <CaptionsOff size={14} />
-                    )}
-                  </button>
-                </Tooltip>
+                <SystemMessagesToggle
+                  show={showSystemMessages}
+                  onToggle={onToggleSystemMessages}
+                />
               )}
             </div>
           </header>
@@ -472,7 +456,7 @@ interface LogBubbleProps {
 // (the dense Slack-style line + one-level reply thread, SPEC#timeline), keyed on
 // `data-log-cursor-id` so App's timeline keyboard region drives it. The host's
 // id-first callbacks are bound to this entry's id here, so ThreadLine stays
-// id-agnostic. Its sibling CommentLine wraps the same ThreadLine for Comments
+// id-agnostic. CommentList renders the same ThreadLine directly for Comments
 // panes.
 function LogBubble({
   entry,

@@ -3,8 +3,8 @@ import type { CommentOps } from "../domain/comments";
 import type { EntryLog } from "../domain/types";
 import { localDayKey } from "../domain/util";
 import { formatDayLabel, formatTime } from "../lib/visuals";
-import { CommentLine } from "./CommentLine";
 import { SystemLine } from "./SystemLine";
+import { ThreadLine } from "./ThreadLine";
 
 // The Comments-pane thread body, shared by the item-detail / dailyTask / wiki
 // pages (they differ only in their entity and composer, not in how the log
@@ -99,9 +99,11 @@ export function CommentList({
               onRemove={() => commentOps.onRemoveComment(entry.id)}
             />
           ) : (
-            <CommentLine
+            <ThreadLine
               key={entry.id}
-              comment={entry}
+              entry={entry}
+              noun="comment"
+              cursorAttr="data-comment-cursor-id"
               showTime={showTime}
               readOnly={readOnly}
               cursorId={commentCursorId}

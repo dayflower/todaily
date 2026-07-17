@@ -1,4 +1,3 @@
-import { Captions, CaptionsOff } from "lucide-react";
 import {
   type ReactNode,
   type PointerEvent as ReactPointerEvent,
@@ -8,6 +7,7 @@ import { useStickToBottom } from "../hooks/useStickToBottom";
 import { CollapseChevron } from "./CollapseChevron";
 import { CollapsiblePaneBody } from "./CollapsiblePaneBody";
 import { ResizeHandle } from "./ResizeHandle";
+import { SystemMessagesToggle } from "./SystemMessagesToggle";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
@@ -134,26 +134,10 @@ export function CommentsPane({
             lines so the thread can read as pure comments. Hidden while collapsed
             (nothing below to filter), mirroring the Activity header. */}
         {!collapsed && (
-          <Tooltip
-            label={
-              showSystemMessages
-                ? "Hide system messages"
-                : "Show system messages"
-            }
-          >
-            <button
-              type="button"
-              onClick={onToggleSystemMessages}
-              aria-pressed={!showSystemMessages}
-              className="-my-1 flex cursor-pointer items-center rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600"
-            >
-              {showSystemMessages ? (
-                <Captions size={14} />
-              ) : (
-                <CaptionsOff size={14} />
-              )}
-            </button>
-          </Tooltip>
+          <SystemMessagesToggle
+            show={showSystemMessages}
+            onToggle={onToggleSystemMessages}
+          />
         )}
       </div>
 
