@@ -15,9 +15,9 @@ import { ArrowDownToLine, ChevronRight, SquareStar } from "lucide-react";
 import { useState } from "react";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import type { ItemOps, TodoItem } from "../domain/types";
+import { IconToggleButton } from "./IconToggleButton";
 import { ItemRow } from "./ItemRow";
 import { StatusPill } from "./StatusPill";
-import { Tooltip } from "./Tooltip";
 
 interface Props {
   item: TodoItem;
@@ -157,30 +157,26 @@ export function DetailSubitems({
             editable, and only when it would move something. A one-shot action
             (not a toggle), matching the List pane's toolbar button. */}
         {!subitemsCollapsed && !readOnly && canSort && (
-          <Tooltip label="Sort finished to bottom">
-            <button
-              type="button"
-              onClick={() => onSortDoneToBottom(item.id)}
-              aria-label="Sort finished to bottom"
-              className="grid size-6 place-items-center rounded text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-600 active:scale-95"
-            >
-              <ArrowDownToLine size={14} />
-            </button>
-          </Tooltip>
+          <IconToggleButton
+            icon={ArrowDownToLine}
+            label="Sort finished to bottom"
+            ariaLabel="Sort finished to bottom"
+            onClick={() => onSortDoneToBottom(item.id)}
+            tone="plain"
+            size="sm"
+          />
         )}
         {/* One-shot "raise starred to top" — mirror of the sink action, shown
             only when expanded, editable, and it would move something. */}
         {!subitemsCollapsed && !readOnly && canSortStarred && (
-          <Tooltip label="Sort starred to top">
-            <button
-              type="button"
-              onClick={() => onSortStarredToTop(item.id)}
-              aria-label="Sort starred to top"
-              className="grid size-6 place-items-center rounded text-slate-400 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-600 active:scale-95"
-            >
-              <SquareStar size={14} />
-            </button>
-          </Tooltip>
+          <IconToggleButton
+            icon={SquareStar}
+            label="Sort starred to top"
+            ariaLabel="Sort starred to top"
+            onClick={() => onSortStarredToTop(item.id)}
+            tone="plain"
+            size="sm"
+          />
         )}
       </div>
       {subitemsCollapsed ? null : subItems.length === 0 ? (

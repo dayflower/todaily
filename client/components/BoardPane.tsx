@@ -25,6 +25,7 @@ import {
 import { isMac } from "../lib/platform";
 import { ShortcutId, shortcutLabel } from "../lib/shortcuts";
 import { DailyTasksToggle } from "./DailyTasksToggle";
+import { IconToggleButton } from "./IconToggleButton";
 import { PageHeader } from "./PageHeader";
 import { SlidingPillSelector } from "./SlidingPillSelector";
 import { StatusFilterMenu } from "./StatusFilterMenu";
@@ -268,24 +269,14 @@ export function BoardPane({
               {/* All-horizons board — a view switch, not a horizon, so it's an
                   icon-only button (set apart from the Today/Week/Someday tabs
                   it sits beside). */}
-              <Tooltip
+              <IconToggleButton
+                icon={GalleryHorizontalEnd}
                 label={withKey(VIEW_LABEL.horizon, ShortcutId.HorizonAll)}
-              >
-                <button
-                  type="button"
-                  onClick={() => onView("horizon")}
-                  aria-label={VIEW_LABEL.horizon}
-                  aria-pressed={!archived && view === "horizon"}
-                  className={[
-                    "grid size-8 place-items-center rounded-lg border transition-colors duration-150 active:scale-95",
-                    !archived && view === "horizon"
-                      ? "border-primary-600 bg-white text-primary-700"
-                      : "border-transparent text-slate-500 hover:bg-slate-100",
-                  ].join(" ")}
-                >
-                  <GalleryHorizontalEnd size={16} />
-                </button>
-              </Tooltip>
+                ariaLabel={VIEW_LABEL.horizon}
+                onClick={() => onView("horizon")}
+                tone="outline"
+                pressed={!archived && view === "horizon"}
+              />
             </nav>
 
             <span className="h-5 w-px bg-slate-200" />
@@ -309,37 +300,27 @@ export function BoardPane({
                 toggle: expand all when any row is closed, collapse all when
                 they're all open. */}
             {view === "list" && !archived && !cold && onToggleExpandAll && (
-              <Tooltip label={allExpanded ? "Collapse all" : "Expand all"}>
-                <button
-                  type="button"
-                  onClick={onToggleExpandAll}
-                  aria-label={allExpanded ? "Collapse all" : "Expand all"}
-                  aria-pressed={allExpanded}
-                  className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors duration-150 hover:bg-slate-100 active:scale-95"
-                >
-                  {allExpanded ? (
-                    <ListChevronsDownUp size={16} />
-                  ) : (
-                    <ListChevronsUpDown size={16} />
-                  )}
-                </button>
-              </Tooltip>
+              <IconToggleButton
+                icon={allExpanded ? ListChevronsDownUp : ListChevronsUpDown}
+                label={allExpanded ? "Collapse all" : "Expand all"}
+                ariaLabel={allExpanded ? "Collapse all" : "Expand all"}
+                onClick={onToggleExpandAll}
+                tone="plain"
+                pressed={allExpanded}
+              />
             )}
 
             {/* sink finished to bottom — list view only, shown whenever a
                 finished row is visible (open → done → dropped bands). A
                 one-shot action (not a toggle), so no pressed state. */}
             {view === "list" && !archived && !cold && onSortDoneToBottom && (
-              <Tooltip label="Sort finished to bottom">
-                <button
-                  type="button"
-                  onClick={onSortDoneToBottom}
-                  aria-label="Sort finished to bottom"
-                  className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors duration-150 hover:bg-slate-100 active:scale-95"
-                >
-                  <ArrowDownToLine size={16} />
-                </button>
-              </Tooltip>
+              <IconToggleButton
+                icon={ArrowDownToLine}
+                label="Sort finished to bottom"
+                ariaLabel="Sort finished to bottom"
+                onClick={onSortDoneToBottom}
+                tone="plain"
+              />
             )}
 
             {/* raise starred to top — list view only, shown only when the
@@ -347,16 +328,13 @@ export function BoardPane({
                 one). The mirror of the sink-finished action; a one-shot action
                 (not a toggle), so no pressed state. */}
             {view === "list" && !archived && !cold && onSortStarredToTop && (
-              <Tooltip label="Sort starred to top">
-                <button
-                  type="button"
-                  onClick={onSortStarredToTop}
-                  aria-label="Sort starred to top"
-                  className="grid size-8 place-items-center rounded-lg text-slate-400 transition-colors duration-150 hover:bg-slate-100 active:scale-95"
-                >
-                  <SquareStar size={16} />
-                </button>
-              </Tooltip>
+              <IconToggleButton
+                icon={SquareStar}
+                label="Sort starred to top"
+                ariaLabel="Sort starred to top"
+                onClick={onSortStarredToTop}
+                tone="plain"
+              />
             )}
 
             {/* subtasks toggle — only meaningful on the all-horizons board,
@@ -401,60 +379,34 @@ export function BoardPane({
                   tabs (SPEC#layout); Archived is the read-only terminal view.
                   Both are radio, not toggle: clicking the active one is a no-op;
                   you leave by picking another selection. */}
-              <Tooltip label="Cold">
-                <button
-                  type="button"
-                  onClick={onSelectCold}
-                  aria-pressed={cold}
-                  className={[
-                    "grid size-8 place-items-center rounded-lg transition-colors duration-150 active:scale-95",
-                    cold
-                      ? "bg-primary-600 text-white"
-                      : "text-slate-400 hover:bg-slate-100",
-                  ].join(" ")}
-                >
-                  <Refrigerator size={16} />
-                </button>
-              </Tooltip>
-              <Tooltip label={withKey("Archived", ShortcutId.ArchivedToggle)}>
-                <button
-                  type="button"
-                  onClick={onSelectArchived}
-                  aria-pressed={archived}
-                  className={[
-                    "grid size-8 place-items-center rounded-lg transition-colors duration-150 active:scale-95",
-                    archived
-                      ? "bg-primary-600 text-white"
-                      : "text-slate-400 hover:bg-slate-100",
-                  ].join(" ")}
-                >
-                  <Archive size={16} />
-                </button>
-              </Tooltip>
-              <Tooltip
+              <IconToggleButton
+                icon={Refrigerator}
+                label="Cold"
+                onClick={onSelectCold}
+                tone="primary"
+                pressed={cold}
+              />
+              <IconToggleButton
+                icon={Archive}
+                label={withKey("Archived", ShortcutId.ArchivedToggle)}
+                onClick={onSelectArchived}
+                tone="primary"
+                pressed={archived}
+              />
+              <IconToggleButton
+                icon={ScanEye}
                 label={withKey(
                   filters.hideDone
                     ? "Hiding finished — click to show all"
                     : "Hide finished (done & dropped)",
                   ShortcutId.HideDoneToggle,
                 )}
-              >
-                <button
-                  type="button"
-                  onClick={() =>
-                    onFilters({ ...filters, hideDone: !filters.hideDone })
-                  }
-                  aria-pressed={filters.hideDone}
-                  className={[
-                    "grid size-8 place-items-center rounded-lg transition-colors duration-150 active:scale-95",
-                    filters.hideDone
-                      ? "bg-emerald-100 text-emerald-700"
-                      : "text-slate-400 hover:bg-slate-100",
-                  ].join(" ")}
-                >
-                  <ScanEye size={16} />
-                </button>
-              </Tooltip>
+                onClick={() =>
+                  onFilters({ ...filters, hideDone: !filters.hideDone })
+                }
+                tone="emerald"
+                pressed={filters.hideDone}
+              />
               <Tooltip
                 label={withKey(
                   filters.starredOnly
