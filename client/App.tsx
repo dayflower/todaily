@@ -1242,8 +1242,6 @@ export function App() {
                             onOpenItem={openDetail}
                             onOpenWiki={openWiki}
                             onOpenDailyTask={openDailyTask}
-                            dailyTasksVisible={dailyTasksVisible}
-                            onToggleDailyTasks={toggleDailyTasks}
                           />
                         </div>
                       ) : mode === "wiki" ? (
@@ -1260,8 +1258,6 @@ export function App() {
                             onNew={wiki.newWikiPage}
                             onDelete={wiki.deleteWikiFromList}
                             onToggleStar={wiki.toggleWikiStarInList}
-                            dailyTasksVisible={dailyTasksVisible}
-                            onToggleDailyTasks={toggleDailyTasks}
                           />
                         </div>
                       ) : mode === "tags" ? (
@@ -1274,8 +1270,6 @@ export function App() {
                             tags={tagList}
                             loading={tagListLoading}
                             onOpen={openTag}
-                            dailyTasksVisible={dailyTasksVisible}
-                            onToggleDailyTasks={toggleDailyTasks}
                           />
                         </div>
                       ) : mode === "notes" ? (

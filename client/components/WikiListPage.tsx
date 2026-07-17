@@ -1,6 +1,7 @@
 import { ArrowDownAZ, Clock, FileText, Plus, Star, Trash2 } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useConfirm } from "../contexts/ConfirmContext";
+import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import { useFlipAnimation } from "../hooks/useFlipAnimation";
 import { formatDate } from "../lib/visuals";
@@ -33,9 +34,6 @@ interface Props {
   onDelete: (name: string) => void;
   /** Toggle a page's star (App loads the page, flips `starred`, re-saves). */
   onToggleStar: (name: string, current: boolean) => void;
-  /** DailyTasks-pane visibility + toggle (hosted at the header's right edge off-mac). */
-  dailyTasksVisible: boolean;
-  onToggleDailyTasks: () => void;
 }
 
 // The standalone Wiki index (SPEC#wiki): a full-page list of every wiki page in
@@ -51,9 +49,10 @@ export function WikiListPage({
   onNew,
   onDelete,
   onToggleStar,
-  dailyTasksVisible,
-  onToggleDailyTasks,
 }: Props) {
+  // DailyTasks-pane visibility + toggle (hosted at the header's right edge
+  // off-mac) come from the shared pane-layout context, like the other pages.
+  const { dailyTasksVisible, toggleDailyTasks } = usePaneLayout();
   const spellCheck = useSpellCheck();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortMode>("recent");
@@ -93,7 +92,7 @@ export function WikiListPage({
         right={
           <DailyTasksToggle
             visible={dailyTasksVisible}
-            onToggle={onToggleDailyTasks}
+            onToggle={toggleDailyTasks}
           />
         }
       />

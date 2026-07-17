@@ -1,5 +1,6 @@
 import { ArrowDownAZ, Hash, TrendingUp } from "lucide-react";
 import { useMemo, useState } from "react";
+import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import type { TagCount } from "../store/types";
 import { DailyTasksToggle } from "./DailyTasksToggle";
@@ -14,9 +15,6 @@ interface Props {
   loading: boolean;
   /** Open a tag's search page (`#/tag/:name`). */
   onOpen: (tag: string) => void;
-  /** DailyTasks-pane visibility + toggle (hosted at the header's right edge off-mac). */
-  dailyTasksVisible: boolean;
-  onToggleDailyTasks: () => void;
 }
 
 // The cross-cutting Tags index (SPEC#tags): a full-page list of every tag across
@@ -24,13 +22,10 @@ interface Props {
 // reached from the Rail's Tags icon — a peer of the Todo / Notes / Wiki views. A
 // fixed title row hosts a count/name sort toggle and a filter box; the list
 // below scrolls. Each row opens that tag's `#/tag/:name` search page.
-export function TagsIndexPage({
-  tags,
-  loading,
-  onOpen,
-  dailyTasksVisible,
-  onToggleDailyTasks,
-}: Props) {
+export function TagsIndexPage({ tags, loading, onOpen }: Props) {
+  // DailyTasks-pane visibility + toggle (hosted at the header's right edge
+  // off-mac) come from the shared pane-layout context, like the other pages.
+  const { dailyTasksVisible, toggleDailyTasks } = usePaneLayout();
   const spellCheck = useSpellCheck();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortMode>("count");
@@ -57,7 +52,7 @@ export function TagsIndexPage({
         right={
           <DailyTasksToggle
             visible={dailyTasksVisible}
-            onToggle={onToggleDailyTasks}
+            onToggle={toggleDailyTasks}
           />
         }
       />

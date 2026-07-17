@@ -6,6 +6,7 @@ import {
   MessageSquare,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import { HORIZON_LABEL } from "../domain/types";
 import { formatDate, formatTime } from "../lib/visuals";
 import type { TagSearchResult } from "../store/types";
@@ -22,9 +23,6 @@ interface Props {
   onOpenItem: (id: string) => void;
   onOpenWiki: (name: string) => void;
   onOpenDailyTask: (id: string) => void;
-  /** DailyTasks-pane visibility + toggle (hosted at the header's right edge off-mac). */
-  dailyTasksVisible: boolean;
-  onToggleDailyTasks: () => void;
 }
 
 // Cross-cutting tag search results (SPEC#tags), reached by clicking a `#foo`
@@ -41,9 +39,10 @@ export function TagSearchPage({
   onOpenItem,
   onOpenWiki,
   onOpenDailyTask,
-  dailyTasksVisible,
-  onToggleDailyTasks,
 }: Props) {
+  // DailyTasks-pane visibility + toggle (hosted at the header's right edge
+  // off-mac) come from the shared pane-layout context, like the other pages.
+  const { dailyTasksVisible, toggleDailyTasks } = usePaneLayout();
   const total = result
     ? result.items.length +
       result.wiki.length +
@@ -59,7 +58,7 @@ export function TagSearchPage({
         right={
           <DailyTasksToggle
             visible={dailyTasksVisible}
-            onToggle={onToggleDailyTasks}
+            onToggle={toggleDailyTasks}
           />
         }
       />
