@@ -35,7 +35,8 @@
 
 import {
   emitTags,
-  entryToMarkdown,
+  entryLogToMarkdown,
+  FRONTMATTER_RE,
   parseLogs,
   parseTags,
 } from "./markdownCodec";
@@ -46,9 +47,8 @@ import type { EntryLog, WikiPage } from "./types";
 // Todaily owns only its own frontmatter lines (`tags:` and `starred:`). These
 // helpers insert/replace/extract a single `key: value` line inside whatever
 // leading `---\n...\n---` block the body carries (or synthesize one), leaving
-// every other frontmatter line — and the body proper — untouched.
-
-const FRONTMATTER_RE = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/;
+// every other frontmatter line — and the body proper — untouched. The
+// block-splitting regex itself is shared from markdownCodec.ts.
 
 // Find the index of the `key:` line in a frontmatter block's split lines, or -1.
 // Matched on the trimmed line so `key:` at column 0 with optional leading space
@@ -121,7 +121,7 @@ export function serializeWiki(page: WikiPage): string {
   if (starred) head = setField(head, "starred", "true");
   if (!hasLogs) return head;
 
-  const logs = page.logs.map(entryToMarkdown).join("\n");
+  const logs = page.logs.map(entryLogToMarkdown).join("\n");
   return `${head}\n\n## Comments\n\n${logs}\n`;
 }
 

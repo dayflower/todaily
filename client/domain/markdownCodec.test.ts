@@ -3,7 +3,7 @@ import {
   emitString,
   emitTag,
   emitTags,
-  entryToMarkdown,
+  entryLogToMarkdown,
   needsQuote,
   parseLogs,
   parseTags,
@@ -79,9 +79,9 @@ describe("parseTags", () => {
   });
 });
 
-describe("entryToMarkdown / parseLogs", () => {
+describe("entryLogToMarkdown / parseLogs", () => {
   test("single-line comment", () => {
-    const md = entryToMarkdown({
+    const md = entryLogToMarkdown({
       id: "c1",
       body: "A comment",
       createdAt: "2026-06-05T10:00:00Z",
@@ -90,7 +90,7 @@ describe("entryToMarkdown / parseLogs", () => {
   });
 
   test("multi-line body is indented two spaces", () => {
-    const md = entryToMarkdown({
+    const md = entryLogToMarkdown({
       id: "c1",
       body: "first line\nsecond line",
       createdAt: "2026-06-05T10:00:00Z",
@@ -99,7 +99,7 @@ describe("entryToMarkdown / parseLogs", () => {
   });
 
   test("a system entry gets the ℹ️ marker", () => {
-    const md = entryToMarkdown({
+    const md = entryLogToMarkdown({
       kind: "system",
       id: "s1",
       createdAt: "2026-06-05T10:00:00Z",
@@ -110,12 +110,12 @@ describe("entryToMarkdown / parseLogs", () => {
 
   test("round-trips comments and createdAt (ids minted fresh)", () => {
     const md = [
-      entryToMarkdown({
+      entryLogToMarkdown({
         id: "c1",
         body: "first line\nsecond line",
         createdAt: "2026-06-05T10:00:00Z",
       }),
-      entryToMarkdown({
+      entryLogToMarkdown({
         id: "c2",
         body: "another",
         createdAt: "2026-06-05T11:00:00Z",
@@ -150,7 +150,7 @@ describe("entryToMarkdown / parseLogs", () => {
   });
 
   test("a favorite comment round-trips its ⭐ mark", () => {
-    const md = entryToMarkdown({
+    const md = entryLogToMarkdown({
       id: "c1",
       body: "important note",
       createdAt: "2026-06-05T10:00:00Z",
@@ -174,7 +174,7 @@ describe("entryToMarkdown / parseLogs", () => {
   });
 
   test("replies (and their ⭐ marks) round-trip as nested bullets", () => {
-    const md = entryToMarkdown({
+    const md = entryLogToMarkdown({
       id: "c1",
       body: "parent",
       createdAt: "2026-06-05T10:00:00Z",
@@ -220,7 +220,7 @@ describe("entryToMarkdown / parseLogs", () => {
   test("a comment body's own `- ` list item is not mistaken for a reply", () => {
     // The list line is serialized two-space-indented; its first token is not an
     // ISO timestamp, so it stays a body continuation rather than a reply bullet.
-    const md = entryToMarkdown({
+    const md = entryLogToMarkdown({
       id: "c1",
       body: "intro\n- bullet one\n- bullet two",
       createdAt: "2026-06-05T10:00:00Z",

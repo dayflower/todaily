@@ -32,6 +32,27 @@ export function emitString(s: string): string {
   return needsQuote(s) ? JSON.stringify(s) : s;
 }
 
+// --- Frontmatter scalar decoding -------------------------------------------
+
+// Decode a bare-or-quoted scalar to its string value (the inverse of
+// `emitString` — quoted values are JSON strings).
+export function decodeString(raw: string): string {
+  const t = raw.trim();
+  if (t.startsWith('"')) return JSON.parse(t) as string;
+  return t;
+}
+
+// Like `decodeString`, but the bare `null` literal decodes to `null`.
+export function decodeNullable(raw: string): string | null {
+  return raw.trim() === "null" ? null : decodeString(raw);
+}
+
+// Split a leading `---\n...\n---` frontmatter block off a document: group 1 is
+// the block's inner lines, group 2 the rest of the document (the `\n?` eats
+// exactly one newline after the closing fence). Shared by the entity parsers
+// (itemMarkdown / wikiMarkdown); no `/g`, so the instance is stateless.
+export const FRONTMATTER_RE = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/;
+
 // --- Frontmatter tag-array encoding ----------------------------------------
 
 // A tag is quoted when it contains a comma, a closing bracket, whitespace, or a
@@ -101,9 +122,10 @@ export function parseTags(raw: string): string[] {
 // other (indented or blank) line is a continuation of the current body.
 
 // The `ℹ️ ` prefix that marks a serialized system entry's body, and the `⭐ `
-// prefix that marks a favorite comment / reply.
-const SYSTEM_MARKER = "ℹ️ ";
-const FAVORITE_MARKER = "⭐ ";
+// prefix that marks a favorite comment / reply. Exported so the daily-log
+// timeline serializer (timelineMarkdown.ts) emits the same markers.
+export const SYSTEM_MARKER = "ℹ️ ";
+export const FAVORITE_MARKER = "⭐ ";
 
 // Render a comment / reply body to a bullet head + indented continuation lines.
 // `bullet` is the leading "- " (with any reply indentation); `contIndent` is the
@@ -123,7 +145,7 @@ function bodyLines(
   ];
 }
 
-export function entryToMarkdown(entry: EntryLog): string {
+export function entryLogToMarkdown(entry: EntryLog): string {
   if (entry.kind === "system") {
     return `- ${entry.createdAt} ${SYSTEM_MARKER}${entry.message}`;
   }

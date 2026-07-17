@@ -16,25 +16,47 @@
 // `archivedAt` are kept as their stored ISO strings verbatim (no reformatting).
 
 import {
+  decodeNullable,
+  decodeString,
   emitString,
   emitTags,
-  entryToMarkdown,
+  entryLogToMarkdown,
+  FRONTMATTER_RE,
   parseLogs,
   parseTags,
 } from "./markdownCodec";
-import type { Horizon, Size, Status, TodoItem } from "./types";
+import {
+  HORIZON_PICK_ORDER,
+  type Horizon,
+  SIZE_ORDER,
+  type Size,
+  STATUS_ORDER,
+  type Status,
+  type TodoItem,
+} from "./types";
 
-// --- Frontmatter scalar decoding -------------------------------------------
+// --- Frontmatter enum validation ---------------------------------------------
+//
+// The vault files are hand-editable, so an enum field is validated against its
+// known values instead of blind-cast; an unrecognized value degrades to a sane
+// fallback rather than leaking a rogue string into downstream switches.
+const STATUS_SET = new Set<string>(STATUS_ORDER);
+const HORIZON_SET = new Set<string>([...HORIZON_PICK_ORDER, "archived"]);
+const SIZE_SET = new Set<string>(SIZE_ORDER);
 
-// Decode a bare-or-quoted scalar to its string value, or `null` for the literal.
-function decodeString(raw: string): string {
-  const t = raw.trim();
-  if (t.startsWith('"')) return JSON.parse(t) as string;
-  return t;
+function decodeStatus(raw: string): Status {
+  const v = decodeString(raw);
+  return STATUS_SET.has(v) ? (v as Status) : "inbox";
 }
 
-function decodeNullable(raw: string): string | null {
-  return raw.trim() === "null" ? null : decodeString(raw);
+function decodeHorizon(raw: string): Horizon {
+  const v = decodeString(raw);
+  return HORIZON_SET.has(v) ? (v as Horizon) : "today";
+}
+
+function decodeSize(raw: string): Size {
+  const v = decodeString(raw);
+  return SIZE_SET.has(v) ? (v as Size) : null;
 }
 
 // --- Body sections ----------------------------------------------------------
@@ -71,7 +93,7 @@ export function serializeItem(item: TodoItem): string {
     "---",
   ].join("\n");
 
-  const logs = item.logs.map(entryToMarkdown).join("\n");
+  const logs = item.logs.map(entryLogToMarkdown).join("\n");
 
   return [
     frontmatter,
@@ -93,7 +115,7 @@ export function serializeItem(item: TodoItem): string {
 
 export function parseItem(md: string): TodoItem {
   // Split off the frontmatter block (between the first two `---` fences).
-  const fmMatch = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(md);
+  const fmMatch = FRONTMATTER_RE.exec(md);
   if (!fmMatch) throw new Error("parseItem: missing frontmatter");
   const [, fmBlock, body] = fmMatch;
 
@@ -143,8 +165,8 @@ export function parseItem(md: string): TodoItem {
     description: trimSection(sections.Description ?? sections.Detail ?? ""),
     notes: trimSection(sections.Notes ?? sections.Wiki ?? ""),
     logs: parseLogs(trimSection(sections.Comments ?? "")),
-    status: decodeString(need("status")) as Status,
-    horizon: decodeString(need("horizon")) as Horizon,
+    status: decodeStatus(need("status")),
+    horizon: decodeHorizon(need("horizon")),
     archivedAt: decodeNullable(need("archivedAt")),
     // Added after the first file-tree cut — tolerate older files that omit it.
     waitingSince: fm.has("waitingSince")
@@ -163,9 +185,7 @@ export function parseItem(md: string): TodoItem {
     important: fm.has("important")
       ? decodeString(need("important")) === "true"
       : false,
-    size: (fm.get("size")?.trim() === "null"
-      ? null
-      : decodeString(need("size"))) as Size,
+    size: fm.get("size")?.trim() === "null" ? null : decodeSize(need("size")),
     // Added with the free-text due date — tolerate older files that omit it.
     due: fm.has("due") ? decodeNullable(need("due")) : null,
     tags: parseTags(need("tags")),

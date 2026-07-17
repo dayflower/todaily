@@ -35,9 +35,9 @@
 // `# heading` and the filename, never scopes the content.
 
 import { dailyTaskHasContent } from "../../client/domain/dailyTaskMarkdown";
-import { entryToMarkdown as logEntryToMarkdown } from "../../client/domain/markdownCodec";
+import { entryLogToMarkdown } from "../../client/domain/markdownCodec";
 import { buildTimeline } from "../../client/domain/timeline";
-import { entryToMarkdown } from "../../client/domain/timelineMarkdown";
+import { timelineEntryToMarkdown } from "../../client/domain/timelineMarkdown";
 import type {
   DailyTask,
   LogEntry,
@@ -151,7 +151,7 @@ export async function exportDailyLog(
       // The whole `logs[]` (human comments + interleaved system milestones),
       // serialized like a per-entity Comments section (markdownCodec).
       if (m.logs.length > 0) {
-        for (const e of m.logs) body.push(logEntryToMarkdown(e));
+        for (const e of m.logs) body.push(entryLogToMarkdown(e));
         body.push("");
       }
     }
@@ -161,7 +161,7 @@ export async function exportDailyLog(
   if (timeline.length === 0) {
     body.push("_No activity._");
   } else {
-    for (const entry of timeline) body.push(entryToMarkdown(entry));
+    for (const entry of timeline) body.push(timelineEntryToMarkdown(entry));
   }
 
   await blobs.write(dailyKey, `${body.join("\n")}\n`);

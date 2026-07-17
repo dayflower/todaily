@@ -65,16 +65,22 @@ function bracketStatus(inner: string): Status | null {
   return Object.hasOwn(STATUS_BY_BRACKET, key) ? STATUS_BY_BRACKET[key] : null;
 }
 
-// Lift `#tag` tokens (preceded by start-of-string or whitespace) out of a task
-// title; the remaining words become the title. Unicode-aware so non-ASCII tags
-// work; `C#`-style suffixes don't match (the `#` must follow whitespace/start).
+// The one `#tag` token shape (preceded by start-of-string or whitespace) —
+// Unicode-aware so non-ASCII tags work; `C#`-style suffixes don't match (the
+// `#` must follow whitespace/start). Every hashtag consumer below builds its
+// regex from this single source, so what counts as a tag is decided in exactly
+// one place. `tagRe()` mints a fresh instance per call: the `/g` flag makes
+// `lastIndex` stateful, so a shared instance would skip matches across calls.
+const TAG_RE_SRC = /(?:^|\s)#([\p{L}\p{N}_-]+)/gu.source;
+const tagRe = () => new RegExp(TAG_RE_SRC, "gu");
+
+// Lift `#tag` tokens out of a task title; the remaining words become the title.
 // Shared by the send-time parse and `renameWithTags` (inline title rename), so a
 // hashtag is lifted out the same way wherever a task title is authored.
-const TAG_RE = /(?:^|\s)#([\p{L}\p{N}_-]+)/gu;
 function extractTags(text: string): { title: string; tags: string[] } {
   const tags: string[] = [];
   const title = text
-    .replace(TAG_RE, (_m, tag: string) => {
+    .replace(tagRe(), (_m, tag: string) => {
       tags.push(tag);
       return " ";
     })
@@ -102,14 +108,12 @@ export function renameWithTags(
 }
 
 // Does `text` contain the hashtag `#tag` (case-insensitive)? Reuses the same
-// tag shape as the composer (TAG_RE above) so `C#` stays excluded in exactly one
-// place. Exported for the activity-log timeline filter (`filterTimelineByTag`),
-// which scopes to the current day's user notes. A fresh regex per call avoids
-// the `/g` `lastIndex` statefulness.
+// tag shape as the composer (TAG_RE_SRC above) so `C#` stays excluded in exactly
+// one place. Exported for the activity-log timeline filter
+// (`filterTimelineByTag`), which scopes to the current day's user notes.
 export function bodyHasTag(text: string, tag: string): boolean {
-  const re = /(?:^|\s)#([\p{L}\p{N}_-]+)/gu;
   const want = tag.toLowerCase();
-  for (const m of text.matchAll(re)) {
+  for (const m of text.matchAll(tagRe())) {
     if (m[1].toLowerCase() === want) return true;
   }
   return false;
@@ -119,9 +123,8 @@ export function bodyHasTag(text: string, tag: string): boolean {
 // shape `bodyHasTag` matches, so the Tags index agrees with tag search on what a
 // note's tags are. Exported for the cross-cutting tag aggregation (`listTags`).
 export function bodyTags(text: string): string[] {
-  const re = /(?:^|\s)#([\p{L}\p{N}_-]+)/gu;
   const out: string[] = [];
-  for (const m of text.matchAll(re)) out.push(m[1]);
+  for (const m of text.matchAll(tagRe())) out.push(m[1]);
   return out;
 }
 

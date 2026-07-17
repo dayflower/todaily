@@ -310,6 +310,17 @@ export const STATUS_ORDER: Status[] = [
   "dropped",
 ];
 
+// The T-shirt sizes in ascending order — every non-null `Size` value. Used to
+// validate a hand-edited vault file's `size:` field (itemMarkdown.ts).
+export const SIZE_ORDER: Exclude<Size, null>[] = [
+  "XS",
+  "S",
+  "M",
+  "L",
+  "XL",
+  "XXL",
+];
+
 // The terminal statuses — work that has left the active flow and is archived at
 // end of day (SPEC#status-and-horizon). `done` is the accomplishment; `dropped`
 // is the "decided not to do" twin. Counts/streaks key off `done` alone, but the

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { entryToMarkdown } from "./timelineMarkdown";
+import { timelineEntryToMarkdown } from "./timelineMarkdown";
 import type { ActivityLogEntry, SystemLogEntry } from "./types";
 
 // 2026-01-02T14:30:00Z rendered as local HH:MM depends on the test machine's TZ,
@@ -23,19 +23,19 @@ function note(over: Partial<ActivityLogEntry>): ActivityLogEntry {
   };
 }
 
-describe("entryToMarkdown — favorite mark", () => {
+describe("timelineEntryToMarkdown — favorite mark", () => {
   test("a plain note has no ⭐ prefix", () => {
-    const md = entryToMarkdown(note({}));
+    const md = timelineEntryToMarkdown(note({}));
     expect(md).toBe(`- ${localTime("2026-01-02T14:30:00Z")} a note`);
   });
 
   test("an important note gets a ⭐ prefix after the time", () => {
-    const md = entryToMarkdown(note({ important: true }));
+    const md = timelineEntryToMarkdown(note({ important: true }));
     expect(md).toBe(`- ${localTime("2026-01-02T14:30:00Z")} ⭐ a note`);
   });
 
   test("an important reply gets a ⭐ prefix on its nested bullet", () => {
-    const md = entryToMarkdown(
+    const md = timelineEntryToMarkdown(
       note({
         replies: [
           {
@@ -70,7 +70,7 @@ describe("entryToMarkdown — favorite mark", () => {
       link: null,
       subjectTitle: null,
     };
-    expect(entryToMarkdown(sys)).toBe(
+    expect(timelineEntryToMarkdown(sys)).toBe(
       `- ${localTime("2026-01-02T14:30:00Z")} ℹ️ Created task 'X'`,
     );
   });
