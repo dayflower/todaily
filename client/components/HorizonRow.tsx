@@ -2,14 +2,7 @@ import type {
   DraggableAttributes,
   DraggableSyntheticListeners,
 } from "@dnd-kit/core";
-import {
-  AlignLeft,
-  CornerDownRight,
-  Flag,
-  Hash,
-  ListChecks,
-  Zap,
-} from "lucide-react";
+import { Flag, Hash, Zap } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useDayAnchor } from "../contexts/DayAnchorContext";
 import type { SubStat } from "../domain/selectors";
@@ -17,6 +10,7 @@ import type { Size, Status, TodoItem } from "../domain/types";
 import { daysSince, formatDate } from "../lib/visuals";
 import { DoneCheckbox } from "./DoneCheckbox";
 import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
+import { ItemIndicators, ParentCrumb } from "./ItemMeta";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
@@ -68,7 +62,6 @@ export function HorizonRow({
   // (the status is changed only via the status pill).
   const dropped = item.status === "dropped";
   const struck = done || dropped;
-  const hasDetail = item.description.trim() !== "";
 
   // A single row-level popover aggregates the metadata trimmed from the row
   // (waiting age, matrix flags, tags, created date, sub-items, detail) so the
@@ -114,18 +107,11 @@ export function HorizonRow({
       />
 
       {parentCrumb && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onOpen(parentCrumb.id);
-          }}
-          title={`In ${parentCrumb.title}`}
-          className="flex max-w-32 shrink-0 items-center gap-0.5 truncate text-[11px] text-slate-400 hover:text-slate-600 hover:underline"
-        >
-          <CornerDownRight size={11} className="shrink-0" />
-          <span className="truncate">{parentCrumb.title}</span>
-        </button>
+        <ParentCrumb
+          crumb={parentCrumb}
+          onOpen={onOpen}
+          className="max-w-32 shrink-0 text-[11px] text-slate-400"
+        />
       )}
 
       <span
@@ -139,20 +125,7 @@ export function HorizonRow({
 
       {/* meta: detail hint → sub-tasks → size → tags hint (rest is on hover) */}
       <div className="flex shrink-0 items-center gap-2 text-[11px] text-slate-400">
-        {hasDetail && (
-          <AlignLeft size={12} aria-label="has details" className="shrink-0" />
-        )}
-        {subStats && subStats.total > 0 && (
-          <span
-            className={[
-              "flex shrink-0 items-center gap-0.5",
-              subStats.done === subStats.total ? "text-emerald-600" : "",
-            ].join(" ")}
-          >
-            <ListChecks size={12} />
-            {subStats.done}/{subStats.total}
-          </span>
-        )}
+        <ItemIndicators item={item} subStats={subStats} subItems={subItems} />
         <SizePill size={item.size} onChange={(s) => onChangeSize(item.id, s)} />
         {item.tags.length > 0 && (
           <Hash size={12} aria-label="has tags" className="shrink-0" />

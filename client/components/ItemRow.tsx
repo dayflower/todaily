@@ -3,7 +3,6 @@ import type {
   DraggableSyntheticListeners,
 } from "@dnd-kit/core";
 import {
-  AlignLeft,
   Archive,
   ArrowUpFromLine,
   ArrowUpRight,
@@ -11,9 +10,7 @@ import {
   CalendarRange,
   ChevronDown,
   ChevronRight,
-  CornerDownRight,
   GripVertical,
-  ListChecks,
   ListTree,
   Trash2,
 } from "lucide-react";
@@ -33,7 +30,8 @@ import {
 import { useEditMode } from "../hooks/useEditMode";
 import { ageLabel, daysSince, formatDate } from "../lib/visuals";
 import { DoneCheckbox } from "./DoneCheckbox";
-import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
+import { useHoverPopover } from "./HoverCard";
+import { ItemIndicators, ParentCrumb } from "./ItemMeta";
 import { KebabMenu } from "./KebabMenu";
 import { MatrixToggles } from "./MatrixToggle";
 import { SizePill } from "./SizePill";
@@ -154,7 +152,6 @@ export function ItemRow({
     item.status === "waiting"
       ? daysSince(item.waitingSince ?? item.updatedAt, dayAnchor ?? undefined)
       : 0;
-  const hasDetail = item.description.trim() !== "";
 
   const [draft, setDraft] = useState(item.title);
   // Enter edit mode when `initialEditing` flips false→true on an already-mounted
@@ -167,10 +164,6 @@ export function ItemRow({
   );
 
   const titleHover = useHoverPopover(item.title, { whenTruncated: true });
-  const detailHover = useHoverPopover(
-    <DetailPreview text={item.description} />,
-  );
-  const subHover = useHoverPopover(<SubItemList items={subItems ?? []} />);
 
   const startEdit = () => {
     setDraft(item.title);
@@ -269,15 +262,11 @@ export function ItemRow({
 
       {/* parent breadcrumb — a cross-horizon child keeps its project context */}
       {parentCrumb && (
-        <button
-          type="button"
-          onClick={() => onOpen(parentCrumb.id)}
-          title={`In ${parentCrumb.title}`}
-          className="flex max-w-40 shrink-0 items-center gap-0.5 truncate text-xs text-slate-400 hover:text-slate-600 hover:underline"
-        >
-          <CornerDownRight size={12} className="shrink-0" />
-          <span className="truncate">{parentCrumb.title}</span>
-        </button>
+        <ParentCrumb
+          crumb={parentCrumb}
+          onOpen={onOpen}
+          className="max-w-40 shrink-0 text-xs text-slate-400"
+        />
       )}
 
       {/* title — click to rename in place */}
@@ -328,25 +317,12 @@ export function ItemRow({
           content and its non-shrinking children (the age) spill past its right
           edge, misaligning the age column across rows. */}
       <div className="flex shrink-0 items-center gap-2 text-xs text-slate-400">
-        {hasDetail && (
-          <span {...detailHover.triggerProps} className="shrink-0">
-            <AlignLeft size={13} aria-label="has details" />
-            {detailHover.popover}
-          </span>
-        )}
-        {subStats && subStats.total > 0 && (
-          <span
-            {...subHover.triggerProps}
-            className={[
-              "flex shrink-0 items-center gap-0.5",
-              subStats.done === subStats.total ? "text-emerald-600" : "",
-            ].join(" ")}
-          >
-            <ListChecks size={13} />
-            {subStats.done}/{subStats.total}
-            {subHover.popover}
-          </span>
-        )}
+        <ItemIndicators
+          item={item}
+          subStats={subStats}
+          subItems={subItems}
+          withHovers
+        />
         {item.status === "waiting" && (
           <span className="shrink-0 text-amber-600">
             {waitingDays}d waiting
