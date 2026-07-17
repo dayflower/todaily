@@ -38,6 +38,88 @@ function toArchivedRef(vault: Vault, item: TodoItem): ArchivedRef {
   };
 }
 
+// Feel-good "what you got done today" stats for the post-EOD greeting. Pure —
+// computed from the pre-EOD state before archiving drops done items and the
+// day's streams are cleared.
+export interface EodStats {
+  doneTaskCount: number;
+  doneDailyTaskCount: number;
+  createdWikiTitles: string[];
+  longestDone: { title: string; days: number } | null;
+}
+
+// `completedAt` (latest completion) keys the done-today set, so a reopened-
+// and-recompleted task counts once at its real time, never double.
+export function computeEodStats(
+  state: Pick<StoreState, "items" | "dailyTasks" | "logs">,
+  todayKey: string,
+): EodStats {
+  const doneTodayTasks = state.items.filter(
+    (it) =>
+      it.completedAt != null &&
+      localDayKey(new Date(it.completedAt)) === todayKey,
+  );
+  const doneTaskCount = doneTodayTasks.length;
+  const doneDailyTaskCount = state.dailyTasks.filter(
+    (m) =>
+      m.completedAt != null &&
+      localDayKey(new Date(m.completedAt)) === todayKey,
+  ).length;
+  // Titles of wiki pages created today — the whole `logs[]` is day-scoped, so
+  // every `wiki.created` entry is today's. Dedupe and drop any title-less ones.
+  const createdWikiTitles = Array.from(
+    new Set(
+      state.logs.flatMap((e) =>
+        e.kind === "system" && e.type === "wiki.created"
+          ? [e.subjectTitle ?? e.link?.id ?? ""]
+          : [],
+      ),
+    ),
+  ).filter((t) => t.length > 0);
+  // The task completed today that sat open the longest (max completedAt −
+  // createdAt), in whole days — "you finally closed out that old one".
+  const longestDone = doneTodayTasks
+    .map((it) => ({
+      title: it.title,
+      days: Math.floor(
+        (new Date(it.completedAt as string).getTime() -
+          new Date(it.createdAt).getTime()) /
+          86_400_000,
+      ),
+    }))
+    .reduce<{ title: string; days: number } | null>(
+      (best, cur) => (best && best.days >= cur.days ? best : cur),
+      null,
+    );
+  return { doneTaskCount, doneDailyTaskCount, createdWikiTitles, longestDone };
+}
+
+// Pick the items EOD archives: top-level terminal items (done OR dropped),
+// cascading to their children. A terminal CHILD is never archived on its own —
+// its record stays visible under the parent (SPEC#status-and-horizon) — but when
+// a top-level parent is terminal it is archived together with all its children,
+// retiring the record with its context once the whole tree leaves the active
+// flow. Pure — already-archived items are excluded.
+export function selectArchiveTargets(items: TodoItem[]): TodoItem[] {
+  const terminal = new Set<string>(TERMINAL_STATUSES);
+  const terminalParentIds = new Set(
+    items
+      .filter(
+        (it) =>
+          it.parentId === null &&
+          terminal.has(it.status) &&
+          it.horizon !== "archived",
+      )
+      .map((it) => it.id),
+  );
+  return items.filter(
+    (it) =>
+      it.horizon !== "archived" &&
+      (terminalParentIds.has(it.id) ||
+        (it.parentId !== null && terminalParentIds.has(it.parentId))),
+  );
+}
+
 export class PipelineService {
   constructor(
     private readonly state: StoreState,
@@ -92,68 +174,10 @@ export class PipelineService {
 
     // Feel-good "what you got done today" stats for the post-EOD greeting,
     // computed before step 3 archives done items and step 4 clears the streams.
-    // `completedAt` (latest completion) keys the done-today set, so a reopened-
-    // and-recompleted task counts once at its real time, never double.
-    const doneTodayTasks = this.state.items.filter(
-      (it) =>
-        it.completedAt != null &&
-        localDayKey(new Date(it.completedAt)) === todayKey,
-    );
-    const doneTaskCount = doneTodayTasks.length;
-    const doneDailyTaskCount = this.state.dailyTasks.filter(
-      (m) =>
-        m.completedAt != null &&
-        localDayKey(new Date(m.completedAt)) === todayKey,
-    ).length;
-    // Titles of wiki pages created today — the whole `logs[]` is day-scoped, so
-    // every `wiki.created` entry is today's. Dedupe and drop any title-less ones.
-    const createdWikiTitles = Array.from(
-      new Set(
-        this.state.logs.flatMap((e) =>
-          e.kind === "system" && e.type === "wiki.created"
-            ? [e.subjectTitle ?? e.link?.id ?? ""]
-            : [],
-        ),
-      ),
-    ).filter((t) => t.length > 0);
-    // The task completed today that sat open the longest (max completedAt −
-    // createdAt), in whole days — "you finally closed out that old one".
-    const longestDone = doneTodayTasks
-      .map((it) => ({
-        title: it.title,
-        days: Math.floor(
-          (new Date(it.completedAt as string).getTime() -
-            new Date(it.createdAt).getTime()) /
-            86_400_000,
-        ),
-      }))
-      .reduce<{ title: string; days: number } | null>(
-        (best, cur) => (best && best.days >= cur.days ? best : cur),
-        null,
-      );
+    const stats = computeEodStats(this.state, todayKey);
 
-    // Archive top-level terminal items (done OR dropped), cascading to their
-    // children. A terminal CHILD is never archived on its own — its record stays
-    // visible under the parent (SPEC#status-and-horizon) — but when a top-level
-    // parent is terminal it is archived together with all its children, retiring
-    // the record with its context once the whole tree leaves the active flow.
-    const terminal = new Set<string>(TERMINAL_STATUSES);
-    const terminalParentIds = new Set(
-      this.state.items
-        .filter(
-          (it) =>
-            it.parentId === null &&
-            terminal.has(it.status) &&
-            it.horizon !== "archived",
-        )
-        .map((it) => it.id),
-    );
-    const toArchive = this.state.items.filter(
-      (it) =>
-        it.horizon !== "archived" &&
-        (terminalParentIds.has(it.id) ||
-          (it.parentId !== null && terminalParentIds.has(it.parentId))),
-    );
+    // The items EOD archives (terminal top-level parents + their children).
+    const toArchive = selectArchiveTargets(this.state.items);
     const archiveIds = new Set(toArchive.map((it) => it.id));
     // Items referenced by a today system log entry (created/done/archived/…) —
     // their `link.id` flags "touched today" for the mirror step.
@@ -229,10 +253,7 @@ export class PipelineService {
       itemFileCount,
       dailyTaskCount,
       workedMinutes,
-      doneTaskCount,
-      doneDailyTaskCount,
-      createdWikiTitles,
-      longestDone,
+      ...stats,
     };
   }
 
