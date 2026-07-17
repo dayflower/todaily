@@ -140,6 +140,72 @@ export interface KeyInput {
 
 const ARROWS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
+// The per-region retained-cursor field the reveal step reads — `null` for the
+// regions with no synthetic cursor (main / the composers).
+type CursorField =
+  | "boardCursorId"
+  | "timelineCursorId"
+  | "dailyTaskCursorId"
+  | "commentCursorId";
+const RETAINED_CURSOR: Record<Region, CursorField | null> = {
+  board: "boardCursorId",
+  main: null,
+  timeline: "timelineCursorId",
+  "daily-task": "dailyTaskCursorId",
+  composer: null,
+  comments: "commentCursorId",
+  "comment-composer": null,
+};
+
+// One linear-list ↑/↓ step, shared by every 1-D cursor region (timeline, daily
+// tasks, comments, board List). At a boundary stop the arrow crosses into the
+// neighboring pane when that side has one (`crossUp` / `crossDown`); otherwise
+// it clamps (consumed). Returns null when `key` is not a vertical arrow.
+function linearArrowAction(
+  ids: string[],
+  cur: string | null,
+  key: string,
+  opts: {
+    crossUp?: boolean;
+    crossDown?: boolean;
+    setCursor:
+      | "setBoardCursor"
+      | "setTimelineCursor"
+      | "setDailyTaskCursor"
+      | "setCommentCursor";
+  },
+): KeyAction | null {
+  if (key !== "ArrowDown" && key !== "ArrowUp") return null;
+  const dir = key === "ArrowDown" ? 1 : -1;
+  if (opts.crossDown && cur && dir === 1 && ids[ids.length - 1] === cur)
+    return { type: "crossPane", dir: 1 };
+  if (opts.crossUp && cur && dir === -1 && ids[0] === cur)
+    return { type: "crossPane", dir: -1 };
+  const next = nextCursor(ids, cur, dir);
+  return next ? { type: opts.setCursor, id: next } : { type: "consume" };
+}
+
+// The shared single-key command set of a threaded (entry + replies) line: `e`
+// edits, `r` replies, `#`/Delete removes. The caller hands the region-specific
+// action per slot (`consume` where a slot is disabled — e.g. editing a system
+// line); any other key is not consumed.
+function threadKeyAction(
+  key: string,
+  acts: { edit: KeyAction; reply: KeyAction; remove: KeyAction },
+): KeyAction {
+  switch (key) {
+    case "e":
+      return acts.edit;
+    case "r":
+      return acts.reply;
+    case "#":
+    case "Delete":
+      return acts.remove;
+    default:
+      return { type: "none" };
+  }
+}
+
 // Decide what a single, unmodified key press does against the active region's
 // cursor. Pure: no DOM, no refs, no React. Mirrors the former `handleItemKey`
 // body exactly (the executor performs the effects + confirm dialogs).
@@ -166,16 +232,8 @@ export function decideItemKeyAction(
   let reveal = false;
   if (ARROWS.has(key) && (snap.paneFocusHidden || !snap.cursorVisible)) {
     reveal = true;
-    const retained =
-      snap.region === "board"
-        ? snap.boardCursorId
-        : snap.region === "timeline"
-          ? snap.timelineCursorId
-          : snap.region === "daily-task"
-            ? snap.dailyTaskCursorId
-            : snap.region === "comments"
-              ? snap.commentCursorId
-              : null;
+    const field = RETAINED_CURSOR[snap.region];
+    const retained = field ? snap[field] : null;
     if (retained != null) return { reveal, action: { type: "consume" } }; // reveal in place
   }
   // Attach the (possibly set) reveal flag to every action below.
@@ -205,19 +263,14 @@ export function decideItemKeyAction(
     // Notes + their replies, flattened so each reply is its own cursor stop.
     const ids = flattenTimelineOrder(tl);
     const cur = snap.timelineCursorId;
-    if (key === "ArrowDown" || key === "ArrowUp") {
-      const dir = key === "ArrowDown" ? 1 : -1;
-      // At the bottom stop, ↓ crosses down into the Composer; at the top stop, ↑
-      // crosses up into the Main pane. A no-op cross just clamps (key consumed).
-      if (cur && dir === 1 && ids[ids.length - 1] === cur)
-        return out({ type: "crossPane", dir: 1 });
-      if (cur && dir === -1 && ids[0] === cur)
-        return out({ type: "crossPane", dir: -1 });
-      const next = nextCursor(ids, cur, dir);
-      return out(
-        next ? { type: "setTimelineCursor", id: next } : { type: "consume" },
-      );
-    }
+    // At the bottom stop, ↓ crosses down into the Composer; at the top stop, ↑
+    // crosses up into the Main pane. A no-op cross just clamps (key consumed).
+    const arrow = linearArrowAction(ids, cur, key, {
+      crossUp: true,
+      crossDown: true,
+      setCursor: "setTimelineCursor",
+    });
+    if (arrow) return out(arrow);
     if (!cur) return out({ type: "none" });
     const entry = tl.find((en) => en.id === cur);
     if (entry) {
@@ -225,29 +278,22 @@ export function decideItemKeyAction(
       // system lines are immutable as to editing, so those no-op (still consumed).
       // Delete works on both: a user note via `removeNote`, a system milestone via
       // `removeSystemLog` (SPEC#timeline).
-      switch (key) {
-        case "e":
-          return out(
-            entry.kind === "activity"
-              ? { type: "editLog", id: cur }
-              : { type: "consume" },
-          );
-        case "r":
-          return out(
-            entry.kind === "activity"
-              ? { type: "openNoteReply", id: cur }
-              : { type: "consume" },
-          );
-        case "#":
-        case "Delete":
-          return out(
-            entry.kind === "activity"
-              ? { type: "removeNote", id: cur }
-              : { type: "removeSystemLog", id: cur },
-          );
-        default:
-          return out({ type: "none" });
-      }
+      return out(
+        threadKeyAction(
+          key,
+          entry.kind === "activity"
+            ? {
+                edit: { type: "editLog", id: cur },
+                reply: { type: "openNoteReply", id: cur },
+                remove: { type: "removeNote", id: cur },
+              }
+            : {
+                edit: { type: "consume" },
+                reply: { type: "consume" },
+                remove: { type: "removeSystemLog", id: cur },
+              },
+        ),
+      );
     }
     // Otherwise the cursor is on a reply — find the note that owns it and act on
     // it (`e` edits the reply inline, `r` opens the owning note's composer, delete
@@ -256,17 +302,13 @@ export function decideItemKeyAction(
       (en) => en.kind === "activity" && en.replies?.some((r) => r.id === cur),
     );
     if (!parent) return out({ type: "none" });
-    switch (key) {
-      case "e":
-        return out({ type: "editLog", id: cur });
-      case "r":
-        return out({ type: "openNoteReply", id: parent.id });
-      case "#":
-      case "Delete":
-        return out({ type: "removeNoteReply", parentId: parent.id, id: cur });
-      default:
-        return out({ type: "none" });
-    }
+    return out(
+      threadKeyAction(key, {
+        edit: { type: "editLog", id: cur },
+        reply: { type: "openNoteReply", id: parent.id },
+        remove: { type: "removeNoteReply", parentId: parent.id, id: cur },
+      }),
+    );
   }
 
   // --- DailyTasks region ------------------------------------------------------
@@ -274,18 +316,14 @@ export function decideItemKeyAction(
     if (!snap.dailyTaskVisible) return out({ type: "none" });
     const ids = snap.dailyTaskIds;
     const cur = snap.dailyTaskCursorId;
-    if (key === "ArrowDown" || key === "ArrowUp") {
-      const dir = key === "ArrowDown" ? 1 : -1;
-      // Daily tasks is the top of the right column: ↓ at the last row crosses down
-      // into Comments (off a detail page; on the board it just clamps, nothing
-      // below), and ↑ at the top clamps. Otherwise move within the list.
-      if (cur && dir === 1 && ids[ids.length - 1] === cur)
-        return out({ type: "crossPane", dir: 1 });
-      const next = nextCursor(ids, cur, dir);
-      return out(
-        next ? { type: "setDailyTaskCursor", id: next } : { type: "consume" },
-      );
-    }
+    // Daily tasks is the top of the right column: ↓ at the last row crosses down
+    // into Comments (off a detail page; on the board it just clamps, nothing
+    // below), and ↑ at the top clamps. Otherwise move within the list.
+    const arrow = linearArrowAction(ids, cur, key, {
+      crossDown: true,
+      setCursor: "setDailyTaskCursor",
+    });
+    if (arrow) return out(arrow);
     if (!cur) return out({ type: "none" });
     switch (key) {
       case "Enter":
@@ -310,27 +348,24 @@ export function decideItemKeyAction(
     // Comments + their replies, flattened so each reply is its own cursor stop.
     const ids = flattenCommentOrder(cs);
     const cur = snap.commentCursorId;
-    if (key === "ArrowDown" || key === "ArrowUp") {
-      const dir = key === "ArrowDown" ? 1 : -1;
-      // Comments sits in the right column between Daily tasks and its own composer:
-      // ↓ at the bottom stop crosses down into the comment composer, ↑ at the top
-      // stop crosses up into Daily tasks. A no-op cross just clamps.
-      if (cur && dir === 1 && ids[ids.length - 1] === cur)
-        return out({ type: "crossPane", dir: 1 });
-      if (cur && dir === -1 && ids[0] === cur)
-        return out({ type: "crossPane", dir: -1 });
-      const next = nextCursor(ids, cur, dir);
-      return out(
-        next ? { type: "setCommentCursor", id: next } : { type: "consume" },
-      );
-    }
+    // Comments sits in the right column between Daily tasks and its own composer:
+    // ↓ at the bottom stop crosses down into the comment composer, ↑ at the top
+    // stop crosses up into Daily tasks. A no-op cross just clamps.
+    const arrow = linearArrowAction(ids, cur, key, {
+      crossUp: true,
+      crossDown: true,
+      setCursor: "setCommentCursor",
+    });
+    if (arrow) return out(arrow);
     if (!cur) return out({ type: "none" });
     // Read-only routes (archived item) consume edit/reply/delete but no-op.
     if (snap.commentsReadOnly)
       return out(
-        key === "e" || key === "r" || key === "#" || key === "Delete"
-          ? { type: "consume" }
-          : { type: "none" },
+        threadKeyAction(key, {
+          edit: { type: "consume" },
+          reply: { type: "consume" },
+          remove: { type: "consume" },
+        }),
       );
     // A top-level entry is focused (ids are unique across comments and replies).
     // A system milestone is immutable as to editing — `e` / `r` no-op (consumed);
@@ -338,26 +373,22 @@ export function decideItemKeyAction(
     // comment gets the full set: `e` edits, `r` replies, delete removes it.
     const top = cs.find((c) => c.id === cur);
     if (top) {
-      if (top.kind === "system") {
-        return out(
-          key === "#" || key === "Delete"
-            ? { type: "removeSystemComment", id: cur }
-            : key === "e" || key === "r"
-              ? { type: "consume" }
-              : { type: "none" },
-        );
-      }
-      switch (key) {
-        case "e":
-          return out({ type: "editComment", id: cur });
-        case "r":
-          return out({ type: "openCommentReply", id: cur });
-        case "#":
-        case "Delete":
-          return out({ type: "removeComment", id: cur });
-        default:
-          return out({ type: "none" });
-      }
+      return out(
+        threadKeyAction(
+          key,
+          top.kind === "system"
+            ? {
+                edit: { type: "consume" },
+                reply: { type: "consume" },
+                remove: { type: "removeSystemComment", id: cur },
+              }
+            : {
+                edit: { type: "editComment", id: cur },
+                reply: { type: "openCommentReply", id: cur },
+                remove: { type: "removeComment", id: cur },
+              },
+        ),
+      );
     }
     // Otherwise the cursor is on a reply — find the comment that owns it. `r`
     // opens that owning comment's composer (replies are one level deep; system
@@ -366,21 +397,13 @@ export function decideItemKeyAction(
       (c) => c.kind !== "system" && (c.replies ?? []).some((r) => r.id === cur),
     );
     if (!parent) return out({ type: "none" });
-    switch (key) {
-      case "e":
-        return out({ type: "editComment", id: cur });
-      case "r":
-        return out({ type: "openCommentReply", id: parent.id });
-      case "#":
-      case "Delete":
-        return out({
-          type: "removeCommentReply",
-          parentId: parent.id,
-          id: cur,
-        });
-      default:
-        return out({ type: "none" });
-    }
+    return out(
+      threadKeyAction(key, {
+        edit: { type: "editComment", id: cur },
+        reply: { type: "openCommentReply", id: parent.id },
+        remove: { type: "removeCommentReply", parentId: parent.id, id: cur },
+      }),
+    );
   }
 
   // --- Board region ---------------------------------------------------------
@@ -465,17 +488,13 @@ export function decideItemKeyAction(
 
   // List view: roving over the visual row order, with the Phase A/B keys.
   const order = snap.boardOrder;
-  if (key === "ArrowDown" || key === "ArrowUp") {
-    const dir = key === "ArrowDown" ? 1 : -1;
-    // At the last row, ↓ crosses down into the Sub pane; ↑ at the first row
-    // clamps — the board is the top of the vertical stack.
-    if (cur && dir === 1 && order[order.length - 1] === cur)
-      return out({ type: "crossPane", dir: 1 });
-    const next = nextCursor(order, cur, dir);
-    return out(
-      next ? { type: "setBoardCursor", id: next } : { type: "consume" },
-    );
-  }
+  // At the last row, ↓ crosses down into the Sub pane; ↑ at the first row
+  // clamps — the board is the top of the vertical stack.
+  const arrow = linearArrowAction(order, cur, key, {
+    crossDown: true,
+    setCursor: "setBoardCursor",
+  });
+  if (arrow) return out(arrow);
   if (!cur) return out({ type: "none" });
   switch (key) {
     case "ArrowRight":
