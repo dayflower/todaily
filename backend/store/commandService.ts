@@ -74,13 +74,14 @@ function parseMetadata(head: string): {
     if (key === "title" && value) title = value;
     else if (key === "description" && value) description = value;
     else if (key === "arg" && value) {
-      // `<name> <type> <placeholder...>` — name required, type defaults to text.
+      // `<name> <type> <placeholder...>` — name required. Only "text" exists
+      // for the first cut, so whatever type is declared collapses to it (the
+      // slot is parsed so the placeholder keeps its position).
       const parts = value.split(/\s+/);
       const name = parts[0];
       if (!name) continue;
-      const type = parts[1] || "text";
       const placeholder = parts.slice(2).join(" ").trim();
-      args.push({ name, type, placeholder: placeholder || null });
+      args.push({ name, type: "text", placeholder: placeholder || null });
     }
   }
   return { title, description, args };

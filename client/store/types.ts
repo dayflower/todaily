@@ -222,11 +222,12 @@ export interface AppSettings {
 
 // One declared argument of a slash command, parsed from its `@todaily.arg`
 // metadata comments (SPEC#commands). `name` labels the input, `type` is the
-// input kind (only "text" for the first cut), `placeholder` is an optional hint
+// input kind — a literal union with only "text" for the first cut, so adding a
+// kind forces every consumer to handle it. `placeholder` is an optional hint
 // shown in the field. Order in `SlashCommand.args` is the argv order.
 export interface SlashCommandArg {
   name: string;
-  type: string;
+  type: "text";
   placeholder: string | null;
 }
 
