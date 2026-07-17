@@ -51,7 +51,12 @@ export function DoneCheckbox({
       <button
         type="button"
         disabled={dropped}
-        onClick={onToggle}
+        // Stop propagation (like StarButton) so a click never bubbles into a
+        // row-level onClick — HorizonRow's whole row is an open-detail target.
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggle();
+        }}
         className={[
           box,
           "shrink-0 rounded border-2 grid place-items-center transition-colors duration-150",

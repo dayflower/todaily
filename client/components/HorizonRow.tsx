@@ -4,7 +4,6 @@ import type {
 } from "@dnd-kit/core";
 import {
   AlignLeft,
-  Check,
   CornerDownRight,
   Flag,
   Hash,
@@ -16,12 +15,12 @@ import { useDayAnchor } from "../contexts/DayAnchorContext";
 import type { SubStat } from "../domain/selectors";
 import type { Size, Status, TodoItem } from "../domain/types";
 import { daysSince, formatDate } from "../lib/visuals";
+import { DoneCheckbox } from "./DoneCheckbox";
 import { DetailPreview, SubItemList, useHoverPopover } from "./HoverCard";
 import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
 import { TagChips } from "./TagChips";
-import { Tooltip } from "./Tooltip";
 
 export interface RowDragProps {
   setNodeRef: (el: HTMLElement | null) => void;
@@ -102,28 +101,11 @@ export function HorizonRow({
       <StarButton on={item.starred} onToggle={() => onToggleStar(item.id)} />
 
       {/* checkbox: quick done toggle (disabled while dropped — status pill only) */}
-      <Tooltip
-        label={dropped ? "Dropped" : done ? "Mark as not done" : "Mark as done"}
-      >
-        <button
-          type="button"
-          disabled={dropped}
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleDone(item.id);
-          }}
-          className={[
-            "size-5 shrink-0 rounded border-2 grid place-items-center",
-            done
-              ? "cursor-pointer bg-primary-500 border-primary-500 text-white"
-              : dropped
-                ? "cursor-not-allowed border-slate-200 bg-slate-50"
-                : "cursor-pointer border-slate-300 hover:border-slate-400",
-          ].join(" ")}
-        >
-          {done && <Check size={14} strokeWidth={3} />}
-        </button>
-      </Tooltip>
+      <DoneCheckbox
+        done={done}
+        dropped={dropped}
+        onToggle={() => onToggleDone(item.id)}
+      />
 
       <StatusPill
         status={item.status}
