@@ -7,6 +7,7 @@ import { FsBlobs } from "./blobs";
 import {
   findItemFileById,
   readItemFileByPath,
+  readItemFileByRef,
   writeItemFile,
 } from "./itemFiles";
 import { Vault } from "./vault";
@@ -71,5 +72,21 @@ describe("itemFiles", () => {
   test("readItemFileByPath returns null for a missing file", async () => {
     const { blobs } = await tmpVault();
     expect(await readItemFileByPath(blobs, "todo/nope.md")).toBeNull();
+  });
+
+  test("readItemFileByRef falls back to the id scan on a stale path", async () => {
+    const { blobs, vault } = await tmpVault();
+    const it = item();
+    await writeItemFile(blobs, vault, it);
+    // A ref whose path predates a layout change: the file lives elsewhere now,
+    // but the frontmatter id still resolves it (SPEC#persistence).
+    const stale = { id: it.id, path: "todo/20260603 Do the hard work.md" };
+    expect(await readItemFileByRef(blobs, vault, stale)).toEqual(it);
+  });
+
+  test("readItemFileByRef returns null when the file is gone entirely", async () => {
+    const { blobs, vault } = await tmpVault();
+    const ref = { id: "ghost", path: "todo/nope.md" };
+    expect(await readItemFileByRef(blobs, vault, ref)).toBeNull();
   });
 });

@@ -13,7 +13,7 @@ import { clone } from "../../client/domain/util";
 import type { ArchivedRef, WikiRef } from "../../client/store/types";
 import { readArchivedIndex } from "./archivedIndex";
 import type { Blobs } from "./blobs";
-import { readItemFileByPath } from "./itemFiles";
+import { readItemFileByRef } from "./itemFiles";
 import type { Vault } from "./vault";
 import {
   collectWikiTags,
@@ -39,12 +39,14 @@ export class FileTreeService {
   }
 
   // Read one full archived item from its per-item file (read-only DetailPage).
+  // `readItemFileByRef` falls back to the frontmatter-id scan when the indexed
+  // path went stale (SPEC#persistence).
   async getArchived(id: string): Promise<TodoItem | null> {
     const ref = (await readArchivedIndex(this.blobs, this.vault)).find(
       (r) => r.id === id,
     );
     if (!ref) return null;
-    return readItemFileByPath(this.blobs, ref.path);
+    return readItemFileByRef(this.blobs, this.vault, ref);
   }
 
   // Whether a daily-log file already exists for the current calendar day — so

@@ -21,7 +21,7 @@ import {
   removeArchived,
 } from "./archivedIndex";
 import type { Blobs } from "./blobs";
-import { readItemFileByPath, writeItemFile } from "./itemFiles";
+import { readItemFileByRef, writeItemFile } from "./itemFiles";
 import type { ItemService } from "./itemService";
 import type { Persist, StoreState } from "./storeState";
 import type { Vault } from "./vault";
@@ -249,7 +249,9 @@ export class PipelineService {
     );
     if (!ref)
       throw new Error(`TodoService.restore: unknown archived item ${id}`);
-    const item = await readItemFileByPath(blobs, ref.path);
+    // Falls back to the frontmatter-id scan when `ref.path` went stale — e.g.
+    // the date-folder layout changed since archiving (SPEC#persistence).
+    const item = await readItemFileByRef(blobs, this.vault, ref);
     if (!item) throw new Error(`TodoService.restore: file missing for ${id}`);
     const at = now();
     // Restore pushes an `item.restored` entry into the day-scoped `logs[]`, so it

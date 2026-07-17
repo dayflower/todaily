@@ -54,6 +54,22 @@ export async function readItemFileByPath(
   return raw === null ? null : parseItem(raw);
 }
 
+// Resolve an archived-index ref to its item: try the indexed path first, then
+// fall back to the frontmatter-id scan when that file is gone — e.g. the
+// date-folder layout changed since the item was archived, so `ref.path` points
+// at the old location (SPEC#persistence: reads locate a file by scanning
+// `todo/` for its frontmatter id, so a stale path still resolves).
+export async function readItemFileByRef(
+  blobs: Blobs,
+  vault: Vault,
+  ref: { id: string; path: string },
+): Promise<TodoItem | null> {
+  const byPath = await readItemFileByPath(blobs, ref.path);
+  if (byPath) return byPath;
+  const key = await findItemFileById(blobs, vault, ref.id);
+  return key === null ? null : readItemFileByPath(blobs, key);
+}
+
 // Find a per-item file anywhere under `todo/` by its frontmatter id, returning
 // its key or null. A full-tree scan — used as the fallback when a file's slug no
 // longer matches and no index path is at hand. The archived index
