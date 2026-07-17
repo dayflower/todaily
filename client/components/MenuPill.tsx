@@ -1,7 +1,9 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef } from "react";
+import { AnchoredMenu, MenuItemButton } from "./AnchoredMenu";
 import { Tooltip } from "./Tooltip";
 import { useAnchoredMenu } from "./useAnchoredMenu";
+import { useRovingList } from "./useRovingList";
+import { useSignalOpen } from "./useSignalOpen";
 
 export interface PillOption {
   value: string;
@@ -47,30 +49,34 @@ export function MenuPill({
   title,
   openSignal,
 }: Props) {
-  const { open, setOpen, pos, triggerRef, menuRef, menuStyle } =
-    useAnchoredMenu(align);
+  const menu = useAnchoredMenu(align);
+  const { open, setOpen, pos, triggerRef, menuRef } = menu;
 
   const currentOption = options.find((o) => o.value === current);
   const currentLabel = currentOption?.label ?? current;
 
-  // Roving-menu state: the highlighted option index. Set
-  // to the current value when the menu opens from the keyboard; `pendingFocus`
-  // defers focusing the menu until it has mounted + positioned.
-  const [highlight, setHighlight] = useState(0);
+  // Roving-menu state: the highlighted option index (set to the current value
+  // when the menu opens from the keyboard); `pendingFocus` defers focusing the
+  // menu until it has mounted + positioned.
+  const { highlight, setHighlight, onKeyDown } = useRovingList({
+    count: options.length,
+    onConfirm: (i) => {
+      const o = options[i];
+      if (o) {
+        onSelect(o.value);
+        setOpen(false);
+      }
+    },
+    onCancel: () => setOpen(false),
+  });
   const pendingFocus = useRef(false);
 
-  // Edge-detect the open signal: a bumped counter opens the menu from the
-  // keyboard and flags it to take focus.
-  const lastSignal = useRef(openSignal);
-  useEffect(() => {
-    if (openSignal !== lastSignal.current) {
-      lastSignal.current = openSignal;
-      if (openSignal && openSignal > 0) {
-        pendingFocus.current = true;
-        setOpen(true);
-      }
-    }
-  }, [openSignal, setOpen]);
+  // A bumped counter opens the menu from the keyboard and flags it to take
+  // focus.
+  useSignalOpen(openSignal, () => {
+    pendingFocus.current = true;
+    setOpen(true);
+  });
 
   // Once a keyboard-opened menu is mounted (open + placed), focus it and put the
   // highlight on the current value so ↑↓ roves from there.
@@ -85,47 +91,7 @@ export function MenuPill({
       );
       menuRef.current?.focus({ preventScroll: true });
     }
-  }, [open, pos, options, current, menuRef]);
-
-  const onMenuKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    const n = options.length;
-    switch (e.key) {
-      case "ArrowDown":
-        e.preventDefault();
-        setHighlight((h) => (h + 1) % n);
-        break;
-      case "ArrowUp":
-        e.preventDefault();
-        setHighlight((h) => (h - 1 + n) % n);
-        break;
-      case "Home":
-        e.preventDefault();
-        setHighlight(0);
-        break;
-      case "End":
-        e.preventDefault();
-        setHighlight(n - 1);
-        break;
-      case "Enter": {
-        e.preventDefault();
-        const o = options[highlight];
-        if (o) {
-          onSelect(o.value);
-          setOpen(false);
-        }
-        break;
-      }
-      case "Escape":
-        e.preventDefault();
-        setOpen(false);
-        break;
-      case "Tab":
-        // Trap focus inside the menu (a roving menu must not tab away
-        // mid-selection).
-        e.preventDefault();
-        break;
-    }
-  };
+  }, [open, pos, options, current, menuRef, setHighlight]);
 
   return (
     <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
@@ -155,48 +121,23 @@ export function MenuPill({
         </Tooltip>
       )}
 
-      {open &&
-        pos &&
-        createPortal(
-          <div
-            ref={menuRef}
-            style={menuStyle}
-            // Focusable so a keyboard open can rove it; closing on blur handles
-            // the case where another menu steals focus (e.g. opening `v` while a
-            // status menu is up).
-            tabIndex={-1}
-            onKeyDown={onMenuKeyDown}
-            onBlur={(e) => {
-              if (!menuRef.current?.contains(e.relatedTarget as Node | null))
-                setOpen(false);
+      <AnchoredMenu menu={menu} widthClass="w-28" roving onKeyDown={onKeyDown}>
+        {options.map((o, i) => (
+          <MenuItemButton
+            key={o.value}
+            onMouseMove={() => setHighlight(i)}
+            onClick={() => {
+              onSelect(o.value);
+              setOpen(false);
             }}
-            className="animate-pop-in z-50 w-28 rounded-lg border border-slate-200 bg-white py-1 shadow-lg focus:outline-none"
-            onClick={(e) => e.stopPropagation()}
+            highlighted={i === highlight}
+            current={o.value === current}
           >
-            {options.map((o, i) => (
-              <button
-                key={o.value}
-                type="button"
-                onMouseMove={() => setHighlight(i)}
-                onClick={() => {
-                  onSelect(o.value);
-                  setOpen(false);
-                }}
-                className={[
-                  "flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-sm",
-                  i === highlight ? "bg-slate-100" : "hover:bg-slate-50",
-                  o.value === current
-                    ? "font-semibold text-slate-800"
-                    : "text-slate-600",
-                ].join(" ")}
-              >
-                {o.dot && <span className={`size-2 rounded-full ${o.dot}`} />}
-                {o.label}
-              </button>
-            ))}
-          </div>,
-          document.body,
-        )}
+            {o.dot && <span className={`size-2 rounded-full ${o.dot}`} />}
+            {o.label}
+          </MenuItemButton>
+        ))}
+      </AnchoredMenu>
     </div>
   );
 }
