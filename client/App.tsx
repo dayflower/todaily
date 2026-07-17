@@ -33,17 +33,11 @@ import { DayAnchorProvider } from "./contexts/DayAnchorContext";
 import { PaneLayoutProvider } from "./contexts/PaneLayoutContext";
 import { ReplySendKeyProvider } from "./contexts/ReplySendKeyContext";
 import { SpellCheckProvider } from "./contexts/SpellCheckContext";
-import { type Filters, parentCandidates } from "./domain/selectors";
-import type {
-  Horizon,
-  ItemOps,
-  MainMode,
-  NoteOps,
-  Status,
-  View,
-} from "./domain/types";
+import { parentCandidates } from "./domain/selectors";
+import type { ItemOps, MainMode, NoteOps } from "./domain/types";
 import { localDayKey } from "./domain/util";
 import { useBoardDerivations } from "./hooks/useBoardDerivations";
+import { useBoardLens, useBoardListActions } from "./hooks/useBoardLens";
 import { useCommands } from "./hooks/useCommands";
 import { useKeyboardNavigation } from "./hooks/useKeyboardNavigation";
 import { useLazyRouteData } from "./hooks/useLazyRouteData";
@@ -184,6 +178,38 @@ export function App() {
   // prompts below; the per-row delete confirms live in their own components.
   const confirm = useConfirm();
 
+  // Selecting a main-column mode from the Rail navigates to that mode's hash
+  // (`#/` / `#/notes` / `#/wiki` / `#/tags`), which leaves any overlaying page or
+  // Settings and lands on the mode's main view — a real history entry, so Back
+  // returns to the previous mode / page. While an overlay is up the Rail shows no
+  // mode as selected (see `railMode`) — the "shadow" no-mode state.
+  const selectMode = useCallback((m: MainMode) => navigate(hashForMode(m)), []);
+
+  // The board lens state — which lens is up (list / kanban / horizon / Archived
+  // / Cold), the selected horizon, the filters, and the expanded List rows —
+  // plus the selection actions over it (SPEC#layout). App wires the pieces into
+  // the data / derivation / keyboard hooks below.
+  const {
+    view,
+    horizon,
+    showHorizonSubtasks,
+    toggleHorizonSubtasks,
+    horizonStatusFilter,
+    setHorizonStatusFilter,
+    filters,
+    setFilters,
+    archived,
+    setArchived,
+    coldView,
+    expanded,
+    setExpanded,
+    lastBoardView,
+    changeView,
+    selectHorizon,
+    cycleHorizon,
+    openHorizon,
+  } = useBoardLens({ selectMode });
+
   // Pull the full dataset (items + timeline) from the store into state — used
   // for the initial load and to re-sync after a main-initiated mutation (SPEC
   // SPEC#storage). The timeline is folded in here so end-of-day / restore broadcasts
@@ -205,37 +231,8 @@ export function App() {
     // and focusable; a collapsed pane hides it.
     setSubPaneCollapsed(false);
     setPendingCapture(true);
-  }, [setSubPaneCollapsed]);
+  }, [setSubPaneCollapsed, setArchived]);
 
-  const [view, setView] = useState<View>("list");
-  const [horizon, setHorizon] = useState<Horizon>("today");
-  // Whether the all-horizons board also shows subtasks (each in its own horizon
-  // column, with a breadcrumb back to its project). Off by default — the board
-  // stays a top-level planning overview unless the user opts in (SPEC#sub-todos).
-  const [showHorizonSubtasks, setShowHorizonSubtasks] = useState(false);
-  // All-horizons board status filter — show one status across every horizon
-  // (e.g. "everything I'm Waiting on"), or all statuses when null. Status is an
-  // axis orthogonal to horizon (SPEC#status-and-horizon), so this slices the
-  // board rather than selecting a horizon; ignored by the List / Kanban lenses.
-  const [horizonStatusFilter, setHorizonStatusFilter] = useState<Status | null>(
-    null,
-  );
-  const [filters, setFilters] = useState<Filters>({
-    starredOnly: false,
-    hideDone: false,
-  });
-  // The read-only Archived view is a separate lens, orthogonal to list/kanban.
-  // Archived items live in the Markdown file tree, not in `items`;
-  // the index rows + an archived item's on-demand DetailPage
-  // are loaded by `useLazyRouteData` below.
-  const [archived, setArchived] = useState(false);
-  // Whether the Cold lens is selected (an active horizon reached by its own icon,
-  // SPEC#layout). Like Archived it is a full-screen, restore-only view, not a tab
-  // — so it gates the board body, the board-maximized layout, the keyboard board
-  // cursor, and the icon's pressed state. Derived (not its own state): selecting
-  // Cold just sets `horizon` to "cold" via selectHorizon.
-  const coldView = !archived && view !== "horizon" && horizon === "cold";
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   // The id of the row in inline-edit mode: set for a
   // freshly created item (quick-add) AND by the `Enter`/`e` keyboard rename, so
   // create-then-edit and key-then-edit share one App-owned path. ItemRow enters
@@ -259,24 +256,6 @@ export function App() {
   // The ⌘K Command palette (SPEC#commands): runs an external script the user
   // keeps in the configured commands directory. Renderer-only state.
   const [paletteOpen, setPaletteOpen] = useState(false);
-
-  // Remember the last list/kanban view so leaving the all-horizons board
-  // returns to whichever board the user was last on.
-  const lastBoardView = useRef<View>("list");
-  const changeView = useCallback((v: View) => {
-    if (v !== "horizon") lastBoardView.current = v;
-    setView(v);
-    setArchived(false); // picking a view leaves the Archived selection
-  }, []);
-
-  // Picking a horizon also drops out of the all-horizons board back to the
-  // last list/kanban view, so the tabs double as an exit from horizon mode.
-  // It also leaves Archived — horizons and Archived are one selection group.
-  const selectHorizon = useCallback((h: Horizon) => {
-    setHorizon(h);
-    setView((v) => (v === "horizon" ? lastBoardView.current : v));
-    setArchived(false);
-  }, []);
 
   const {
     detailId,
@@ -706,87 +685,24 @@ export function App() {
 
   const togglePalette = useCallback(() => setPaletteOpen((o) => !o), []);
 
-  const toggleExpand = useCallback((id: string) => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
-
-  // Ids of the currently-visible top-level rows that have something to expand
-  // (children or a detail body) — the targets of the bulk expand/collapse
-  // toggle. Mirrors ListView's `expandable` predicate; detached cross-horizon
-  // child rows (`node.parent`) aren't expandable there, so they're excluded.
-  const expandableIds = useMemo(
-    () =>
-      boardNodes
-        .filter(
-          (n) =>
-            n.parent === null &&
-            (n.children.length > 0 || !!n.item.description),
-        )
-        .map((n) => n.item.id),
-    [boardNodes],
-  );
-  // True when every expandable row in the current view is already open — drives
-  // the toggle's icon/label and whether a click expands or collapses.
-  const allExpanded =
-    expandableIds.length > 0 && expandableIds.every((id) => expanded.has(id));
-  // Bulk toggle: collapse all visible rows when they're all open, otherwise
-  // expand them all. Operates only on the visible `expandableIds` so rows
-  // expanded on other horizons keep their state (the Set is global, not
-  // per-horizon).
-  const toggleExpandAll = useCallback(() => {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      const allOpen =
-        expandableIds.length > 0 && expandableIds.every((id) => next.has(id));
-      for (const id of expandableIds) {
-        if (allOpen) next.delete(id);
-        else next.add(id);
-      }
-      return next;
-    });
-  }, [expandableIds]);
-
-  // The current List tab's top-level rows, in display order — the targets of the
-  // "sink done to bottom" action. Detached cross-horizon child rows (`node.parent`)
-  // aren't reorderable, so they're excluded (matching ListView's sortable set).
-  const visibleTopIds = useMemo(
-    () => boardNodes.filter((n) => n.parent === null).map((n) => n.item.id),
-    [boardNodes],
-  );
-  // Offer the sink action whenever any finished (done/dropped) row is visible,
-  // mirroring `canSortStarred` — the button stays put instead of flickering as
-  // rows change status, and clicking when already in band order is a harmless
-  // no-op. Visible top-level rows only.
-  const canSortDone = useMemo(
-    () =>
-      boardNodes.some(
-        (n) =>
-          n.parent === null &&
-          (n.item.status === "done" || n.item.status === "dropped"),
-      ),
-    [boardNodes],
-  );
-  const onSortDoneToBottom = useCallback(
-    () => sortDoneToBottom(visibleTopIds),
-    [sortDoneToBottom, visibleTopIds],
-  );
-  // Offer the "raise starred to top" action whenever any starred row is visible
-  // — unlike `canSortDone` it doesn't require an out-of-band row, so the button
-  // stays put instead of flickering as rows are re-pinned (clicking when already
-  // sorted is a harmless no-op). Visible top-level rows only.
-  const canSortStarred = useMemo(
-    () => boardNodes.some((n) => n.parent === null && n.item.starred),
-    [boardNodes],
-  );
-  const onSortStarredToTop = useCallback(
-    () => sortStarredToTop(visibleTopIds),
-    [sortStarredToTop, visibleTopIds],
-  );
+  // The expand / sort actions over the visible board rows + the Cold slice —
+  // derived from `boardNodes`, so this second stage runs after
+  // `useBoardDerivations` (the lens state feeds it).
+  const {
+    toggleExpand,
+    allExpanded,
+    toggleExpandAll,
+    onSortDoneToBottom,
+    onSortStarredToTop,
+    coldItems,
+  } = useBoardListActions({
+    items,
+    boardNodes,
+    expanded,
+    setExpanded,
+    sortDoneToBottom,
+    sortStarredToTop,
+  });
 
   const openDetail = useCallback((id: string) => navigate(`#/item/${id}`), []);
   const openDailyTask = useCallback(
@@ -823,13 +739,6 @@ export function App() {
     [confirm, promoteDailyTask, notify],
   );
 
-  // Selecting a main-column mode from the Rail navigates to that mode's hash
-  // (`#/` / `#/notes` / `#/wiki` / `#/tags`), which leaves any overlaying page or
-  // Settings and lands on the mode's main view — a real history entry, so Back
-  // returns to the previous mode / page. While an overlay is up the Rail shows no
-  // mode as selected (see `railMode`) — the "shadow" no-mode state.
-  const selectMode = useCallback((m: MainMode) => navigate(hashForMode(m)), []);
-
   // The Rail's mode click. Re-clicking the already-active Todo button toggles the
   // board pane (the same action as ⌘⇧T) rather than being a no-op; every other
   // case just selects the mode.
@@ -842,18 +751,6 @@ export function App() {
       selectMode(m);
     },
     [selectMode, railMode],
-  );
-
-  // The detail breadcrumb's root crumb jumps to the board list the item lives
-  // on: leave the detail overlay (selectMode → "#/"), then select its horizon —
-  // or the Archived view for a terminal-archived item.
-  const openHorizon = useCallback(
-    (h: Horizon) => {
-      selectMode("todo");
-      if (h === "archived") setArchived(true);
-      else selectHorizon(h);
-    },
-    [selectMode, selectHorizon],
   );
 
   // Keyboard shortcuts (Layer 1 — modifier-based). The registry in
@@ -870,24 +767,6 @@ export function App() {
     setDailyTasksVisible(true); // persists through the hook
     setDailyTaskRegisterSignal((s) => s + 1);
   }, [setDailyTasksVisible]);
-
-  // ⌘[ / ⌘] step through the board's four planning views in order: the three
-  // horizons plus the all-horizons board as the last position (⌘0 jumps there
-  // directly). Wraps around. The current position is the horizon, or the
-  // all-board when the horizon view is up.
-  const cycleHorizon = useCallback(
-    (dir: 1 | -1) => {
-      const horizons: Horizon[] = ["today", "week", "someday"];
-      // 0..2 → horizons, 3 → all-horizons board.
-      const at =
-        view === "horizon" ? 3 : Math.max(0, horizons.indexOf(horizon));
-      const next = (at + dir + 4) % 4;
-      selectMode("todo");
-      if (next === 3) changeView("horizon");
-      else selectHorizon(horizons[next]);
-    },
-    [selectMode, selectHorizon, changeView, view, horizon],
-  );
 
   // The full keyboard-navigation state machine (region / cursor state, the
   // Layer-1 + Layer-2 dispatchers, pane cycling / crossing, and every cursor
@@ -1190,16 +1069,6 @@ export function App() {
       {toast.text}
     </div>
   ) : null;
-
-  // Cold items for the Cold view: live `items` on the cold horizon, newest-
-  // updated first. (Comparing ISO strings sorts chronologically.)
-  const coldItems = useMemo(
-    () =>
-      items
-        .filter((it) => it.horizon === "cold")
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
-    [items],
-  );
 
   // The board body (List / Kanban / Horizon / Cold / Archived), hosted inside the
   // floating overlay (SPEC#timeline). Built every render but only mounted when the
@@ -1578,9 +1447,7 @@ export function App() {
                               view={view}
                               onView={changeView}
                               showHorizonSubtasks={showHorizonSubtasks}
-                              onToggleHorizonSubtasks={() =>
-                                setShowHorizonSubtasks((s) => !s)
-                              }
+                              onToggleHorizonSubtasks={toggleHorizonSubtasks}
                               horizonStatusFilter={horizonStatusFilter}
                               onHorizonStatusFilter={setHorizonStatusFilter}
                               filters={filters}
@@ -1598,23 +1465,13 @@ export function App() {
                               cold={coldView}
                               onSelectCold={() => selectHorizon("cold")}
                               allExpanded={allExpanded}
-                              // Bulk chevron toggle — only meaningful in list view,
-                              // and only when there's at least one expandable row.
-                              onToggleExpandAll={
-                                expandableIds.length > 0
-                                  ? toggleExpandAll
-                                  : undefined
-                              }
-                              // List view only, and only when a finished row is
-                              // visible (BoardPane hides it otherwise).
-                              onSortDoneToBottom={
-                                canSortDone ? onSortDoneToBottom : undefined
-                              }
-                              // List view only, and only when a starred row is
-                              // visible (BoardPane hides it otherwise).
-                              onSortStarredToTop={
-                                canSortStarred ? onSortStarredToTop : undefined
-                              }
+                              // Bulk chevron toggle — only meaningful in list view;
+                              // the hook hands undefined when nothing expands.
+                              onToggleExpandAll={toggleExpandAll}
+                              // List view only; undefined (hidden) unless a
+                              // finished / starred row is visible.
+                              onSortDoneToBottom={onSortDoneToBottom}
+                              onSortStarredToTop={onSortStarredToTop}
                               collapsed={boardCollapsed}
                               onToggleCollapsed={() =>
                                 setBoardCollapsed((c) => !c)
