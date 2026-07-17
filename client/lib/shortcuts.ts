@@ -7,6 +7,9 @@
 // separately in the hook (it must stay inert when there's nothing to close), so
 // it carries `manual: true` here and appears in the help sheet only.
 
+import type { Region } from "../domain/keyboardDispatch";
+import type { MainMode, View } from "../domain/types";
+
 /** A normalized key combo. `mod` is Cmd on macOS / Ctrl elsewhere. */
 export interface Combo {
   /**
@@ -761,4 +764,85 @@ export function internalCommands(isMac: boolean): InternalCommand[] {
     { id: ShortcutId.HorizonSomeday, label: "Someday board", keyLabel: null },
   ];
   return [...fromRegistry, ...horizonJumps];
+}
+
+/**
+ * The macOS titlebar's section label for the active route (mirrors the main
+ * column's route precedence in App). Pure — extracted from App so it's unit
+ * testable and the precedence order reads as one list.
+ */
+export function titleBarLabelFor(route: {
+  settingsOpen: boolean;
+  /** True when the `#/item/:id` route is up AND its item has resolved. */
+  detailItem: boolean;
+  wikiName: string | null;
+  dailyTaskId: string | null;
+  tagName: string | null;
+  mode: MainMode;
+}): string {
+  const { settingsOpen, detailItem, wikiName, dailyTaskId, tagName, mode } =
+    route;
+  if (settingsOpen) return "Settings";
+  if (detailItem) return "Todo";
+  if (wikiName) return "Wiki";
+  if (dailyTaskId) return "Daily task notes";
+  if (tagName) return "Tag";
+  if (mode === "todo") return "Todo";
+  if (mode === "notes") return "Daily notes";
+  if (mode === "tags") return "Tags";
+  return "Wiki";
+}
+
+/**
+ * The context hint bar's region (SPEC#layout): which pane's key hints to show,
+ * tracking the focused, on-screen cursor region — `null` (globals only) when no
+ * cursor pane is up: Settings, a full-page route (board/timeline gone, but the
+ * Daily tasks pane persists), the all-horizons board (not cursor-navigable), or
+ * a collapsed pane. Pure — extracted from App for unit testability.
+ */
+export function hintRegionFor(args: {
+  /** The keyboard hook's focused cursor region. */
+  region: Region;
+  settingsOpen: boolean;
+  detailId: string | null;
+  dailyTaskId: string | null;
+  wikiName: string | null;
+  tagName: string | null;
+  view: View;
+  archived: boolean;
+  boardCollapsed: boolean;
+  subPaneCollapsed: boolean;
+  dailyTasksVisible: boolean;
+}): HintRegion | null {
+  const {
+    region,
+    settingsOpen,
+    detailId,
+    dailyTaskId,
+    wikiName,
+    tagName,
+    view,
+    archived,
+    boardCollapsed,
+    subPaneCollapsed,
+    dailyTasksVisible,
+  } = args;
+  if (settingsOpen) return null;
+  if (region === "daily-task" && dailyTasksVisible) return "daily-task";
+  // A comment surface is up (item / dailyTask / wiki page) and the pane shows.
+  const commentSurface = !!(detailId || dailyTaskId || wikiName);
+  if (region === "comments" && commentSurface && !subPaneCollapsed)
+    return "comments";
+  // Any other overlay route: globals only (the board / timeline are gone).
+  if (commentSurface || tagName) return null;
+  if (region === "board" && !boardCollapsed && !archived) {
+    // The all-horizons board is not cursor-navigable — no hints for it.
+    return view === "kanban"
+      ? "board-kanban"
+      : view === "list"
+        ? "board-list"
+        : null;
+  }
+  if (region === "timeline" && !subPaneCollapsed) return "timeline";
+  return null;
 }

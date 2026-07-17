@@ -3,9 +3,11 @@ import {
   type Combo,
   formatCombo,
   hintBarShortcuts,
+  hintRegionFor,
   matchesCombo,
   SHORTCUTS,
   shortcutCombos,
+  titleBarLabelFor,
 } from "./shortcuts";
 
 // A minimal KeyboardEvent-shaped object for the matcher.
@@ -255,5 +257,124 @@ describe("hintBarShortcuts", () => {
       expect(def.layer).toBe(2);
       expect(def.hint).toBe(true);
     }
+  });
+});
+
+describe("titleBarLabelFor", () => {
+  // Everything off / at the todo-mode baseline; tests override per case.
+  const base = {
+    settingsOpen: false,
+    detailItem: false,
+    wikiName: null,
+    dailyTaskId: null,
+    tagName: null,
+    mode: "todo",
+  } as const;
+
+  test("route precedence: settings > detail > wiki > dailyTask > tag > mode", () => {
+    expect(titleBarLabelFor({ ...base, settingsOpen: true })).toBe("Settings");
+    expect(titleBarLabelFor({ ...base, detailItem: true })).toBe("Todo");
+    expect(titleBarLabelFor({ ...base, wikiName: "Page" })).toBe("Wiki");
+    expect(titleBarLabelFor({ ...base, dailyTaskId: "m1" })).toBe(
+      "Daily task notes",
+    );
+    expect(titleBarLabelFor({ ...base, tagName: "foo" })).toBe("Tag");
+    // Settings always wins over the other routes.
+    expect(
+      titleBarLabelFor({ ...base, settingsOpen: true, wikiName: "Page" }),
+    ).toBe("Settings");
+  });
+
+  test("falls back to the main mode's label", () => {
+    expect(titleBarLabelFor(base)).toBe("Todo");
+    expect(titleBarLabelFor({ ...base, mode: "notes" })).toBe("Daily notes");
+    expect(titleBarLabelFor({ ...base, mode: "tags" })).toBe("Tags");
+    expect(titleBarLabelFor({ ...base, mode: "wiki" })).toBe("Wiki");
+  });
+});
+
+describe("hintRegionFor", () => {
+  // The board-focused Todo view baseline; tests override per case.
+  const base = {
+    region: "board",
+    settingsOpen: false,
+    detailId: null,
+    dailyTaskId: null,
+    wikiName: null,
+    tagName: null,
+    view: "list",
+    archived: false,
+    boardCollapsed: false,
+    subPaneCollapsed: false,
+    dailyTasksVisible: true,
+  } as const;
+
+  test("board region maps to the view-specific hint set", () => {
+    expect(hintRegionFor(base)).toBe("board-list");
+    expect(hintRegionFor({ ...base, view: "kanban" })).toBe("board-kanban");
+    // The all-horizons board is not cursor-navigable → globals only.
+    expect(hintRegionFor({ ...base, view: "horizon" })).toBe(null);
+  });
+
+  test("a collapsed / archived board shows no board hints", () => {
+    expect(hintRegionFor({ ...base, boardCollapsed: true })).toBe(null);
+    expect(hintRegionFor({ ...base, archived: true })).toBe(null);
+  });
+
+  test("settings suppresses every hint region", () => {
+    expect(hintRegionFor({ ...base, settingsOpen: true })).toBe(null);
+    expect(
+      hintRegionFor({ ...base, settingsOpen: true, region: "daily-task" }),
+    ).toBe(null);
+  });
+
+  test("daily-task region needs its pane visible", () => {
+    expect(hintRegionFor({ ...base, region: "daily-task" })).toBe("daily-task");
+    expect(
+      hintRegionFor({
+        ...base,
+        region: "daily-task",
+        dailyTasksVisible: false,
+      }),
+    ).toBe(null);
+  });
+
+  test("comments hints only on a comment surface with the pane expanded", () => {
+    expect(hintRegionFor({ ...base, region: "comments", detailId: "i1" })).toBe(
+      "comments",
+    );
+    expect(
+      hintRegionFor({ ...base, region: "comments", wikiName: "Page" }),
+    ).toBe("comments");
+    expect(
+      hintRegionFor({
+        ...base,
+        region: "comments",
+        detailId: "i1",
+        subPaneCollapsed: true,
+      }),
+    ).toBe(null);
+    // No overlay route up → the comments region has no surface.
+    expect(hintRegionFor({ ...base, region: "comments" })).toBe(null);
+  });
+
+  test("an overlay route suppresses the board / timeline hints", () => {
+    expect(hintRegionFor({ ...base, detailId: "i1" })).toBe(null);
+    expect(hintRegionFor({ ...base, tagName: "foo" })).toBe(null);
+    expect(
+      hintRegionFor({ ...base, region: "timeline", wikiName: "Page" }),
+    ).toBe(null);
+  });
+
+  test("timeline region needs the Sub pane expanded", () => {
+    expect(hintRegionFor({ ...base, region: "timeline" })).toBe("timeline");
+    expect(
+      hintRegionFor({ ...base, region: "timeline", subPaneCollapsed: true }),
+    ).toBe(null);
+  });
+
+  test("cursor-less regions (composer / main) show globals only", () => {
+    expect(hintRegionFor({ ...base, region: "composer" })).toBe(null);
+    expect(hintRegionFor({ ...base, region: "main" })).toBe(null);
   });
 });

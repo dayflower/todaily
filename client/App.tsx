@@ -55,9 +55,10 @@ import { useWorkdayFlows } from "./hooks/useWorkdayFlows";
 import { resolveComposerKeys, resolveReplyKeys } from "./lib/composerKeys";
 import { isMac } from "./lib/platform";
 import {
-  type HintRegion,
+  hintRegionFor,
   internalCommands,
   isMacPlatform,
+  titleBarLabelFor,
 } from "./lib/shortcuts";
 import { applyTheme } from "./lib/themeRuntime";
 import { resolveTheme } from "./lib/themes";
@@ -1039,23 +1040,14 @@ export function App() {
   // The macOS titlebar's section label tracks the active route (mirroring the
   // main column's precedence below). The ‹ / › chevrons are history-driven now
   // (see the TitleBar render), independent of which route is up.
-  const titleBarLabel: string = settingsOpen
-    ? "Settings"
-    : detailId && detailItem
-      ? "Todo"
-      : wikiName
-        ? "Wiki"
-        : dailyTaskId
-          ? "Daily task notes"
-          : tagName
-            ? "Tag"
-            : mode === "todo"
-              ? "Todo"
-              : mode === "notes"
-                ? "Daily notes"
-                : mode === "tags"
-                  ? "Tags"
-                  : "Wiki";
+  const titleBarLabel = titleBarLabelFor({
+    settingsOpen,
+    detailItem: !!(detailId && detailItem),
+    wikiName,
+    dailyTaskId,
+    tagName,
+    mode,
+  });
 
   // The working-day date, shown at the right of the macOS titlebar as a compact
   // YYYYMMDD stamp. Derived from the session's start time (the canonical "today",
@@ -1071,31 +1063,22 @@ export function App() {
     : null;
   const workspaceDate = dayAnchor ? dayAnchor.replace(/-/g, "") : undefined;
 
-  // The context hint bar: on by default, toggled in
-  // Settings (persisted). Its keys track the focused, on-screen cursor region —
-  // `null` (globals only) when no cursor pane is up: Settings, a full-page route
-  // (board/timeline gone, but the Daily tasks pane persists), the all-horizons
-  // board (not cursor-navigable), or a collapsed pane.
+  // The context hint bar: on by default, toggled in Settings (persisted). Its
+  // keys track the focused, on-screen cursor region (see `hintRegionFor`).
   const hintBarVisible = settings?.hintBar ?? true;
-  const hintRegion: HintRegion | null = settingsOpen
-    ? null
-    : region === "daily-task" && dailyTasksVisible
-      ? "daily-task"
-      : region === "comments" &&
-          (detailId || dailyTaskId || wikiName) &&
-          !subPaneCollapsed
-        ? "comments"
-        : detailId || wikiName || dailyTaskId || tagName
-          ? null
-          : region === "board" && !boardCollapsed && !archived
-            ? view === "kanban"
-              ? "board-kanban"
-              : view === "list"
-                ? "board-list"
-                : null
-            : region === "timeline" && !subPaneCollapsed
-              ? "timeline"
-              : null;
+  const hintRegion = hintRegionFor({
+    region,
+    settingsOpen,
+    detailId,
+    dailyTaskId,
+    wikiName,
+    tagName,
+    view,
+    archived,
+    boardCollapsed,
+    subPaneCollapsed,
+    dailyTasksVisible,
+  });
 
   // The pane-layout flags the document pages share, provided via context so they
   // needn't be drilled four-per-page (the board / Sub-pane panes keep their own
