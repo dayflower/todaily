@@ -83,6 +83,15 @@ export class TodoService implements TodoStore {
     );
   }
 
+  // The file tree, or throw for a write path that cannot silently succeed
+  // without a vault (read paths degrade to empty / null instead). In `ipc` /
+  // `http` modes a vault is always configured, so this only trips in
+  // misconfigured test wiring.
+  private requireFileTree(op: string): FileTreeService {
+    if (!this.fileTree) throw new Error(`TodoService.${op}: no vault`);
+    return this.fileTree;
+  }
+
   // Load the persisted blob into a fresh service. The unified `logs[]` orders by
   // insertion + a stable sort, so no numeric ordinal seeding is needed. `vault`
   // and `blobs` (the file-tree backend) are passed together or not at all.
@@ -259,13 +268,13 @@ export class TodoService implements TodoStore {
   }
 
   async saveWiki(page: WikiPage): Promise<WikiPage> {
-    if (!this.fileTree) throw new Error("TodoService.saveWiki: no vault");
+    const fileTree = this.requireFileTree("saveWiki");
     // Diff tags / starred against the page on disk so each change dual-writes a
     // milestone: the lighter twins are embedded in the page's own `logs[]` before
     // the file is written (durable), and the full entries are pushed to the
     // Timeline after (SPEC#timeline). A brand-new page logs only `wiki.created`,
     // below (prev is null, so no diff entries).
-    const prev = await this.fileTree.getWiki(page.name);
+    const prev = await fileTree.getWiki(page.name);
     const entries: SystemLogEntry[] = [];
     if (prev) {
       if (tagsChanged(prev.tags, page.tags))
@@ -276,7 +285,7 @@ export class TodoService implements TodoStore {
     const toWrite = entries.length
       ? { ...page, logs: [...page.logs, ...entries.map(toItemSystemEntry)] }
       : page;
-    const { existed, saved } = await this.fileTree.writeWiki(toWrite);
+    const { existed, saved } = await fileTree.writeWiki(toWrite);
     if (!existed) this.items.logWikiCreated(page.name);
     else for (const e of entries) this.items.pushSystemLog(e);
     return saved;
@@ -311,13 +320,11 @@ export class TodoService implements TodoStore {
   }
 
   async renameWiki(from: string, page: WikiPage): Promise<WikiPage> {
-    if (!this.fileTree) throw new Error("TodoService.renameWiki: no vault");
-    return this.fileTree.renameWiki(from, page);
+    return this.requireFileTree("renameWiki").renameWiki(from, page);
   }
 
   async removeWiki(name: string): Promise<void> {
-    if (!this.fileTree) return;
-    const existed = await this.fileTree.deleteWiki(name);
+    const existed = await this.requireFileTree("removeWiki").deleteWiki(name);
     if (existed) this.items.logWikiDeleted(name);
   }
 
