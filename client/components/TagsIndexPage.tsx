@@ -1,8 +1,9 @@
-import { ArrowDownAZ, Hash, Search, TrendingUp } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { ArrowDownAZ, Hash, TrendingUp } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
 import type { TagCount } from "../store/types";
 import { DailyTasksToggle } from "./DailyTasksToggle";
+import { FilterInput, SortButton } from "./ListControls";
 import { PageHeader } from "./PageHeader";
 
 type SortMode = "count" | "name";
@@ -67,18 +68,12 @@ export function TagsIndexPage({
         <span className="text-sm text-slate-400">{tags.length}</span>
       </div>
       <div className="flex shrink-0 items-center gap-2 px-6 pb-3">
-        <div className="flex flex-1 items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 focus-within:border-primary-300">
-          <Search size={15} className="shrink-0 text-slate-400" />
-          <input
-            // biome-ignore lint/a11y/noAutofocus: switching to the Tags view should land the cursor in the filter
-            autoFocus
-            spellCheck={spellCheck}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter tags…"
-            className="min-w-0 flex-1 text-sm focus:outline-none"
-          />
-        </div>
+        <FilterInput
+          value={query}
+          onChange={setQuery}
+          placeholder="Filter tags…"
+          spellCheck={spellCheck}
+        />
         {/* Count / name sort toggle (both selectable, mirrors WikiListPage). */}
         <div className="flex shrink-0 items-center rounded-lg border border-slate-200 p-0.5">
           <SortButton
@@ -123,36 +118,6 @@ export function TagsIndexPage({
         )}
       </div>
     </div>
-  );
-}
-
-function SortButton({
-  active,
-  onClick,
-  label,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      title={`Sort by ${label.toLowerCase()}`}
-      className={[
-        "flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs",
-        active
-          ? "bg-primary-100 text-primary-700"
-          : "text-slate-500 hover:bg-slate-100",
-      ].join(" ")}
-    >
-      {children}
-      {label}
-    </button>
   );
 }
 
