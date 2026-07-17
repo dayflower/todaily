@@ -24,14 +24,11 @@
 import { newString } from "../lib/hqid7";
 import {
   commandRanEntry,
+  curatedDailyTaskEntries,
   curatedSystemEntries,
   dailyTaskCreatedEntry,
   dailyTaskDeletedEntry,
-  dailyTaskDoneEntry,
   dailyTaskPromotedEntry,
-  dailyTaskStarEntry,
-  dailyTaskTagsEntry,
-  tagsChanged,
   toItemSystemEntry,
   wikiCreatedEntry,
   wikiDeletedEntry,
@@ -461,26 +458,16 @@ export class StoreCore {
       createdAt: prev.createdAt,
       updatedAt: at,
     };
-    // Append-once `dailyTask.done` system entry: on the
-    // first false→true completion (guarded by `completedAt == null`), stamp
-    // `completedAt` AND append one immutable system line to `logs[]`.
-    // `completedAt` is **never cleared** — unchecking and re-checking touch
-    // neither it nor the log, so the milestone is recorded exactly once.
+    // Append-once completion stamp: on the first false→true completion (guarded
+    // by `completedAt == null`), stamp `completedAt`. It is **never cleared** —
+    // unchecking and re-checking touch neither it nor the log, so the
+    // `daily-task.done` milestone below is recorded exactly once.
     if (next.done && !prev.done && next.completedAt == null) {
       next.completedAt = at;
-      this.dualWrite([dailyTaskDoneEntry(next, at)], next);
     }
-    // A tag-set change is a milestone too (mirrors `item.tags` in
-    // `curatedSystemEntries`): dual-write it to the Timeline and the daily task's log.
-    if (tagsChanged(prev.tags, next.tags)) {
-      this.dualWrite([dailyTaskTagsEntry(next, next.tags, at)], next);
-    }
-    // A starred toggle is a milestone too (mirrors `item.starred` in
-    // `curatedSystemEntries`): fires on every change, dual-written to the
-    // Timeline and the daily task's log.
-    if (prev.starred !== next.starred) {
-      this.dualWrite([dailyTaskStarEntry(next, at)], next);
-    }
+    // Curated milestones (done / tags / starred), dual-written to the Timeline
+    // and the task's own log — mirrors `curatedSystemEntries` in `update`.
+    this.dualWrite(curatedDailyTaskEntries(prev, next, at), next);
     this.state.dailyTasks[idx] = next;
     this.persist();
     return clone(next);

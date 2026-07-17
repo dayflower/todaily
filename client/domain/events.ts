@@ -331,6 +331,33 @@ export function dailyTaskStarEntry(
   );
 }
 
+// Emit the curated milestone system entries a `prev` → `next` daily-task change
+// produced, stamped `at` — the DailyTask twin of `curatedSystemEntries`. The
+// caller (storeCore.updateDailyTask) stamps `completedAt` before calling; the
+// append-once guard here reads `prev.completedAt` (never cleared, so unchecking
+// and re-checking never re-fires the done entry):
+//
+// - done false→true, first time → `daily-task.done`
+// - tag-set change (a pure reorder is not a milestone) → `daily-task.tags`
+// - `starred` toggled (fires on every change) → `daily-task.starred`
+export function curatedDailyTaskEntries(
+  prev: DailyTask,
+  next: DailyTask,
+  at: string,
+): SystemLogEntry[] {
+  const entries: SystemLogEntry[] = [];
+  if (next.done && !prev.done && prev.completedAt == null) {
+    entries.push(dailyTaskDoneEntry(next, at));
+  }
+  if (tagsChanged(prev.tags, next.tags)) {
+    entries.push(dailyTaskTagsEntry(next, next.tags, at));
+  }
+  if (prev.starred !== next.starred) {
+    entries.push(dailyTaskStarEntry(next, at));
+  }
+  return entries;
+}
+
 // The creation milestone for a Todo item promoted out of a Daily task. Typed
 // `item.created` (like any new item — so it lands in the daily log's Created
 // section and behaves uniformly downstream), but its message records the
