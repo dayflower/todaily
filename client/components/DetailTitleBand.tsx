@@ -25,6 +25,7 @@ import { SizePill } from "./SizePill";
 import { StarButton } from "./StarButton";
 import { StatusPill } from "./StatusPill";
 import { TagInput } from "./TagInput";
+import { TimestampsLine } from "./TimestampsLine";
 import { Tooltip } from "./Tooltip";
 
 interface Props {
@@ -414,10 +415,7 @@ export function DetailTitleBand({
       />
 
       {/* Created/Updated on its own muted line — the title band's last line. */}
-      <div className="text-right text-xs text-slate-400">
-        Created {formatDate(item.createdAt)} · Updated{" "}
-        {formatDate(item.updatedAt)}
-      </div>
+      <TimestampsLine createdAt={item.createdAt} updatedAt={item.updatedAt} />
     </div>
   );
 }

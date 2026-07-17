@@ -2,7 +2,6 @@ import { ArrowUpRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { usePaneLayout } from "../contexts/PaneLayoutContext";
 import type { DailyTask } from "../domain/types";
-import { formatDate } from "../lib/visuals";
 import { CopyButton } from "./CopyButton";
 import { DailyTasksToggle } from "./DailyTasksToggle";
 import { DoneCheckbox } from "./DoneCheckbox";
@@ -10,6 +9,7 @@ import { MarkdownEditor } from "./MarkdownEditor";
 import { PageHeader } from "./PageHeader";
 import { StarButton } from "./StarButton";
 import { TagInput } from "./TagInput";
+import { TimestampsLine } from "./TimestampsLine";
 
 interface Props {
   /** The dailyTask being viewed, or null while loading / once it no longer exists
@@ -122,10 +122,11 @@ export function DailyTaskPage({
         onRemove={(t) => onRemoveTag(dailyTask.id, t)}
         className="flex shrink-0 flex-wrap items-center gap-1.5 px-6 pt-2 pb-1"
       />
-      <div className="shrink-0 border-b border-slate-200 px-6 pt-2 pb-3 text-right text-xs text-slate-400">
-        Created {formatDate(dailyTask.createdAt)} · Updated{" "}
-        {formatDate(dailyTask.updatedAt)}
-      </div>
+      <TimestampsLine
+        createdAt={dailyTask.createdAt}
+        updatedAt={dailyTask.updatedAt}
+        className="shrink-0 border-b border-slate-200 px-6 pt-2 pb-3"
+      />
 
       {/* Body: the notes editor — the only scrolling pane, between the fixed
           title above and the fixed Comments pane below. */}
