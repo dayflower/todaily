@@ -10,7 +10,7 @@
 // Selected when `TODAILY_STORAGE=local` (client/store/index.ts).
 
 import type { StoreState } from "../domain/storeCore";
-import type { DailyTask, LogEntry, TodoItem, WikiPage } from "../domain/types";
+import type { TodoItem, WikiPage } from "../domain/types";
 import { clone } from "../domain/util";
 import { seedItems } from "../mock/data";
 import { InMemoryClientBase } from "./inMemoryClientBase";
@@ -21,16 +21,14 @@ import type { AppSettings } from "./types";
 const STORAGE_KEY = "todaily:demo:v1";
 
 // What we round-trip through localStorage. Mirrors the Electron JSON store's
-// persisted set: the day's working streams + `sessionStartedAt`, plus the Wiki
-// pages (file-tree-backed in Electron, in-memory here) and the renderer-owned
-// settings. `lastSessionDay` and `undoSnapshot` are deliberately excluded
-// (StoreState marks them NOT persisted) — so a reload behaves like a relaunch.
-interface PersistedBlob {
-  items: TodoItem[];
-  logs: LogEntry[];
-  dailyTasks: DailyTask[];
-  notes: string;
-  sessionStartedAt: string | null;
+// persisted set: the day's working streams + `sessionStartedAt` (derived from
+// StoreState so a new field can't silently drift out of persistence), plus the
+// Wiki pages (file-tree-backed in Electron, in-memory here) and the
+// renderer-owned settings. `lastSessionDay` and `undoSnapshot` are deliberately
+// excluded (StoreState marks them NOT persisted) — so a reload behaves like a
+// relaunch.
+interface PersistedBlob
+  extends Omit<StoreState, "lastSessionDay" | "undoSnapshot"> {
   wikis: [string, WikiPage][];
   wikiUpdatedAt: [string, string][];
   settings: AppSettings;
