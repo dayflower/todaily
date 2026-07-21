@@ -80,19 +80,19 @@ const item = (over: Partial<TodoItem> = {}): TodoItem => ({
 describe("exportDailyLog", () => {
   test("writes a YYYY-MM-DD.md with time-prefixed, chronological entries", async () => {
     const { blobs, dir } = await tmpDir();
-    const count = await exportDailyLog(
+    const count = await exportDailyLog({
       blobs,
-      [
+      logs: [
         sys({ createdAt: at(9, 0) }),
         note({ id: "l1", body: "morning thoughts", createdAt: at(9, 30) }),
       ],
-      [item()],
-      [],
-      "",
-      DAILY_KEY,
+      items: [item()],
+      dailyTasks: [],
+      notes: "",
+      dailyKey: DAILY_KEY,
       linkTarget,
-      DAY,
-    );
+      day: DAY,
+    });
 
     // one system line + one user note survive into the timeline
     expect(count).toBe(2);
@@ -111,31 +111,31 @@ describe("exportDailyLog", () => {
 
   test("lists items created today as wikilinks under Created", async () => {
     const { blobs, dir } = await tmpDir();
-    await exportDailyLog(
+    await exportDailyLog({
       blobs,
-      [
+      logs: [
         sys({
           type: "item.created",
           link: { kind: "item", id: "i1" },
           createdAt: at(9, 0),
         }),
       ],
-      [item({ id: "i1", title: "Buy milk" })],
-      [],
-      "",
-      DAILY_KEY,
+      items: [item({ id: "i1", title: "Buy milk" })],
+      dailyTasks: [],
+      notes: "",
+      dailyKey: DAILY_KEY,
       linkTarget,
-      DAY,
-    );
+      day: DAY,
+    });
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     expect(md).toContain("## Created\n\n- [[link-i1|Buy milk]]");
   });
 
   test("lists items marked Done today as wikilinks under Completed", async () => {
     const { blobs, dir } = await tmpDir();
-    await exportDailyLog(
+    await exportDailyLog({
       blobs,
-      [
+      logs: [
         sys({
           type: "item.done",
           message: "Marked 'Ship release' as Done",
@@ -144,44 +144,44 @@ describe("exportDailyLog", () => {
           createdAt: at(15, 0),
         }),
       ],
-      [item({ id: "i2", title: "Ship release", status: "done" })],
-      [],
-      "",
-      DAILY_KEY,
+      items: [item({ id: "i2", title: "Ship release", status: "done" })],
+      dailyTasks: [],
+      notes: "",
+      dailyKey: DAILY_KEY,
       linkTarget,
-      DAY,
-    );
+      day: DAY,
+    });
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     expect(md).toContain("## Completed\n\n- [[link-i2|Ship release]]");
   });
 
   test("neutralizes ] and | in the wikilink alias", async () => {
     const { blobs, dir } = await tmpDir();
-    await exportDailyLog(
+    await exportDailyLog({
       blobs,
-      [
+      logs: [
         sys({
           type: "item.created",
           link: { kind: "item", id: "i3" },
           createdAt: at(9, 0),
         }),
       ],
-      [item({ id: "i3", title: "fix [a] | b" })],
-      [],
-      "",
-      DAILY_KEY,
+      items: [item({ id: "i3", title: "fix [a] | b" })],
+      dailyTasks: [],
+      notes: "",
+      dailyKey: DAILY_KEY,
       linkTarget,
-      DAY,
-    );
+      day: DAY,
+    });
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     expect(md).toContain("- [[link-i3|fix [a) / b]]");
   });
 
   test("falls back to subjectTitle (no link) for an item created then deleted today", async () => {
     const { blobs, dir } = await tmpDir();
-    await exportDailyLog(
+    await exportDailyLog({
       blobs,
-      [
+      logs: [
         sys({
           type: "item.created",
           link: { kind: "item", id: "gone" },
@@ -189,13 +189,14 @@ describe("exportDailyLog", () => {
           createdAt: at(9, 0),
         }),
       ],
-      [], // item no longer present — deleted same day
-      [],
-      "",
-      DAILY_KEY,
+      items: [],
+      dailyTasks: // item no longer present — deleted same day
+        [],
+      notes: "",
+      dailyKey: DAILY_KEY,
       linkTarget,
-      DAY,
-    );
+      day: DAY,
+    });
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     expect(md).toContain("## Created\n\n- Ephemeral task");
   });
@@ -216,30 +217,30 @@ describe("exportDailyLog", () => {
 
   test("inlines the day's daily tasks as a checklist under Daily tasks", async () => {
     const { blobs, dir } = await tmpDir();
-    await exportDailyLog(
+    await exportDailyLog({
       blobs,
-      [],
-      [],
-      [
+      logs: [],
+      items: [],
+      dailyTasks: [
         dailyTask({ id: "m1", title: "Standup", done: true }),
         dailyTask({ id: "m2", title: "Review PRs", done: false }),
       ],
-      "",
-      DAILY_KEY,
+      notes: "",
+      dailyKey: DAILY_KEY,
       linkTarget,
-      DAY,
-    );
+      day: DAY,
+    });
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     expect(md).toContain("## Daily tasks\n\n- [x] Standup\n- [ ] Review PRs\n");
   });
 
   test("inlines a `###` subsection with notes/comments for a task that has content", async () => {
     const { blobs, dir } = await tmpDir();
-    await exportDailyLog(
+    await exportDailyLog({
       blobs,
-      [],
-      [],
-      [
+      logs: [],
+      items: [],
+      dailyTasks: [
         dailyTask({ id: "m1", title: "Bare", done: true }),
         dailyTask({
           id: "m2",
@@ -254,11 +255,11 @@ describe("exportDailyLog", () => {
           ],
         }),
       ],
-      "",
-      DAILY_KEY,
+      notes: "",
+      dailyKey: DAILY_KEY,
       linkTarget,
-      DAY,
-    );
+      day: DAY,
+    });
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     // The checklist lists both; only the one with content gets a subsection.
     expect(md).toContain("- [x] Bare\n- [ ] 1on1\n");
@@ -269,23 +270,32 @@ describe("exportDailyLog", () => {
 
   test("renders _None._ under Daily tasks when the day had none", async () => {
     const { blobs, dir } = await tmpDir();
-    await exportDailyLog(blobs, [], [], [], "", DAILY_KEY, linkTarget, DAY);
+    await exportDailyLog({
+      blobs,
+      logs: [],
+      items: [],
+      dailyTasks: [],
+      notes: "",
+      dailyKey: DAILY_KEY,
+      linkTarget,
+      day: DAY,
+    });
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     expect(md).toContain("## Daily tasks\n\n_None._");
   });
 
   test("renders _None._ under empty Created / Completed sections", async () => {
     const { blobs, dir } = await tmpDir();
-    await exportDailyLog(
+    await exportDailyLog({
       blobs,
-      [note({ body: "just a note" })],
-      [],
-      [],
-      "",
-      DAILY_KEY,
+      logs: [note({ body: "just a note" })],
+      items: [],
+      dailyTasks: [],
+      notes: "",
+      dailyKey: DAILY_KEY,
       linkTarget,
-      DAY,
-    );
+      day: DAY,
+    });
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     expect(md).toContain("## Created\n\n_None._");
     expect(md).toContain("## Completed\n\n_None._");
@@ -293,32 +303,32 @@ describe("exportDailyLog", () => {
 
   test("indents continuation lines of a multi-line note under the bullet", async () => {
     const { blobs, dir } = await tmpDir();
-    await exportDailyLog(
+    await exportDailyLog({
       blobs,
-      [note({ body: "line one\nline two" })],
-      [],
-      [],
-      "",
-      DAILY_KEY,
+      logs: [note({ body: "line one\nline two" })],
+      items: [],
+      dailyTasks: [],
+      notes: "",
+      dailyKey: DAILY_KEY,
       linkTarget,
-      DAY,
-    );
+      day: DAY,
+    });
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     expect(md).toContain("- 09:05 line one\n  line two");
   });
 
   test("renders _No activity._ for an empty day", async () => {
     const { blobs, dir } = await tmpDir();
-    const count = await exportDailyLog(
+    const count = await exportDailyLog({
       blobs,
-      [],
-      [item()],
-      [],
-      "",
-      DAILY_KEY,
+      logs: [],
+      items: [item()],
+      dailyTasks: [],
+      notes: "",
+      dailyKey: DAILY_KEY,
       linkTarget,
-      DAY,
-    );
+      day: DAY,
+    });
     expect(count).toBe(0);
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     expect(md).toContain("## Activity\n\n_No activity._");
@@ -326,16 +336,16 @@ describe("exportDailyLog", () => {
 
   test("emits the day's notes as lede prose before ## Created", async () => {
     const { blobs, dir } = await tmpDir();
-    await exportDailyLog(
+    await exportDailyLog({
       blobs,
-      [],
-      [],
-      [],
-      "Today's reflection.\n\nSecond paragraph with a [[wikilink]].",
-      DAILY_KEY,
+      logs: [],
+      items: [],
+      dailyTasks: [],
+      notes: "Today's reflection.\n\nSecond paragraph with a [[wikilink]].",
+      dailyKey: DAILY_KEY,
       linkTarget,
-      DAY,
-    );
+      day: DAY,
+    });
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     expect(md).toContain(
       "# 2026-06-06\n\nToday's reflection.\n\nSecond paragraph with a [[wikilink]].\n",
@@ -348,16 +358,16 @@ describe("exportDailyLog", () => {
 
   test("omits the notes block entirely when notes are empty (or blank)", async () => {
     const { blobs, dir } = await tmpDir();
-    await exportDailyLog(
+    await exportDailyLog({
       blobs,
-      [],
-      [],
-      [],
-      "   \n  ",
-      DAILY_KEY,
+      logs: [],
+      items: [],
+      dailyTasks: [],
+      notes: "   \n  ",
+      dailyKey: DAILY_KEY,
       linkTarget,
-      DAY,
-    );
+      day: DAY,
+    });
     const md = await readFile(join(dir, "2026-06-06.md"), "utf8");
     // No prose, no placeholder — the heading is immediately followed by ## Created.
     expect(md.startsWith("# 2026-06-06\n\n## Created")).toBe(true);
@@ -372,9 +382,9 @@ describe("exportDailyLog", () => {
     const yesterdayCreate = new Date(2026, 5, 9, 22, 0).toISOString();
     const yesterdayDone = new Date(2026, 5, 9, 23, 30).toISOString();
     const nextDayNote = new Date(2026, 5, 10, 1, 0).toISOString();
-    const count = await exportDailyLog(
+    const count = await exportDailyLog({
       blobs,
-      [
+      logs: [
         sys({
           id: "s-create",
           type: "item.created",
@@ -390,13 +400,13 @@ describe("exportDailyLog", () => {
         }),
         note({ id: "l1", body: "late thoughts", createdAt: nextDayNote }),
       ],
-      [item({ id: "i1", title: "Buy milk", status: "done" })],
-      [],
-      "",
-      "20260610.md",
+      items: [item({ id: "i1", title: "Buy milk", status: "done" })],
+      dailyTasks: [],
+      notes: "",
+      dailyKey: "20260610.md",
       linkTarget,
-      nextDay,
-    );
+      day: nextDay,
+    });
     // All three entries survive into the Activity section.
     expect(count).toBe(3);
     const md = await blobs.read("20260610.md");

@@ -91,21 +91,37 @@ function pushSection(body: string[], heading: string, rows: string[]): void {
   body.push("");
 }
 
+// What `exportDailyLog` needs: the day's streams plus where and how to write.
+export interface ExportDailyLogOptions {
+  blobs: Blobs;
+  logs: LogEntry[];
+  items: TodoItem[];
+  dailyTasks: DailyTask[];
+  // The day's free-form notes document, emitted verbatim as lede prose.
+  notes: string;
+  // The blob key to write — the caller owns the key convention (under the
+  // vault that is `daily/<date>/YYYYMMDD.md`).
+  dailyKey: string;
+  // Resolve the wikilink stem for a live item (wired to `vault.itemLinkTarget`).
+  linkTarget: (item: TodoItem) => string;
+  // The working day; names the `# heading` and defaults to now.
+  day?: Date;
+}
+
 // Render the day's record to `dailyKey` via `blobs` (written atomically by the
 // backend) and return the number of timeline entries written (the Activity
-// section's size, used for the export summary). The caller owns the key
-// convention — under the vault that is `daily/<date>/YYYYMMDD.md`. The file's
-// `# heading` stays the readable `YYYY-MM-DD` day key.
-export async function exportDailyLog(
-  blobs: Blobs,
-  logs: LogEntry[],
-  items: TodoItem[],
-  dailyTasks: DailyTask[],
-  notes: string,
-  dailyKey: string,
-  linkTarget: (item: TodoItem) => string,
-  day: Date = new Date(),
-): Promise<number> {
+// section's size, used for the export summary). The file's `# heading` stays
+// the readable `YYYY-MM-DD` day key.
+export async function exportDailyLog({
+  blobs,
+  logs,
+  items,
+  dailyTasks,
+  notes,
+  dailyKey,
+  linkTarget,
+  day = new Date(),
+}: ExportDailyLogOptions): Promise<number> {
   const dayKey = localDayKey(day);
   const timeline = buildTimeline(logs);
 

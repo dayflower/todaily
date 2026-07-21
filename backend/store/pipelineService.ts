@@ -210,16 +210,16 @@ export class PipelineService {
     }
 
     // Step 2 — daily activity log (the day's daily tasks are inlined into it).
-    const itemCount = await exportDailyLog(
+    const itemCount = await exportDailyLog({
       blobs,
-      this.state.logs,
-      this.state.items,
-      this.state.dailyTasks,
-      this.state.notes,
-      vault.dailyPath(day),
-      (it) => vault.itemLinkTarget(it),
+      logs: this.state.logs,
+      items: this.state.items,
+      dailyTasks: this.state.dailyTasks,
+      notes: this.state.notes,
+      dailyKey: vault.dailyPath(day),
+      linkTarget: (it) => vault.itemLinkTarget(it),
       day,
-    );
+    });
 
     // Step 3 — archive terminal items (file + index row, then drop from JSON).
     const at = now();
