@@ -176,8 +176,8 @@ export class IpcStore implements TodoClient {
   listCommands(): Promise<SlashCommand[]> {
     return bridge().listCommands();
   }
-  runCommand(name: string, args: string[]): Promise<CommandRunResult> {
-    return bridge().runCommand(name, args);
+  runCommand(id: string, args: string[]): Promise<CommandRunResult> {
+    return bridge().runCommand(id, args);
   }
   // Standalone Wiki pages (SPEC#wiki).
   getWiki(name: string): Promise<WikiPage | null> {

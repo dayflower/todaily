@@ -106,11 +106,12 @@ async function readHead(path: string): Promise<string | null> {
 }
 
 // Scan `dir` (recursively) for executable files and build a command entry for
-// each. A binary (or a script without metadata) falls back to its path-derived
-// name, no description, and free-form (no declared) args. A file in a
-// subdirectory is named by its path relative to the commands directory with the
-// extension dropped and separators normalised to `/`, so `foo/bar.sh` is the
-// command `foo/bar` (SPEC#commands).
+// each. The `id` is the file's path relative to the commands directory with the
+// extension dropped and separators normalised to `/` (so `foo/bar.sh` is
+// `foo/bar`) — unique per file, and what `runCommand` resolves by. The display
+// `name` is the `@todaily.title` when declared, else the `id`; a binary (or a
+// script without metadata) also gets no description and free-form (no declared)
+// args (SPEC#commands).
 async function scan(dir: string | null | undefined): Promise<CommandEntry[]> {
   if (!dir) return [];
   const entries: CommandEntry[] = [];
@@ -123,11 +124,12 @@ async function scan(dir: string | null | undefined): Promise<CommandEntry[]> {
     const head = await readHead(path);
     const meta = head ? parseMetadata(head) : null;
     const relNoExt = rel.slice(0, rel.length - extname(rel).length);
-    const fallbackName = relNoExt.split(sep).join("/");
+    const id = relNoExt.split(sep).join("/");
     entries.push({
       path,
       command: {
-        name: meta?.title || fallbackName,
+        id,
+        name: meta?.title || id,
         description: meta?.description ?? null,
         args: meta?.args ?? [],
       },
@@ -230,13 +232,14 @@ function exec(
   });
 }
 
-// Run the command named `name` from `dir` with positional `args`. The child runs
-// with `cwd` = the commands directory and inherits the environment plus
-// `TODAILY_*` context vars (the vault root, the commands dir, today's date).
+// Run the command with the path-derived `id` from `dir` with positional `args`
+// (NOT the display name — two files may declare the same `@todaily.title`). The
+// child runs with `cwd` = the commands directory and inherits the environment
+// plus `TODAILY_*` context vars (the vault root, the commands dir, today's date).
 export async function runCommand(
   dir: string | null | undefined,
   vaultRoot: string | null,
-  name: string,
+  id: string,
   args: string[],
 ): Promise<CommandRunResult> {
   if (!dir) {
@@ -246,11 +249,11 @@ export async function runCommand(
       stderr: null,
     };
   }
-  const entry = (await scan(dir)).find((e) => e.command.name === name);
+  const entry = (await scan(dir)).find((e) => e.command.id === id);
   if (!entry) {
     return {
       ok: false,
-      error: `Unknown command "${name}".`,
+      error: `Unknown command "${id}".`,
       stderr: null,
     };
   }

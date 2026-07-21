@@ -232,13 +232,16 @@ export interface SlashCommandArg {
 }
 
 // A runnable slash command discovered in the commands directory (SPEC#commands).
-// `name` is the command identifier shown/typed in the palette (its
-// `@todaily.title`, defaulting to the path relative to the commands directory
-// with the extension dropped — so `foo/bar.sh` defaults to `foo/bar`);
-// `description` is the optional one-line `@todaily.description`; `args` are the
-// declared positional inputs (empty = free-form / none). The on-disk path stays
-// in the main process — the renderer runs a command by `name`.
+// `id` is the stable identifier the renderer runs a command by: the path
+// relative to the commands directory with the extension dropped and separators
+// normalised to `/` (so `foo/bar.sh` is `foo/bar`) — unique per file, unlike
+// the display name. `name` is the display name shown/typed in the palette (its
+// `@todaily.title`, defaulting to `id`) — two files may declare the same title,
+// so it must not be used for resolution. `description` is the optional one-line
+// `@todaily.description`; `args` are the declared positional inputs (empty =
+// free-form / none). The on-disk path stays in the main process.
 export interface SlashCommand {
+  id: string;
   name: string;
   description: string | null;
   args: SlashCommandArg[];
@@ -351,11 +354,12 @@ export interface TodoClient extends TodoStore {
   // Slash commands (SPEC#commands): external executable scripts the user keeps in
   // `commandsDir`, surfaced in the ⌘K Command palette. `listCommands` scans the
   // directory (executable files only) and parses each one's `@todaily.*`
-  // metadata; `runCommand` executes one by `name` with the given positional
-  // `args`, capturing its stdout JSON as a `CommandRunResult`. In modes without a
+  // metadata; `runCommand` executes one by its path-derived `id` (NOT the
+  // display name, which two files may share) with the given positional `args`,
+  // capturing its stdout JSON as a `CommandRunResult`. In modes without a
   // filesystem `listCommands` resolves to `[]` and `runCommand` returns a failure.
   listCommands(): Promise<SlashCommand[]>;
-  runCommand(name: string, args: string[]): Promise<CommandRunResult>;
+  runCommand(id: string, args: string[]): Promise<CommandRunResult>;
 
   // Standalone Wiki pages (SPEC#wiki). Addressed by `name` (the `[[Name]]`
   // wikilink target) and backed by `wiki/<slug>.md` in the vault. `getWiki`

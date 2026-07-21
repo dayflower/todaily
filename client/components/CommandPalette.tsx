@@ -21,11 +21,13 @@ interface Props {
   /** Load the commands in the configured directory (re-scanned on open). */
   listCommands: () => Promise<SlashCommand[]>;
   /**
-   * Run the named command with positional args. App owns the run + validation +
-   * dispatch + toast; it resolves `true` when the command succeeded (so the
-   * palette can close) and `false` on failure (the palette stays open).
+   * Run a script command with positional args (resolved by its path-derived
+   * `id`; the display name may be shared by two files). App owns the run +
+   * validation + dispatch + toast; it resolves `true` when the command
+   * succeeded (so the palette can close) and `false` on failure (the palette
+   * stays open).
    */
-  onRun: (name: string, args: string[]) => Promise<boolean>;
+  onRun: (cmd: SlashCommand, args: string[]) => Promise<boolean>;
   /** Close the palette without running anything. */
   onClose: () => void;
   /** Jump to Settings to configure the commands directory. */
@@ -162,7 +164,7 @@ export function CommandPalette({
       const cmd = entry.cmd;
       if (cmd.args.length === 0) {
         setRunningName(cmd.name);
-        void onRun(cmd.name, []).then((ok) => {
+        void onRun(cmd, []).then((ok) => {
           setRunningName(null);
           if (ok) onClose();
         });
@@ -177,7 +179,7 @@ export function CommandPalette({
   const submitArgs = useCallback(() => {
     if (!argsFor || running) return;
     setRunningName(argsFor.name);
-    void onRun(argsFor.name, argValues).then((ok) => {
+    void onRun(argsFor, argValues).then((ok) => {
       setRunningName(null);
       if (ok) onClose();
     });
@@ -340,7 +342,7 @@ export function CommandPalette({
                     const key =
                       entry.kind === "internal"
                         ? `i:${entry.cmd.id}`
-                        : `x:${entry.cmd.name}`;
+                        : `x:${entry.cmd.id}`;
                     return (
                       <li key={key}>
                         <button

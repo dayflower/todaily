@@ -146,7 +146,7 @@ const custom = {
     },
   },
   runCommand: {
-    handler: async ({ settings, storageMode }, [name, args]) => {
+    handler: async ({ settings, storageMode }, [id, args]) => {
       const { commandsDir, vaultRoot } = await settings.load();
       // In S3 mode the vault is an object store, so a local TODAILY_VAULT_ROOT
       // path is meaningless — withhold it; only JSON-action commands are
@@ -155,7 +155,7 @@ const custom = {
       return runCommand(
         commandsDir,
         cmdVaultRoot,
-        name as string,
+        id as string,
         args as string[],
       );
     },

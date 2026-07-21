@@ -280,7 +280,7 @@ User-provided **slash commands** are external executables that extend the app wi
 
 The **Command palette** (⌘K, `CommandPalette.tsx`) lists every executable file in that directory **and its subdirectories**, filters as you type, and runs the selected one. A command that declares arguments first collects them in a small form (argv order).
 
-A command in a subdirectory is named by its path relative to `commandsDir` with the extension dropped and separators normalised to `/` — so `foo/bar.sh` is the command `foo/bar`, not `bar`. (`@todaily.title` still overrides the display name when present.) Recursion ignores symlinked directories, so there is no loop risk.
+A command's **id** is its path relative to `commandsDir` with the extension dropped and separators normalised to `/` — so `foo/bar.sh` is the command `foo/bar`, not `bar`. The id is unique per file and is what the renderer runs a command by; `@todaily.title` only overrides the *display* name (two files may declare the same title without colliding). Recursion ignores symlinked directories, so there is no loop risk.
 
 **Metadata** (optional, Raycast-style) is read from the file's head comments — any line, after a leading `#` / `//` / `--` / `;` / `rem` marker is stripped, matching `@todaily.<key> <value>`:
 

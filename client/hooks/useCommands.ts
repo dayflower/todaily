@@ -5,6 +5,7 @@ import {
   validateActions,
 } from "../domain/commandActions";
 import { store } from "../store";
+import type { SlashCommand } from "../store/types";
 
 interface Params {
   /** Re-sync the day-scoped timeline after a command writes a system message. */
@@ -18,7 +19,7 @@ interface Params {
 
 export interface CommandOps {
   /** Run a palette command and resolve `true` when the palette should close. */
-  runPaletteCommand: (name: string, args: string[]) => Promise<boolean>;
+  runPaletteCommand: (cmd: SlashCommand, args: string[]) => Promise<boolean>;
 }
 
 // The slash-command runner (SPEC#commands), lifted out of App so the renderer's
@@ -72,22 +73,24 @@ export function useCommands({
   // JSON it printed into actions, dispatch them, write a system-log line for the
   // run (success/failure + any stderr), and toast a short status. Resolves `true`
   // when the palette should close. This owns the run (not the palette) to keep all
-  // mutation here.
+  // mutation here. Takes the whole `SlashCommand`: the run resolves by the
+  // path-derived `cmd.id` (unique per file), while the toast / log lines show
+  // the display `cmd.name`.
   const runPaletteCommand = useCallback(
-    async (name: string, args: string[]): Promise<boolean> => {
+    async (cmd: SlashCommand, args: string[]): Promise<boolean> => {
       let result: Awaited<ReturnType<typeof store.runCommand>>;
       try {
-        result = await store.runCommand(name, args);
+        result = await store.runCommand(cmd.id, args);
       } catch (err) {
         console.error("Todaily: run command failed", err);
         notify("Could not run the command.", "error");
-        recordCommandRun(`Command “${name}” could not be run.`);
+        recordCommandRun(`Command “${cmd.name}” could not be run.`);
         return false;
       }
       // A failed run (non-zero exit, timeout, bad JSON): log the reason + stderr.
       if (!result.ok) {
         notify(result.error, "error");
-        const lines = [`Command “${name}” failed: ${result.error}`];
+        const lines = [`Command “${cmd.name}” failed: ${result.error}`];
         if (result.stderr) lines.push(result.stderr);
         recordCommandRun(lines.join("\n"));
         return false;
@@ -99,12 +102,12 @@ export function useCommands({
         valid.length > 0
           ? `applied ${valid.length} action${valid.length > 1 ? "s" : ""}`
           : "no actions";
-      const lines = [`Ran command “${name}” — ${summary}.`];
+      const lines = [`Ran command “${cmd.name}” — ${summary}.`];
       if (errors.length > 0) lines.push(...errors);
       if (result.stderr) lines.push(result.stderr);
       recordCommandRun(lines.join("\n"));
       if (errors.length > 0) notify(errors.join(" "), "error");
-      else notify(`Ran “${name}” — ${summary}.`);
+      else notify(`Ran “${cmd.name}” — ${summary}.`);
       // Close unless the command produced only errors and applied nothing.
       return errors.length === 0 || valid.length > 0;
     },
