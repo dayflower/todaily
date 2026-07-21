@@ -212,13 +212,13 @@ export function ItemRow({
             {...drag.attributes}
             {...drag.listeners}
             data-drag-handle
-            className="cursor-grab text-slate-300 group-hover:text-slate-400"
+            className="shrink-0 cursor-grab text-slate-300 group-hover:text-slate-400"
           >
             <GripVertical size={16} />
           </span>
         </Tooltip>
       ) : (
-        <span className="w-4" />
+        <span className="w-4 shrink-0" />
       )}
 
       {/* expand / collapse */}
@@ -227,13 +227,13 @@ export function ItemRow({
           <button
             type="button"
             onClick={onToggleExpand}
-            className="cursor-pointer text-slate-400 hover:text-slate-600"
+            className="shrink-0 cursor-pointer text-slate-400 hover:text-slate-600"
           >
             {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
           </button>
         </Tooltip>
       ) : (
-        <span className="w-4" />
+        <span className="w-4 shrink-0" />
       )}
 
       <StarButton on={item.starred} onToggle={() => onToggleStar(item.id)} />
