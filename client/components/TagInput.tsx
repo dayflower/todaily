@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 import { useSpellCheck } from "../contexts/SpellCheckContext";
+import { navigate } from "../hooks/useRoute";
 import { Tooltip } from "./Tooltip";
 
 // The shared tag editor used by every detail surface (item / dailyTask / wiki):
@@ -8,6 +9,8 @@ import { Tooltip } from "./Tooltip";
 // an inline add field. Enter or blur commits; a leading `#` is stripped so
 // "#foo"/"##foo" both store as "foo". The owning page binds the entity id into
 // `onAdd`/`onRemove` (wiki has none), so this component stays id-agnostic.
+// Clicking a badge opens that tag's search page (`#/tag/:name`), even when
+// read-only — the same default navigation MarkdownEditor gives inline `#foo`.
 
 interface TagInputProps {
   tags: string[];
@@ -51,7 +54,13 @@ export function TagInput({
           key={t}
           className={`flex items-center gap-1 rounded bg-slate-100 px-2 py-0.5 ${textClass} text-slate-600`}
         >
-          #{t}
+          <button
+            type="button"
+            onClick={() => navigate(`#/tag/${encodeURIComponent(t)}`)}
+            className="cursor-pointer hover:text-primary-600 hover:underline"
+          >
+            #{t}
+          </button>
           {!readOnly && (
             <Tooltip label={`Remove tag ${t}`}>
               <button
